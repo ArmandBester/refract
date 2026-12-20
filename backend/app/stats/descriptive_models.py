@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-from typing import Literal
-
 from pydantic import BaseModel, Field
 
-CheckStatus = Literal["passed", "warning", "failed", "not_applicable"]
+from app.stats.common import AssumptionCheck, NormalityTest
+from app.stats.common import CheckStatus as CheckStatus
 
 
 class DescriptiveInputError(ValueError):
@@ -25,12 +24,6 @@ class DescriptiveInput(BaseModel):
     rows: list[list[str | None]]
 
 
-class AssumptionCheck(BaseModel):
-    name: str
-    status: CheckStatus
-    detail: str
-
-
 class FrequencyBin(BaseModel):
     lower: float
     upper: float
@@ -40,13 +33,6 @@ class FrequencyBin(BaseModel):
 class QQPoint(BaseModel):
     theoretical: float
     sample: float
-
-
-class NormalityTest(BaseModel):
-    available: bool
-    statistic: float | None = None
-    p_value: float | None = None
-    note: str | None = None
 
 
 class CriticalValue(BaseModel):
@@ -111,3 +97,20 @@ class DescriptiveResult(BaseModel):
     columns: list[ColumnStats]
     checks: list[AssumptionCheck]
     summary: str
+
+
+__all__ = [
+    "AndersonDarlingResult",
+    "AssumptionCheck",
+    "CheckStatus",
+    "ColumnStats",
+    "CriticalValue",
+    "DescriptiveInput",
+    "DescriptiveInputError",
+    "DescriptiveParams",
+    "DescriptiveResult",
+    "FrequencyBin",
+    "GrubbsResult",
+    "NormalityTest",
+    "QQPoint",
+]

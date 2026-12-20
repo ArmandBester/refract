@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from app.models import DataTable
+from app.stats.column_data import column_title
 from app.stats.descriptive import (
     ColumnStats,
     DescriptiveInput,
@@ -8,20 +9,25 @@ from app.stats.descriptive import (
     DescriptiveResult,
     compute_descriptive,
 )
+from app.stats.one_sample import (
+    OneSampleInput,
+    OneSampleParams,
+    OneSampleResult,
+    compute_one_sample,
+)
+from app.stats.rout import RoutInput, RoutParams, RoutResult, compute_rout
 
 
-def _column_title(column: dict[str, object], index: int) -> str:
-    title = column.get("title")
-    return title if isinstance(title, str) else f"Column {index + 1}"
+def _column_titles(table: DataTable) -> list[str]:
+    return [column_title(column, index) for index, column in enumerate(table.columns)]
 
 
 def table_to_descriptive_input(table: DataTable) -> DescriptiveInput:
-    column_titles = [_column_title(column, index) for index, column in enumerate(table.columns)]
     return DescriptiveInput(
         table_id=table.id,
         table_name=table.name,
         kind=table.kind,
-        column_titles=column_titles,
+        column_titles=_column_titles(table),
         rows=table.rows,
     )
 
@@ -31,4 +37,42 @@ def describe_table(table: DataTable, params: DescriptiveParams) -> DescriptiveRe
     return compute_descriptive(table_to_descriptive_input(table), params)
 
 
-__all__ = ["ColumnStats", "describe_table", "table_to_descriptive_input"]
+def table_to_one_sample_input(table: DataTable) -> OneSampleInput:
+    return OneSampleInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        column_titles=_column_titles(table),
+        rows=table.rows,
+    )
+
+
+def one_sample_table(table: DataTable, params: OneSampleParams) -> OneSampleResult:
+    """Run the pure one-sample analysis on a table snapshot."""
+    return compute_one_sample(table_to_one_sample_input(table), params)
+
+
+def table_to_rout_input(table: DataTable) -> RoutInput:
+    return RoutInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        column_titles=_column_titles(table),
+        rows=table.rows,
+    )
+
+
+def rout_table(table: DataTable, params: RoutParams) -> RoutResult:
+    """Run the pure ROUT analysis on a table snapshot."""
+    return compute_rout(table_to_rout_input(table), params)
+
+
+__all__ = [
+    "ColumnStats",
+    "describe_table",
+    "one_sample_table",
+    "rout_table",
+    "table_to_descriptive_input",
+    "table_to_one_sample_input",
+    "table_to_rout_input",
+]

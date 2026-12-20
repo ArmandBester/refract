@@ -207,7 +207,9 @@ no `NaN`/infinity, and row-shuffle/edge-case handling.
 
 ## Not yet implemented
 
-- ROUT outlier test, one-sample t and Wilcoxon tests (next slice).
 - Graph rendering of QQ plots, histograms, or descriptive dot plots.
+- ROUT outlier test and one-sample t/Wilcoxon tests have their own result documents
+  (`docs/stats/rout.md`, `docs/stats/one-sample.md`) and are rendered in separate
+  panels on Column tables.
 - Persisted/cached analysis results keyed by table content hash.
 - Grouped and XY table analyses.

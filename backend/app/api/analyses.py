@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Body, HTTPException, status
+from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, DbDep
+from app.models import DataTable, User
 from app.services import analyses as analysis_service
 from app.services import tables as table_service
 from app.stats.descriptive import (
@@ -10,8 +12,21 @@ from app.stats.descriptive import (
     DescriptiveParams,
     DescriptiveResult,
 )
+from app.stats.one_sample import (
+    OneSampleInputError,
+    OneSampleParams,
+    OneSampleResult,
+)
+from app.stats.rout import RoutInputError, RoutParams, RoutResult
 
 router = APIRouter(tags=["analyses"])
+
+
+def _get_owned_table(current_user: User, db: Session, table_id: int) -> DataTable:
+    table = table_service.get_table(db, current_user.id, table_id)
+    if table is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Table not found")
+    return table
 
 
 @router.post(
@@ -24,13 +39,51 @@ def descriptive_statistics(
     db: DbDep,
     params: DescriptiveParams | None = Body(default=None),
 ) -> DescriptiveResult:
-    table = table_service.get_table(db, current_user.id, table_id)
-    if table is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Table not found")
+    table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else DescriptiveParams()
     try:
         return analysis_service.describe_table(table, resolved)
     except DescriptiveInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/one-sample",
+    response_model=OneSampleResult,
+)
+def one_sample_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: OneSampleParams | None = Body(default=None),
+) -> OneSampleResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else OneSampleParams()
+    try:
+        return analysis_service.one_sample_table(table, resolved)
+    except OneSampleInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/rout",
+    response_model=RoutResult,
+)
+def rout_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: RoutParams | None = Body(default=None),
+) -> RoutResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else RoutParams()
+    try:
+        return analysis_service.rout_table(table, resolved)
+    except RoutInputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc

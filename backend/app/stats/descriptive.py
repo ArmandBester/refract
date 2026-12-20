@@ -6,6 +6,7 @@ import warnings
 import numpy as np
 from scipy import stats
 
+from app.stats.column_data import parse_numeric_column
 from app.stats.descriptive_checks import build_checks
 from app.stats.descriptive_models import (
     AndersonDarlingResult,
@@ -70,31 +71,6 @@ def _normality_test(statistic: float, p_value: float, note: str | None = None) -
         p_value=min(1.0, max(0.0, p_value)),
         note=note,
     )
-
-
-def _parse_column(
-    rows: list[list[str | None]], column_index: int
-) -> tuple[list[float], list[int], int, int]:
-    values: list[float] = []
-    row_indices: list[int] = []
-    missing = 0
-    non_numeric = 0
-    for row_index, row in enumerate(rows):
-        raw = row[column_index] if column_index < len(row) else None
-        if raw is None or raw.strip() == "":
-            missing += 1
-            continue
-        try:
-            value = float(raw.strip())
-        except ValueError:
-            non_numeric += 1
-            continue
-        if not math.isfinite(value):
-            non_numeric += 1
-            continue
-        values.append(value)
-        row_indices.append(row_index)
-    return values, row_indices, missing, non_numeric
 
 
 def _frequency(
@@ -267,7 +243,11 @@ def _grubbs(
 def _analyze_column(
     column_index: int, title: str, rows: list[list[str | None]], params: DescriptiveParams
 ) -> ColumnStats:
-    values, row_indices, missing, non_numeric = _parse_column(rows, column_index)
+    parsed = parse_numeric_column(rows, column_index)
+    values = parsed.values
+    row_indices = parsed.row_indices
+    missing = parsed.missing
+    non_numeric = parsed.non_numeric
     n = len(values)
     notes: list[str] = []
     if non_numeric:

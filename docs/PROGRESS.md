@@ -83,12 +83,53 @@ _Last updated: 2026-12-20_
   differences) and ADR 0004. `ruff`, `mypy --strict`, `pytest` (56 tests), frontend
   `lint` and `build` pass.
 
+### Phase 1 — One-sample tests and ROUT outliers (slice 3, statistics)
+
+- Shared stats helpers extracted to `backend/app/stats/common.py` (assumption check and
+  normality models) and `column_data.py` (numeric column parsing and power-of-two
+  scaling); descriptive statistics now use the same shared helpers.
+- One-sample analysis: `one_sample.py`, `one_sample_wilcoxon.py`, `one_sample_models.py`,
+  `one_sample_checks.py`, `one_sample_summary.py`. Supports one-sample t and Wilcoxon
+  signed-rank tests per column with explicit `test`, `null_value`, `alternative`,
+  `confidence_level`, `alpha`, and `continuity_correction` echoed in results. Wilcoxon
+  follows R 4.6.2: exact conditional signed-rank distribution for `n < 50` (including
+  ties/zeros), normal approximation with continuity/tie corrections for `n >= 50`,
+  exact order-statistic CI when there are no ties/zeros, and root-inverted normal CI
+  otherwise. Reports Hodges-Lehmann estimate, rank-biserial effect size, achieved
+  confidence level, and assumption checks/summary.
+- ROUT analysis: `rout.py`, `rout_models.py`, `rout_checks.py`, `rout_summary.py`.
+  Implements Motulsky & Brown (2006) for a constant model (`K = 1`): iterative
+  Lorentzian robust center/RSDR fit, Benjamini-Hochberg outlier test over the largest
+  30% of residuals with tied-boundary handling, per-point details (row index, value,
+  residual, tested flag, ratio, p-value, threshold), removed-outlier trimmed statistics,
+  and assumption checks/summary. Explicit `q` option echoed. Degenerate zero-spread
+  columns return `available = false` with a note.
+- Added `POST /api/tables/{table_id}/analyses/one-sample` and
+  `POST /api/tables/{table_id}/analyses/rout` endpoints with owner scoping, optional
+  params, invalid-param 422s, non-Column-table 422s, and recomputation after edits.
+- Frontend: added `OneSamplePanel.tsx` and `RoutPanel.tsx` with explicit option forms,
+  assumption checklist, plain-language summary, per-column results, Wilcoxon/t
+  intervals and effect sizes, point details, and notes; both render on Column tables
+  alongside descriptive statistics and update after each save.
+- Golden fixtures: `backend/tests/golden/one_sample/` (`generate.R` using base R
+  `t.test`, `wilcox.test`, and `shapiro.test`) and `backend/tests/golden/rout/`
+  (`generate.R` implementing the paper with base R `optimize`, `quantile`, and `pt`),
+  each with generated `expected.json` and golden tests. Fixtures cover both tests/all
+  alternatives, ties, zeros, `n >= 50`, mixed cells, outlier/no-outlier, tied outliers,
+  multiple `q` values, scales, constant/degenerate columns, and short columns.
+- Hypothesis unit tests cover permutation/scale invariance, p-value bounds, CI
+  containment, method switching at `n = 50`, ROUT `q` monotonicity, counts/trimmed
+  stats, JSON safety, and extreme values. Documentation: `docs/stats/one-sample.md`,
+  `docs/stats/rout.md`, ADR 0004 updated.
+- `ruff check`, `ruff format --check`, `mypy`, and `pytest` (88 tests) pass; frontend
+  `lint` and `build` pass.
+
 ## Next
 
 1. Push and confirm the CI workflow (including both compose smoke paths) is green.
-2. Phase 1 slice 3: one-sample t and Wilcoxon tests, ROUT outlier test, and first graphs
-   (dot/scatter, bar with error bars, box-and-whisker, violin, XY scatter/line, grouped
-   bars) with plots driven by backend graph specs.
+2. Phase 1 slice 3 (graphs portion): first graphs (dot/scatter, bar with error bars,
+   box-and-whisker, violin, XY scatter/line, grouped bars) with Plotly figures built
+   from backend graph specs and shared rendering/exports.
 
 ## Known issues / follow-ups
 
@@ -98,9 +139,14 @@ _Last updated: 2026-12-20_
 - `multi_user` Postgres mode has API coverage via SQLite in pytest and a compose smoke
   path; a dedicated Postgres service-container pytest job is not set up yet.
 - Grid chosen (Glide Data Grid, ADR 0002). Table editing and Column descriptive
-  statistics work; graphs and other analyses do not exist yet. Table write concurrency
-  is last-write-wins (no version token yet). Analysis results are not cached/persisted.
+  statistics, one-sample t/Wilcoxon tests, and ROUT outlier detection work; graphs and
+  other analyses do not exist yet. Table write concurrency is last-write-wins (no
+  version token yet). Analysis results are not cached/persisted.
 - Kolmogorov-Smirnov p-values use fitted mean/SD without Lilliefors correction (matches
   R/SciPy; documented in `docs/stats/descriptive.md`). Shapiro-Wilk p-values for
   `n > 5000` rely on SciPy's asymptotic approximation.
+- One-sample/Wilcoxon edge-case conventions and R differences are documented in
+  `docs/stats/one-sample.md` (Hodges-Lehmann with ties, tiny-sample exact CI,
+  constant/zero-variance columns). ROUT supports the constant model (`K = 1`) only and
+  treats zero robust spread as unavailable; see `docs/stats/rout.md`.
 - `fitting`, `graphs`, `jobs`, and the remaining analyses are reserved packages only.

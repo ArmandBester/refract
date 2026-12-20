@@ -305,3 +305,137 @@ export function computeDescriptive(
     body: JSON.stringify(params),
   });
 }
+
+export type OneSampleTest = "t" | "wilcoxon";
+export type Alternative = "two-sided" | "less" | "greater";
+export type TestMethod = "exact" | "normal_approximation";
+
+export interface OneSampleParams {
+  test: OneSampleTest;
+  null_value: number;
+  alternative: Alternative;
+  confidence_level: number;
+  alpha: number;
+  continuity_correction: boolean;
+}
+
+export interface TTestResult {
+  available: boolean;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  mean_difference: number | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  effect_size: number | null;
+  note: string | null;
+}
+
+export interface WilcoxonResult {
+  available: boolean;
+  statistic: number | null;
+  p_value: number | null;
+  method: TestMethod | null;
+  z: number | null;
+  effect_size: number | null;
+  pseudo_median: number | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  ci_method: TestMethod | null;
+  achieved_confidence_level: number | null;
+  zeros: number;
+  ties: boolean;
+  n_used: number;
+  note: string | null;
+}
+
+export interface OneSampleColumnResult {
+  column_index: number;
+  title: string;
+  n: number;
+  missing: number;
+  non_numeric: number;
+  mean: number | null;
+  sd: number | null;
+  median: number | null;
+  normality: NormalityTest;
+  t_test: TTestResult | null;
+  wilcoxon: WilcoxonResult | null;
+  notes: string[];
+}
+
+export interface OneSampleResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: OneSampleParams;
+  columns: OneSampleColumnResult[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeOneSample(
+  tableId: number | string,
+  params: OneSampleParams,
+): Promise<OneSampleResult> {
+  return apiFetch<OneSampleResult>(`/api/tables/${tableId}/analyses/one-sample`, {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
+
+export interface RoutParams {
+  q: number;
+}
+
+export interface RoutPoint {
+  row_index: number;
+  value: number;
+  residual: number | null;
+  tested: boolean;
+  t_ratio: number | null;
+  p_value: number | null;
+  threshold: number | null;
+  is_outlier: boolean;
+}
+
+export interface RoutColumnResult {
+  column_index: number;
+  title: string;
+  n: number;
+  missing: number;
+  non_numeric: number;
+  available: boolean;
+  q: number;
+  robust_center: number | null;
+  rsdr: number | null;
+  df: number | null;
+  points: RoutPoint[];
+  outlier_count: number;
+  trimmed_n: number;
+  trimmed_mean: number | null;
+  trimmed_sd: number | null;
+  trimmed_sem: number | null;
+  note: string | null;
+  notes: string[];
+}
+
+export interface RoutResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: RoutParams;
+  columns: RoutColumnResult[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeRout(
+  tableId: number | string,
+  params: RoutParams,
+): Promise<RoutResult> {
+  return apiFetch<RoutResult>(`/api/tables/${tableId}/analyses/rout`, {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}

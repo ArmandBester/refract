@@ -4,6 +4,8 @@ import { Link, useParams } from "react-router-dom";
 
 import { ApiError, getTable } from "../api/client";
 import DescriptivePanel from "./DescriptivePanel";
+import OneSamplePanel from "./OneSamplePanel";
+import RoutPanel from "./RoutPanel";
 import TableEditor from "./TableEditor";
 
 const KIND_LABELS = {
@@ -52,10 +54,14 @@ export default function TablePage() {
       </div>
       <TableEditor key={table.id} initialTable={table} onSaved={handleSaved} />
       {table.kind === "column" ? (
-        <DescriptivePanel tableId={table.id} revision={revision} />
+        <>
+          <DescriptivePanel tableId={table.id} revision={revision} />
+          <OneSamplePanel tableId={table.id} revision={revision} />
+          <RoutPanel tableId={table.id} revision={revision} />
+        </>
       ) : (
         <p className="muted">
-          Descriptive statistics are available for Column tables. XY and Grouped analyses arrive in
+          Column analyses are available for Column tables. XY and Grouped analyses arrive in
           a later slice.
         </p>
       )}
