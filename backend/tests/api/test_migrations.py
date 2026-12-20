@@ -1,0 +1,41 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from sqlalchemy import inspect
+
+from app.core.config import Settings
+from app.db.session import create_engine_from_url
+from app.main import create_app
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+
+
+def test_migrations_upgrade_fresh_database(tmp_path: Path, monkeypatch) -> None:
+    url = f"sqlite:///{tmp_path / 'migrated.db'}"
+    monkeypatch.setenv("DATABASE_URL", url)
+
+    config = Config(str(BACKEND_DIR / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND_DIR / "migrations"))
+    command.upgrade(config, "head")
+
+    engine = create_engine_from_url(url)
+    tables = set(inspect(engine).get_table_names())
+    engine.dispose()
+    assert {"alembic_version", "users", "sessions", "projects"} <= tables
+
+    settings = Settings(
+        auth_mode="single_user", database_url=url, static_dir=str(tmp_path / "static")
+    )
+    with TestClient(create_app(settings)) as client:
+        assert client.get("/api/health").status_code == 200
+        assert client.get("/api/auth/me").json()["user"]["username"] == "local"
+
+    command.downgrade(config, "base")
+    engine = create_engine_from_url(url)
+    tables = set(inspect(engine).get_table_names())
+    engine.dispose()
+    assert "projects" not in tables

@@ -1,0 +1,81 @@
+# Refract
+
+Open-source, browser-based tool for scientific data analysis and publication-quality
+graphing: structured data tables → analyses with plain-language results → graphs that
+update live. Licensed under [AGPL-3.0](LICENSE).
+
+This repository is at **Phase 0** (foundations): a working scaffold with both auth modes,
+project CRUD, a Docker image, and CI. Statistical analyses and the data grid arrive in
+later phases — see `docs/playbook/roadmap.md` and `docs/PROGRESS.md`.
+
+## Quick start (Docker)
+
+```bash
+docker compose up --build
+```
+
+Then open <http://localhost:8080>. By default the app runs in `single_user` mode: it
+uses SQLite in a Docker volume, has no login screen, and binds to `127.0.0.1` only
+(intended for local use). Create a project and reopen it to verify the install.
+
+### Multi-user mode behind HTTPS
+
+Copy `.env.example` to `.env` and set at least:
+
+```dotenv
+AUTH_MODE=multi_user
+DATABASE_URL=postgresql+psycopg://refract:refract@postgres:5432/refract
+REFRACT_BIND=0.0.0.0
+COOKIE_SECURE=1
+```
+
+`COOKIE_SECURE=1` requires HTTPS (terminate TLS at a reverse proxy in front of the app).
+Use strong Postgres credentials and a non-default `POSTGRES_PASSWORD` outside local
+testing.
+
+## Local development
+
+Backend (Python 3.12+ and [uv](https://docs.astral.sh/uv/)):
+
+```bash
+cd backend
+uv sync
+DATABASE_URL=sqlite:///./refract.db AUTH_MODE=single_user uv run alembic upgrade head
+uv run uvicorn app.main:app --reload --port 8000
+```
+
+Frontend (Node 20+ and pnpm 9; Vite proxies `/api` to port 8000):
+
+```bash
+cd frontend
+pnpm install
+pnpm dev
+```
+
+Checks:
+
+```bash
+cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
+cd frontend && pnpm lint && pnpm build
+```
+
+## Project layout
+
+- `backend/app/` — FastAPI app (`api`, `core`, `db`, `models`, `services`, plus reserved
+  `stats`, `fitting`, `graphs`, `io`, `jobs` packages for later phases).
+- `backend/migrations/` — Alembic migrations.
+- `backend/tests/` — `unit`, `api`, and (later) `golden` tests.
+- `frontend/` — React + TypeScript + Vite + TanStack Query + React Router.
+- `docker/` — container entrypoint. `Dockerfile` and `compose.yaml` are at the root.
+- `docs/` — `adr/`, `stats/`, `playbook/`, `licenses.md`, `PROGRESS.md`.
+- `.github/workflows/ci.yml` — backend, frontend, and compose smoke test jobs.
+
+## Documentation
+
+- [AGENTS.md](AGENTS.md) — project rules, stack, and working agreement.
+- [docs/PROGRESS.md](docs/PROGRESS.md) — what is done, what is next, known issues.
+- [docs/adr/0001-auth-sessions-and-modes.md](docs/adr/0001-auth-sessions-and-modes.md) —
+  auth session and mode design.
+- [docs/licenses.md](docs/licenses.md) — dependency license inventory.
+- [docs/playbook/](docs/playbook/) — roadmap, prompt templates, statistical validation
+  protocol.

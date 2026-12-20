@@ -1,0 +1,82 @@
+from __future__ import annotations
+
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from pathlib import Path
+from urllib.parse import urlparse
+
+from fastapi import FastAPI, HTTPException, Request, Response, status
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from app.api import auth, health, projects
+from app.core.config import Settings
+from app.db.session import create_engine_from_url, make_session_factory
+from app.services.auth import ensure_single_user
+
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    resolved = settings or Settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        engine = create_engine_from_url(resolved.database_url)
+        app.state.settings = resolved
+        app.state.engine = engine
+        app.state.session_factory = make_session_factory(engine)
+        if resolved.auth_mode == "single_user":
+            with app.state.session_factory() as db:
+                ensure_single_user(db, resolved.single_user_username)
+        try:
+            yield
+        finally:
+            engine.dispose()
+
+    app = FastAPI(title="Refract", version="0.1.0", lifespan=lifespan)
+
+    @app.middleware("http")
+    async def check_cross_origin(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        if resolved.auth_mode == "multi_user" and request.method not in SAFE_METHODS:
+            origin = request.headers.get("origin")
+            if origin is not None:
+                origin_host = urlparse(origin).netloc
+                request_host = request.headers.get("host", "")
+                if origin_host != request_host:
+                    return JSONResponse(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        content={"detail": "Cross-origin request rejected"},
+                    )
+        return await call_next(request)
+
+    app.include_router(health.router)
+    app.include_router(auth.router)
+    app.include_router(projects.router)
+
+    static_dir = Path(resolved.static_dir)
+    assets_dir = static_dir / "assets"
+    if assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def spa_fallback(full_path: str) -> FileResponse:
+        if full_path.startswith("api/"):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+        if static_dir.is_dir():
+            root = static_dir.resolve()
+            candidate = (root / full_path).resolve()
+            if full_path and candidate.is_file() and root in candidate.parents:
+                return FileResponse(candidate)
+            index = root / "index.html"
+            if index.is_file():
+                return FileResponse(index)
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+    return app
+
+
+app = create_app()

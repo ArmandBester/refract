@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv python install 3.12
+      - run: uv sync --frozen --python 3.12
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm build
+
+  compose-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose build
+      - run: docker compose up -d --wait
+      - name: Smoke test single_user flow
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 10 --retry-delay 2 --retry-connrefused \
+            http://127.0.0.1:8080/api/health | grep -q '"status":"ok"'
+          curl -fsS http://127.0.0.1:8080/api/auth/me | grep -q '"single_user"'
+          curl -fsS http://127.0.0.1:8080/ | grep -q 'Refract'
+          curl -fsS -X POST -H 'Content-Type: application/json' \
+            -d '{"name":"CI smoke","description":"created by compose smoke test"}' \
+            http://127.0.0.1:8080/api/projects | tee /tmp/project.json
+          grep -q '"CI smoke"' /tmp/project.json
+          curl -fsS http://127.0.0.1:8080/api/projects/1 | grep -q 'CI smoke'
+      - name: Smoke test multi_user flow with Postgres
+        env:
+          AUTH_MODE: multi_user
+          DATABASE_URL: postgresql+psycopg://refract:refract@postgres:5432/refract
+        run: |
+          set -euo pipefail
+          docker compose down -v
+          docker compose up -d --wait
+          curl -fsS http://127.0.0.1:8080/api/health | grep -q '"multi_user"'
+          curl -fsS -X POST -H 'Content-Type: application/json' \
+            -d '{"username":"ci-user","password":"password123"}' \
+            http://127.0.0.1:8080/api/auth/register | grep -q 'ci-user'
+          curl -fsS -c /tmp/refract_cookies.txt -X POST -H 'Content-Type: application/json' \
+            -d '{"username":"ci-user","password":"password123"}' \
+            http://127.0.0.1:8080/api/auth/login | grep -q 'ci-user'
+          curl -fsS -b /tmp/refract_cookies.txt -X POST -H 'Content-Type: application/json' \
+            -d '{"name":"CI multi smoke"}' \
+            http://127.0.0.1:8080/api/projects | grep -q 'CI multi smoke'
+          curl -fsS -b /tmp/refract_cookies.txt http://127.0.0.1:8080/api/projects \
+            | grep -q 'CI multi smoke'
+      - name: Compose logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down -v

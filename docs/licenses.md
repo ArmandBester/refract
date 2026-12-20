@@ -1,0 +1,128 @@
+# Dependency licenses
+
+Refract is licensed under **AGPL-3.0**. Every dependency must be license-compatible and
+is recorded here before use.
+
+Inventory generated on 2026-12-20 from the resolved environments (`backend/uv.lock`,
+`frontend/pnpm-lock.yaml`). Transitive packages are grouped by license; re-run the audit
+commands at the bottom when dependencies change.
+
+## Compatibility notes
+
+All licenses listed below are OSI-approved or otherwise AGPL-3.0-compatible in the way
+they are used:
+
+- **MIT, BSD-2-Clause, BSD-3-Clause, ISC, MIT-0, Apache-2.0, PSF-2.0, Python-2.0,
+  BlueOak-1.0.0**: permissive; compatible.
+- **MPL-2.0** (`certifi`, `pathspec`): file-level weak copyleft; used unmodified as
+  dependencies, compatible with AGPL-3.0.
+- **LGPL-3.0-only** (`psycopg`, `psycopg-binary`): dynamically imported dependency;
+  LGPL-3.0 is compatible with GPL/AGPL-3.0 and can be swapped (e.g. psycopg-c) with
+  source available from PyPI.
+- **CC-BY-4.0** (`caniuse-lite`): browser-compatibility data used at build time only;
+  attribution is via the package and this record.
+- Container base images: `python:3.12-slim` (Python Software Foundation License, Debian
+  packages), `node:20-alpine` (MIT, Alpine packages), `postgres:16-alpine` (PostgreSQL
+  License, Alpine packages), `ghcr.io/astral-sh/uv` (uv is Apache-2.0/MIT dual-licensed;
+  builder stage only).
+- **Not yet added (later phases):** scientific Python stack, R used only to generate
+  committed golden fixtures (GPL R packages are test tooling, not distributed or linked
+  with Refract), and the chosen grid library (must pass AGPL compatibility review; no
+  Enterprise-only features). Update this file before each addition.
+
+## Backend (Python) — direct dependencies
+
+| Package | Version | License |
+| --- | --- | --- |
+| fastapi | 0.168.3 | MIT |
+| uvicorn | 0.58.0 | BSD-3-Clause |
+| pydantic | 2.14.4 | MIT |
+| pydantic-settings | 2.16.4 | MIT |
+| SQLAlchemy | 2.1.10 | MIT |
+| alembic | 1.20.1 | MIT |
+| psycopg[binary] | 3.3.10 | LGPL-3.0-only |
+| argon2-cffi | 25.1.0 | MIT |
+| pytest (dev) | 8.4.2 | MIT |
+| httpx (dev) | 0.29.0 | BSD-3-Clause |
+| ruff (dev) | 0.17.8 | MIT |
+| mypy (dev) | 1.20.2 | MIT |
+
+## Backend — transitive dependencies (resolved, grouped by license)
+
+- **MIT (22):** Mako, PyYAML, alembic, annotated-doc, annotated-types, anyio, argon2-cffi,
+  argon2-cffi-bindings, fastapi, h11, httptools, iniconfig, librt, mypy_extensions, pluggy,
+  pydantic, pydantic-settings, pydantic_core, ruff, typing-inspection, uvloop, watchfiles
+  (plus direct MIT deps above)
+- **BSD-3-Clause (10):** MarkupSafe, click, httpcore, httpx, idna, pycparser, python-dotenv,
+  starlette, uvicorn, websockets
+- **LGPL-3.0-only (2):** psycopg, psycopg-binary
+- **MPL-2.0 (2):** certifi, pathspec
+- **Apache-2.0 (1):** opentelemetry-api
+- **Apache-2.0 OR BSD-2-Clause (1):** packaging
+- **BSD-2-Clause (1):** Pygments
+- **MIT-0 (1):** cffi
+- **PSF-2.0 (1):** typing_extensions
+
+Full resolved versions are pinned in `backend/uv.lock`.
+
+## Frontend (JavaScript/TypeScript) — direct dependencies
+
+| Package | Version | License |
+| --- | --- | --- |
+| react | 18.3.1 | MIT |
+| react-dom | 18.3.1 | MIT |
+| react-router-dom | 6.30.6 | MIT |
+| @tanstack/react-query | 5.108.9 | MIT |
+| vite (dev) | 5.4.21 | MIT |
+| typescript (dev) | 5.9.3 | Apache-2.0 |
+| eslint (dev) | 9.39.5 | MIT |
+| @eslint/js (dev) | 9.39.5 | MIT |
+| typescript-eslint (dev) | 8.76.0 | MIT |
+| @vitejs/plugin-react (dev) | 4.7.0 | MIT |
+| eslint-plugin-react-hooks (dev) | 5.2.0 | MIT |
+| eslint-plugin-react-refresh (dev) | 0.4.26 | MIT |
+| globals (dev) | 15.15.0 | MIT |
+
+## Frontend — transitive dependencies (resolved, grouped by license)
+
+- **MIT (~140):** @babel/*, @esbuild/linux-x64, @eslint-community/*, @eslint/eslintrc,
+  @jridgewell/*, @remix-run/router, @rolldown/pluginutils, @rollup/rollup-linux-x64-*,
+  @tanstack/query-core, @types/babel__*, @types/estree, @types/json-schema,
+  @types/prop-types, @types/react, @types/react-dom, @typescript-eslint/*,
+  @vitejs/plugin-react, acorn, acorn-jsx, ajv, ansi-styles, balanced-match,
+  brace-expansion, browserslist, callsites, chalk, color-convert, color-name, concat-map,
+  convert-source-map, cross-spawn, csstype, debug, deep-is, esbuild, escalade,
+  escape-string-regexp, eslint, eslint-plugin-*, fast-deep-equal,
+  fast-json-stable-stringify, fast-levenshtein, fdir, file-entry-cache, find-up,
+  flat-cache, gensync, globals, has-flag, ignore, import-fresh, imurmurhash,
+  is-extglob, is-glob, js-tokens, js-yaml, jsesc, json-buffer, json-schema-traverse,
+  json-stable-stringify-without-jsonify, json5, keyv, levn, locate-path, lodash.merge,
+  loose-envify, ms, nanoid, natural-compare, node-releases, optionator, p-limit, p-locate,
+  parent-module, path-exists, path-key, picomatch, postcss, prelude-ls, punycode,
+  react, react-dom, react-refresh, react-router, react-router-dom, resolve-from, rollup,
+  scheduler, shebang-command, shebang-regex, strip-json-comments, supports-color,
+  tinyglobby, ts-api-utils, type-check, typescript-eslint, update-browserslist-db, vite,
+  word-wrap, yocto-queue
+- **Apache-2.0 (15):** @eslint/config-array, @eslint/config-helpers, @eslint/core,
+  @eslint/object-schema, @eslint/plugin-kit, @humanfs/core, @humanfs/node,
+  @humanfs/types, @humanwhocodes/module-importer, @humanwhocodes/retry,
+  baseline-browser-mapping, eslint-visitor-keys, typescript
+- **ISC (11):** electron-to-chromium, flatted, glob-parent, isexe, lru-cache, minimatch
+  (3.1.5), picocolors, semver, which, yallist
+- **BSD-2-Clause (6):** eslint-scope, espree, esrecurse, estraverse, esutils, uri-js
+- **BlueOak-1.0.0 (2):** @isaacs/nonrecursive-glob-match, minimatch (11.0.19)
+- **BSD-3-Clause (2):** esquery, source-map-js
+- **Python-2.0 (1):** argparse
+- **CC-BY-4.0 (1):** caniuse-lite (build-time browser data)
+
+Full resolved versions are pinned in `frontend/pnpm-lock.yaml`.
+
+## Re-running the audit
+
+```bash
+# Backend: list installed distributions and licenses
+cd backend && uv run python -c "import importlib.metadata as m; [print(d.metadata.get('Name'), d.version, d.metadata.get('License-Expression') or d.metadata.get('License')) for d in m.distributions()]"
+
+# Frontend: inspect resolved package licenses (example with pnpm)
+cd frontend && pnpm licenses list --json
+```

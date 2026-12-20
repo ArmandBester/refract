@@ -1,0 +1,40 @@
+# Project: Refract
+Open-source, browser-based tool for scientific data analysis and publication-quality graphing, inspired by the Prism workflow: structured data tables -> analyses with plain-language results -> graphs that update live.
+
+## Non-negotiables
+- Open source under AGPL-3.0. Every dependency must be license-compatible; record each in docs/licenses.md.
+- Docker-first: `docker compose up` yields a working app at http://localhost:8080 with zero other setup.
+- Multi-user: each person uses their own browser session; works on localhost and remotely behind HTTPS.
+- Python 3.12 for the backend and ALL scientific logic. The frontend is a thin TypeScript layer that renders what the backend describes; it never computes statistics.
+- Correctness over features. Every statistical result must match a reference (R, SciPy, statsmodels, or a published textbook example) via golden tests before the feature counts as done.
+
+## Stack (decided; changing it requires an ADR in docs/adr/)
+Backend: FastAPI, Pydantic v2, SQLAlchemy 2 + Alembic, Postgres (SQLite in single-user mode), uv, pytest, ruff, mypy.
+Science: NumPy, pandas, SciPy, statsmodels, lifelines, scikit-learn, lmfit, scikit-posthocs. Check the license before adding anything (pingouin is GPL-3.0).
+Graphs: Plotly figures are BUILT IN PYTHON from a Graph Spec (JSON) and rendered in the browser by Plotly.js. Exports use the same figure via Kaleido, so on-screen and exported graphs match.
+Frontend: React + TypeScript + Vite, TanStack Query, a spreadsheet-style grid (chosen after the Phase 0 spike), Plotly.js.
+Jobs: analyses run in a process pool with timeouts and memory limits; progress is pushed via Server-Sent Events.
+
+## Domain model
+Project -> Data tables (8 kinds) -> Analyses -> Results -> Graphs -> Layouts.
+- Analyses are pure functions: (table snapshot, parameters) -> Result JSON. Cache by content hash.
+- Graphs are pure functions: (table, results, style spec) -> Plotly figure JSON.
+- Changing data or parameters invalidates dependents, which recompute in the background and push updates to the browser.
+
+## Conventions
+- Layout: backend/app/{api,core,db,models,services,stats,fitting,graphs,io,jobs}, backend/tests/{unit,golden,api}, frontend/, docker/, docs/{adr,stats}.
+- Each analysis lives in backend/app/stats/<name>.py with: a Pydantic params model, a pure compute function, a result model, an assumptions checklist, and a plain-language summary generator.
+- Each analysis has docs/stats/<name>.md: formulas, references, the reference implementation compared against, and known differences.
+- Type hints everywhere; mypy strict on backend/app/stats and backend/app/fitting.
+- Never use eval/exec on user input. User-defined equations and table formulas go through the AST whitelist evaluator in backend/app/fitting/safe_expr.py.
+- No hidden defaults: every analysis option is an explicit parameter and is echoed in the results (reproducibility and methods text).
+- Keep files under about 500 lines; one analysis per module.
+
+## Working agreement for the AI agent
+1. Before any non-trivial slice, write a short plan (files to touch, tests to add, open questions) and wait for approval.
+2. For statistical code, write the golden/unit tests first, then implement.
+3. Never invent a statistical method or formula. If unsure, say so and name what you would verify.
+4. One vertical slice per session. Commit after tests, ruff, and mypy pass.
+5. Update AGENTS.md, docs/adr, docs/stats, and docs/PROGRESS.md when decisions or behavior change.
+6. Do not copy text, icons, screenshots, datasets, or branding from GraphPad Prism.
+

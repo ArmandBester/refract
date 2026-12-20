@@ -1,0 +1,42 @@
+name: refract
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${REFRACT_BIND:-127.0.0.1}:${REFRACT_PORT:-8080}:8080"
+    environment:
+      AUTH_MODE: ${AUTH_MODE:-single_user}
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////data/refract.db}
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}
+    volumes:
+      - refract_data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-refract}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-refract}
+      POSTGRES_DB: ${POSTGRES_DB:-refract}
+    volumes:
+      - refract_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U $${POSTGRES_USER:-refract} -d $${POSTGRES_DB:-refract}",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  refract_data:
+  refract_postgres:
