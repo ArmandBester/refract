@@ -76,6 +76,8 @@ cd frontend && pnpm lint && pnpm build
 - [docs/PROGRESS.md](docs/PROGRESS.md) — what is done, what is next, known issues.
 - [docs/adr/0001-auth-sessions-and-modes.md](docs/adr/0001-auth-sessions-and-modes.md) —
   auth session and mode design.
+- [docs/adr/0002-spreadsheet-grid.md](docs/adr/0002-spreadsheet-grid.md) —
+  spreadsheet grid selection and spike results.
 - [docs/licenses.md](docs/licenses.md) — dependency license inventory.
 - [docs/playbook/](docs/playbook/) — roadmap, prompt templates, statistical validation
   protocol.

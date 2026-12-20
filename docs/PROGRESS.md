@@ -29,15 +29,16 @@ _Last updated: 2026-12-20_
   `build` pass locally.
 - Docker compose smoke tested locally in both modes: `single_user` (SQLite) and
   `multi_user` with Postgres (register → login → create project → list projects).
+- Spreadsheet grid spike (`spikes/grid/`): Glide Data Grid 6.0.3 vs
+  react-datasheet-grid 4.11.6 benchmarked at 2,000 × 1,000 sparse cells; TSV paste,
+  keyboard navigation, undo/redo, editable headers, and grouped headers verified.
+  AG Grid Community ruled out (range clipboard/selection are commercial features).
+  Chosen: Glide Data Grid. See ADR 0002.
 
 ## Next
 
-1. **Spreadsheet grid spike** (Phase 0 remaining item): build `spikes/grid/` prototypes
-   for Glide Data Grid and react-datasheet-grid against the checklist in the playbook,
-   verify AG Grid Community's clipboard-range support, and write
-   `docs/adr/0002-spreadsheet-grid.md`.
-2. Push and confirm the CI workflow (including both compose smoke paths) is green.
-3. Start Phase 1: table model (Column, XY, Grouped), data-entry grid slice, CSV import,
+1. Push and confirm the CI workflow (including both compose smoke paths) is green.
+2. Start Phase 1: table model (Column, XY, Grouped), data-entry grid slice, CSV import,
    descriptive statistics with golden tests.
 
 ## Known issues / follow-ups
@@ -47,6 +48,6 @@ _Last updated: 2026-12-20_
   warning, but does not block non-local clients if the bind is changed.
 - `multi_user` Postgres mode has API coverage via SQLite in pytest and a compose smoke
   path; a dedicated Postgres service-container pytest job is not set up yet.
-- Grid choice not yet made; no table/analysis/graph UI exists yet.
+- Grid chosen (Glide Data Grid, ADR 0002); no table/analysis/graph UI exists yet.
 - R golden-data tooling and the statistical modules (`stats`, `fitting`, etc.) are
   reserved packages only.

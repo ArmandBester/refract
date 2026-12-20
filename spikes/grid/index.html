@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Refract grid spike</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 2rem;
+        line-height: 1.5;
+      }
+      code {
+        background: #f1f3f5;
+        padding: 0.1rem 0.3rem;
+        border-radius: 4px;
+      }
+      li {
+        margin-bottom: 0.4rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Refract spreadsheet grid spike</h1>
+    <p>Temporary evaluation prototypes for Phase 0. See <code>docs/adr/0002-spreadsheet-grid.md</code>.</p>
+    <ul>
+      <li><a href="/glide.html">Glide Data Grid 6.0.3</a> — <code>?cols=12&amp;rows=20</code> (add <code>&amp;sparse=1</code> for large benchmarks)</li>
+      <li><a href="/dsg.html">react-datasheet-grid 4.11.6</a> — <code>?cols=12&amp;rows=20</code> (add <code>&amp;sparse=1</code> for large benchmarks)</li>
+    </ul>
+    <p>Run <code>pnpm build &amp;&amp; pnpm bench</code> to execute the automated matrix.</p>
+  </body>
+</html>

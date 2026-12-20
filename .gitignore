@@ -10,6 +10,7 @@ __pycache__/
 # Node
 node_modules/
 frontend/dist/
+spikes/grid/dist/
 *.tsbuildinfo
 
 # Local databases / env
