@@ -1,0 +1,61 @@
+# ADR 0003: Table storage model and API
+
+- **Status:** Accepted
+- **Date:** 2026-12-20
+
+## Context
+
+Phase 1 starts with data tables as the source of truth for all downstream analyses and
+graphs. The first slice needs Column, XY, and Grouped tables, cell entry from a
+spreadsheet-style grid, replicate sub-columns, and CSV/TSV import, with per-user
+ownership inherited from projects. The full eight-kind model arrives over later phases,
+so the schema should stay simple while leaving room for new kinds and roles.
+
+## Decision
+
+- **Database shape:** a `tables` row belongs to a project (`project_id`, `ON DELETE
+  CASCADE`) and stores:
+  - `kind`: `column`, `xy`, or `grouped`;
+  - `columns`: ordered JSON list of `{title, role, group}`;
+  - `rows`: rectangular JSON matrix of string cells or `null`, width equal to
+    `len(columns)`;
+  - timestamps. Table order is by id.
+- **Kinds and roles:**
+  - `column` and `grouped`: all columns have role `value`.
+  - `xy`: columns have role `x` or `y`, with at least one of each.
+  - `group` is an optional free-text replicate/group header label (rendered as grouped
+    column headers in Glide Data Grid).
+- **API (all owner-scoped through the parent project):**
+  - `GET /api/projects/{project_id}/tables` — summaries with dimensions.
+  - `POST /api/projects/{project_id}/tables` — create with kind-specific defaults
+    (2 columns × 10 rows unless `row_count`/`columns` are supplied).
+  - `POST /api/projects/{project_id}/tables/import` — JSON payload containing delimited
+    text, name, kind, optional header flag and delimiter; parsed on the server.
+  - `GET|PATCH|DELETE /api/tables/{table_id}` — fetch, structural update/rename, delete.
+  - `PATCH /api/tables/{table_id}/cells` — batch sparse cell updates; rejects any
+    out-of-bounds cell atomically with 422.
+- **CSV/TSV import:** pure parser in `app/io/csv_import.py`: trims cells, maps empty
+  cells to `null`, drops empty/trailing rows, pads short rows, auto-detects tab,
+  semicolon, or comma when asked, BOM-tolerant. Limits: 10,000 rows, 500 columns,
+  5,000 characters per cell, 5 MB request text. Headers default to `Column N`; XY
+  import assigns the first column to `x` and remaining columns to `y`.
+- **Immutability/update semantics:** serverside updates assign new lists so SQLAlchemy
+  detects JSON changes. Structural `PATCH` with columns pads/truncates rows to the new
+  width; any `rows` payload must match the resulting width. No optimistic concurrency
+  token yet: concurrent edits to the same table are last-write-wins per request.
+- **Client:** Glide Data Grid renders the grid. The frontend keeps a local table copy,
+  batches cell edits into `PATCH /cells`, queues mutations in order, and maintains a
+  bounded (50-entry) undo/redo history of cell and structural actions. Pasting a range
+  larger than the table auto-expands rows/columns locally and saves the new structure.
+
+## Consequences
+
+- JSON storage is simple and portable between SQLite and Postgres for Phase 1 table
+  sizes; very wide/long tables or partial cell updates at scale may motivate normalized
+  cell storage later (a new ADR would be required).
+- Every analysis can consume the same `(kind, columns, rows)` snapshot, and content
+  hashing/caching can be added without changing the wire format.
+- Last-write-wins on simultaneous structural patches is tracked as a known limitation;
+  collaborative editing is out of scope for Phase 1.
+- Import limits are explicit and tested; raising them requires benchmarks and resource
+  controls in the jobs layer.

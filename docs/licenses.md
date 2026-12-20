@@ -13,7 +13,7 @@ All licenses listed below are OSI-approved or otherwise AGPL-3.0-compatible in t
 they are used:
 
 - **MIT, BSD-2-Clause, BSD-3-Clause, ISC, MIT-0, Apache-2.0, PSF-2.0, Python-2.0,
-  BlueOak-1.0.0**: permissive; compatible.
+  BlueOak-1.0.0, 0BSD**: permissive; compatible.
 - **MPL-2.0** (`certifi`, `pathspec`): file-level weak copyleft; used unmodified as
   dependencies, compatible with AGPL-3.0.
 - **LGPL-3.0-only** (`psycopg`, `psycopg-binary`): dynamically imported dependency;
@@ -25,10 +25,11 @@ they are used:
   packages), `node:20-alpine` (MIT, Alpine packages), `postgres:16-alpine` (PostgreSQL
   License, Alpine packages), `ghcr.io/astral-sh/uv` (uv is Apache-2.0/MIT dual-licensed;
   builder stage only).
-- **Not yet added (later phases):** scientific Python stack, R used only to generate
+- **Grid library:** `@glideapps/glide-data-grid` 6.0.3 (MIT) selected in ADR 0002;
+  no commercial/Enterprise features are used.
+- **Not yet added (later phases):** scientific Python stack and R used only to generate
   committed golden fixtures (GPL R packages are test tooling, not distributed or linked
-  with Refract), and the chosen grid library (must pass AGPL compatibility review; no
-  Enterprise-only features). Update this file before each addition.
+  with Refract). Update this file before each addition.
 
 ## Backend (Python) — direct dependencies
 
@@ -73,6 +74,7 @@ Full resolved versions are pinned in `backend/uv.lock`.
 | react-dom | 18.3.1 | MIT |
 | react-router-dom | 6.30.6 | MIT |
 | @tanstack/react-query | 5.108.9 | MIT |
+| @glideapps/glide-data-grid | 6.0.3 | MIT |
 | vite (dev) | 5.4.21 | MIT |
 | typescript (dev) | 5.9.3 | Apache-2.0 |
 | eslint (dev) | 9.39.5 | MIT |
@@ -85,33 +87,35 @@ Full resolved versions are pinned in `backend/uv.lock`.
 
 ## Frontend — transitive dependencies (resolved, grouped by license)
 
-- **MIT (~140):** @babel/*, @esbuild/linux-x64, @eslint-community/*, @eslint/eslintrc,
-  @jridgewell/*, @remix-run/router, @rolldown/pluginutils, @rollup/rollup-linux-x64-*,
-  @tanstack/query-core, @types/babel__*, @types/estree, @types/json-schema,
-  @types/prop-types, @types/react, @types/react-dom, @typescript-eslint/*,
-  @vitejs/plugin-react, acorn, acorn-jsx, ajv, ansi-styles, balanced-match,
-  brace-expansion, browserslist, callsites, chalk, color-convert, color-name, concat-map,
-  convert-source-map, cross-spawn, csstype, debug, deep-is, esbuild, escalade,
-  escape-string-regexp, eslint, eslint-plugin-*, fast-deep-equal,
-  fast-json-stable-stringify, fast-levenshtein, fdir, file-entry-cache, find-up,
-  flat-cache, gensync, globals, has-flag, ignore, import-fresh, imurmurhash,
+- **MIT (~170):** @babel/*, @esbuild/linux-x64, @eslint-community/*, @eslint/eslintrc,
+  @glideapps/glide-data-grid, @jridgewell/*, @linaria/*, @remix-run/router,
+  @rolldown/pluginutils, @rollup/rollup-linux-x64-*, @tanstack/query-core,
+  @types/babel__*, @types/estree, @types/json-schema, @types/prop-types, @types/react,
+  @types/react-dom, @typescript-eslint/*, @vitejs/plugin-react, acorn, acorn-jsx, ajv,
+  ansi-styles, balanced-match, brace-expansion, browserslist, callsites, chalk,
+  color-convert, color-name, concat-map, convert-source-map, cross-spawn, csstype,
+  debug, deep-is, esbuild, escalade, escape-string-regexp, eslint, eslint-plugin-*,
+  fast-deep-equal, fast-json-stable-stringify, fast-levenshtein, fdir, file-entry-cache,
+  find-up, flat-cache, gensync, globals, has-flag, ignore, import-fresh, imurmurhash,
   is-extglob, is-glob, js-tokens, js-yaml, jsesc, json-buffer, json-schema-traverse,
-  json-stable-stringify-without-jsonify, json5, keyv, levn, locate-path, lodash.merge,
-  loose-envify, ms, nanoid, natural-compare, node-releases, optionator, p-limit, p-locate,
-  parent-module, path-exists, path-key, picomatch, postcss, prelude-ls, punycode,
-  react, react-dom, react-refresh, react-router, react-router-dom, resolve-from, rollup,
+  json-stable-stringify-without-jsonify, json5, keyv, levn, locate-path, lodash,
+  lodash.merge, loose-envify, marked, ms, nanoid, natural-compare, node-releases,
+  optionator, p-limit, p-locate, parent-module, path-exists, path-key, picomatch,
+  postcss, prelude-ls, punycode, react, react-dom, react-number-format, react-refresh,
+  react-responsive-carousel, react-router, react-router-dom, resolve-from, rollup,
   scheduler, shebang-command, shebang-regex, strip-json-comments, supports-color,
-  tinyglobby, ts-api-utils, type-check, typescript-eslint, update-browserslist-db, vite,
-  word-wrap, yocto-queue
-- **Apache-2.0 (15):** @eslint/config-array, @eslint/config-helpers, @eslint/core,
+  tinyglobby, ts-api-utils, type-check, typescript-eslint, update-browserslist-db,
+  vite, word-wrap, yocto-queue
+- **Apache-2.0 (13):** @eslint/config-array, @eslint/config-helpers, @eslint/core,
   @eslint/object-schema, @eslint/plugin-kit, @humanfs/core, @humanfs/node,
   @humanfs/types, @humanwhocodes/module-importer, @humanwhocodes/retry,
   baseline-browser-mapping, eslint-visitor-keys, typescript
-- **ISC (11):** electron-to-chromium, flatted, glob-parent, isexe, lru-cache, minimatch
-  (3.1.5), picocolors, semver, which, yallist
+- **ISC (10):** electron-to-chromium, flatted, glob-parent, isexe, lru-cache, minimatch,
+  picocolors, semver, which, yallist
 - **BSD-2-Clause (6):** eslint-scope, espree, esrecurse, estraverse, esutils, uri-js
 - **BlueOak-1.0.0 (2):** @isaacs/nonrecursive-glob-match, minimatch (11.0.19)
 - **BSD-3-Clause (2):** esquery, source-map-js
+- **0BSD (1):** tslib
 - **Python-2.0 (1):** argparse
 - **CC-BY-4.0 (1):** caniuse-lite (build-time browser data)
 

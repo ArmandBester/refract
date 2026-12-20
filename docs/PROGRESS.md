@@ -4,7 +4,7 @@ _Last updated: 2026-12-20_
 
 ## Done
 
-### Phase 0 — Foundations (mostly complete)
+### Phase 0 — Foundations (complete)
 
 - AGENTS.md is the single source of project instructions; playbook prompt references now
   point to it.
@@ -35,11 +35,30 @@ _Last updated: 2026-12-20_
   AG Grid Community ruled out (range clipboard/selection are commercial features).
   Chosen: Glide Data Grid. See ADR 0002.
 
+### Phase 1 — Table model, data-entry grid, CSV import (slice 1)
+
+- Backend table model (`tables` table: kind, column specs, rectangular sparse JSON
+  cells) with Alembic migration `0002_tables` and owner-scoped CRUD, batch cell
+  updates, and CSV/TSV import endpoints. See ADR 0003.
+- CSV parser (`app/io/csv_import.py`): CSV/TSV/semicolon, header/headerless,
+  auto-detection, blank cells to `null`, padding, size limits, clear 422 errors.
+- Tests: table CRUD, defaults, structural updates, cell batches, out-of-bounds
+  atomic rejection, kind role validation, CSV import, project cascade delete, and
+  cross-user isolation; migration test covers the new table.
+- Frontend: Glide Data Grid integrated in a table editor with TSV paste (auto-expanding
+  table when needed), keyboard navigation, cell/range selection, editable column
+  titles/groups/XY roles, add/remove rows and columns, undo/redo (buttons and
+  Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl+Y), saving status/errors, and project-level table
+  list/create/delete/CSV upload UI.
+- Verified with a headless browser end-to-end pass: create project/table, paste 2×2
+  TSV, undo/redo, add column, edit header/group, paste larger range, CSV import.
+- `ruff`, `mypy --strict`, `pytest` (36 tests), frontend `lint` and `build` pass.
+
 ## Next
 
 1. Push and confirm the CI workflow (including both compose smoke paths) is green.
-2. Start Phase 1: table model (Column, XY, Grouped), data-entry grid slice, CSV import,
-   descriptive statistics with golden tests.
+2. Phase 1 slice 2: descriptive statistics for Column tables (with golden tests against
+   SciPy/R references), analysis result API, and plain-language summaries.
 
 ## Known issues / follow-ups
 
@@ -48,6 +67,7 @@ _Last updated: 2026-12-20_
   warning, but does not block non-local clients if the bind is changed.
 - `multi_user` Postgres mode has API coverage via SQLite in pytest and a compose smoke
   path; a dedicated Postgres service-container pytest job is not set up yet.
-- Grid chosen (Glide Data Grid, ADR 0002); no table/analysis/graph UI exists yet.
+- Grid chosen (Glide Data Grid, ADR 0002). Table editing works; no analyses or graphs
+  exist yet. Table write concurrency is last-write-wins (no version token yet).
 - R golden-data tooling and the statistical modules (`stats`, `fitting`, etc.) are
   reserved packages only.

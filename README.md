@@ -4,9 +4,10 @@ Open-source, browser-based tool for scientific data analysis and publication-qua
 graphing: structured data tables → analyses with plain-language results → graphs that
 update live. Licensed under [AGPL-3.0](LICENSE).
 
-This repository is at **Phase 0** (foundations): a working scaffold with both auth modes,
-project CRUD, a Docker image, and CI. Statistical analyses and the data grid arrive in
-later phases — see `docs/playbook/roadmap.md` and `docs/PROGRESS.md`.
+This repository is in **Phase 1**: the Phase 0 foundations (both auth modes, project
+CRUD, Docker, CI) plus Column/XY/Grouped data tables with a spreadsheet-style grid,
+paste-from-Excel, and CSV/TSV import. Statistical analyses and graphs arrive next — see
+`docs/playbook/roadmap.md` and `docs/PROGRESS.md`.
 
 ## Quick start (Docker)
 
@@ -78,6 +79,8 @@ cd frontend && pnpm lint && pnpm build
   auth session and mode design.
 - [docs/adr/0002-spreadsheet-grid.md](docs/adr/0002-spreadsheet-grid.md) —
   spreadsheet grid selection and spike results.
+- [docs/adr/0003-table-model.md](docs/adr/0003-table-model.md) — table storage model,
+  API, and CSV import rules.
 - [docs/licenses.md](docs/licenses.md) — dependency license inventory.
 - [docs/playbook/](docs/playbook/) — roadmap, prompt templates, statistical validation
   protocol.

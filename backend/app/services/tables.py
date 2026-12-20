@@ -1,0 +1,191 @@
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.api.schemas import (
+    CellUpdate,
+    ColumnSpec,
+    TableCreate,
+    TableImportRequest,
+    TableKind,
+    TableUpdate,
+)
+from app.io.csv_import import CsvImportError, parse_delimited_text
+from app.models import DataTable, Project
+
+
+class TableValidationError(ValueError):
+    """Raised when table structure or cell mutations are invalid."""
+
+
+def _columns_to_dicts(columns: list[ColumnSpec]) -> list[dict[str, Any]]:
+    return [
+        {"title": column.title, "role": column.role, "group": column.group} for column in columns
+    ]
+
+
+def validate_columns(kind: TableKind, columns: list[dict[str, Any]]) -> None:
+    if not columns:
+        raise TableValidationError("A table needs at least one column")
+    roles = [column["role"] for column in columns]
+    if kind == "xy":
+        if any(role not in {"x", "y"} for role in roles):
+            raise TableValidationError("XY tables only allow x and y columns")
+        if "x" not in roles or "y" not in roles:
+            raise TableValidationError("XY tables need at least one X column and one Y column")
+    elif any(role != "value" for role in roles):
+        raise TableValidationError("Column and grouped tables only allow value columns")
+
+
+def default_columns(kind: TableKind) -> list[dict[str, Any]]:
+    if kind == "xy":
+        return [
+            {"title": "X", "role": "x", "group": None},
+            {"title": "Y1", "role": "y", "group": None},
+        ]
+    if kind == "grouped":
+        return [
+            {"title": "Group 1", "role": "value", "group": None},
+            {"title": "Group 2", "role": "value", "group": None},
+        ]
+    return [
+        {"title": "Column 1", "role": "value", "group": None},
+        {"title": "Column 2", "role": "value", "group": None},
+    ]
+
+
+def list_tables(db: Session, project_id: int) -> list[DataTable]:
+    return list(
+        db.scalars(
+            select(DataTable).where(DataTable.project_id == project_id).order_by(DataTable.id)
+        ).all()
+    )
+
+
+def get_table(db: Session, owner_id: int, table_id: int) -> DataTable | None:
+    return db.scalar(
+        select(DataTable)
+        .join(Project)
+        .where(DataTable.id == table_id, Project.owner_id == owner_id)
+    )
+
+
+def _owned_project(db: Session, owner_id: int, project_id: int) -> Project | None:
+    return db.scalar(select(Project).where(Project.id == project_id, Project.owner_id == owner_id))
+
+
+def create_table(
+    db: Session, owner_id: int, project_id: int, payload: TableCreate
+) -> DataTable | None:
+    project = _owned_project(db, owner_id, project_id)
+    if project is None:
+        return None
+    columns = (
+        _columns_to_dicts(payload.columns)
+        if payload.columns is not None
+        else default_columns(payload.kind)
+    )
+    validate_columns(payload.kind, columns)
+    rows: list[list[str | None]] = [[None] * len(columns) for _ in range(payload.row_count)]
+    table = DataTable(
+        project_id=project.id, name=payload.name, kind=payload.kind, columns=columns, rows=rows
+    )
+    db.add(table)
+    db.commit()
+    db.refresh(table)
+    return table
+
+
+def import_table(
+    db: Session, owner_id: int, project_id: int, payload: TableImportRequest
+) -> DataTable | None:
+    project = _owned_project(db, owner_id, project_id)
+    if project is None:
+        return None
+    try:
+        titles, rows = parse_delimited_text(
+            payload.csv_text,
+            has_header=payload.has_header,
+            delimiter=payload.delimiter,
+        )
+    except CsvImportError as exc:
+        raise TableValidationError(str(exc)) from exc
+    columns = [
+        {
+            "title": title,
+            "role": "x"
+            if (payload.kind == "xy" and index == 0)
+            else ("y" if payload.kind == "xy" else "value"),
+            "group": None,
+        }
+        for index, title in enumerate(titles)
+    ]
+    validate_columns(payload.kind, columns)
+    table = DataTable(
+        project_id=project.id,
+        name=payload.name,
+        kind=payload.kind,
+        columns=columns,
+        rows=rows,
+    )
+    db.add(table)
+    db.commit()
+    db.refresh(table)
+    return table
+
+
+def update_table(db: Session, table: DataTable, payload: TableUpdate) -> DataTable:
+    kind: TableKind = table.kind  # type: ignore[assignment]
+    if payload.name is not None:
+        table.name = payload.name
+
+    if payload.columns is not None:
+        new_columns = _columns_to_dicts(payload.columns)
+        validate_columns(kind, new_columns)
+        new_width = len(new_columns)
+        if payload.rows is None:
+            adjusted: list[list[str | None]] = []
+            for row in table.rows:
+                updated_row = list(row[:new_width])
+                updated_row.extend([None] * (new_width - len(updated_row)))
+                adjusted.append(updated_row)
+            table.rows = adjusted
+        table.columns = new_columns
+
+    if payload.rows is not None:
+        width = len(table.columns)
+        for row_index, row in enumerate(payload.rows):
+            if len(row) != width:
+                raise TableValidationError(
+                    f"Row {row_index + 1} has {len(row)} cells; expected {width}"
+                )
+        table.rows = [list(row) for row in payload.rows]
+
+    db.commit()
+    db.refresh(table)
+    return table
+
+
+def apply_cell_updates(db: Session, table: DataTable, updates: list[CellUpdate]) -> DataTable:
+    row_count = len(table.rows)
+    column_count = len(table.columns)
+    new_rows = [list(row) for row in table.rows]
+    for update in updates:
+        if update.row >= row_count or update.col >= column_count:
+            raise TableValidationError(
+                f"Cell (row {update.row + 1}, column {update.col + 1}) is outside the table "
+                f"({row_count} rows x {column_count} columns)"
+            )
+        new_rows[update.row][update.col] = update.value
+    table.rows = new_rows
+    db.commit()
+    db.refresh(table)
+    return table
+
+
+def delete_table(db: Session, table: DataTable) -> None:
+    db.delete(table)
+    db.commit()

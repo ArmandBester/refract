@@ -8,6 +8,7 @@ import {
   getProject,
   updateProject,
 } from "../api/client";
+import ProjectTablesPanel from "../tables/ProjectTablesPanel";
 
 function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
@@ -116,7 +117,8 @@ export default function ProjectDetailPage() {
           </div>
         </form>
       </div>
-      <p className="muted">Tables, analyses, and graphs arrive in later phases.</p>
+      <ProjectTablesPanel projectId={project.id} />
+      <p className="muted">Analyses and graphs arrive in later phases.</p>
     </div>
   );
 }

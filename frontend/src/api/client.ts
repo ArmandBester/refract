@@ -17,6 +17,44 @@ export interface Project {
   updated_at: string;
 }
 
+export type TableKind = "column" | "xy" | "grouped";
+export type ColumnRole = "x" | "y" | "value";
+export type DelimiterChoice = "auto" | "," | "\t" | ";";
+
+export interface ColumnSpec {
+  title: string;
+  role: ColumnRole;
+  group: string | null;
+}
+
+export interface TableSummary {
+  id: number;
+  project_id: number;
+  name: string;
+  kind: TableKind;
+  column_count: number;
+  row_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TableData {
+  id: number;
+  project_id: number;
+  name: string;
+  kind: TableKind;
+  columns: ColumnSpec[];
+  rows: (string | null)[][];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CellUpdate {
+  row: number;
+  col: number;
+  value: string | null;
+}
+
 export class ApiError extends Error {
   status: number;
 
@@ -101,4 +139,63 @@ export function updateProject(
 
 export function deleteProject(id: number): Promise<void> {
   return apiFetch<void>(`/api/projects/${id}`, { method: "DELETE" });
+}
+
+export function listTables(projectId: number | string): Promise<TableSummary[]> {
+  return apiFetch<TableSummary[]>(`/api/projects/${projectId}/tables`);
+}
+
+export function createTable(
+  projectId: number,
+  name: string,
+  kind: TableKind,
+): Promise<TableData> {
+  return apiFetch<TableData>(`/api/projects/${projectId}/tables`, {
+    method: "POST",
+    body: JSON.stringify({ name, kind }),
+  });
+}
+
+export function importTable(
+  projectId: number,
+  payload: {
+    name: string;
+    kind: TableKind;
+    csv_text: string;
+    has_header: boolean;
+    delimiter: DelimiterChoice;
+  },
+): Promise<TableData> {
+  return apiFetch<TableData>(`/api/projects/${projectId}/tables/import`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getTable(id: number | string): Promise<TableData> {
+  return apiFetch<TableData>(`/api/tables/${id}`);
+}
+
+export function updateTable(
+  id: number,
+  payload: { name?: string; columns?: ColumnSpec[]; rows?: (string | null)[][] },
+): Promise<TableData> {
+  return apiFetch<TableData>(`/api/tables/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateCells(
+  id: number,
+  updates: CellUpdate[],
+): Promise<{ applied: number; updated_at: string }> {
+  return apiFetch<{ applied: number; updated_at: string }>(`/api/tables/${id}/cells`, {
+    method: "PATCH",
+    body: JSON.stringify({ updates }),
+  });
+}
+
+export function deleteTable(id: number): Promise<void> {
+  return apiFetch<void>(`/api/tables/${id}`, { method: "DELETE" });
 }

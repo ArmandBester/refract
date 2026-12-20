@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 
 class UserOut(BaseModel):
@@ -52,3 +53,75 @@ class HealthResponse(BaseModel):
     status: str
     auth_mode: str
     database: str
+
+
+TableKind = Literal["column", "xy", "grouped"]
+ColumnRole = Literal["x", "y", "value"]
+DelimiterChoice = Literal["auto", ",", "\t", ";"]
+CellValue = Annotated[str, StringConstraints(max_length=5000)] | None
+
+
+class ColumnSpec(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    role: ColumnRole
+    group: str | None = Field(default=None, max_length=200)
+
+
+class TableCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    kind: TableKind
+    row_count: int = Field(default=10, ge=0, le=10_000)
+    columns: list[ColumnSpec] | None = Field(default=None, min_length=1, max_length=500)
+
+
+class TableUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    columns: list[ColumnSpec] | None = Field(default=None, min_length=1, max_length=500)
+    rows: list[list[CellValue]] | None = Field(default=None, max_length=10_000)
+
+
+class CellUpdate(BaseModel):
+    row: int = Field(ge=0)
+    col: int = Field(ge=0)
+    value: CellValue
+
+
+class CellsUpdateRequest(BaseModel):
+    updates: list[CellUpdate] = Field(min_length=1, max_length=50_000)
+
+
+class CellBatchResult(BaseModel):
+    applied: int
+    updated_at: datetime
+
+
+class TableImportRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    kind: TableKind
+    csv_text: str = Field(min_length=1, max_length=5_000_000)
+    has_header: bool = True
+    delimiter: DelimiterChoice = "auto"
+
+
+class TableSummaryOut(BaseModel):
+    id: int
+    project_id: int
+    name: str
+    kind: str
+    column_count: int
+    row_count: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class TableOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    project_id: int
+    name: str
+    kind: str
+    columns: list[ColumnSpec]
+    rows: list[list[CellValue]]
+    created_at: datetime
+    updated_at: datetime

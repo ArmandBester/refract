@@ -5,6 +5,7 @@ import { getMe, logout } from "./api/client";
 import { LoginPage, RegisterPage } from "./auth/AuthPages";
 import ProjectDetailPage from "./projects/ProjectDetailPage";
 import ProjectListPage from "./projects/ProjectListPage";
+import TablePage from "./tables/TablePage";
 
 function AuthenticatedRoutes({ mode }: { mode: "single_user" | "multi_user" }) {
   const queryClient = useQueryClient();
@@ -29,6 +30,7 @@ function AuthenticatedRoutes({ mode }: { mode: "single_user" | "multi_user" }) {
       <Routes>
         <Route path="/" element={<ProjectListPage />} />
         <Route path="/projects/:id" element={<ProjectDetailPage />} />
+        <Route path="/tables/:id" element={<TablePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </div>
