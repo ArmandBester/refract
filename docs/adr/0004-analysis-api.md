@@ -1,0 +1,42 @@
+# ADR 0004: On-demand analysis endpoint convention
+
+- **Status:** Accepted
+- **Date:** 2026-12-20
+
+## Context
+
+Phase 1 slice 2 adds descriptive statistics for Column tables. The table model and
+grid are already in place; analysis persistence, content-hash caching, and background
+recomputation are planned for later slices. The API needs a stable way for the frontend
+to request computed results without moving any statistical logic into TypeScript.
+
+## Decision
+
+- **Route shape:** `POST /api/tables/{table_id}/analyses/<analysis_key>`, beginning with
+  `descriptive`. The endpoint loads the owner-scoped table through its project, converts
+  it to the analysis input snapshot, and calls the pure compute function. Missing or
+  unowned tables return 404; analysis input errors return 422 with a plain-language
+  detail.
+- **Request body:** an optional JSON object of the analysis's explicit params model.
+  Omitting the body uses the Pydantic defaults, which are echoed in the result (no hidden
+  defaults). Invalid params return FastAPI's 422 validation response.
+- **Response:** the analysis's full result model, including `table_id`, `table_name`,
+  `kind`, echoed `params`, per-column results, the assumptions checklist, and the
+  plain-language summary.
+- **Persistence:** none yet. Each request recomputes from the current saved table, so
+  results immediately reflect edits. Later slices may store analyses, cache by table
+  content hash, and push invalidation updates while keeping the same pure compute
+  functions and result/params schemas.
+- **Frontend:** the table page calls the endpoint through TanStack Query after each
+  successful save revision and when the user submits explicit analysis options. The
+  frontend only renders returned values; it never computes statistics.
+
+## Consequences
+
+- The frontend and future graph specs consume a single backend-owned result schema.
+- Analysis endpoints are automatically owner-scoped via the existing table lookup.
+- Recomputation is synchronous for Phase 1 table sizes (≤10,000 rows); the jobs layer
+  with timeouts/memory limits will take over when slower analyses arrive.
+- Changing the route to a project-scoped analyses resource later would require a
+  backward-compatible alias or an ADR; the current shape keeps the table snapshot as
+  the natural input.

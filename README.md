@@ -6,8 +6,10 @@ update live. Licensed under [AGPL-3.0](LICENSE).
 
 This repository is in **Phase 1**: the Phase 0 foundations (both auth modes, project
 CRUD, Docker, CI) plus Column/XY/Grouped data tables with a spreadsheet-style grid,
-paste-from-Excel, and CSV/TSV import. Statistical analyses and graphs arrive next — see
-`docs/playbook/roadmap.md` and `docs/PROGRESS.md`.
+paste-from-Excel, CSV/TSV import, and server-computed descriptive statistics for Column
+tables (assumption checks, normality tests, Grubbs outliers, plain-language summaries).
+Graphs and further analyses arrive next — see `docs/playbook/roadmap.md` and
+`docs/PROGRESS.md`.
 
 ## Quick start (Docker)
 
@@ -62,10 +64,10 @@ cd frontend && pnpm lint && pnpm build
 
 ## Project layout
 
-- `backend/app/` — FastAPI app (`api`, `core`, `db`, `models`, `services`, plus reserved
-  `stats`, `fitting`, `graphs`, `io`, `jobs` packages for later phases).
+- `backend/app/` — FastAPI app (`api`, `core`, `db`, `models`, `services`, `stats`, `io`;
+  `fitting`, `graphs`, and `jobs` are reserved packages for later phases).
 - `backend/migrations/` — Alembic migrations.
-- `backend/tests/` — `unit`, `api`, and (later) `golden` tests.
+- `backend/tests/` — `unit`, `api`, and `golden` tests (with committed R generators).
 - `frontend/` — React + TypeScript + Vite + TanStack Query + React Router.
 - `docker/` — container entrypoint. `Dockerfile` and `compose.yaml` are at the root.
 - `docs/` — `adr/`, `stats/`, `playbook/`, `licenses.md`, `PROGRESS.md`.
@@ -81,6 +83,10 @@ cd frontend && pnpm lint && pnpm build
   spreadsheet grid selection and spike results.
 - [docs/adr/0003-table-model.md](docs/adr/0003-table-model.md) — table storage model,
   API, and CSV import rules.
+- [docs/adr/0004-analysis-api.md](docs/adr/0004-analysis-api.md) — on-demand analysis
+  endpoint convention.
+- [docs/stats/descriptive.md](docs/stats/descriptive.md) — descriptive statistics
+  formulas, references, and validation.
 - [docs/licenses.md](docs/licenses.md) — dependency license inventory.
 - [docs/playbook/](docs/playbook/) — roadmap, prompt templates, statistical validation
   protocol.

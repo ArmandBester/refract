@@ -13,9 +13,9 @@ All licenses listed below are OSI-approved or otherwise AGPL-3.0-compatible in t
 they are used:
 
 - **MIT, BSD-2-Clause, BSD-3-Clause, ISC, MIT-0, Apache-2.0, PSF-2.0, Python-2.0,
-  BlueOak-1.0.0, 0BSD**: permissive; compatible.
-- **MPL-2.0** (`certifi`, `pathspec`): file-level weak copyleft; used unmodified as
-  dependencies, compatible with AGPL-3.0.
+  BlueOak-1.0.0, 0BSD, Zlib, CC0-1.0**: permissive; compatible.
+- **MPL-2.0** (`certifi`, `pathspec`, `hypothesis` dev-only): file-level weak copyleft;
+  used unmodified as dependencies, compatible with AGPL-3.0.
 - **LGPL-3.0-only** (`psycopg`, `psycopg-binary`): dynamically imported dependency;
   LGPL-3.0 is compatible with GPL/AGPL-3.0 and can be swapped (e.g. psycopg-c) with
   source available from PyPI.
@@ -27,9 +27,11 @@ they are used:
   builder stage only).
 - **Grid library:** `@glideapps/glide-data-grid` 6.0.3 (MIT) selected in ADR 0002;
   no commercial/Enterprise features are used.
-- **Not yet added (later phases):** scientific Python stack and R used only to generate
-  committed golden fixtures (GPL R packages are test tooling, not distributed or linked
-  with Refract). Update this file before each addition.
+- **Scientific Python:** NumPy and SciPy are BSD-3-Clause (NumPy ships permissive
+  bundled components under BSD-3-Clause/0BSD/MIT/Zlib/CC0-1.0); Hypothesis is MPL-2.0
+  and test-only. R is used only to generate committed golden fixtures (GPL R packages
+  are test tooling, not distributed or linked with Refract). Update this file before
+  each addition.
 
 ## Backend (Python) — direct dependencies
 
@@ -43,26 +45,33 @@ they are used:
 | alembic | 1.20.1 | MIT |
 | psycopg[binary] | 3.3.10 | LGPL-3.0-only |
 | argon2-cffi | 25.1.0 | MIT |
+| numpy | 2.5.5 | BSD-3-Clause (bundled permissive licenses) |
+| scipy | 1.18.1 | BSD-3-Clause |
 | pytest (dev) | 8.4.2 | MIT |
 | httpx (dev) | 0.29.0 | BSD-3-Clause |
 | ruff (dev) | 0.17.8 | MIT |
 | mypy (dev) | 1.20.2 | MIT |
+| hypothesis (dev) | 6.177.1 | MPL-2.0 |
+| scipy-stubs (dev) | 1.18.1.1 | BSD-3-Clause |
 
-## Backend — transitive dependencies (resolved, grouped by license)
+## Backend — resolved dependencies (grouped by license)
 
-- **MIT (22):** Mako, PyYAML, alembic, annotated-doc, annotated-types, anyio, argon2-cffi,
-  argon2-cffi-bindings, fastapi, h11, httptools, iniconfig, librt, mypy_extensions, pluggy,
-  pydantic, pydantic-settings, pydantic_core, ruff, typing-inspection, uvloop, watchfiles
-  (plus direct MIT deps above)
-- **BSD-3-Clause (10):** MarkupSafe, click, httpcore, httpx, idna, pycparser, python-dotenv,
-  starlette, uvicorn, websockets
-- **LGPL-3.0-only (2):** psycopg, psycopg-binary
-- **MPL-2.0 (2):** certifi, pathspec
-- **Apache-2.0 (1):** opentelemetry-api
-- **Apache-2.0 OR BSD-2-Clause (1):** packaging
+All 51 resolved backend distributions (direct and transitive) fall into these groups:
+
+- **MIT (25):** alembic, annotated-doc, annotated-types, anyio, argon2-cffi,
+  argon2-cffi-bindings, fastapi, h11, httptools, iniconfig, librt, Mako, mypy,
+  mypy_extensions, pluggy, pydantic, pydantic-settings, pydantic_core, pytest, PyYAML,
+  ruff, SQLAlchemy, typing-inspection, uvloop, watchfiles
+- **BSD-3-Clause (14):** click, httpcore, httpx, idna, MarkupSafe, numpy-typing-compat,
+  optype, pycparser, python-dotenv, scipy, scipy-stubs, starlette, uvicorn, websockets
 - **BSD-2-Clause (1):** Pygments
+- **LGPL-3.0-only (2):** psycopg, psycopg-binary
+- **MPL-2.0 (3):** certifi, hypothesis, pathspec
+- **Apache-2.0 (2):** opentelemetry-api, sortedcontainers
+- **Apache-2.0 OR BSD-2-Clause (1):** packaging
 - **MIT-0 (1):** cffi
 - **PSF-2.0 (1):** typing_extensions
+- **Composite permissive (1):** numpy (BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0)
 
 Full resolved versions are pinned in `backend/uv.lock`.
 

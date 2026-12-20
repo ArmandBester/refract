@@ -54,11 +54,41 @@ _Last updated: 2026-12-20_
   TSV, undo/redo, add column, edit header/group, paste larger range, CSV import.
 - `ruff`, `mypy --strict`, `pytest` (36 tests), frontend `lint` and `build` pass.
 
+### Phase 1 — Descriptive statistics (slice 2)
+
+- Added NumPy 2.5.5 and SciPy 1.18.1 (plus Hypothesis and scipy-stubs for dev) and
+  recorded their licenses.
+- New pure stats package modules under `backend/app/stats/`: `descriptive.py` (compute),
+  `descriptive_models.py` (params/result models), `descriptive_checks.py` (assumption
+  checklist), `descriptive_summary.py` (plain-language summary). Files stay under ~500
+  lines each.
+- Computed statistics per Column table column: n/missing/non-numeric, min, Q1, median,
+  Q3, max, mean, SD, SEM, mean CI at explicit confidence level, CV, skewness, kurtosis,
+  geometric mean (positive data only), equal-width frequency distribution, QQ data,
+  Shapiro-Wilk, D'Agostino K², Anderson-Darling (statistic and critical values),
+  Kolmogorov-Smirnov, and two-sided Grubbs outlier test at explicit alpha. Every option
+  is echoed in results; edge cases return clear notes, not exceptions.
+- Added `POST /api/tables/{table_id}/analyses/descriptive` (ADR 0004) with owner scoping,
+  optional JSON params, and 422 for non-Column tables or invalid params.
+- Frontend table page now has a descriptive results panel for Column tables: editable
+  confidence level, frequency bins, and alpha; assumption checklist; plain-language
+  summary; per-column statistics, normality test table, Grubbs result, and frequency
+  distribution and QQ data. Results recompute after each saved grid edit.
+- Golden fixture (`backend/tests/golden/descriptive/` with R generator and expected JSON)
+  and golden tests cover normal, skewed/outlier, ties, constant, tiny n, empty, and mixed
+  non-numeric columns; Hypothesis property tests cover permutation invariance, p-value
+  bounds, CI containment, frequency counts, Grubbs flag consistency, JSON safety, and
+  extreme finite values (scaled computation keeps outputs finite or null with notes).
+- Documentation: `docs/stats/descriptive.md` (formulas, references, validation,
+  differences) and ADR 0004. `ruff`, `mypy --strict`, `pytest` (56 tests), frontend
+  `lint` and `build` pass.
+
 ## Next
 
 1. Push and confirm the CI workflow (including both compose smoke paths) is green.
-2. Phase 1 slice 2: descriptive statistics for Column tables (with golden tests against
-   SciPy/R references), analysis result API, and plain-language summaries.
+2. Phase 1 slice 3: one-sample t and Wilcoxon tests, ROUT outlier test, and first graphs
+   (dot/scatter, bar with error bars, box-and-whisker, violin, XY scatter/line, grouped
+   bars) with plots driven by backend graph specs.
 
 ## Known issues / follow-ups
 
@@ -67,7 +97,10 @@ _Last updated: 2026-12-20_
   warning, but does not block non-local clients if the bind is changed.
 - `multi_user` Postgres mode has API coverage via SQLite in pytest and a compose smoke
   path; a dedicated Postgres service-container pytest job is not set up yet.
-- Grid chosen (Glide Data Grid, ADR 0002). Table editing works; no analyses or graphs
-  exist yet. Table write concurrency is last-write-wins (no version token yet).
-- R golden-data tooling and the statistical modules (`stats`, `fitting`, etc.) are
-  reserved packages only.
+- Grid chosen (Glide Data Grid, ADR 0002). Table editing and Column descriptive
+  statistics work; graphs and other analyses do not exist yet. Table write concurrency
+  is last-write-wins (no version token yet). Analysis results are not cached/persisted.
+- Kolmogorov-Smirnov p-values use fitted mean/SD without Lilliefors correction (matches
+  R/SciPy; documented in `docs/stats/descriptive.md`). Shapiro-Wilk p-values for
+  `n > 5000` rely on SciPy's asymptotic approximation.
+- `fitting`, `graphs`, `jobs`, and the remaining analyses are reserved packages only.

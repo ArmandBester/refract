@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { ApiError, getTable } from "../api/client";
+import DescriptivePanel from "./DescriptivePanel";
 import TableEditor from "./TableEditor";
 
 const KIND_LABELS = {
@@ -21,6 +23,8 @@ export default function TablePage() {
     queryKey: ["tables", id],
     queryFn: () => getTable(id),
   });
+  const [revision, setRevision] = useState(0);
+  const handleSaved = useCallback(() => setRevision((value) => value + 1), []);
 
   if (tableQuery.isLoading) return <p>Loading table…</p>;
   if (tableQuery.isError) {
@@ -46,7 +50,15 @@ export default function TablePage() {
           columns
         </p>
       </div>
-      <TableEditor key={table.id} initialTable={table} />
+      <TableEditor key={table.id} initialTable={table} onSaved={handleSaved} />
+      {table.kind === "column" ? (
+        <DescriptivePanel tableId={table.id} revision={revision} />
+      ) : (
+        <p className="muted">
+          Descriptive statistics are available for Column tables. XY and Grouped analyses arrive in
+          a later slice.
+        </p>
+      )}
     </div>
   );
 }

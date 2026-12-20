@@ -199,3 +199,109 @@ export function updateCells(
 export function deleteTable(id: number): Promise<void> {
   return apiFetch<void>(`/api/tables/${id}`, { method: "DELETE" });
 }
+
+export interface DescriptiveParams {
+  confidence_level: number;
+  frequency_bins: number;
+  alpha: number;
+}
+
+export interface NormalityTest {
+  available: boolean;
+  statistic: number | null;
+  p_value: number | null;
+  note: string | null;
+}
+
+export interface CriticalValue {
+  significance: number;
+  value: number;
+}
+
+export interface AndersonDarlingResult {
+  available: boolean;
+  statistic: number | null;
+  critical_values: CriticalValue[];
+  note: string | null;
+}
+
+export interface GrubbsResult {
+  available: boolean;
+  statistic: number | null;
+  alpha: number;
+  critical_value: number | null;
+  p_value: number | null;
+  is_outlier: boolean | null;
+  row_index: number | null;
+  value: number | null;
+  note: string | null;
+}
+
+export interface FrequencyBin {
+  lower: number;
+  upper: number;
+  count: number;
+}
+
+export interface QQPoint {
+  theoretical: number;
+  sample: number;
+}
+
+export interface ColumnStats {
+  column_index: number;
+  title: string;
+  n: number;
+  missing: number;
+  non_numeric: number;
+  min: number | null;
+  q1: number | null;
+  median: number | null;
+  q3: number | null;
+  max: number | null;
+  mean: number | null;
+  sd: number | null;
+  sem: number | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  cv_percent: number | null;
+  skewness: number | null;
+  kurtosis: number | null;
+  geometric_mean: number | null;
+  frequency: FrequencyBin[];
+  qq: QQPoint[];
+  shapiro_wilk: NormalityTest;
+  d_agostino_k2: NormalityTest;
+  anderson_darling: AndersonDarlingResult;
+  kolmogorov_smirnov: NormalityTest;
+  grubbs: GrubbsResult;
+  notes: string[];
+}
+
+export type CheckStatus = "passed" | "warning" | "failed" | "not_applicable";
+
+export interface AssumptionCheck {
+  name: string;
+  status: CheckStatus;
+  detail: string;
+}
+
+export interface DescriptiveResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: DescriptiveParams;
+  columns: ColumnStats[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeDescriptive(
+  tableId: number | string,
+  params: DescriptiveParams,
+): Promise<DescriptiveResult> {
+  return apiFetch<DescriptiveResult>(`/api/tables/${tableId}/analyses/descriptive`, {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}

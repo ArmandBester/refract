@@ -90,9 +90,10 @@ function columnsValid(kind: TableKind, columns: ColumnSpec[]): string | null {
 
 interface Props {
   initialTable: TableData;
+  onSaved?: () => void;
 }
 
-export default function TableEditor({ initialTable }: Props) {
+export default function TableEditor({ initialTable, onSaved }: Props) {
   const tableId = initialTable.id;
   const kind = initialTable.kind;
   const [columns, setColumns] = useState<ColumnSpec[]>(() =>
@@ -115,6 +116,8 @@ export default function TableEditor({ initialTable }: Props) {
   const queueRef = useRef<Promise<void>>(Promise.resolve());
   const pendingRef = useRef(0);
   const failedRef = useRef(false);
+  const onSavedRef = useRef(onSaved);
+  onSavedRef.current = onSaved;
 
   const bumpHistory = () => setHistoryVersion((version) => version + 1);
 
@@ -129,6 +132,7 @@ export default function TableEditor({ initialTable }: Props) {
         futureRef.current = [];
         setSelection(makeSelection());
         bumpHistory();
+        onSavedRef.current?.();
       })
       .catch(() => undefined);
   }, [tableId]);
@@ -145,6 +149,7 @@ export default function TableEditor({ initialTable }: Props) {
       run.then(
         () => {
           pendingRef.current -= 1;
+          onSavedRef.current?.();
           if (pendingRef.current === 0) {
             setSaving(false);
             if (failedRef.current) {

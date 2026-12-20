@@ -12,6 +12,8 @@ dependencies = [
     "alembic>=1.13,<2",
     "psycopg[binary]>=3.2,<4",
     "argon2-cffi>=23.1,<26",
+    "numpy>=2.5.5",
+    "scipy>=1.18.1",
 ]
 
 [dependency-groups]
@@ -20,6 +22,8 @@ dev = [
     "httpx>=0.27,<1",
     "ruff>=0.6,<1",
     "mypy>=1.11,<2",
+    "hypothesis>=6.177.1",
+    "scipy-stubs>=1.18.1.1",
 ]
 
 [tool.uv]
