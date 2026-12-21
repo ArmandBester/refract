@@ -5,7 +5,8 @@ Graph key: `column`
 - Code: `backend/app/graphs/models.py` (Pydantic graph spec, style, and result models),
   `column.py` (pure orchestration and table validation), `common.py` (shared
   layout/serialization/bar helpers), `column_figures.py` (dot, bar, box, and violin
-  figure builders), `scene.py` (internal column scene). The service wrapper is
+  figure builders), `column_distribution_figures.py` (QQ and frequency-histogram
+  builders), `scene.py` (internal column scene). The service wrapper is
   `backend/app/services/graphs.py`; the API route is `backend/app/api/graphs.py`.
 - API: `POST /api/tables/{table_id}/graphs/column` with an optional JSON body of
   explicit `ColumnGraphParams`; returns the figure JSON, echoed `params`, per-column
@@ -22,10 +23,11 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 
 | Parameter | Default | Constraints / choices | Meaning |
 | --- | --- | --- | --- |
-| `graph_type` | `"dot"` | `"dot"`, `"bar"`, `"box"`, `"violin"` | Which column graph to build |
+| `graph_type` | `"dot"` | `"dot"`, `"bar"`, `"box"`, `"violin"`, `"qq"`, `"histogram"` | Which column graph to build |
 | `bar_statistic` | `"mean"` | `"mean"`, `"median"` | Bar height and label statistic (bar graphs) |
 | `error_bar` | `"sd"` | `"none"`, `"sd"`, `"sem"`, `"ci"` | Error bar type (bar graphs) |
 | `confidence_level` | `0.95` | `0 < x < 1` | Confidence level for `ci` error bars and graph descriptive summaries |
+| `frequency_bins` | `10` | integer `1..200` | Number of equal-width bins for frequency histograms |
 | `show_labels` | `true` | boolean | Show automatic bar labels (`mean`/`median = ..., n = ...`) |
 | `style` | see below | `GraphStyle` | Explicit display style |
 
@@ -128,6 +130,30 @@ Scott bandwidth on power-of-two-scaled values; no density is computed in the bro
 - The violin shape is a display density only; it is not used as an inferential
   statistic and has no R reference.
 
+### QQ plot (`qq`)
+
+- Uses the descriptive QQ points: standard normal theoretical quantiles
+  `Phi^-1((i + 0.5) / n)` against sorted sample values, computed in Python and validated
+  by the golden descriptive fixture.
+- One marker trace per available column using the explicit point shape/size/color;
+  hovering shows theoretical and sample values. A dashed normal reference line
+  `sample = mean + SD * theoretical` is drawn for each column from the backend-computed
+  descriptive mean and SD (omitted if it would be non-finite).
+- Columns with fewer than 2 numeric values are unavailable with
+  `"QQ plot requires at least 2 numeric values"`; constant columns are unavailable with
+  `"QQ plot requires variable data"`; empty columns are unavailable with
+  `"No numeric values"`.
+
+### Frequency histogram (`histogram`)
+
+- Uses `frequency_bins` equal-width bins from the descriptive frequency distribution
+  over `[min, max]`; counts, bin centers, and widths are computed in Python and emitted
+  as `Bar` traces, one per available column.
+- Bin ranges match `docs/stats/descriptive.md`; constant columns produce one bar (a
+  fixed display width of 1.0 around the constant value) with a note that all values are
+  identical. Empty columns are unavailable with `"No numeric values"`.
+- Marker fills use the explicit style color at 55% alpha with a solid same-color edge.
+
 ## Figure JSON and style
 
 The figure is built with `plotly.graph_objects` and serialized with
@@ -148,15 +174,17 @@ are computed in TypeScript or by Plotly.js.
 - **Golden values:** `backend/tests/golden/test_column_graphs_golden.py` uses the
   existing committed R-generated descriptive fixture (`backend/tests/golden/descriptive/`;
   base R 4.6.2) and checks dot trace values, bar heights and SD/CI error bars, median
-  bars/labels, box quartiles/medians, and violin availability against R-validated
-  expected values with tolerance `rel = 1e-8`, `abs = 1e-10`. No new R script is needed
-  because every plotted statistic is the already-validated descriptive value.
+  bars/labels, box quartiles/medians, violin availability, QQ points, and frequency
+  histogram bins/counts against R-validated expected values with tolerance
+  `rel = 1e-8`, `abs = 1e-10`. No new R script is needed because every plotted
+  statistic is the already-validated descriptive value.
 - **Unit/property tests:** `backend/tests/unit/test_column_graphs.py` covers dot/bar/
-  box/violin behavior, missing/non-numeric cells, empty/constant/single-value columns,
-  median-with-error-bar validation, bar error fallback notes, Tukey whiskers and
-  outliers, violin polygon bounds/determinism, style application and HTML escaping,
-  extreme finite values, JSON safety for every graph type, and Hypothesis property
-  checks for bar/violin bounds and strict JSON.
+  box/violin/qq/histogram behavior, missing/non-numeric cells, empty/constant/
+  single-value columns, median-with-error-bar validation, bar error fallback notes,
+  Tukey whiskers and outliers, violin polygon bounds/determinism, QQ reference lines,
+  histogram bin geometry, style application and HTML escaping, extreme finite values,
+  JSON safety for every graph type, and Hypothesis property checks for bar/violin
+  bounds and strict JSON.
 - **API tests:** `backend/tests/api/test_graphs.py` covers defaults and explicit param
   echo, invalid params 422, non-Column tables 422, recomputation after cell edits, and
   owner scoping (404 for other users/missing tables).
@@ -169,9 +197,12 @@ are computed in TypeScript or by Plotly.js.
 - Only Column tables are supported by this graph key; see `docs/graphs/xy.md` and
   `docs/graphs/grouped.md` for the other table kinds.
 - The UI style inspector exposes colors, fonts, titles, axis titles, and point
-  shape/size (dot and box) with client-side validation mirroring the backend
+  shape/size (dot, box, and QQ) with client-side validation mirroring the backend
   constraints. Core and style settings persist per table when **Update graph** is
   submitted and load on panel mount (ADR 0007).
+- QQ and histogram graphs use the explicit `style.x_axis_title` and
+  `style.y_axis_title` fields; the Column family defaults remain `"Columns"` and
+  `"Value"` unless changed in the style inspector.
 - PNG/SVG/PDF export and per-table saved export defaults are available via the
   export controls and `/graphs/column/export`; see `docs/graphs/export.md`.
 - Dot plots have no jitter, and violin bandwidth is fixed to SciPy's default Scott

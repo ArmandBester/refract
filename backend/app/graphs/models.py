@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-ColumnGraphType = Literal["dot", "bar", "box", "violin"]
+ColumnGraphType = Literal["dot", "bar", "box", "violin", "qq", "histogram"]
 XyGraphType = Literal["scatter", "line"]
 GroupedGraphType = Literal["bar"]
 BarStatistic = Literal["mean", "median"]
@@ -61,6 +61,7 @@ class ColumnGraphParams(BaseModel):
     bar_statistic: BarStatistic = "mean"
     error_bar: ErrorBarType = "sd"
     confidence_level: float = Field(default=0.95, gt=0.0, lt=1.0)
+    frequency_bins: int = Field(default=10, ge=1, le=200)
     show_labels: bool = True
     style: GraphStyle = Field(default_factory=GraphStyle)
 

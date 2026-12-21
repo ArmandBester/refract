@@ -71,4 +71,5 @@ not inflated.
   analysis/graph results and caching remain future work.
 - Pixel-for-pixel browser-vs-Kaleido screenshot comparison is not automated; tests
   validate file structure/signatures, dimensions, figure preservation, and API/UI
-  contracts.
+  contracts, including API-level checks that every graph family exports the exact
+  displayed `FigurePayload`.

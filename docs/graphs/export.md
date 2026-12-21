@@ -152,7 +152,14 @@ Kaleido 1.x requires a Chrome/Chromium executable and basic fonts:
   exports for all three graph families, content types, filenames, echoed headers,
   style and cell-edit reflection, 422 validation and wrong-kind rejection, 404 owner
   scoping, 503 renderer failure, export-defaults GET/PUT/DELETE roundtrips and
-  validation, and cleanup with the table.
+  validation, and cleanup with the table. `backend/tests/api/test_phase1_acceptance.py`
+  verifies that Column (bar/QQ/histogram), XY (line), and Grouped (bar) export routes
+  pass the exact `FigurePayload`, resolved graph params, and filename stem matching the
+  on-screen graph response.
+- **Performance acceptance:** `backend/tests/api/test_phase1_acceptance.py` verifies a
+  1,000-row cell edit followed by descriptive, one-sample, ROUT, and Column graph
+  recomputation stays under the 1-second budget, along with 1,000-row XY and Grouped
+  edit-to-graph updates.
 - **Compose smoke:** the CI smoke test creates a Column table, exports a 4×3 in PNG at
   150 DPI, checks response headers, PNG magic bytes, and `600 x 450` dimensions in the
   runtime container.

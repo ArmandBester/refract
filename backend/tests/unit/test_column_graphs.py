@@ -46,7 +46,7 @@ def run_values(values: list[float | None | str], **params: object) -> ColumnGrap
     return run_graph(["Col"], rows, **params)
 
 
-def descriptive(values: list[float]) -> ColumnStats:
+def descriptive(values: list[float], *, frequency_bins: int = 1) -> ColumnStats:
     rows = [[str(value)] for value in values]
     result = compute_descriptive(
         DescriptiveInput(
@@ -56,7 +56,7 @@ def descriptive(values: list[float]) -> ColumnStats:
             column_titles=["Col"],
             rows=rows,
         ),
-        DescriptiveParams(confidence_level=0.95, frequency_bins=1, alpha=0.05),
+        DescriptiveParams(confidence_level=0.95, frequency_bins=frequency_bins, alpha=0.05),
     )
     return result.columns[0]
 
@@ -125,6 +125,102 @@ def test_bar_mean_sd_sem_ci_and_labels_match_descriptive() -> None:
     trace = no_error.figure.data[0]
     assert "error_y" not in trace
     assert "text" not in trace
+
+
+def test_qq_plot_uses_descriptive_points_and_normal_reference_line() -> None:
+    values = [1.0, 2.0, 2.0, 4.0, 5.0, 7.0]
+    stats = descriptive(values)
+    rows = [[str(value)] for value in values]
+    result = run_graph(
+        ["Col"],
+        rows,
+        graph_type="qq",
+        style=GraphStyle(color="#123456", point_shape="square", point_size=11.0),
+    )
+    assert result.params.graph_type == "qq"
+    assert result.columns[0].available is True
+    marker_trace = next(trace for trace in result.figure.data if trace.get("mode") == "markers")
+    assert marker_trace["x"] == pytest.approx(
+        [point.theoretical for point in stats.qq], rel=1e-12, abs=1e-12
+    )
+    assert marker_trace["y"] == pytest.approx(
+        [point.sample for point in stats.qq], rel=1e-12, abs=1e-12
+    )
+    assert marker_trace["marker"]["color"] == "#123456"
+    assert marker_trace["marker"]["symbol"] == "square"
+    assert marker_trace["marker"]["size"] == 11.0
+
+    reference_trace = next(trace for trace in result.figure.data if trace.get("mode") == "lines")
+    expected_x = [stats.qq[0].theoretical, stats.qq[-1].theoretical]
+    expected_y = [stats.mean + stats.sd * x for x in expected_x]  # type: ignore[operator]
+    assert reference_trace["x"] == pytest.approx(expected_x, rel=1e-12, abs=1e-12)
+    assert reference_trace["y"] == pytest.approx(expected_y, rel=1e-12, abs=1e-12)
+    assert reference_trace["line"]["dash"] == "dash"
+    assert result.figure.layout["showlegend"] is True
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_qq_plot_unavailable_cases() -> None:
+    single = run_values([1.0], graph_type="qq")
+    assert single.columns[0].available is False
+    assert single.columns[0].note == "QQ plot requires at least 2 numeric values"
+
+    constant = run_values([2.0, 2.0, 2.0], graph_type="qq")
+    assert constant.columns[0].available is False
+    assert constant.columns[0].note == "QQ plot requires variable data"
+
+    empty = run_values([None], graph_type="qq")
+    assert empty.columns[0].available is False
+    assert empty.columns[0].note == "No numeric values"
+    assert empty.figure.data == []
+    assert "No columns could be plotted for this graph." in empty.notes
+
+
+def test_histogram_uses_backend_frequency_bins_and_handles_constant_data() -> None:
+    values = [1.0, 2.0, 2.5, 4.0, 5.0, 7.0]
+    rows = [[str(value)] for value in values]
+    stats = descriptive(values, frequency_bins=3)
+    result = run_graph(
+        ["Col"],
+        rows,
+        graph_type="histogram",
+        frequency_bins=3,
+        style=GraphStyle(color="#aa3300"),
+    )
+    assert result.params.graph_type == "histogram"
+    assert result.params.frequency_bins == 3
+    assert result.columns[0].available is True
+    trace = result.figure.data[0]
+    assert trace["type"] == "bar"
+    assert trace["x"] == pytest.approx(
+        [(item.lower + item.upper) / 2.0 for item in stats.frequency]
+    )
+    assert trace["width"] == pytest.approx([item.upper - item.lower for item in stats.frequency])
+    assert trace["y"] == [item.count for item in stats.frequency]
+    assert trace["marker"]["color"] == "rgba(170,51,0,0.55)"
+    assert trace["marker"]["line"]["color"] == "#aa3300"
+
+    constant = run_values([4.0, 4.0, 4.0], graph_type="histogram")
+    assert constant.columns[0].available is True
+    assert any("single bin" in note for note in constant.columns[0].notes)
+    constant_trace = constant.figure.data[0]
+    assert constant_trace["x"] == [4.0]
+    assert constant_trace["width"] == [1.0]
+    assert constant_trace["y"] == [3]
+
+    empty = run_values([None], graph_type="histogram")
+    assert empty.columns[0].available is False
+    assert empty.columns[0].note == "No numeric values"
+    assert empty.figure.data == []
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_column_graph_frequency_bins_are_explicit_and_validated() -> None:
+    assert ColumnGraphParams().frequency_bins == 10
+    with pytest.raises(ValidationError):
+        ColumnGraphParams(frequency_bins=0)
+    with pytest.raises(ValidationError):
+        ColumnGraphParams(frequency_bins=201)
 
 
 def test_bar_median_labels_and_error_bar_validation() -> None:
@@ -282,6 +378,8 @@ def test_invalid_params_and_non_column_input() -> None:
     for params in (
         {"confidence_level": 1.5},
         {"confidence_level": 0.0},
+        {"frequency_bins": 0},
+        {"frequency_bins": 201},
         {"style": {"font_size": 0}},
         {"style": {"point_size": 100}},
     ):
@@ -314,7 +412,7 @@ def test_invalid_params_and_non_column_input() -> None:
 
 def test_extreme_finite_values_are_json_safe_for_every_graph_type() -> None:
     rows = [["1e308"], ["-1e308"], ["0"], ["1e307"]]
-    for graph_type in ("dot", "bar", "box", "violin"):
+    for graph_type in ("dot", "bar", "box", "violin", "qq", "histogram"):
         result = run_graph(["Extreme"], rows, graph_type=graph_type)
         json.dumps(result.model_dump(), allow_nan=False)
         json.dumps(result.figure.model_dump(), allow_nan=False)
@@ -330,7 +428,7 @@ def test_extreme_finite_values_are_json_safe_for_every_graph_type() -> None:
 )
 def test_graph_outputs_are_json_safe_and_bounded(values: list[float]) -> None:
     rows = [[str(value)] for value in values]
-    for graph_type in ("dot", "bar", "box", "violin"):
+    for graph_type in ("dot", "bar", "box", "violin", "qq", "histogram"):
         result = run_graph(["Col"], rows, graph_type=graph_type)
         json.dumps(result.model_dump(), allow_nan=False)
         if graph_type == "bar" and result.columns[0].available:

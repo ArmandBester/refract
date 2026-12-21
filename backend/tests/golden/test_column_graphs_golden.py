@@ -72,6 +72,7 @@ def test_column_graphs_match_r_golden_descriptive_values() -> None:
     titles, rows = _load_input()
     expected = _load_expected()
     confidence_level = float(expected["params"]["confidence_level"])
+    frequency_bins = int(expected["params"]["frequency_bins"])
 
     dot = _graph(titles, rows, graph_type="dot")
     for column in expected["columns"]:
@@ -114,11 +115,21 @@ def test_column_graphs_match_r_golden_descriptive_values() -> None:
     )
     box = _graph(titles, rows, graph_type="box", confidence_level=confidence_level)
     violin = _graph(titles, rows, graph_type="violin", confidence_level=confidence_level)
+    qq = _graph(titles, rows, graph_type="qq", confidence_level=confidence_level)
+    histogram = _graph(
+        titles,
+        rows,
+        graph_type="histogram",
+        confidence_level=confidence_level,
+        frequency_bins=frequency_bins,
+    )
 
     for column in expected["columns"]:
         title = column["column_title"]
         if column["n"] == 0:
             assert not next(c for c in violin.columns if c.title == title).available
+            assert not next(c for c in qq.columns if c.title == title).available
+            assert not next(c for c in histogram.columns if c.title == title).available
             continue
 
         sd_trace = _trace_by_name(bar_sd, title)
@@ -158,6 +169,41 @@ def test_column_graphs_match_r_golden_descriptive_values() -> None:
             polygon = _trace_by_name(violin, title, fill="toself")
             assert len(polygon["x"]) == 2 * 65 + 1
 
+        qq_column = next(c for c in qq.columns if c.title == title)
+        if column["qq"]:
+            assert qq_column.available is True, title
+            qq_trace = _trace_by_name(qq, title, mode="markers")
+            assert qq_trace["x"] == pytest.approx(
+                [point["theoretical"] for point in column["qq"]], rel=1e-8, abs=1e-10
+            )
+            assert qq_trace["y"] == pytest.approx(
+                [point["sample"] for point in column["qq"]], rel=1e-8, abs=1e-10
+            )
+        else:
+            assert qq_column.available is False, title
+
+        histogram_column = next(c for c in histogram.columns if c.title == title)
+        assert histogram_column.available is True, title
+        histogram_trace = _trace_by_name(histogram, title)
+        assert histogram_trace["type"] == "bar"
+        assert histogram_trace["y"] == [item["count"] for item in column["frequency"]]
+        if len(column["frequency"]) == 1:
+            constant_bin = column["frequency"][0]
+            assert histogram_trace["x"] == pytest.approx([constant_bin["lower"]])
+        else:
+            assert histogram_trace["x"] == pytest.approx(
+                [(item["lower"] + item["upper"]) / 2.0 for item in column["frequency"]],
+                rel=1e-8,
+                abs=1e-10,
+            )
+            assert histogram_trace["width"] == pytest.approx(
+                [item["upper"] - item["lower"] for item in column["frequency"]],
+                rel=1e-8,
+                abs=1e-10,
+            )
+
     json.dumps(bar_ci.model_dump(), allow_nan=False)
     json.dumps(box.model_dump(), allow_nan=False)
     json.dumps(violin.model_dump(), allow_nan=False)
+    json.dumps(qq.model_dump(), allow_nan=False)
+    json.dumps(histogram.model_dump(), allow_nan=False)

@@ -30,7 +30,7 @@ def compute_column_graph(data: ColumnGraphInput, params: ColumnGraphParams) -> C
 
     descriptive_params = DescriptiveParams(
         confidence_level=params.confidence_level,
-        frequency_bins=1,
+        frequency_bins=params.frequency_bins,
         alpha=0.05,
     )
     try:

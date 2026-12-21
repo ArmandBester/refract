@@ -9,6 +9,7 @@ import numpy as np
 import plotly.graph_objects as go
 from scipy import stats as scipy_stats
 
+from app.graphs.column_distribution_figures import build_histogram_figure, build_qq_figure
 from app.graphs.common import (
     BuiltFigure,
     bar_error,
@@ -419,6 +420,10 @@ def build_column_figure(scenes: list[ColumnScene], params: ColumnGraphParams) ->
         built = _build_bar(scenes, params)
     elif params.graph_type == "box":
         built = _build_box(scenes, params)
+    elif params.graph_type == "qq":
+        built = build_qq_figure(scenes, params)
+    elif params.graph_type == "histogram":
+        built = build_histogram_figure(scenes, params)
     else:
         built = _build_violin(scenes, params)
     if not any(column.available for column in built.columns):

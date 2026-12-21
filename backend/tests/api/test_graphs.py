@@ -108,6 +108,7 @@ def test_column_graph_defaults_and_explicit_echo(app_factory) -> None:
             "bar_statistic": "mean",
             "error_bar": "sd",
             "confidence_level": 0.95,
+            "frequency_bins": 10,
             "show_labels": True,
             "style": {
                 "color": "#2f6f9f",
@@ -130,6 +131,7 @@ def test_column_graph_defaults_and_explicit_echo(app_factory) -> None:
                 "bar_statistic": "mean",
                 "error_bar": "none",
                 "confidence_level": 0.95,
+                "frequency_bins": 10,
                 "show_labels": False,
                 "style": defaults["style"],
             },
@@ -138,6 +140,23 @@ def test_column_graph_defaults_and_explicit_echo(app_factory) -> None:
         assert explicit.json()["params"]["graph_type"] == "box"
         assert explicit.json()["params"]["error_bar"] == "none"
         assert "shapes" in explicit.json()["figure"]["layout"]
+
+        histogram = client.post(
+            f"/api/tables/{table['id']}/graphs/column",
+            json={"graph_type": "histogram", "frequency_bins": 3},
+        )
+        assert histogram.status_code == 200
+        assert histogram.json()["params"]["frequency_bins"] == 3
+        assert histogram.json()["figure"]["data"][0]["type"] == "bar"
+        assert len(histogram.json()["figure"]["data"][0]["y"]) == 3
+
+        qq = client.post(
+            f"/api/tables/{table['id']}/graphs/column",
+            json={"graph_type": "qq"},
+        )
+        assert qq.status_code == 200
+        assert qq.json()["params"]["graph_type"] == "qq"
+        assert len(qq.json()["figure"]["data"]) == 2
 
 
 def test_column_graph_rejects_invalid_params_and_non_column_tables(app_factory) -> None:
@@ -149,6 +168,8 @@ def test_column_graph_rejects_invalid_params_and_non_column_tables(app_factory) 
             {"graph_type": "pie"},
             {"bar_statistic": "median", "error_bar": "sd"},
             {"confidence_level": 1.5},
+            {"frequency_bins": 0},
+            {"frequency_bins": 201},
             {"style": {"color": "red"}},
             {"style": {"font_size": 0}},
             {"style": {"point_size": 100}},

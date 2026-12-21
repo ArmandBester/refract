@@ -19,8 +19,10 @@ and Grouped table graphs.
 - **Graph specs:** each graph family has an explicit Pydantic params model, echoed in
   every response. Defaults are not hidden: they appear in `result.params`.
   - `ColumnGraphParams` for Column tables (`graph_type` in `dot`, `bar`, `box`,
-    `violin`; `bar_statistic`, `error_bar`, `confidence_level`, `show_labels`, and a
-    nested explicit `GraphStyle`).
+    `violin`, `qq`, `histogram`; `bar_statistic`, `error_bar`, `confidence_level`,
+    `frequency_bins`, `show_labels`, and a nested explicit `GraphStyle`). QQ and
+    histogram figures reuse the descriptive QQ points and frequency bins computed in
+    Python.
   - `XyGraphParams` for XY tables (`graph_type` in `scatter`, `line`; nested
     `XyGraphStyle`, which adds explicit `line_width` and uses `"X"`/`"Y"` axis-title
     defaults).
@@ -39,9 +41,10 @@ and Grouped table graphs.
   metadata (column, XY series, or grouped group availability/counts/notes), and
   table-level notes.
 - **No client-side statistics:** Column summaries, error bars, quartiles, Tukey
-  whiskers, outlier markers, and violin density are computed in Python before the
-  figure is serialized. Box and violin traces are emitted as explicit backend-built
-  shapes/traces rather than relying on Plotly.js box/violin stat transforms.
+  whiskers, outlier markers, violin density, QQ points/reference lines, and histogram
+  bins are computed in Python before the figure is serialized. Box and violin traces
+  are emitted as explicit backend-built shapes/traces rather than relying on
+  Plotly.js box/violin stat transforms.
 - **XY conventions:** XY tables must have exactly one `role = "x"` column and at least
   one `role = "y"` column; each Y column is a series paired row-by-row with the shared
   X column. Points preserve table row order and are never sorted by X. Rows with

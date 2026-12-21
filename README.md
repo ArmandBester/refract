@@ -8,10 +8,10 @@ This repository is in **Phase 1**: the Phase 0 foundations (both auth modes, pro
 CRUD, Docker, CI) plus Column/XY/Grouped data tables with a spreadsheet-style grid,
 paste-from-Excel, CSV/TSV import, server-computed descriptive statistics and one-sample
 t/Wilcoxon tests, ROUT outlier detection, and backend-built Plotly graphs for Column
-(dot, bar with error bars, box-and-whisker, violin), XY (scatter, line), and Grouped
-(bar) tables with a style inspector, per-table persisted graph settings, and
-PNG/SVG/PDF export with saved defaults. Further analyses and polish arrive next — see
-`docs/playbook/roadmap.md` and `docs/PROGRESS.md`.
+(dot, bar with error bars, box-and-whisker, violin, QQ, frequency histogram), XY
+(scatter, line), and Grouped (bar) tables with a style inspector, per-table persisted
+graph settings, and PNG/SVG/PDF export with saved defaults. Further analyses and polish
+arrive next — see `docs/playbook/roadmap.md` and `docs/PROGRESS.md`.
 
 ## Quick start (Docker)
 

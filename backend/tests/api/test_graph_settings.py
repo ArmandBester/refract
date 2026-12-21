@@ -87,6 +87,7 @@ def _custom_payloads() -> dict[str, dict]:
             "bar_statistic": "mean",
             "error_bar": "ci",
             "confidence_level": 0.9,
+            "frequency_bins": 7,
             "show_labels": False,
             "style": style,
         },
@@ -170,6 +171,8 @@ def test_graph_settings_reject_invalid_params_and_wrong_kind(app_factory) -> Non
             "column": [
                 {"graph_type": "pie"},
                 {"bar_statistic": "median", "error_bar": "sd"},
+                {"frequency_bins": 0},
+                {"frequency_bins": 201},
                 {"style": {"color": "red"}},
                 {"style": {"font_size": 1}},
             ],

@@ -442,7 +442,7 @@ export function computeRout(
   });
 }
 
-export type ColumnGraphType = "dot" | "bar" | "box" | "violin";
+export type ColumnGraphType = "dot" | "bar" | "box" | "violin" | "qq" | "histogram";
 export type BarStatistic = "mean" | "median";
 export type ErrorBarType = "none" | "sd" | "sem" | "ci";
 export type GraphPointShape =
@@ -469,6 +469,7 @@ export interface ColumnGraphParams {
   bar_statistic: BarStatistic;
   error_bar: ErrorBarType;
   confidence_level: number;
+  frequency_bins: number;
   show_labels: boolean;
   style: GraphStyle;
 }

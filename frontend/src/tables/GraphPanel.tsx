@@ -31,6 +31,7 @@ const DEFAULT_PARAMS: ColumnGraphParams = {
   bar_statistic: "mean",
   error_bar: "sd",
   confidence_level: 0.95,
+  frequency_bins: 10,
   show_labels: true,
   style: DEFAULT_COLUMN_STYLE,
 };
@@ -43,6 +44,7 @@ interface DraftParams {
   barStatistic: BarStatistic;
   errorBar: ErrorBarType;
   confidencePercent: string;
+  frequencyBins: string;
   showLabels: boolean;
 }
 
@@ -52,6 +54,7 @@ function draftFromParams(params: ColumnGraphParams): DraftParams {
     barStatistic: params.bar_statistic,
     errorBar: params.error_bar,
     confidencePercent: confidencePercentDraft(params.confidence_level),
+    frequencyBins: String(params.frequency_bins),
     showLabels: params.show_labels,
   };
 }
@@ -60,7 +63,9 @@ function graphTypeLabel(graphType: ColumnGraphType): string {
   if (graphType === "dot") return "dot plot";
   if (graphType === "bar") return "bar chart";
   if (graphType === "box") return "box-and-whisker plot";
-  return "violin plot";
+  if (graphType === "violin") return "violin plot";
+  if (graphType === "qq") return "QQ plot";
+  return "frequency histogram";
 }
 
 export default function GraphPanel({
@@ -142,6 +147,11 @@ function ColumnGraphPanelContent({
       setFormError("Choose no error bars when using median bars.");
       return;
     }
+    const frequencyBins = Number(draft.frequencyBins);
+    if (!Number.isInteger(frequencyBins) || frequencyBins < 1 || frequencyBins > 200) {
+      setFormError("Frequency bins must be an integer from 1 to 200.");
+      return;
+    }
     const parsedStyle = parseGraphStyleDraft(styleDraft);
     if (parsedStyle.error !== null) {
       setFormError(parsedStyle.error);
@@ -152,6 +162,7 @@ function ColumnGraphPanelContent({
       bar_statistic: draft.barStatistic,
       error_bar: draft.errorBar,
       confidence_level: confidencePercent / 100,
+      frequency_bins: frequencyBins,
       show_labels: draft.showLabels,
       style: parsedStyle.style,
     };
@@ -207,6 +218,8 @@ function ColumnGraphPanelContent({
               <option value="bar">Bar chart with error bars</option>
               <option value="box">Box-and-whisker</option>
               <option value="violin">Violin</option>
+              <option value="qq">QQ plot</option>
+              <option value="histogram">Frequency histogram</option>
             </select>
           </div>
           <div>
@@ -261,6 +274,20 @@ function ColumnGraphPanelContent({
             />
           </div>
           <div>
+            <label htmlFor="graph-frequency-bins">Frequency bins</label>
+            <input
+              id="graph-frequency-bins"
+              type="number"
+              min="1"
+              max="200"
+              step="1"
+              value={draft.frequencyBins}
+              onChange={(event) =>
+                setDraft({ ...draft, frequencyBins: event.target.value })
+              }
+            />
+          </div>
+          <div>
             <label htmlFor="graph-labels" className="inline-check">
               <input
                 id="graph-labels"
@@ -280,7 +307,9 @@ function ColumnGraphPanelContent({
           onChange={setStyleDraft}
           onReset={() => setStyleDraft(styleToDraft(DEFAULT_COLUMN_STYLE))}
           showPointControls={
-            draft.graphType === "dot" || draft.graphType === "box"
+            draft.graphType === "dot" ||
+            draft.graphType === "box" ||
+            draft.graphType === "qq"
           }
         />
         <div className="graph-form-actions">
@@ -301,7 +330,8 @@ function ColumnGraphPanelContent({
             Options used: {graphTypeLabel(data.params.graph_type)}, bar statistic{" "}
             {data.params.bar_statistic}, error bars{" "}
             {errorBarLabel(data.params.error_bar)}, confidence level{" "}
-            {formatPercent(data.params.confidence_level)}, labels{" "}
+            {formatPercent(data.params.confidence_level)}, frequency bins{" "}
+            {data.params.frequency_bins}, labels{" "}
             {data.params.show_labels ? "on" : "off"}.
           </p>
           <PlotlyChart figure={data.figure} />

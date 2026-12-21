@@ -251,12 +251,56 @@ _Last updated: 2026-12-21_
 - `ruff check`, `ruff format --check`, `mypy`, and `pytest` (147 tests) pass; frontend
   `lint` and `build` pass.
 
+### Phase 1 — QQ and frequency-histogram graphs (slice 9)
+
+- Backend: extended `ColumnGraphParams` with explicit `graph_type` values `"qq"` and
+  `"histogram"` and `frequency_bins` (`1..200`, default `10`, echoed in every result
+  and validated by API/settings routes). Added
+  `backend/app/graphs/column_distribution_figures.py` to keep figure builders modular:
+  QQ plots reuse backend-computed descriptive QQ points with a dashed normal reference
+  line `mean + SD * theoretical`; histograms emit backend-computed frequency bin
+  centers/widths/counts as bar traces. Empty, single-value, constant, and extreme-value
+  columns return explicit availability notes or safe single-bin displays; strict JSON
+  and HTML escaping are preserved.
+- Frontend: `GraphPanel.tsx` now offers **QQ plot** and **Frequency histogram** graph
+  types, an explicit frequency-bins input validated against backend bounds, and
+  QQ point-style controls; options are echoed in the "Options used" summary and saved
+  graph settings/export flow work unchanged.
+- Tests: golden column graph tests validate QQ points and histogram bins/counts against
+  the R descriptive fixture; unit tests cover QQ/reference lines, histogram geometry,
+  constant/empty/single-value columns, style application, extreme values, JSON safety,
+  and `frequency_bins` validation; API tests cover validation/echo for graph requests
+  and persisted settings.
+- Documentation: updated `docs/graphs/column.md`, `docs/stats/descriptive.md`,
+  `docs/adr/0005-graph-specs.md`, and `README.md`.
+
+### Phase 1 — Acceptance verification (slice 10)
+
+- Performance: added `backend/tests/api/test_phase1_acceptance.py` covering 1,000-row
+  tables through the HTTP API. It measures a cell edit followed by descriptive,
+  one-sample, ROUT, and Column graph recomputation (under the 1-second budget), plus
+  XY and Grouped edit-to-graph updates at 1,000 rows. Measured locally, the complete
+  Column edit + four analyses + graph cycle takes roughly 0.23–0.31 s.
+- Export parity contract: added API-level tests intercepting the export service to
+  verify that Column (bar/QQ/histogram), XY (line), and Grouped (bar) exports pass the
+  exact `FigurePayload`, resolved graph params, and filename stem that correspond to
+  the figure returned for on-screen display. Combined with existing exporter tests
+  (file structure/dimensions and payload preservation), this guards the shared
+  backend-built figure contract; automated pixel-diff browser comparison remains a
+  documented limitation because browser and Kaleido font rasterization differ.
+- Documentation: updated `docs/graphs/export.md`, `docs/adr/0006-graph-exports.md`, and
+  this progress log; stale "not yet implemented" notes were removed.
+- `ruff check`, `ruff format --check`, `mypy`, and `pytest` (155 tests) pass; frontend
+  `lint` and `build` pass.
+
 ## Next
 
-1. Push and confirm the CI workflow (including Chrome export tests and both compose
-   smoke paths) is green.
-2. Decide the next Phase 1 polish slice (for example QQ/frequency-histogram graph
-   rendering or further analyses) from `docs/playbook/roadmap.md`.
+1. Phase 1 is complete for the agreed scope (graphs + acceptance; replicate entry via
+   side-by-side subcolumns). Propose a Phase 2 slice from `docs/playbook/roadmap.md`,
+   starting with group comparisons (t tests / Mann-Whitney/Wilcoxon and the assumptions
+   checklist workflow).
+2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
+   with SSE progress as later architecture/product slices.
 
 ## Known issues / follow-ups
 
@@ -267,11 +311,13 @@ _Last updated: 2026-12-21_
   path; a dedicated Postgres service-container pytest job is not set up yet.
 - Grid chosen (Glide Data Grid, ADR 0002). Table editing, Column descriptive
   statistics, one-sample t/Wilcoxon tests, ROUT outlier detection, and graphs for
-  Column (dot/bar/box/violin), XY (scatter/line), and Grouped (bar) tables with a
-  style inspector and PNG/SVG/PDF export work; other analyses do not exist yet. Graph
-  core/style settings and export defaults persist per table. Table write concurrency
-  is last-write-wins (no version token yet). Analysis results and graphs are not
-  cached/persisted.
+  Column (dot/bar/box/violin/QQ/histogram), XY (scatter/line), and Grouped (bar)
+  tables with a style inspector, persisted graph settings, and PNG/SVG/PDF export
+  work; other analyses do not exist yet. Graph core/style settings and export
+  defaults persist per table. Table write concurrency is last-write-wins (no version
+  token yet). Analysis results and graphs are not cached/persisted. Replicate entry
+  uses side-by-side subcolumns; a Mean/SD/N summary-entry table mode is a tracked
+  follow-up, as are process-pool jobs and SSE progress.
 - Kolmogorov-Smirnov p-values use fitted mean/SD without Lilliefors correction (matches
   R/SciPy; documented in `docs/stats/descriptive.md`). Shapiro-Wilk p-values for
   `n > 5000` rely on SciPy's asymptotic approximation.
