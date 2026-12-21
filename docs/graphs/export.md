@@ -97,8 +97,9 @@ the sanitization.
 
 ## Saved export defaults
 
-Export defaults are stored per **table** (one table maps to one graph family and graphs
-are not persisted), in the nullable `tables.graph_export_defaults` JSON column:
+Export defaults are stored per **table** (one table maps to one graph family; graph
+results are not persisted, though graph core/style settings have their own table slot
+per ADR 0007), in the nullable `tables.graph_export_defaults` JSON column:
 
 - `GET /api/tables/{table_id}/graphs/export-defaults` returns
   `{ "table_id": ..., "params": GraphExportParams, "saved": bool }`. Without saved
@@ -125,7 +126,8 @@ the rendered figure:
 - loading, busy, success, and plain-language error states.
 
 Saved export defaults load per table and survive reloads; the unstored export draft is
-local to the panel. Style/control drafts remain separate from export defaults.
+local to the panel. Export defaults are independent of persisted graph core/style
+settings (`/graphs/<family>/settings`, ADR 0007).
 
 ## Runtime requirements
 

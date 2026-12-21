@@ -9,8 +9,9 @@ Phase 1 graphs are built in Python as explicit Plotly figure payloads and render
 the browser with Plotly.js. Users need publication-ready files (PNG, SVG, PDF) that
 match the on-screen graph. AGENTS.md requires exports to use the same backend-built
 figure via Kaleido, with explicit size/DPI options and no frontend plotting or
-statistics. Graph definitions themselves are not persisted; each table maps to one
-graph family and graphs are recomputed from the current table snapshot.
+statistics. Graph results are not persisted; each table maps to one graph family and
+graphs are recomputed from the current table snapshot. Persisted graph core/style
+settings are a separate per-table slot (ADR 0007).
 
 Options considered for saved export defaults:
 
@@ -65,9 +66,9 @@ not inflated.
   validation, notes, and recomputation behavior.
 - The runtime image grows because it includes Chromium and fonts; local development and
   backend export tests also require Chrome/Chromium installed.
-- Export defaults persist per table across reloads, while graph style/core params remain
-  per-panel and are not persisted. Persisting graph specs/style preferences remains
-  future work.
+- Export defaults persist per table across reloads. Graph core/style settings are also
+  persisted per table via ADR 0007, independently of export defaults; persisted
+  analysis/graph results and caching remain future work.
 - Pixel-for-pixel browser-vs-Kaleido screenshot comparison is not automated; tests
   validate file structure/signatures, dimensions, figure preservation, and API/UI
   contracts.

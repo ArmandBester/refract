@@ -165,9 +165,16 @@ export interface GraphNoteItem {
   notes: string[];
 }
 
-export function errorMessage(error: unknown): string {
+export function errorMessage(
+  error: unknown,
+  fallback = "The graph could not be generated.",
+): string {
   if (error instanceof ApiError) return error.message;
-  return "The graph could not be generated.";
+  return fallback;
+}
+
+export function confidencePercentDraft(confidenceLevel: number): string {
+  return String(Number((confidenceLevel * 100).toPrecision(12)));
 }
 
 export function formatPercent(value: number): string {

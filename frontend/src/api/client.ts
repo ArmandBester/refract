@@ -737,3 +737,102 @@ export function clearGraphExportDefaults(
     { method: "DELETE" },
   );
 }
+
+export interface ColumnGraphSettingsResult {
+  table_id: number;
+  params: ColumnGraphParams;
+  saved: boolean;
+}
+
+export interface XyGraphSettingsResult {
+  table_id: number;
+  params: XyGraphParams;
+  saved: boolean;
+}
+
+export interface GroupedGraphSettingsResult {
+  table_id: number;
+  params: GroupedGraphParams;
+  saved: boolean;
+}
+
+export function getColumnGraphSettings(
+  tableId: number | string,
+): Promise<ColumnGraphSettingsResult> {
+  return apiFetch<ColumnGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/column/settings`,
+  );
+}
+
+export function saveColumnGraphSettings(
+  tableId: number | string,
+  params: ColumnGraphParams,
+): Promise<ColumnGraphSettingsResult> {
+  return apiFetch<ColumnGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/column/settings`,
+    { method: "PUT", body: JSON.stringify(params) },
+  );
+}
+
+export function clearColumnGraphSettings(
+  tableId: number | string,
+): Promise<ColumnGraphSettingsResult> {
+  return apiFetch<ColumnGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/column/settings`,
+    { method: "DELETE" },
+  );
+}
+
+export function getXyGraphSettings(
+  tableId: number | string,
+): Promise<XyGraphSettingsResult> {
+  return apiFetch<XyGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/xy/settings`,
+  );
+}
+
+export function saveXyGraphSettings(
+  tableId: number | string,
+  params: XyGraphParams,
+): Promise<XyGraphSettingsResult> {
+  return apiFetch<XyGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/xy/settings`,
+    { method: "PUT", body: JSON.stringify(params) },
+  );
+}
+
+export function clearXyGraphSettings(
+  tableId: number | string,
+): Promise<XyGraphSettingsResult> {
+  return apiFetch<XyGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/xy/settings`,
+    { method: "DELETE" },
+  );
+}
+
+export function getGroupedGraphSettings(
+  tableId: number | string,
+): Promise<GroupedGraphSettingsResult> {
+  return apiFetch<GroupedGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/grouped/settings`,
+  );
+}
+
+export function saveGroupedGraphSettings(
+  tableId: number | string,
+  params: GroupedGraphParams,
+): Promise<GroupedGraphSettingsResult> {
+  return apiFetch<GroupedGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/grouped/settings`,
+    { method: "PUT", body: JSON.stringify(params) },
+  );
+}
+
+export function clearGroupedGraphSettings(
+  tableId: number | string,
+): Promise<GroupedGraphSettingsResult> {
+  return apiFetch<GroupedGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/grouped/settings`,
+    { method: "DELETE" },
+  );
+}

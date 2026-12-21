@@ -226,13 +226,37 @@ _Last updated: 2026-12-21_
 - `ruff check`, `ruff format --check`, `mypy`, and `pytest` (143 tests) pass; frontend
   `lint` and `build` pass.
 
+### Phase 1 — Persisted graph settings (slice 8)
+
+- Persistence: added nullable `tables.graph_settings` JSON column with migration
+  `0004_graph_settings.py`; settings store the full explicit family params (core options
+  plus style) and are removed with the table.
+- API: added owner-scoped `GET/PUT/DELETE
+  /api/tables/{table_id}/graphs/{column|xy|grouped}/settings` routes. GET resolves
+  built-in family defaults with `saved: false` when unset or invalid; PUT validates the
+  family params model, rejects mismatched table kinds with 422, and echoes saved params;
+  DELETE clears settings and returns defaults. Settings are independent of export
+  defaults.
+- Frontend: graph panels load saved settings before rendering controls, initialize
+  core/style drafts and applied params from them (falling back to defaults with an
+  error notice), and automatically persist validated params on **Update graph** while
+  updating the query cache. Save errors are shown without hiding the updated graph;
+  cell-edit revisions keep applied settings. Added client settings types/helpers and
+  confidence-percent draft formatting.
+- Documentation: added ADR 0007; updated ADR 0005/0006, graph docs, `export.md`,
+  `PROGRESS.md`, and `README.md`.
+- Tests: added `backend/tests/api/test_graph_settings.py` covering defaults/roundtrips
+  for all families, validation and wrong-kind 422s, export-default independence,
+  owner scoping, and table-deletion cleanup; migration test checks `graph_settings`.
+- `ruff check`, `ruff format --check`, `mypy`, and `pytest` (147 tests) pass; frontend
+  `lint` and `build` pass.
+
 ## Next
 
 1. Push and confirm the CI workflow (including Chrome export tests and both compose
    smoke paths) is green.
-2. Decide the next Phase 1 polish slice (for example persisted graph specs/style
-   preferences, QQ/frequency-histogram graph rendering, or further analyses) from
-   `docs/playbook/roadmap.md`.
+2. Decide the next Phase 1 polish slice (for example QQ/frequency-histogram graph
+   rendering or further analyses) from `docs/playbook/roadmap.md`.
 
 ## Known issues / follow-ups
 
@@ -244,10 +268,10 @@ _Last updated: 2026-12-21_
 - Grid chosen (Glide Data Grid, ADR 0002). Table editing, Column descriptive
   statistics, one-sample t/Wilcoxon tests, ROUT outlier detection, and graphs for
   Column (dot/bar/box/violin), XY (scatter/line), and Grouped (bar) tables with a
-  style inspector and PNG/SVG/PDF export work; other analyses do not exist yet. Style
-  settings are per-panel and not persisted; export defaults persist per table. Table
-  write concurrency is last-write-wins (no version token yet). Analysis results and
-  graphs are not cached/persisted.
+  style inspector and PNG/SVG/PDF export work; other analyses do not exist yet. Graph
+  core/style settings and export defaults persist per table. Table write concurrency
+  is last-write-wins (no version token yet). Analysis results and graphs are not
+  cached/persisted.
 - Kolmogorov-Smirnov p-values use fitted mean/SD without Lilliefors correction (matches
   R/SciPy; documented in `docs/stats/descriptive.md`). Shapiro-Wilk p-values for
   `n > 5000` rely on SciPy's asymptotic approximation.

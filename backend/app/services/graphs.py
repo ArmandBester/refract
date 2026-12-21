@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
 from app.graphs.column import compute_column_graph
@@ -10,15 +10,19 @@ from app.graphs.models import (
     ColumnGraphInput,
     ColumnGraphParams,
     ColumnGraphResult,
+    ColumnGraphSettingsResult,
     GraphColumnSpec,
     GraphExportDefaultsResult,
     GraphExportParams,
+    GraphInputError,
     GroupedGraphInput,
     GroupedGraphParams,
     GroupedGraphResult,
+    GroupedGraphSettingsResult,
     XyGraphInput,
     XyGraphParams,
     XyGraphResult,
+    XyGraphSettingsResult,
 )
 from app.graphs.xy import compute_xy_graph
 from app.models import DataTable
@@ -162,15 +166,145 @@ def clear_graph_export_defaults(db: Session, table: DataTable) -> GraphExportDef
     )
 
 
+def _require_table_kind(table: DataTable, expected_kind: str) -> None:
+    if table.kind != expected_kind:
+        label = expected_kind.capitalize()
+        if expected_kind == "xy":
+            label = "XY"
+        raise GraphInputError(f"{label} graphs are supported for {label} tables.")
+
+
+def _stored_graph_settings[SettingsModel: BaseModel](
+    table: DataTable, model: type[SettingsModel]
+) -> SettingsModel | None:
+    if table.graph_settings is None:
+        return None
+    try:
+        return model.model_validate(table.graph_settings)
+    except ValidationError:
+        return None
+
+
+def _store_graph_settings(db: Session, table: DataTable, params: BaseModel) -> None:
+    table.graph_settings = params.model_dump(mode="json")
+    db.commit()
+    db.refresh(table)
+
+
+def _clear_graph_settings(db: Session, table: DataTable) -> None:
+    table.graph_settings = None
+    db.commit()
+    db.refresh(table)
+
+
+def get_column_graph_settings(table: DataTable) -> ColumnGraphSettingsResult:
+    _require_table_kind(table, "column")
+    saved = _stored_graph_settings(table, ColumnGraphParams)
+    if saved is not None:
+        return ColumnGraphSettingsResult(table_id=table.id, params=saved, saved=True)
+    return ColumnGraphSettingsResult(
+        table_id=table.id,
+        params=ColumnGraphParams(),
+        saved=False,
+    )
+
+
+def save_column_graph_settings(
+    db: Session, table: DataTable, params: ColumnGraphParams
+) -> ColumnGraphSettingsResult:
+    _require_table_kind(table, "column")
+    _store_graph_settings(db, table, params)
+    return ColumnGraphSettingsResult(table_id=table.id, params=params, saved=True)
+
+
+def clear_column_graph_settings(db: Session, table: DataTable) -> ColumnGraphSettingsResult:
+    _require_table_kind(table, "column")
+    _clear_graph_settings(db, table)
+    return ColumnGraphSettingsResult(
+        table_id=table.id,
+        params=ColumnGraphParams(),
+        saved=False,
+    )
+
+
+def get_xy_graph_settings(table: DataTable) -> XyGraphSettingsResult:
+    _require_table_kind(table, "xy")
+    saved = _stored_graph_settings(table, XyGraphParams)
+    if saved is not None:
+        return XyGraphSettingsResult(table_id=table.id, params=saved, saved=True)
+    return XyGraphSettingsResult(
+        table_id=table.id,
+        params=XyGraphParams(),
+        saved=False,
+    )
+
+
+def save_xy_graph_settings(
+    db: Session, table: DataTable, params: XyGraphParams
+) -> XyGraphSettingsResult:
+    _require_table_kind(table, "xy")
+    _store_graph_settings(db, table, params)
+    return XyGraphSettingsResult(table_id=table.id, params=params, saved=True)
+
+
+def clear_xy_graph_settings(db: Session, table: DataTable) -> XyGraphSettingsResult:
+    _require_table_kind(table, "xy")
+    _clear_graph_settings(db, table)
+    return XyGraphSettingsResult(
+        table_id=table.id,
+        params=XyGraphParams(),
+        saved=False,
+    )
+
+
+def get_grouped_graph_settings(table: DataTable) -> GroupedGraphSettingsResult:
+    _require_table_kind(table, "grouped")
+    saved = _stored_graph_settings(table, GroupedGraphParams)
+    if saved is not None:
+        return GroupedGraphSettingsResult(table_id=table.id, params=saved, saved=True)
+    return GroupedGraphSettingsResult(
+        table_id=table.id,
+        params=GroupedGraphParams(),
+        saved=False,
+    )
+
+
+def save_grouped_graph_settings(
+    db: Session, table: DataTable, params: GroupedGraphParams
+) -> GroupedGraphSettingsResult:
+    _require_table_kind(table, "grouped")
+    _store_graph_settings(db, table, params)
+    return GroupedGraphSettingsResult(table_id=table.id, params=params, saved=True)
+
+
+def clear_grouped_graph_settings(db: Session, table: DataTable) -> GroupedGraphSettingsResult:
+    _require_table_kind(table, "grouped")
+    _clear_graph_settings(db, table)
+    return GroupedGraphSettingsResult(
+        table_id=table.id,
+        params=GroupedGraphParams(),
+        saved=False,
+    )
+
+
 __all__ = [
+    "clear_column_graph_settings",
     "clear_graph_export_defaults",
+    "clear_grouped_graph_settings",
+    "clear_xy_graph_settings",
     "column_graph_table",
     "export_column_graph_table",
     "export_grouped_graph_table",
     "export_xy_graph_table",
+    "get_column_graph_settings",
     "get_graph_export_defaults",
+    "get_grouped_graph_settings",
+    "get_xy_graph_settings",
     "grouped_graph_table",
+    "save_column_graph_settings",
     "save_graph_export_defaults",
+    "save_grouped_graph_settings",
+    "save_xy_graph_settings",
     "table_to_column_graph_input",
     "table_to_grouped_graph_input",
     "table_to_xy_graph_input",

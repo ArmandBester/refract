@@ -44,9 +44,12 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `line_width` | `2.0` | `0.5 <= x <= 10` (used by line graphs) |
 
 The frontend sends explicit params and exposes these fields in its style inspector
-(including line width). Style changes apply on **Update graph**, and **Reset style**
-restores the XY defaults. Style state is per-panel and not persisted across page
-reloads. `line_width` is echoed for scatter graphs but is not used there.
+(including line width). Style changes apply on **Update graph**, which also persists the
+full explicit params for that table via
+`GET/PUT/DELETE /api/tables/{table_id}/graphs/xy/settings`; saved settings load when the
+panel mounts (ADR 0007). **Reset style** restores the XY defaults in the draft and
+persists them on the next **Update graph**. `line_width` is echoed for scatter graphs
+but is not used there.
 
 ## Data preparation and row ordering
 
@@ -127,5 +130,6 @@ each save revision and form submit and renders the returned figure with
   at skipped rows. No jitter, smoothing, or curve fitting.
 - All Y series share the single explicit style color; per-series colors and custom
   legend styling are not supported yet.
+- Core/style settings persist per table on **Update graph** (ADR 0007).
 - PNG/SVG/PDF export and per-table saved export defaults are available via the export
   controls and `/graphs/xy/export`; see `docs/graphs/export.md`.

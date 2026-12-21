@@ -137,6 +137,24 @@ class GraphExportDefaultsResult(BaseModel):
     saved: bool
 
 
+class ColumnGraphSettingsResult(BaseModel):
+    table_id: int
+    params: ColumnGraphParams
+    saved: bool
+
+
+class XyGraphSettingsResult(BaseModel):
+    table_id: int
+    params: XyGraphParams
+    saved: bool
+
+
+class GroupedGraphSettingsResult(BaseModel):
+    table_id: int
+    params: GroupedGraphParams
+    saved: bool
+
+
 class ColumnGraphInput(BaseModel):
     table_id: int
     table_name: str
@@ -246,6 +264,7 @@ __all__ = [
     "ColumnGraphInput",
     "ColumnGraphParams",
     "ColumnGraphResult",
+    "ColumnGraphSettingsResult",
     "ColumnGraphType",
     "ErrorBarType",
     "FigurePayload",
@@ -262,6 +281,7 @@ __all__ = [
     "GroupedGraphInput",
     "GroupedGraphParams",
     "GroupedGraphResult",
+    "GroupedGraphSettingsResult",
     "GroupedGraphStyle",
     "GroupedGraphType",
     "MAX_EXPORT_PIXELS",
@@ -271,6 +291,7 @@ __all__ = [
     "XyGraphInput",
     "XyGraphParams",
     "XyGraphResult",
+    "XyGraphSettingsResult",
     "XyGraphStyle",
     "XyGraphType",
 ]

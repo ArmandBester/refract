@@ -9,8 +9,8 @@ CRUD, Docker, CI) plus Column/XY/Grouped data tables with a spreadsheet-style gr
 paste-from-Excel, CSV/TSV import, server-computed descriptive statistics and one-sample
 t/Wilcoxon tests, ROUT outlier detection, and backend-built Plotly graphs for Column
 (dot, bar with error bars, box-and-whisker, violin), XY (scatter, line), and Grouped
-(bar) tables with a style inspector and PNG/SVG/PDF export with per-table saved
-defaults. Further analyses and polish arrive next — see
+(bar) tables with a style inspector, per-table persisted graph settings, and
+PNG/SVG/PDF export with saved defaults. Further analyses and polish arrive next — see
 `docs/playbook/roadmap.md` and `docs/PROGRESS.md`.
 
 ## Quick start (Docker)
@@ -94,6 +94,8 @@ Docker image includes it. See `docs/graphs/export.md`.
   backend-built Plotly figures.
 - [docs/adr/0006-graph-exports.md](docs/adr/0006-graph-exports.md) — Kaleido static
   exports, Chromium runtime, and per-table export defaults.
+- [docs/adr/0007-graph-settings.md](docs/adr/0007-graph-settings.md) — persisted
+  per-table graph core/style settings.
 - [docs/stats/descriptive.md](docs/stats/descriptive.md) — descriptive statistics
   formulas, references, and validation.
 - [docs/graphs/column.md](docs/graphs/column.md) — Column graph types, options, and

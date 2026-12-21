@@ -50,8 +50,10 @@ Validation rule: `error_bar` other than `"none"` is only allowed when
 defined around the mean, not the median. `point_shape`/`point_size` are echoed for
 style compatibility but bars do not use markers, so the style inspector hides those
 controls for grouped bars. The frontend sends explicit params; style changes apply on
-**Update graph**, and **Reset style** restores the Grouped defaults. Style state is
-per-panel and not persisted across page reloads.
+**Update graph**, which also persists the full explicit params for that table via
+`GET/PUT/DELETE /api/tables/{table_id}/graphs/grouped/settings`; saved settings load
+when the panel mounts (ADR 0007). **Reset style** restores the Grouped defaults in the
+draft and persists them on the next **Update graph**.
 
 ## Grouping and data preparation
 
@@ -134,6 +136,6 @@ each save revision and form submit and renders the figure with `PlotlyChart.tsx`
 - Grouping uses the `group` header for replicates; there is no separate row-group
   label model yet.
 - Bars share the single explicit style color; per-bar palettes are not supported yet.
-- Style state is per-panel and not persisted across page reloads.
+- Core/style settings persist per table on **Update graph** (ADR 0007).
 - PNG/SVG/PDF export and per-table saved export defaults are available via the export
   controls and `/graphs/grouped/export`; see `docs/graphs/export.md`.

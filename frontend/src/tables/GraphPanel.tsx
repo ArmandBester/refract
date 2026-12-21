@@ -1,9 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
 import {
   computeColumnGraph,
   exportColumnGraph,
+  getColumnGraphSettings,
+  saveColumnGraphSettings,
   type BarStatistic,
   type ColumnGraphParams,
   type ColumnGraphType,
@@ -11,6 +13,7 @@ import {
 } from "../api/client";
 import {
   collectGraphNotes,
+  confidencePercentDraft,
   DEFAULT_COLUMN_STYLE,
   errorBarLabel,
   errorMessage,
@@ -32,12 +35,25 @@ const DEFAULT_PARAMS: ColumnGraphParams = {
   style: DEFAULT_COLUMN_STYLE,
 };
 
+const SETTINGS_FALLBACK = "Saved graph settings could not be loaded; using defaults.";
+const SETTINGS_SAVE_FALLBACK = "The graph settings could not be saved.";
+
 interface DraftParams {
   graphType: ColumnGraphType;
   barStatistic: BarStatistic;
   errorBar: ErrorBarType;
   confidencePercent: string;
   showLabels: boolean;
+}
+
+function draftFromParams(params: ColumnGraphParams): DraftParams {
+  return {
+    graphType: params.graph_type,
+    barStatistic: params.bar_statistic,
+    errorBar: params.error_bar,
+    confidencePercent: confidencePercentDraft(params.confidence_level),
+    showLabels: params.show_labels,
+  };
 }
 
 function graphTypeLabel(graphType: ColumnGraphType): string {
@@ -54,18 +70,57 @@ export default function GraphPanel({
   tableId: number;
   revision: number;
 }) {
-  const [draft, setDraft] = useState<DraftParams>({
-    graphType: "dot",
-    barStatistic: "mean",
-    errorBar: "sd",
-    confidencePercent: "95",
-    showLabels: true,
+  const settingsQuery = useQuery({
+    queryKey: ["column-graph-settings", tableId],
+    queryFn: () => getColumnGraphSettings(tableId),
   });
-  const [applied, setApplied] = useState<ColumnGraphParams>(DEFAULT_PARAMS);
+
+  if (settingsQuery.isPending) {
+    return (
+      <section className="card graph-panel">
+        <h2>Graph</h2>
+        <p className="muted">Loading graph settings…</p>
+      </section>
+    );
+  }
+
+  return (
+    <ColumnGraphPanelContent
+      key={tableId}
+      tableId={tableId}
+      revision={revision}
+      initialParams={settingsQuery.data?.params ?? DEFAULT_PARAMS}
+      settingsLoadError={
+        settingsQuery.isError
+          ? errorMessage(settingsQuery.error, SETTINGS_FALLBACK)
+          : null
+      }
+    />
+  );
+}
+
+function ColumnGraphPanelContent({
+  tableId,
+  revision,
+  initialParams,
+  settingsLoadError,
+}: {
+  tableId: number;
+  revision: number;
+  initialParams: ColumnGraphParams;
+  settingsLoadError: string | null;
+}) {
+  const queryClient = useQueryClient();
+  const [draft, setDraft] = useState<DraftParams>(() =>
+    draftFromParams(initialParams),
+  );
+  const [applied, setApplied] = useState<ColumnGraphParams>(initialParams);
   const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
-    styleToDraft(DEFAULT_COLUMN_STYLE),
+    styleToDraft(initialParams.style),
   );
   const [formError, setFormError] = useState<string | null>(null);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [savingSettings, setSavingSettings] = useState(false);
 
   const resultQuery = useQuery({
     queryKey: ["column-graph", tableId, revision, applied],
@@ -92,15 +147,28 @@ export default function GraphPanel({
       setFormError(parsedStyle.error);
       return;
     }
-    setFormError(null);
-    setApplied({
+    const nextParams: ColumnGraphParams = {
       graph_type: draft.graphType,
       bar_statistic: draft.barStatistic,
       error_bar: draft.errorBar,
       confidence_level: confidencePercent / 100,
       show_labels: draft.showLabels,
       style: parsedStyle.style,
-    });
+    };
+    setFormError(null);
+    setSettingsError(null);
+    setApplied(nextParams);
+    setSavingSettings(true);
+    void saveColumnGraphSettings(tableId, nextParams)
+      .then((saved) => {
+        queryClient.setQueryData(["column-graph-settings", tableId], saved);
+      })
+      .catch((error) => {
+        setSettingsError(errorMessage(error, SETTINGS_SAVE_FALLBACK));
+      })
+      .finally(() => {
+        setSavingSettings(false);
+      });
   };
 
   const data = resultQuery.data;
@@ -118,6 +186,8 @@ export default function GraphPanel({
         </div>
         {resultQuery.isFetching && <span className="muted">Updating graph…</span>}
       </div>
+
+      {settingsLoadError && <p className="error">{settingsLoadError}</p>}
 
       <form onSubmit={applyParams}>
         <div className="table-form-row descriptive-controls">
@@ -214,11 +284,14 @@ export default function GraphPanel({
           }
         />
         <div className="graph-form-actions">
-          <button type="submit">Update graph</button>
+          <button type="submit" disabled={savingSettings}>
+            {savingSettings ? "Saving settings…" : "Update graph"}
+          </button>
         </div>
       </form>
 
       {formError && <p className="error">{formError}</p>}
+      {settingsError && <p className="error">{settingsError}</p>}
       {resultQuery.isError && <p className="error">{errorMessage(resultQuery.error)}</p>}
       {resultQuery.isLoading && <p>Generating graph…</p>}
 

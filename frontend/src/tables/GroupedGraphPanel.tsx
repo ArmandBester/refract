@@ -1,15 +1,18 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
 import {
   computeGroupedGraph,
   exportGroupedGraph,
+  getGroupedGraphSettings,
+  saveGroupedGraphSettings,
   type BarStatistic,
   type ErrorBarType,
   type GroupedGraphParams,
 } from "../api/client";
 import {
   collectGraphNotes,
+  confidencePercentDraft,
   DEFAULT_GROUPED_STYLE,
   errorBarLabel,
   errorMessage,
@@ -31,11 +34,23 @@ const DEFAULT_PARAMS: GroupedGraphParams = {
   style: DEFAULT_GROUPED_STYLE,
 };
 
+const SETTINGS_FALLBACK = "Saved graph settings could not be loaded; using defaults.";
+const SETTINGS_SAVE_FALLBACK = "The graph settings could not be saved.";
+
 interface DraftParams {
   barStatistic: BarStatistic;
   errorBar: ErrorBarType;
   confidencePercent: string;
   showLabels: boolean;
+}
+
+function draftFromParams(params: GroupedGraphParams): DraftParams {
+  return {
+    barStatistic: params.bar_statistic,
+    errorBar: params.error_bar,
+    confidencePercent: confidencePercentDraft(params.confidence_level),
+    showLabels: params.show_labels,
+  };
 }
 
 export default function GroupedGraphPanel({
@@ -45,17 +60,57 @@ export default function GroupedGraphPanel({
   tableId: number;
   revision: number;
 }) {
-  const [draft, setDraft] = useState<DraftParams>({
-    barStatistic: "mean",
-    errorBar: "sd",
-    confidencePercent: "95",
-    showLabels: true,
+  const settingsQuery = useQuery({
+    queryKey: ["grouped-graph-settings", tableId],
+    queryFn: () => getGroupedGraphSettings(tableId),
   });
-  const [applied, setApplied] = useState<GroupedGraphParams>(DEFAULT_PARAMS);
+
+  if (settingsQuery.isPending) {
+    return (
+      <section className="card graph-panel">
+        <h2>Grouped graph</h2>
+        <p className="muted">Loading graph settings…</p>
+      </section>
+    );
+  }
+
+  return (
+    <GroupedGraphPanelContent
+      key={tableId}
+      tableId={tableId}
+      revision={revision}
+      initialParams={settingsQuery.data?.params ?? DEFAULT_PARAMS}
+      settingsLoadError={
+        settingsQuery.isError
+          ? errorMessage(settingsQuery.error, SETTINGS_FALLBACK)
+          : null
+      }
+    />
+  );
+}
+
+function GroupedGraphPanelContent({
+  tableId,
+  revision,
+  initialParams,
+  settingsLoadError,
+}: {
+  tableId: number;
+  revision: number;
+  initialParams: GroupedGraphParams;
+  settingsLoadError: string | null;
+}) {
+  const queryClient = useQueryClient();
+  const [draft, setDraft] = useState<DraftParams>(() =>
+    draftFromParams(initialParams),
+  );
+  const [applied, setApplied] = useState<GroupedGraphParams>(initialParams);
   const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
-    styleToDraft(DEFAULT_GROUPED_STYLE),
+    styleToDraft(initialParams.style),
   );
   const [formError, setFormError] = useState<string | null>(null);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [savingSettings, setSavingSettings] = useState(false);
 
   const resultQuery = useQuery({
     queryKey: ["grouped-graph", tableId, revision, applied],
@@ -82,15 +137,28 @@ export default function GroupedGraphPanel({
       setFormError(parsedStyle.error);
       return;
     }
-    setFormError(null);
-    setApplied({
+    const nextParams: GroupedGraphParams = {
       graph_type: "bar",
       bar_statistic: draft.barStatistic,
       error_bar: draft.errorBar,
       confidence_level: confidencePercent / 100,
       show_labels: draft.showLabels,
       style: parsedStyle.style,
-    });
+    };
+    setFormError(null);
+    setSettingsError(null);
+    setApplied(nextParams);
+    setSavingSettings(true);
+    void saveGroupedGraphSettings(tableId, nextParams)
+      .then((saved) => {
+        queryClient.setQueryData(["grouped-graph-settings", tableId], saved);
+      })
+      .catch((error) => {
+        setSettingsError(errorMessage(error, SETTINGS_SAVE_FALLBACK));
+      })
+      .finally(() => {
+        setSavingSettings(false);
+      });
   };
 
   const data = resultQuery.data;
@@ -109,6 +177,8 @@ export default function GroupedGraphPanel({
         </div>
         {resultQuery.isFetching && <span className="muted">Updating graph…</span>}
       </div>
+
+      {settingsLoadError && <p className="error">{settingsLoadError}</p>}
 
       <form onSubmit={applyParams}>
         <div className="table-form-row descriptive-controls">
@@ -185,11 +255,14 @@ export default function GroupedGraphPanel({
           showPointControls={false}
         />
         <div className="graph-form-actions">
-          <button type="submit">Update graph</button>
+          <button type="submit" disabled={savingSettings}>
+            {savingSettings ? "Saving settings…" : "Update graph"}
+          </button>
         </div>
       </form>
 
       {formError && <p className="error">{formError}</p>}
+      {settingsError && <p className="error">{settingsError}</p>}
       {resultQuery.isError && <p className="error">{errorMessage(resultQuery.error)}</p>}
       {resultQuery.isLoading && <p>Generating graph…</p>}
 

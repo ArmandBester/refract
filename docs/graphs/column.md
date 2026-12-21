@@ -49,9 +49,11 @@ defined around the mean, not the median. Other graph types echo the bar options 
 not use them. The frontend sends explicit `ColumnGraphParams`, and the graph panel's
 style inspector exposes the shared style fields. Point shape/size controls are shown
 for dot plots and box-and-whisker plots (outlier markers); bar and violin graphs still
-send explicit values for those fields. Style changes apply on **Update graph**, and
-**Reset style** restores the Column defaults. Style state is per-panel and not
-persisted across page reloads.
+send explicit values for those fields. Style changes apply on **Update graph**, which
+also persists the full explicit params for that table via
+`GET/PUT/DELETE /api/tables/{table_id}/graphs/column/settings`; saved settings load
+when the panel mounts (ADR 0007). **Reset style** restores the Column defaults in the
+draft and persists them on the next **Update graph**.
 
 ## Data preparation and descriptive statistics
 
@@ -168,7 +170,8 @@ are computed in TypeScript or by Plotly.js.
   `docs/graphs/grouped.md` for the other table kinds.
 - The UI style inspector exposes colors, fonts, titles, axis titles, and point
   shape/size (dot and box) with client-side validation mirroring the backend
-  constraints; style state is per-panel and not persisted across page reloads.
+  constraints. Core and style settings persist per table when **Update graph** is
+  submitted and load on panel mount (ADR 0007).
 - PNG/SVG/PDF export and per-table saved export defaults are available via the
   export controls and `/graphs/column/export`; see `docs/graphs/export.md`.
 - Dot plots have no jitter, and violin bandwidth is fixed to SciPy's default Scott

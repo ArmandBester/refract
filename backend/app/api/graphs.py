@@ -11,15 +11,18 @@ from app.graphs.models import (
     ColumnGraphExportRequest,
     ColumnGraphParams,
     ColumnGraphResult,
+    ColumnGraphSettingsResult,
     GraphExportDefaultsResult,
     GraphExportParams,
     GraphInputError,
     GroupedGraphExportRequest,
     GroupedGraphParams,
     GroupedGraphResult,
+    GroupedGraphSettingsResult,
     XyGraphExportRequest,
     XyGraphParams,
     XyGraphResult,
+    XyGraphSettingsResult,
 )
 from app.models import DataTable, User
 from app.services import graphs as graph_service
@@ -214,3 +217,168 @@ def clear_graph_export_defaults(
 ) -> GraphExportDefaultsResult:
     table = _get_owned_table(current_user, db, table_id)
     return graph_service.clear_graph_export_defaults(db, table)
+
+
+@router.get(
+    "/api/tables/{table_id}/graphs/column/settings",
+    response_model=ColumnGraphSettingsResult,
+)
+def get_column_graph_settings(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> ColumnGraphSettingsResult:
+    table = _get_owned_table(current_user, db, table_id)
+    try:
+        return graph_service.get_column_graph_settings(table)
+    except GraphInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.put(
+    "/api/tables/{table_id}/graphs/column/settings",
+    response_model=ColumnGraphSettingsResult,
+)
+def save_column_graph_settings(
+    table_id: int,
+    payload: ColumnGraphParams,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> ColumnGraphSettingsResult:
+    table = _get_owned_table(current_user, db, table_id)
+    try:
+        return graph_service.save_column_graph_settings(db, table, payload)
+    except GraphInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.delete(
+    "/api/tables/{table_id}/graphs/column/settings",
+    response_model=ColumnGraphSettingsResult,
+)
+def clear_column_graph_settings(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> ColumnGraphSettingsResult:
+    table = _get_owned_table(current_user, db, table_id)
+    try:
+        return graph_service.clear_column_graph_settings(db, table)
+    except GraphInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.get(
+    "/api/tables/{table_id}/graphs/xy/settings",
+    response_model=XyGraphSettingsResult,
+)
+def get_xy_graph_settings(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> XyGraphSettingsResult:
+    table = _get_owned_table(current_user, db, table_id)
+    try:
+        return graph_service.get_xy_graph_settings(table)
+    except GraphInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.put(
+    "/api/tables/{table_id}/graphs/xy/settings",
+    response_model=XyGraphSettingsResult,
+)
+def save_xy_graph_settings(
+    table_id: int,
+    payload: XyGraphParams,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> XyGraphSettingsResult:
+    table = _get_owned_table(current_user, db, table_id)
+    try:
+        return graph_service.save_xy_graph_settings(db, table, payload)
+    except GraphInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.delete(
+    "/api/tables/{table_id}/graphs/xy/settings",
+    response_model=XyGraphSettingsResult,
+)
+def clear_xy_graph_settings(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> XyGraphSettingsResult:
+    table = _get_owned_table(current_user, db, table_id)
+    try:
+        return graph_service.clear_xy_graph_settings(db, table)
+    except GraphInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.get(
+    "/api/tables/{table_id}/graphs/grouped/settings",
+    response_model=GroupedGraphSettingsResult,
+)
+def get_grouped_graph_settings(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> GroupedGraphSettingsResult:
+    table = _get_owned_table(current_user, db, table_id)
+    try:
+        return graph_service.get_grouped_graph_settings(table)
+    except GraphInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.put(
+    "/api/tables/{table_id}/graphs/grouped/settings",
+    response_model=GroupedGraphSettingsResult,
+)
+def save_grouped_graph_settings(
+    table_id: int,
+    payload: GroupedGraphParams,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> GroupedGraphSettingsResult:
+    table = _get_owned_table(current_user, db, table_id)
+    try:
+        return graph_service.save_grouped_graph_settings(db, table, payload)
+    except GraphInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.delete(
+    "/api/tables/{table_id}/graphs/grouped/settings",
+    response_model=GroupedGraphSettingsResult,
+)
+def clear_grouped_graph_settings(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> GroupedGraphSettingsResult:
+    table = _get_owned_table(current_user, db, table_id)
+    try:
+        return graph_service.clear_grouped_graph_settings(db, table)
+    except GraphInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc

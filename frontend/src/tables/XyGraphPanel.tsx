@@ -1,9 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
 import {
   computeXyGraph,
   exportXyGraph,
+  getXyGraphSettings,
+  saveXyGraphSettings,
   type XyGraphParams,
   type XyGraphType,
 } from "../api/client";
@@ -24,6 +26,9 @@ const DEFAULT_PARAMS: XyGraphParams = {
   style: DEFAULT_XY_STYLE,
 };
 
+const SETTINGS_FALLBACK = "Saved graph settings could not be loaded; using defaults.";
+const SETTINGS_SAVE_FALLBACK = "The graph settings could not be saved.";
+
 function graphTypeLabel(graphType: XyGraphType): string {
   return graphType === "line" ? "line graph" : "scatter plot";
 }
@@ -35,12 +40,57 @@ export default function XyGraphPanel({
   tableId: number;
   revision: number;
 }) {
-  const [graphType, setGraphType] = useState<XyGraphType>("scatter");
-  const [applied, setApplied] = useState<XyGraphParams>(DEFAULT_PARAMS);
+  const settingsQuery = useQuery({
+    queryKey: ["xy-graph-settings", tableId],
+    queryFn: () => getXyGraphSettings(tableId),
+  });
+
+  if (settingsQuery.isPending) {
+    return (
+      <section className="card graph-panel">
+        <h2>XY graph</h2>
+        <p className="muted">Loading graph settings…</p>
+      </section>
+    );
+  }
+
+  return (
+    <XyGraphPanelContent
+      key={tableId}
+      tableId={tableId}
+      revision={revision}
+      initialParams={settingsQuery.data?.params ?? DEFAULT_PARAMS}
+      settingsLoadError={
+        settingsQuery.isError
+          ? errorMessage(settingsQuery.error, SETTINGS_FALLBACK)
+          : null
+      }
+    />
+  );
+}
+
+function XyGraphPanelContent({
+  tableId,
+  revision,
+  initialParams,
+  settingsLoadError,
+}: {
+  tableId: number;
+  revision: number;
+  initialParams: XyGraphParams;
+  settingsLoadError: string | null;
+}) {
+  const queryClient = useQueryClient();
+  const [graphType, setGraphType] = useState<XyGraphType>(
+    initialParams.graph_type,
+  );
+  const [applied, setApplied] = useState<XyGraphParams>(initialParams);
   const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
-    styleToDraft(DEFAULT_XY_STYLE),
+    styleToDraft(initialParams.style),
   );
   const [formError, setFormError] = useState<string | null>(null);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [savingSettings, setSavingSettings] = useState(false);
 
   const resultQuery = useQuery({
     queryKey: ["xy-graph", tableId, revision, applied],
@@ -54,11 +104,24 @@ export default function XyGraphPanel({
       setFormError(parsedStyle.error);
       return;
     }
-    setFormError(null);
-    setApplied({
+    const nextParams: XyGraphParams = {
       graph_type: graphType,
       style: parsedStyle.style,
-    });
+    };
+    setFormError(null);
+    setSettingsError(null);
+    setApplied(nextParams);
+    setSavingSettings(true);
+    void saveXyGraphSettings(tableId, nextParams)
+      .then((saved) => {
+        queryClient.setQueryData(["xy-graph-settings", tableId], saved);
+      })
+      .catch((error) => {
+        setSettingsError(errorMessage(error, SETTINGS_SAVE_FALLBACK));
+      })
+      .finally(() => {
+        setSavingSettings(false);
+      });
   };
 
   const data = resultQuery.data;
@@ -77,6 +140,8 @@ export default function XyGraphPanel({
         </div>
         {resultQuery.isFetching && <span className="muted">Updating graph…</span>}
       </div>
+
+      {settingsLoadError && <p className="error">{settingsLoadError}</p>}
 
       <form onSubmit={applyParams}>
         <div className="table-form-row descriptive-controls">
@@ -101,11 +166,14 @@ export default function XyGraphPanel({
           showLineWidth
         />
         <div className="graph-form-actions">
-          <button type="submit">Update graph</button>
+          <button type="submit" disabled={savingSettings}>
+            {savingSettings ? "Saving settings…" : "Update graph"}
+          </button>
         </div>
       </form>
 
       {formError && <p className="error">{formError}</p>}
+      {settingsError && <p className="error">{settingsError}</p>}
       {resultQuery.isError && <p className="error">{errorMessage(resultQuery.error)}</p>}
       {resultQuery.isLoading && <p>Generating graph…</p>}
 

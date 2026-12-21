@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-20 (updated 2026-12-21 for XY/Grouped graphs, style inspector,
-  and static exports)
+  static exports, and persisted graph settings)
 
 ## Context
 
@@ -30,8 +30,9 @@ and Grouped table graphs.
 - **Endpoint convention:** `POST /api/tables/{table_id}/graphs/<graph_key>`, with keys
   `column`, `xy`, and `grouped`. The optional JSON body follows ADR 0004. Missing or
   unowned tables return 404; invalid params return 422; a table whose kind does not
-  match the route returns 422 with a plain-language detail. No graph persistence or
-  caching exists yet; each request reads the current saved table.
+  match the route returns 422 with a plain-language detail. Graph results are recomputed
+  from the current saved table on demand and are not cached; applied per-table settings
+  are persisted separately via `/graphs/<graph_key>/settings` (ADR 0007).
 - **Pure graph functions:** `compute_column_graph`, `compute_xy_graph`, and
   `compute_grouped_graph` take a table snapshot and params, compute everything in
   Python, build the figure, and return the echoed params, figure JSON, per-family
@@ -65,8 +66,9 @@ and Grouped table graphs.
   controls and a shared style inspector (`GraphStyleControls.tsx`, using draft/parsing
   helpers in `graphDefaults.ts`) are exposed for colors, background, fonts, client-side
   validation, title/axis titles, point shape/size where markers are used, and XY line
-  width. Style changes are explicit form submits and are not persisted across page
-  reloads; per-table export defaults are persisted separately (see ADR 0006).
+  width. **Update graph** applies and persists the explicit params for that table
+  (ADR 0007); saved panel settings load on mount. Per-table export defaults are stored
+  separately (ADR 0006).
 - **Dependencies:** Python `plotly` (MIT, plus `narwhals`, MIT), `kaleido` and its
   MIT-licensed Chromium control dependencies, and browser `plotly.js-dist-min` (MIT);
   all are recorded in `docs/licenses.md`. The Docker runtime includes Chromium and
@@ -80,7 +82,7 @@ and Grouped table graphs.
   `app/graphs/common.py`; adding further graph families (for example survival or pie)
   extends the graph-spec models and routes without moving computation to the frontend.
 - PNG/SVG/PDF export (Kaleido) with explicit size/DPI and per-table saved export
-  defaults is implemented per ADR 0006 and `docs/graphs/export.md`; persisting graph
-  specs/style preferences remains for later work.
+  defaults is implemented per ADR 0006 and `docs/graphs/export.md`; per-table graph
+  settings persistence is implemented per ADR 0007.
 - The full `plotly.js-dist-min` bundle is large; the browser payload can be reduced or
   code-split in a later polish slice without changing the figure contract.
