@@ -348,3 +348,18 @@ h3 {
   max-height: 260px;
   overflow: auto;
 }
+
+.graph-panel h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.25rem;
+}
+
+.graph-results {
+  margin-top: 0.9rem;
+}
+
+.graph-canvas {
+  width: 100%;
+  height: 480px;
+  margin-top: 0.5rem;
+}

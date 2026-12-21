@@ -14,6 +14,7 @@ dependencies = [
     "argon2-cffi>=23.1,<26",
     "numpy>=2.5.5",
     "scipy>=1.18.1",
+    "plotly>=6,<7",
 ]
 
 [dependency-groups]
@@ -47,3 +48,7 @@ python_version = "3.12"
 strict = true
 mypy_path = "."
 packages = ["app"]
+
+[[tool.mypy.overrides]]
+module = ["plotly", "plotly.*"]
+ignore_missing_imports = true

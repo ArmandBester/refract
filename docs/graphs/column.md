@@ -1,0 +1,169 @@
+# Column table graphs
+
+Graph key: `column`
+
+- Code: `backend/app/graphs/models.py` (Pydantic graph spec, style, and result models),
+  `column.py` (pure orchestration and table validation), `column_common.py` (shared
+  layout/serialization helpers), `column_figures.py` (dot, bar, box, and violin figure
+  builders), `scene.py` (internal column scene). The service wrapper is
+  `backend/app/services/graphs.py`; the API route is `backend/app/api/graphs.py`.
+- API: `POST /api/tables/{table_id}/graphs/column` with an optional JSON body of
+  explicit `ColumnGraphParams`; returns the figure JSON, echoed `params`, per-column
+  availability/notes, and table-level notes. See ADR 0005.
+- Scope: Column tables (`kind = "column"`); XY and Grouped tables return HTTP 422. Each
+  column is drawn at its own x position in table column order. Results are built on
+  demand from the current saved table.
+
+## Parameters
+
+All options are explicit Pydantic fields, validated by the API and echoed in
+`result.params`:
+
+| Parameter | Default | Constraints / choices | Meaning |
+| --- | --- | --- | --- |
+| `graph_type` | `"dot"` | `"dot"`, `"bar"`, `"box"`, `"violin"` | Which column graph to build |
+| `bar_statistic` | `"mean"` | `"mean"`, `"median"` | Bar height and label statistic (bar graphs) |
+| `error_bar` | `"sd"` | `"none"`, `"sd"`, `"sem"`, `"ci"` | Error bar type (bar graphs) |
+| `confidence_level` | `0.95` | `0 < x < 1` | Confidence level for `ci` error bars and graph descriptive summaries |
+| `show_labels` | `true` | boolean | Show automatic bar labels (`mean`/`median = ..., n = ...`) |
+| `style` | see below | `GraphStyle` | Explicit display style |
+
+`GraphStyle` fields, all explicit and echoed:
+
+| Field | Default | Constraints |
+| --- | --- | --- |
+| `color` | `"#2f6f9f"` | six-digit hex color `#rrggbb` |
+| `background_color` | `"#ffffff"` | six-digit hex color `#rrggbb` |
+| `font_family` | `system-ui, -apple-system, "Segoe UI", sans-serif` | max 200 characters |
+| `font_size` | `14.0` | `6 <= x <= 72` |
+| `title` | `""` | max 200 characters |
+| `x_axis_title` | `"Columns"` | max 200 characters |
+| `y_axis_title` | `"Value"` | max 200 characters |
+| `point_shape` | `"circle"` | `circle`, `square`, `diamond`, `triangle-up`, `cross` |
+| `point_size` | `9.0` | `1 <= x <= 50` |
+
+Validation rule: `error_bar` other than `"none"` is only allowed when
+`bar_statistic = "mean"`, because SD, SEM, and the mean confidence interval are
+defined around the mean, not the median. Other graph types echo the bar options but do
+not use them. The frontend sends explicit `ColumnGraphParams` and does not edit style
+fields yet; style fields are already in the API for the later style inspector.
+
+## Data preparation and descriptive statistics
+
+Each column is parsed with the shared column parser in `backend/app/stats/column_data.py`:
+trimmed cells that are `null` or whitespace count as `missing`; non-numeric or
+non-finite cells (`NaN`, `inf`, `-Inf`, text) count as `non_numeric`, are ignored, and
+produce a note. Graph results use the same validated descriptive-statistics
+implementation (`compute_descriptive` with `confidence_level` from the graph params)
+for mean, median, SD, SEM, mean confidence interval, and quartiles. Thus bar heights,
+error bars, and box quartiles are exactly the values documented and validated in
+`docs/stats/descriptive.md`.
+
+## Graph types
+
+### Dot plot (`dot`)
+
+One marker per numeric value, placed at the column's x category position with the
+explicit point shape, size, and color. No jitter is added; repeated values overlap.
+Missing and non-numeric cells are ignored. A column with no numeric values is reported
+as unavailable with note `"No numeric values"`. Hovering a marker shows its column title
+and value.
+
+### Bar chart with error bars (`bar`)
+
+- Bar height is the column mean (`bar_statistic = "mean"`) or median
+  (`bar_statistic = "median"`).
+- Error bar half-lengths are:
+  - `"sd"`: sample SD (`ddof = 1`);
+  - `"sem"`: `SD / sqrt(n)`;
+  - `"ci"`: `(ci_upper - ci_lower) / 2` from the two-sided t interval at
+    `confidence_level`;
+  - `"none"`: no error bar.
+- If a requested error bar is unavailable (for example `n = 1` or a CI outside the
+  representable range), the bar is still drawn and the error bar is omitted with a note
+  `"Error bar could not be computed for this column."`.
+- Automatic labels show `mean = <value>, n = <n>` or `median = <value>, n = <n>` when
+  `show_labels` is true, formatted with six significant digits.
+- A column with no numeric values is unavailable with note `"No numeric values"`.
+
+### Box-and-whisker (`box`)
+
+All box geometry is computed in Python and emitted as explicit Plotly traces/shapes,
+so Plotly.js does not compute quartiles or whiskers:
+
+- `Q1`, median, and `Q3` are the descriptive quartiles computed with NumPy linear
+  interpolation (method `"linear"`, matching R `quantile(..., type = 7)` and the
+  golden descriptive fixture).
+- `IQR = Q3 - Q1`. Tukey fences are `Q1 - 1.5 * IQR` and `Q3 + 1.5 * IQR`; if a fence
+  overflows the finite double range it is treated as unbounded on that side. Whiskers
+  run from `Q1`/`Q3` to the most extreme observed values inside the fences. Values
+  outside the fences are drawn as point markers with the explicit point shape/size.
+- The box polygon and median line use the explicit style color; the box fill uses the
+  same color at 25% alpha.
+- A constant column (or `n = 1`) produces a collapsed box with a median line and no
+  whisker/outlier markers. A column with no numeric values is unavailable with note
+  `"No numeric values"`.
+
+### Violin (`violin`)
+
+Violin density is computed in Python with SciPy `gaussian_kde` using its default
+Scott bandwidth on power-of-two-scaled values; no density is computed in the browser.
+
+- Requires at least 2 numeric values (`"Violin requires at least 2 numeric values"`) and
+  variable data (`"Violin density requires variable data"`); empty columns are
+  unavailable with `"No numeric values"`.
+- The KDE is evaluated on 65 equally spaced points between the column minimum and
+  maximum (in scaled space to avoid overflow, then mapped back to original units).
+  Densities are normalized to a maximum half-width of `0.35` category units so
+  violins have the same maximum width; the polygon is a filled symmetric outline.
+- A median line is drawn at the descriptive median; its half-width is the local density
+  fraction (minimum `0.04` category units).
+- The violin shape is a display density only; it is not used as an inferential
+  statistic and has no R reference.
+
+## Figure JSON and style
+
+The figure is built with `plotly.graph_objects` and serialized with
+`plotly.io.to_json(validate=True)`. The response carries `figure.data` and
+`figure.layout` as strict JSON with no `NaN`/`Infinity` (also checked with
+`json.dumps(..., allow_nan=False)`). Layout uses the explicit style fields: background
+colors, font, title (centered when non-empty), x/y axis titles, category tick labels in
+column order, and an empty Plotly template (`template: {}`). User-supplied titles,
+axis titles, and column tick labels are HTML-escaped. Non-finite derived values are
+never emitted; unavailable figures report notes instead.
+
+The frontend `PlotlyChart.tsx` calls `Plotly.react` with the returned figure and
+`{ responsive: true, displaylogo: false }`, purging the plot on unmount. No statistics
+are computed in TypeScript or by Plotly.js.
+
+## Validation
+
+- **Golden values:** `backend/tests/golden/test_column_graphs_golden.py` uses the
+  existing committed R-generated descriptive fixture (`backend/tests/golden/descriptive/`;
+  base R 4.6.2) and checks dot trace values, bar heights and SD/CI error bars, median
+  bars/labels, box quartiles/medians, and violin availability against R-validated
+  expected values with tolerance `rel = 1e-8`, `abs = 1e-10`. No new R script is needed
+  because every plotted statistic is the already-validated descriptive value.
+- **Unit/property tests:** `backend/tests/unit/test_column_graphs.py` covers dot/bar/
+  box/violin behavior, missing/non-numeric cells, empty/constant/single-value columns,
+  median-with-error-bar validation, bar error fallback notes, Tukey whiskers and
+  outliers, violin polygon bounds/determinism, style application and HTML escaping,
+  extreme finite values, JSON safety for every graph type, and Hypothesis property
+  checks for bar/violin bounds and strict JSON.
+- **API tests:** `backend/tests/api/test_graphs.py` covers defaults and explicit param
+  echo, invalid params 422, non-Column tables 422, recomputation after cell edits, and
+  owner scoping (404 for other users/missing tables).
+- **Not numerically validated:** violin density curves (display only, deterministic
+  SciPy KDE behavior covered by unit tests); style/layout rendering in a real browser
+  has not been screenshot-tested in this environment.
+
+### Known limitations and conventions
+
+- Only Column tables are supported; XY scatter/line and Grouped bars are next.
+- Style fields are available in the API and echoed, but the UI style inspector (colors,
+  fonts, axes, point shapes) is deferred to the next graphs slice.
+- No PNG/SVG/PDF export or saved export defaults yet.
+- Dot plots have no jitter, and violin bandwidth is fixed to SciPy's default Scott
+  rule (not yet an explicit option).
+- The full `plotly.js-dist-min` bundle is currently imported, which increases the
+  production frontend bundle; code-splitting/optimization is a later polish item.

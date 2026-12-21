@@ -27,6 +27,9 @@ they are used:
   builder stage only).
 - **Grid library:** `@glideapps/glide-data-grid` 6.0.3 (MIT) selected in ADR 0002;
   no commercial/Enterprise features are used.
+- **Graphing libraries:** `plotly` 6.9.0 and its `narwhals` 2.31.0 dependency (MIT) build
+  Plotly figure JSON in Python; `plotly.js-dist-min` 4.3.1 (MIT) renders those figures in
+  the browser. See ADR 0005. Update this file before each addition.
 - **Scientific Python:** NumPy and SciPy are BSD-3-Clause (NumPy ships permissive
   bundled components under BSD-3-Clause/0BSD/MIT/Zlib/CC0-1.0); Hypothesis is MPL-2.0
   and test-only. R is used only to generate committed golden fixtures (GPL R packages
@@ -47,6 +50,7 @@ they are used:
 | argon2-cffi | 25.1.0 | MIT |
 | numpy | 2.5.5 | BSD-3-Clause (bundled permissive licenses) |
 | scipy | 1.18.1 | BSD-3-Clause |
+| plotly | 6.9.0 | MIT |
 | pytest (dev) | 8.4.2 | MIT |
 | httpx (dev) | 0.29.0 | BSD-3-Clause |
 | ruff (dev) | 0.17.8 | MIT |
@@ -56,12 +60,12 @@ they are used:
 
 ## Backend — resolved dependencies (grouped by license)
 
-All 51 resolved backend distributions (direct and transitive) fall into these groups:
+All 53 resolved backend distributions (direct and transitive) fall into these groups:
 
-- **MIT (25):** alembic, annotated-doc, annotated-types, anyio, argon2-cffi,
+- **MIT (27):** alembic, annotated-doc, annotated-types, anyio, argon2-cffi,
   argon2-cffi-bindings, fastapi, h11, httptools, iniconfig, librt, Mako, mypy,
-  mypy_extensions, pluggy, pydantic, pydantic-settings, pydantic_core, pytest, PyYAML,
-  ruff, SQLAlchemy, typing-inspection, uvloop, watchfiles
+  mypy_extensions, narwhals, plotly, pluggy, pydantic, pydantic-settings,
+  pydantic_core, pytest, PyYAML, ruff, SQLAlchemy, typing-inspection, uvloop, watchfiles
 - **BSD-3-Clause (14):** click, httpcore, httpx, idna, MarkupSafe, numpy-typing-compat,
   optype, pycparser, python-dotenv, scipy, scipy-stubs, starlette, uvicorn, websockets
 - **BSD-2-Clause (1):** Pygments
@@ -84,6 +88,7 @@ Full resolved versions are pinned in `backend/uv.lock`.
 | react-router-dom | 6.30.6 | MIT |
 | @tanstack/react-query | 5.108.9 | MIT |
 | @glideapps/glide-data-grid | 6.0.3 | MIT |
+| plotly.js-dist-min | 4.3.1 | MIT |
 | vite (dev) | 5.4.21 | MIT |
 | typescript (dev) | 5.9.3 | Apache-2.0 |
 | eslint (dev) | 9.39.5 | MIT |
@@ -96,7 +101,7 @@ Full resolved versions are pinned in `backend/uv.lock`.
 
 ## Frontend — transitive dependencies (resolved, grouped by license)
 
-- **MIT (~170):** @babel/*, @esbuild/linux-x64, @eslint-community/*, @eslint/eslintrc,
+- **MIT (~171):** @babel/*, @esbuild/linux-x64, @eslint-community/*, @eslint/eslintrc,
   @glideapps/glide-data-grid, @jridgewell/*, @linaria/*, @remix-run/router,
   @rolldown/pluginutils, @rollup/rollup-linux-x64-*, @tanstack/query-core,
   @types/babel__*, @types/estree, @types/json-schema, @types/prop-types, @types/react,
@@ -110,11 +115,11 @@ Full resolved versions are pinned in `backend/uv.lock`.
   json-stable-stringify-without-jsonify, json5, keyv, levn, locate-path, lodash,
   lodash.merge, loose-envify, marked, ms, nanoid, natural-compare, node-releases,
   optionator, p-limit, p-locate, parent-module, path-exists, path-key, picomatch,
-  postcss, prelude-ls, punycode, react, react-dom, react-number-format, react-refresh,
-  react-responsive-carousel, react-router, react-router-dom, resolve-from, rollup,
-  scheduler, shebang-command, shebang-regex, strip-json-comments, supports-color,
-  tinyglobby, ts-api-utils, type-check, typescript-eslint, update-browserslist-db,
-  vite, word-wrap, yocto-queue
+  plotly.js-dist-min, postcss, prelude-ls, punycode, react, react-dom,
+  react-number-format, react-refresh, react-responsive-carousel, react-router,
+  react-router-dom, resolve-from, rollup, scheduler, shebang-command, shebang-regex,
+  strip-json-comments, supports-color, tinyglobby, ts-api-utils, type-check,
+  typescript-eslint, update-browserslist-db, vite, word-wrap, yocto-queue
 - **Apache-2.0 (13):** @eslint/config-array, @eslint/config-helpers, @eslint/core,
   @eslint/object-schema, @eslint/plugin-kit, @humanfs/core, @humanfs/node,
   @humanfs/types, @humanwhocodes/module-importer, @humanwhocodes/retry,

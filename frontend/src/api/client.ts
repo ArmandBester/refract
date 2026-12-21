@@ -1,3 +1,5 @@
+import type { Data, Layout } from "plotly.js-dist-min";
+
 export interface User {
   id: number;
   username: string;
@@ -435,6 +437,73 @@ export function computeRout(
   params: RoutParams,
 ): Promise<RoutResult> {
   return apiFetch<RoutResult>(`/api/tables/${tableId}/analyses/rout`, {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
+
+export type ColumnGraphType = "dot" | "bar" | "box" | "violin";
+export type BarStatistic = "mean" | "median";
+export type ErrorBarType = "none" | "sd" | "sem" | "ci";
+export type GraphPointShape =
+  | "circle"
+  | "square"
+  | "diamond"
+  | "triangle-up"
+  | "cross";
+
+export interface GraphStyle {
+  color: string;
+  background_color: string;
+  font_family: string;
+  font_size: number;
+  title: string;
+  x_axis_title: string;
+  y_axis_title: string;
+  point_shape: GraphPointShape;
+  point_size: number;
+}
+
+export interface ColumnGraphParams {
+  graph_type: ColumnGraphType;
+  bar_statistic: BarStatistic;
+  error_bar: ErrorBarType;
+  confidence_level: number;
+  show_labels: boolean;
+  style: GraphStyle;
+}
+
+export interface FigurePayload {
+  data: Data[];
+  layout: Partial<Layout>;
+}
+
+export interface GraphColumnResult {
+  column_index: number;
+  title: string;
+  n: number;
+  missing: number;
+  non_numeric: number;
+  available: boolean;
+  note: string | null;
+  notes: string[];
+}
+
+export interface ColumnGraphResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: ColumnGraphParams;
+  figure: FigurePayload;
+  columns: GraphColumnResult[];
+  notes: string[];
+}
+
+export function computeColumnGraph(
+  tableId: number | string,
+  params: ColumnGraphParams,
+): Promise<ColumnGraphResult> {
+  return apiFetch<ColumnGraphResult>(`/api/tables/${tableId}/graphs/column`, {
     method: "POST",
     body: JSON.stringify(params),
   });

@@ -1,0 +1,204 @@
+from __future__ import annotations
+
+
+def _create_project(client, name: str = "Graphs") -> int:
+    response = client.post("/api/projects", json={"name": name})
+    assert response.status_code == 201
+    return int(response.json()["id"])
+
+
+def _create_table(
+    client,
+    project_id: int,
+    *,
+    name: str = "Data",
+    kind: str = "column",
+    rows: list[list[str | None]],
+    columns: list[dict[str, object]] | None = None,
+) -> dict:
+    payload: dict[str, object] = {
+        "name": name,
+        "kind": kind,
+        "columns": (
+            columns
+            if columns is not None
+            else [{"title": "Column 1", "role": "value", "group": None}]
+        ),
+    }
+    created = client.post(f"/api/projects/{project_id}/tables", json=payload)
+    assert created.status_code == 201
+    table = created.json()
+    updated = client.patch(f"/api/tables/{table['id']}", json={"rows": rows})
+    assert updated.status_code == 200
+    return updated.json()
+
+
+def test_column_graph_endpoint_returns_figure_and_echoes_params(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Dose response",
+            rows=[["1", "2"], ["2", "3"], ["abc", "4"], ["3", None], ["4", "5"]],
+            columns=[
+                {"title": "Control", "role": "value", "group": None},
+                {"title": "Treated", "role": "value", "group": None},
+            ],
+        )
+        response = client.post(
+            f"/api/tables/{table['id']}/graphs/column",
+            json={
+                "graph_type": "bar",
+                "bar_statistic": "mean",
+                "error_bar": "ci",
+                "confidence_level": 0.9,
+                "show_labels": True,
+                "style": {
+                    "color": "#aa3300",
+                    "background_color": "#ffffff",
+                    "font_family": "Georgia, serif",
+                    "font_size": 16,
+                    "title": "Dose response",
+                    "x_axis_title": "Group",
+                    "y_axis_title": "Response",
+                    "point_shape": "diamond",
+                    "point_size": 10,
+                },
+            },
+        )
+        assert response.status_code == 200
+        result = response.json()
+        assert result["table_id"] == table["id"]
+        assert result["table_name"] == "Dose response"
+        assert result["kind"] == "column"
+        assert result["params"]["graph_type"] == "bar"
+        assert result["params"]["confidence_level"] == 0.9
+        assert result["params"]["style"]["color"] == "#aa3300"
+        assert result["params"]["style"]["title"] == "Dose response"
+        assert result["figure"]["layout"]["title"]["text"] == "Dose response"
+        assert result["figure"]["layout"]["xaxis"]["ticktext"] == ["Control", "Treated"]
+        assert len(result["figure"]["data"]) == 2
+        control = result["columns"][0]
+        assert control["title"] == "Control"
+        assert control["n"] == 4
+        assert control["non_numeric"] == 1
+        assert control["available"] is True
+        treated = result["columns"][1]
+        assert treated["n"] == 4
+        assert treated["missing"] == 1
+        trace = result["figure"]["data"][0]
+        assert trace["type"] == "bar"
+        assert trace["y"][0] == 2.5
+        assert trace["error_y"]["array"][0] > 0
+        assert "mean = 2.5" in trace["text"][0]
+        assert "n = 4" in trace["text"][0]
+
+
+def test_column_graph_defaults_and_explicit_echo(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id, rows=[["1"], ["2"], ["3"], ["4"]])
+
+        no_body = client.post(f"/api/tables/{table['id']}/graphs/column")
+        assert no_body.status_code == 200
+        defaults = no_body.json()["params"]
+        assert defaults == {
+            "graph_type": "dot",
+            "bar_statistic": "mean",
+            "error_bar": "sd",
+            "confidence_level": 0.95,
+            "show_labels": True,
+            "style": {
+                "color": "#2f6f9f",
+                "background_color": "#ffffff",
+                "font_family": 'system-ui, -apple-system, "Segoe UI", sans-serif',
+                "font_size": 14.0,
+                "title": "",
+                "x_axis_title": "Columns",
+                "y_axis_title": "Value",
+                "point_shape": "circle",
+                "point_size": 9.0,
+            },
+        }
+        assert no_body.json()["figure"]["data"][0]["type"] == "scatter"
+
+        explicit = client.post(
+            f"/api/tables/{table['id']}/graphs/column",
+            json={
+                "graph_type": "box",
+                "bar_statistic": "mean",
+                "error_bar": "none",
+                "confidence_level": 0.95,
+                "show_labels": False,
+                "style": defaults["style"],
+            },
+        )
+        assert explicit.status_code == 200
+        assert explicit.json()["params"]["graph_type"] == "box"
+        assert explicit.json()["params"]["error_bar"] == "none"
+        assert "shapes" in explicit.json()["figure"]["layout"]
+
+
+def test_column_graph_rejects_invalid_params_and_non_column_tables(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id, rows=[["1"], ["2"], ["3"]])
+
+        for payload in (
+            {"graph_type": "pie"},
+            {"bar_statistic": "median", "error_bar": "sd"},
+            {"confidence_level": 1.5},
+            {"style": {"color": "red"}},
+            {"style": {"font_size": 0}},
+            {"style": {"point_size": 100}},
+        ):
+            response = client.post(f"/api/tables/{table['id']}/graphs/column", json=payload)
+            assert response.status_code == 422, payload
+
+        xy = client.post(
+            f"/api/projects/{project_id}/tables", json={"name": "XY", "kind": "xy"}
+        ).json()
+        response = client.post(f"/api/tables/{xy['id']}/graphs/column")
+        assert response.status_code == 422
+        assert "Column tables" in response.json()["detail"]
+
+        grouped = client.post(
+            f"/api/projects/{project_id}/tables",
+            json={"name": "Grouped", "kind": "grouped"},
+        ).json()
+        response = client.post(f"/api/tables/{grouped['id']}/graphs/column")
+        assert response.status_code == 422
+
+
+def test_column_graph_recomputes_after_edits_and_is_owner_scoped(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id, rows=[["1"], ["2"], ["3"]])
+        first = client.post(
+            f"/api/tables/{table['id']}/graphs/column", json={"graph_type": "bar"}
+        ).json()
+        assert first["figure"]["data"][0]["y"][0] == 2.0
+
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={"updates": [{"row": 0, "col": 0, "value": "10"}]},
+        )
+        assert edited.status_code == 200
+        second = client.post(
+            f"/api/tables/{table['id']}/graphs/column", json={"graph_type": "bar"}
+        ).json()
+        assert second["figure"]["data"][0]["y"][0] == 5.0
+
+    with app_factory("multi_user") as client:
+        client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
+        client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
+        project_id = _create_project(client, "Alice")
+        table = _create_table(client, project_id, rows=[["1"], ["2"], ["3"]])
+        assert client.post(f"/api/tables/{table['id']}/graphs/column").status_code == 200
+        client.post("/api/auth/logout")
+
+        client.post("/api/auth/register", json={"username": "bob", "password": "password456"})
+        client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
+        assert client.post(f"/api/tables/{table['id']}/graphs/column").status_code == 404
+        assert client.post("/api/tables/999/graphs/column").status_code == 404

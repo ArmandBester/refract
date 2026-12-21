@@ -207,9 +207,10 @@ no `NaN`/infinity, and row-shuffle/edge-case handling.
 
 ## Not yet implemented
 
-- Graph rendering of QQ plots, histograms, or descriptive dot plots.
+- QQ plot and histogram graph rendering (column dot/bar/box/violin graphs are
+  documented in `docs/graphs/column.md`).
 - ROUT outlier test and one-sample t/Wilcoxon tests have their own result documents
   (`docs/stats/rout.md`, `docs/stats/one-sample.md`) and are rendered in separate
   panels on Column tables.
 - Persisted/cached analysis results keyed by table content hash.
-- Grouped and XY table analyses.
+- Grouped and XY table analyses and graphs.

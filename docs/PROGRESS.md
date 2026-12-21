@@ -1,6 +1,6 @@
 # Refract progress
 
-_Last updated: 2026-12-20_
+_Last updated: 2026-12-21_
 
 ## Done
 
@@ -124,12 +124,46 @@ _Last updated: 2026-12-20_
 - `ruff check`, `ruff format --check`, `mypy`, and `pytest` (88 tests) pass; frontend
   `lint` and `build` pass.
 
+### Phase 1 — Column graphs (slice 4)
+
+- Added graph spec/figure convention (ADR 0005): explicit Pydantic `ColumnGraphParams`
+  and `GraphStyle`, owner-scoped `POST /api/tables/{table_id}/graphs/column` route,
+  pure Python figure builders, and Plotly figure JSON in the response alongside echoed
+  params, per-column availability/notes, and table notes.
+- Added `backend/app/graphs/` modules: `models.py`, `column.py`, `column_common.py`,
+  `column_figures.py`, and `scene.py`, plus `services/graphs.py` and `api/graphs.py`.
+  Implemented Column table graph types: dot plot, bar chart with error bars
+  (`none`/SD/SEM/CI) and automatic `mean`/`median` + `n` labels, box-and-whisker with
+  backend-computed quartiles/Tukey whiskers/outliers, and violin with backend-computed
+  Gaussian KDE density. Bar/count/box statistics reuse the validated descriptive
+  implementation; no statistics are computed in the frontend or by Plotly.js.
+- Explicit options and style fields are validated and echoed; bar error bars require
+  the mean statistic; user-supplied titles/labels are HTML-escaped; figure JSON is
+  strict (no `NaN`/infinity). Empty/constant/single-value/mixed-cell columns report
+  notes and availability instead of exceptions.
+- Frontend: added `GraphPanel.tsx` and `PlotlyChart.tsx` using `plotly.js-dist-min`
+  with explicit graph type/bar/error-bar/confidence/label controls; the Column table
+  page renders the graph panel and refreshes it after each saved cell edit. Added
+  `computeColumnGraph` client types/call.
+- Added dependencies `plotly` 6.9.0 (with `narwhals` 2.31.0) and
+  `plotly.js-dist-min` 4.3.1 (all MIT) and updated `docs/licenses.md`.
+- Tests: `backend/tests/golden/test_column_graphs_golden.py` validates plotted
+  values/error bars/quartiles against the existing committed R descriptive fixture;
+  `backend/tests/unit/test_column_graphs.py` covers all graph types, edge cases, style
+  escaping, extreme values, JSON safety, and Hypothesis bounds;
+  `backend/tests/api/test_graphs.py` covers defaults/echo, 422 validation, non-Column
+  rejection, recomputation after edits, and owner scoping.
+- Documentation: `docs/graphs/column.md` and ADR 0005; updated `docs/PROGRESS.md`,
+  `docs/stats/descriptive.md`, and `docs/licenses.md`.
+- `ruff check`, `ruff format --check`, `mypy`, and `pytest` (105 tests) pass; frontend
+  `lint` and `build` pass.
+
 ## Next
 
 1. Push and confirm the CI workflow (including both compose smoke paths) is green.
-2. Phase 1 slice 3 (graphs portion): first graphs (dot/scatter, bar with error bars,
-   box-and-whisker, violin, XY scatter/line, grouped bars) with Plotly figures built
-   from backend graph specs and shared rendering/exports.
+2. Phase 1 graphs follow-up slice: style inspector controls (colors, fonts, axes,
+   point shapes), XY scatter/line and Grouped bar graphs, and PNG/SVG/PDF export via
+   Kaleido with saved export defaults.
 
 ## Known issues / follow-ups
 
@@ -138,10 +172,11 @@ _Last updated: 2026-12-20_
   warning, but does not block non-local clients if the bind is changed.
 - `multi_user` Postgres mode has API coverage via SQLite in pytest and a compose smoke
   path; a dedicated Postgres service-container pytest job is not set up yet.
-- Grid chosen (Glide Data Grid, ADR 0002). Table editing and Column descriptive
-  statistics, one-sample t/Wilcoxon tests, and ROUT outlier detection work; graphs and
-  other analyses do not exist yet. Table write concurrency is last-write-wins (no
-  version token yet). Analysis results are not cached/persisted.
+- Grid chosen (Glide Data Grid, ADR 0002). Table editing, Column descriptive
+  statistics, one-sample t/Wilcoxon tests, ROUT outlier detection, and Column graphs
+  (dot/bar/box/violin) work; XY/Grouped graphs, style inspector, exports, and other
+  analyses do not exist yet. Table write concurrency is last-write-wins (no version
+  token yet). Analysis results and graphs are not cached/persisted.
 - Kolmogorov-Smirnov p-values use fitted mean/SD without Lilliefors correction (matches
   R/SciPy; documented in `docs/stats/descriptive.md`). Shapiro-Wilk p-values for
   `n > 5000` rely on SciPy's asymptotic approximation.
@@ -149,4 +184,6 @@ _Last updated: 2026-12-20_
   `docs/stats/one-sample.md` (Hodges-Lehmann with ties, tiny-sample exact CI,
   constant/zero-variance columns). ROUT supports the constant model (`K = 1`) only and
   treats zero robust spread as unavailable; see `docs/stats/rout.md`.
-- `fitting`, `graphs`, `jobs`, and the remaining analyses are reserved packages only.
+- Column graph conventions and limitations (backend-computed violin KDE, fixed Scott
+  bandwidth, no jitter, full Plotly.js bundle) are documented in `docs/graphs/column.md`.
+- `fitting`, `jobs`, and the remaining analyses/graphs are reserved or partial packages.
