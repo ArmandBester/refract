@@ -1,7 +1,7 @@
 # ADR 0005: Graph specs and backend-built Plotly figures
 
 - **Status:** Accepted
-- **Date:** 2026-12-20 (updated 2026-12-21 for XY and Grouped graphs)
+- **Date:** 2026-12-20 (updated 2026-12-21 for XY/Grouped graphs and style inspector)
 
 ## Context
 
@@ -61,8 +61,11 @@ and Grouped table graphs.
   on each save revision and form submit; `PlotlyChart.tsx` renders the figure with
   Plotly.js using `responsive: true` and `displaylogo: false`, purging the plot on
   unmount. `TablePage.tsx` renders the matching panel for each table kind. Core graph
-  controls are exposed; style fields exist in the API and are echoed, with a full
-  style inspector deferred to a later slice.
+  controls and a shared style inspector (`GraphStyleControls.tsx`, using draft/parsing
+  helpers in `graphDefaults.ts`) are exposed for colors, background, fonts, client-side
+  validation, title/axis titles, point shape/size where markers are used, and XY line
+  width. Style changes are explicit form submits and are not persisted across page
+  reloads; saved style/export defaults remain for a later slice.
 - **Dependencies:** Python `plotly` (MIT, plus `narwhals`, MIT) and browser
   `plotly.js-dist-min` (MIT); both are recorded in `docs/licenses.md`.
 
@@ -73,7 +76,7 @@ and Grouped table graphs.
 - Column, XY, and Grouped graph families now share explicit style/layout helpers in
   `app/graphs/common.py`; adding further graph families (for example survival or pie)
   extends the graph-spec models and routes without moving computation to the frontend.
-- A style inspector and PNG/SVG/PDF export (Kaleido) with saved export defaults remain
-  for later slices.
+- PNG/SVG/PDF export (Kaleido) with saved export defaults remains for a later slice,
+  along with persisting style preferences.
 - The full `plotly.js-dist-min` bundle is large; the browser payload can be reduced or
   code-split in a later polish slice without changing the figure contract.

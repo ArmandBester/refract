@@ -1,4 +1,9 @@
-import { ApiError, type GraphStyle, type XyGraphStyle } from "../api/client";
+import {
+  ApiError,
+  type GraphPointShape,
+  type GraphStyle,
+  type XyGraphStyle,
+} from "../api/client";
 
 const BASE_STYLE: GraphStyle = {
   color: "#2f6f9f",
@@ -25,6 +30,133 @@ export const DEFAULT_GROUPED_STYLE: GraphStyle = {
   ...BASE_STYLE,
   x_axis_title: "Groups",
 };
+
+export interface GraphStyleDraft {
+  color: string;
+  background_color: string;
+  font_family: string;
+  font_size: string;
+  title: string;
+  x_axis_title: string;
+  y_axis_title: string;
+  point_shape: GraphPointShape;
+  point_size: string;
+  line_width: string;
+}
+
+type StyleParseResult<T> =
+  | { style: T; error: null }
+  | { style: null; error: string };
+
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+const TEXT_LIMIT = 200;
+
+export function isValidHexColor(value: string): boolean {
+  return HEX_COLOR.test(value);
+}
+
+export function styleToDraft(style: GraphStyle | XyGraphStyle): GraphStyleDraft {
+  return {
+    color: style.color,
+    background_color: style.background_color,
+    font_family: style.font_family,
+    font_size: String(style.font_size),
+    title: style.title,
+    x_axis_title: style.x_axis_title,
+    y_axis_title: style.y_axis_title,
+    point_shape: style.point_shape,
+    point_size: String(style.point_size),
+    line_width: "line_width" in style ? String(style.line_width) : "2",
+  };
+}
+
+function parseNumber(
+  value: string,
+  min: number,
+  max: number,
+): number | null {
+  if (value.trim() === "") return null;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < min || parsed > max) return null;
+  return parsed;
+}
+
+function checkText(value: string, label: string): string | null {
+  if (value.length > TEXT_LIMIT) {
+    return `${label} must be ${TEXT_LIMIT} characters or fewer.`;
+  }
+  return null;
+}
+
+function parseBaseStyleDraft(
+  draft: GraphStyleDraft,
+): StyleParseResult<GraphStyle> {
+  if (!isValidHexColor(draft.color)) {
+    return {
+      style: null,
+      error: "Color must be a six-digit hex color like #2f6f9f.",
+    };
+  }
+  if (!isValidHexColor(draft.background_color)) {
+    return {
+      style: null,
+      error: "Background color must be a six-digit hex color like #ffffff.",
+    };
+  }
+  const fields: [string, string][] = [
+    [draft.font_family, "Font family"],
+    [draft.title, "Title"],
+    [draft.x_axis_title, "X-axis title"],
+    [draft.y_axis_title, "Y-axis title"],
+  ];
+  for (const [value, label] of fields) {
+    const error = checkText(value, label);
+    if (error !== null) return { style: null, error };
+  }
+  const fontSize = parseNumber(draft.font_size, 6, 72);
+  if (fontSize === null) {
+    return { style: null, error: "Font size must be between 6 and 72." };
+  }
+  const pointSize = parseNumber(draft.point_size, 1, 50);
+  if (pointSize === null) {
+    return { style: null, error: "Point size must be between 1 and 50." };
+  }
+  return {
+    style: {
+      color: draft.color,
+      background_color: draft.background_color,
+      font_family: draft.font_family,
+      font_size: fontSize,
+      title: draft.title,
+      x_axis_title: draft.x_axis_title,
+      y_axis_title: draft.y_axis_title,
+      point_shape: draft.point_shape,
+      point_size: pointSize,
+    },
+    error: null,
+  };
+}
+
+export function parseGraphStyleDraft(
+  draft: GraphStyleDraft,
+): StyleParseResult<GraphStyle> {
+  return parseBaseStyleDraft(draft);
+}
+
+export function parseXyGraphStyleDraft(
+  draft: GraphStyleDraft,
+): StyleParseResult<XyGraphStyle> {
+  const base = parseBaseStyleDraft(draft);
+  if (base.error !== null) return base;
+  const lineWidth = parseNumber(draft.line_width, 0.5, 10);
+  if (lineWidth === null) {
+    return { style: null, error: "Line width must be between 0.5 and 10." };
+  }
+  return {
+    style: { ...base.style, line_width: lineWidth },
+    error: null,
+  };
+}
 
 export interface GraphNoteItem {
   title: string;

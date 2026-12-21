@@ -9,7 +9,7 @@ CRUD, Docker, CI) plus Column/XY/Grouped data tables with a spreadsheet-style gr
 paste-from-Excel, CSV/TSV import, server-computed descriptive statistics and one-sample
 t/Wilcoxon tests, ROUT outlier detection, and backend-built Plotly graphs for Column
 (dot, bar with error bars, box-and-whisker, violin), XY (scatter, line), and Grouped
-(bar) tables. A style inspector, exports, and further analyses arrive next — see
+(bar) tables with a style inspector. Exports and further analyses arrive next — see
 `docs/playbook/roadmap.md` and `docs/PROGRESS.md`.
 
 ## Quick start (Docker)

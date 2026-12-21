@@ -46,8 +46,12 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 Validation rule: `error_bar` other than `"none"` is only allowed when
 `bar_statistic = "mean"`, because SD, SEM, and the mean confidence interval are
 defined around the mean, not the median. Other graph types echo the bar options but do
-not use them. The frontend sends explicit `ColumnGraphParams` and does not edit style
-fields yet; style fields are already in the API for the later style inspector.
+not use them. The frontend sends explicit `ColumnGraphParams`, and the graph panel's
+style inspector exposes the shared style fields. Point shape/size controls are shown
+for dot plots and box-and-whisker plots (outlier markers); bar and violin graphs still
+send explicit values for those fields. Style changes apply on **Update graph**, and
+**Reset style** restores the Column defaults. Style state is per-panel and not
+persisted across page reloads.
 
 ## Data preparation and descriptive statistics
 
@@ -162,8 +166,9 @@ are computed in TypeScript or by Plotly.js.
 
 - Only Column tables are supported by this graph key; see `docs/graphs/xy.md` and
   `docs/graphs/grouped.md` for the other table kinds.
-- Style fields are available in the API and echoed, but the UI style inspector (colors,
-  fonts, axes, point shapes) is deferred to a later graphs slice.
+- The UI style inspector exposes colors, fonts, titles, axis titles, and point
+  shape/size (dot and box) with client-side validation mirroring the backend
+  constraints; style state is per-panel and not persisted across page reloads.
 - No PNG/SVG/PDF export or saved export defaults yet.
 - Dot plots have no jitter, and violin bandwidth is fixed to SciPy's default Scott
   rule (not yet an explicit option).

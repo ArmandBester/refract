@@ -354,6 +354,57 @@ h3 {
   font-size: 1.25rem;
 }
 
+.graph-form-actions {
+  margin-top: 0.75rem;
+}
+
+.graph-style-controls {
+  margin-top: 0.85rem;
+  border: 1px solid #dde3ea;
+  border-radius: 8px;
+  padding: 0.65rem 0.9rem 0.85rem;
+}
+
+.graph-style-controls legend {
+  font-weight: 600;
+  padding: 0 0.35rem;
+}
+
+.graph-style-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.65rem 0.9rem;
+  align-items: end;
+}
+
+.graph-style-field {
+  min-width: 0;
+}
+
+.color-input-row {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.color-input-row input[type="color"] {
+  flex: 0 0 auto;
+  width: 2.75rem;
+  height: 2.45rem;
+  padding: 0.15rem;
+}
+
+.color-input-row input[type="text"] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.graph-style-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.75rem;
+}
+
 .graph-results {
   margin-top: 0.9rem;
 }

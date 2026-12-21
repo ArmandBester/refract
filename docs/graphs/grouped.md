@@ -48,8 +48,10 @@ changed for grouped bars:
 Validation rule: `error_bar` other than `"none"` is only allowed when
 `bar_statistic = "mean"`, because SD, SEM, and the mean confidence interval are
 defined around the mean, not the median. `point_shape`/`point_size` are echoed for
-style compatibility but bars do not use markers. The frontend sends explicit params
-and does not edit style fields yet.
+style compatibility but bars do not use markers, so the style inspector hides those
+controls for grouped bars. The frontend sends explicit params; style changes apply on
+**Update graph**, and **Reset style** restores the Grouped defaults. Style state is
+per-panel and not persisted across page reloads.
 
 ## Grouping and data preparation
 
@@ -131,6 +133,6 @@ each save revision and form submit and renders the figure with `PlotlyChart.tsx`
 - Only bar graphs for Grouped tables in this slice.
 - Grouping uses the `group` header for replicates; there is no separate row-group
   label model yet.
-- Bars share the single explicit style color; palettes and a style inspector are
-  deferred.
+- Bars share the single explicit style color; per-bar palettes are not supported yet.
+- Style state is per-panel and not persisted across page reloads.
 - No PNG/SVG/PDF export yet.

@@ -43,9 +43,10 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `point_size` | `9.0` | `1 <= x <= 50` |
 | `line_width` | `2.0` | `0.5 <= x <= 10` (used by line graphs) |
 
-The frontend sends explicit params and does not edit style fields yet; the style
-inspector is deferred to a later slice. `line_width` is echoed for scatter graphs but
-is not used there.
+The frontend sends explicit params and exposes these fields in its style inspector
+(including line width). Style changes apply on **Update graph**, and **Reset style**
+restores the XY defaults. Style state is per-panel and not persisted across page
+reloads. `line_width` is echoed for scatter graphs but is not used there.
 
 ## Data preparation and row ordering
 
@@ -124,6 +125,6 @@ each save revision and form submit and renders the returned figure with
   deferred.
 - No sorting or curve joining; line graphs connect points in table row order and break
   at skipped rows. No jitter, smoothing, or curve fitting.
-- All Y series share the single explicit style color; per-series colors/legend styling
-  belong to the later style-inspector slice.
+- All Y series share the single explicit style color; per-series colors and custom
+  legend styling are not supported yet.
 - No PNG/SVG/PDF export yet.

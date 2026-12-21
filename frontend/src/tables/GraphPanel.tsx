@@ -14,7 +14,11 @@ import {
   errorBarLabel,
   errorMessage,
   formatPercent,
+  type GraphStyleDraft,
+  parseGraphStyleDraft,
+  styleToDraft,
 } from "./graphDefaults";
+import GraphStyleControls from "./GraphStyleControls";
 import PlotlyChart from "./PlotlyChart";
 
 const DEFAULT_PARAMS: ColumnGraphParams = {
@@ -56,6 +60,9 @@ export default function GraphPanel({
     showLabels: true,
   });
   const [applied, setApplied] = useState<ColumnGraphParams>(DEFAULT_PARAMS);
+  const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
+    styleToDraft(DEFAULT_COLUMN_STYLE),
+  );
   const [formError, setFormError] = useState<string | null>(null);
 
   const resultQuery = useQuery({
@@ -78,6 +85,11 @@ export default function GraphPanel({
       setFormError("Choose no error bars when using median bars.");
       return;
     }
+    const parsedStyle = parseGraphStyleDraft(styleDraft);
+    if (parsedStyle.error !== null) {
+      setFormError(parsedStyle.error);
+      return;
+    }
     setFormError(null);
     setApplied({
       graph_type: draft.graphType,
@@ -85,7 +97,7 @@ export default function GraphPanel({
       error_bar: draft.errorBar,
       confidence_level: confidencePercent / 100,
       show_labels: draft.showLabels,
-      style: { ...DEFAULT_COLUMN_STYLE },
+      style: parsedStyle.style,
     });
   };
 
@@ -105,90 +117,103 @@ export default function GraphPanel({
         {resultQuery.isFetching && <span className="muted">Updating graph…</span>}
       </div>
 
-      <form className="table-form-row descriptive-controls" onSubmit={applyParams}>
-        <div>
-          <label htmlFor="graph-type">Graph type</label>
-          <select
-            id="graph-type"
-            value={draft.graphType}
-            onChange={(event) =>
-              setDraft({
-                ...draft,
-                graphType: event.target.value as ColumnGraphType,
-              })
-            }
-          >
-            <option value="dot">Dot plot</option>
-            <option value="bar">Bar chart with error bars</option>
-            <option value="box">Box-and-whisker</option>
-            <option value="violin">Violin</option>
-          </select>
-        </div>
-        <div>
-          <label htmlFor="graph-bar-statistic">Bar statistic</label>
-          <select
-            id="graph-bar-statistic"
-            value={draft.barStatistic}
-            onChange={(event) => {
-              const value = event.target.value as BarStatistic;
-              setDraft({
-                ...draft,
-                barStatistic: value,
-                errorBar: value === "median" ? "none" : draft.errorBar,
-              });
-            }}
-          >
-            <option value="mean">Mean</option>
-            <option value="median">Median</option>
-          </select>
-        </div>
-        <div>
-          <label htmlFor="graph-error-bar">Error bars</label>
-          <select
-            id="graph-error-bar"
-            value={draft.errorBar}
-            disabled={draft.barStatistic === "median"}
-            onChange={(event) =>
-              setDraft({
-                ...draft,
-                errorBar: event.target.value as ErrorBarType,
-              })
-            }
-          >
-            <option value="none">None</option>
-            <option value="sd">SD</option>
-            <option value="sem">SEM</option>
-            <option value="ci">Confidence interval</option>
-          </select>
-        </div>
-        <div>
-          <label htmlFor="graph-confidence">Confidence level (%)</label>
-          <input
-            id="graph-confidence"
-            type="number"
-            min="0.01"
-            max="99.99"
-            step="any"
-            value={draft.confidencePercent}
-            onChange={(event) =>
-              setDraft({ ...draft, confidencePercent: event.target.value })
-            }
-          />
-        </div>
-        <div>
-          <label htmlFor="graph-labels" className="inline-check">
-            <input
-              id="graph-labels"
-              type="checkbox"
-              checked={draft.showLabels}
+      <form onSubmit={applyParams}>
+        <div className="table-form-row descriptive-controls">
+          <div>
+            <label htmlFor="graph-type">Graph type</label>
+            <select
+              id="graph-type"
+              value={draft.graphType}
               onChange={(event) =>
-                setDraft({ ...draft, showLabels: event.target.checked })
+                setDraft({
+                  ...draft,
+                  graphType: event.target.value as ColumnGraphType,
+                })
+              }
+            >
+              <option value="dot">Dot plot</option>
+              <option value="bar">Bar chart with error bars</option>
+              <option value="box">Box-and-whisker</option>
+              <option value="violin">Violin</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="graph-bar-statistic">Bar statistic</label>
+            <select
+              id="graph-bar-statistic"
+              value={draft.barStatistic}
+              onChange={(event) => {
+                const value = event.target.value as BarStatistic;
+                setDraft({
+                  ...draft,
+                  barStatistic: value,
+                  errorBar: value === "median" ? "none" : draft.errorBar,
+                });
+              }}
+            >
+              <option value="mean">Mean</option>
+              <option value="median">Median</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="graph-error-bar">Error bars</label>
+            <select
+              id="graph-error-bar"
+              value={draft.errorBar}
+              disabled={draft.barStatistic === "median"}
+              onChange={(event) =>
+                setDraft({
+                  ...draft,
+                  errorBar: event.target.value as ErrorBarType,
+                })
+              }
+            >
+              <option value="none">None</option>
+              <option value="sd">SD</option>
+              <option value="sem">SEM</option>
+              <option value="ci">Confidence interval</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="graph-confidence">Confidence level (%)</label>
+            <input
+              id="graph-confidence"
+              type="number"
+              min="0.01"
+              max="99.99"
+              step="any"
+              value={draft.confidencePercent}
+              onChange={(event) =>
+                setDraft({ ...draft, confidencePercent: event.target.value })
               }
             />
-            Show bar labels
-          </label>
+          </div>
+          <div>
+            <label htmlFor="graph-labels" className="inline-check">
+              <input
+                id="graph-labels"
+                type="checkbox"
+                checked={draft.showLabels}
+                onChange={(event) =>
+                  setDraft({ ...draft, showLabels: event.target.checked })
+                }
+              />
+              Show bar labels
+            </label>
+          </div>
         </div>
-        <button type="submit">Update graph</button>
+        <GraphStyleControls
+          idPrefix="column-graph"
+          draft={styleDraft}
+          onChange={setStyleDraft}
+          onReset={() => setStyleDraft(styleToDraft(DEFAULT_COLUMN_STYLE))}
+          showPointControls={
+            draft.graphType === "dot" || draft.graphType === "box"
+          }
+        />
+        <div className="graph-form-actions">
+          <button type="submit">Update graph</button>
+        </div>
       </form>
 
       {formError && <p className="error">{formError}</p>}

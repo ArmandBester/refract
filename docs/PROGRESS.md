@@ -185,11 +185,27 @@ _Last updated: 2026-12-21_
 - `ruff check`, `ruff format --check`, `mypy`, and `pytest` (130 tests) pass; frontend
   `lint` and `build` pass.
 
+### Phase 1 — Graph style inspector (slice 6)
+
+- Frontend: added shared `GraphStyleControls.tsx` and draft parsing/validation helpers
+  in `graphDefaults.ts`; Column, XY, and Grouped panels now expose color, background,
+  font family/size, title, axis titles, point shape/size where markers are used, and XY
+  line width. Inputs validate against the backend constraints before submitting and
+  include reset-to-family-defaults; style changes apply on **Update graph** and persist
+  across table edits in the current panel session.
+- No backend production changes were needed; explicit style params remain echoed in
+  every graph response and covered by existing unit/API tests.
+- Documentation: updated `docs/graphs/column.md`, `xy.md`, `grouped.md`, ADR 0005,
+  `PROGRESS.md`, and `README.md`.
+- `ruff check`, `ruff format --check`, `mypy`, and `pytest` (130 tests) pass; frontend
+  `lint` and `build` pass.
+
 ## Next
 
 1. Push and confirm the CI workflow (including both compose smoke paths) is green.
-2. Phase 1 graphs follow-up slice: style inspector controls (colors, fonts, axes,
-   point shapes) and PNG/SVG/PDF export via Kaleido with saved export defaults.
+2. Phase 1 graphs export slice: PNG/SVG/PDF via Kaleido using the same backend-built
+   Plotly figure as on-screen rendering, with explicit size/DPI and saved export
+   defaults (plus style-preference persistence if desired).
 
 ## Known issues / follow-ups
 
@@ -200,10 +216,10 @@ _Last updated: 2026-12-21_
   path; a dedicated Postgres service-container pytest job is not set up yet.
 - Grid chosen (Glide Data Grid, ADR 0002). Table editing, Column descriptive
   statistics, one-sample t/Wilcoxon tests, ROUT outlier detection, and graphs for
-  Column (dot/bar/box/violin), XY (scatter/line), and Grouped (bar) tables work; the
-  style inspector, exports, and other analyses do not exist yet. Table write
-  concurrency is last-write-wins (no version token yet). Analysis results and graphs
-  are not cached/persisted.
+  Column (dot/bar/box/violin), XY (scatter/line), and Grouped (bar) tables with a
+  style inspector work; exports and other analyses do not exist yet. Style settings
+  are per-panel and not persisted. Table write concurrency is last-write-wins (no
+  version token yet). Analysis results and graphs are not cached/persisted.
 - Kolmogorov-Smirnov p-values use fitted mean/SD without Lilliefors correction (matches
   R/SciPy; documented in `docs/stats/descriptive.md`). Shapiro-Wilk p-values for
   `n > 5000` rely on SciPy's asymptotic approximation.

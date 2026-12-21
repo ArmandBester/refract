@@ -10,7 +10,11 @@ import {
   collectGraphNotes,
   DEFAULT_XY_STYLE,
   errorMessage,
+  type GraphStyleDraft,
+  parseXyGraphStyleDraft,
+  styleToDraft,
 } from "./graphDefaults";
+import GraphStyleControls from "./GraphStyleControls";
 import PlotlyChart from "./PlotlyChart";
 
 const DEFAULT_PARAMS: XyGraphParams = {
@@ -31,6 +35,10 @@ export default function XyGraphPanel({
 }) {
   const [graphType, setGraphType] = useState<XyGraphType>("scatter");
   const [applied, setApplied] = useState<XyGraphParams>(DEFAULT_PARAMS);
+  const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
+    styleToDraft(DEFAULT_XY_STYLE),
+  );
+  const [formError, setFormError] = useState<string | null>(null);
 
   const resultQuery = useQuery({
     queryKey: ["xy-graph", tableId, revision, applied],
@@ -39,9 +47,15 @@ export default function XyGraphPanel({
 
   const applyParams = (event: FormEvent) => {
     event.preventDefault();
+    const parsedStyle = parseXyGraphStyleDraft(styleDraft);
+    if (parsedStyle.error !== null) {
+      setFormError(parsedStyle.error);
+      return;
+    }
+    setFormError(null);
     setApplied({
       graph_type: graphType,
-      style: { ...DEFAULT_XY_STYLE },
+      style: parsedStyle.style,
     });
   };
 
@@ -62,21 +76,34 @@ export default function XyGraphPanel({
         {resultQuery.isFetching && <span className="muted">Updating graph…</span>}
       </div>
 
-      <form className="table-form-row descriptive-controls" onSubmit={applyParams}>
-        <div>
-          <label htmlFor="xy-graph-type">Graph type</label>
-          <select
-            id="xy-graph-type"
-            value={graphType}
-            onChange={(event) => setGraphType(event.target.value as XyGraphType)}
-          >
-            <option value="scatter">Scatter plot</option>
-            <option value="line">Line graph</option>
-          </select>
+      <form onSubmit={applyParams}>
+        <div className="table-form-row descriptive-controls">
+          <div>
+            <label htmlFor="xy-graph-type">Graph type</label>
+            <select
+              id="xy-graph-type"
+              value={graphType}
+              onChange={(event) => setGraphType(event.target.value as XyGraphType)}
+            >
+              <option value="scatter">Scatter plot</option>
+              <option value="line">Line graph</option>
+            </select>
+          </div>
         </div>
-        <button type="submit">Update graph</button>
+        <GraphStyleControls
+          idPrefix="xy-graph"
+          draft={styleDraft}
+          onChange={setStyleDraft}
+          onReset={() => setStyleDraft(styleToDraft(DEFAULT_XY_STYLE))}
+          showPointControls
+          showLineWidth
+        />
+        <div className="graph-form-actions">
+          <button type="submit">Update graph</button>
+        </div>
       </form>
 
+      {formError && <p className="error">{formError}</p>}
       {resultQuery.isError && <p className="error">{errorMessage(resultQuery.error)}</p>}
       {resultQuery.isLoading && <p>Generating graph…</p>}
 
