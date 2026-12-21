@@ -508,3 +508,90 @@ export function computeColumnGraph(
     body: JSON.stringify(params),
   });
 }
+
+export type XyGraphType = "scatter" | "line";
+
+export interface XyGraphStyle extends GraphStyle {
+  line_width: number;
+}
+
+export interface XyGraphParams {
+  graph_type: XyGraphType;
+  style: XyGraphStyle;
+}
+
+export interface GraphSeriesResult {
+  column_index: number;
+  title: string;
+  n: number;
+  missing: number;
+  non_numeric: number;
+  available: boolean;
+  note: string | null;
+  notes: string[];
+}
+
+export interface XyGraphResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: XyGraphParams;
+  x_column_index: number;
+  x_column_title: string;
+  figure: FigurePayload;
+  series: GraphSeriesResult[];
+  notes: string[];
+}
+
+export function computeXyGraph(
+  tableId: number | string,
+  params: XyGraphParams,
+): Promise<XyGraphResult> {
+  return apiFetch<XyGraphResult>(`/api/tables/${tableId}/graphs/xy`, {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
+
+export type GroupedGraphType = "bar";
+
+export interface GroupedGraphParams {
+  graph_type: GroupedGraphType;
+  bar_statistic: BarStatistic;
+  error_bar: ErrorBarType;
+  confidence_level: number;
+  show_labels: boolean;
+  style: GraphStyle;
+}
+
+export interface GraphGroupResult {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+  n: number;
+  missing: number;
+  non_numeric: number;
+  available: boolean;
+  note: string | null;
+  notes: string[];
+}
+
+export interface GroupedGraphResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: GroupedGraphParams;
+  figure: FigurePayload;
+  groups: GraphGroupResult[];
+  notes: string[];
+}
+
+export function computeGroupedGraph(
+  tableId: number | string,
+  params: GroupedGraphParams,
+): Promise<GroupedGraphResult> {
+  return apiFetch<GroupedGraphResult>(`/api/tables/${tableId}/graphs/grouped`, {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}

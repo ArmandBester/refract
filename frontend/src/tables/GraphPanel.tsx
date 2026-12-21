@@ -2,27 +2,20 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
 import {
-  ApiError,
   computeColumnGraph,
   type BarStatistic,
   type ColumnGraphParams,
   type ColumnGraphType,
   type ErrorBarType,
-  type GraphStyle,
 } from "../api/client";
+import {
+  collectGraphNotes,
+  DEFAULT_COLUMN_STYLE,
+  errorBarLabel,
+  errorMessage,
+  formatPercent,
+} from "./graphDefaults";
 import PlotlyChart from "./PlotlyChart";
-
-const DEFAULT_STYLE: GraphStyle = {
-  color: "#2f6f9f",
-  background_color: "#ffffff",
-  font_family: 'system-ui, -apple-system, "Segoe UI", sans-serif',
-  font_size: 14,
-  title: "",
-  x_axis_title: "Columns",
-  y_axis_title: "Value",
-  point_shape: "circle",
-  point_size: 9,
-};
 
 const DEFAULT_PARAMS: ColumnGraphParams = {
   graph_type: "dot",
@@ -30,7 +23,7 @@ const DEFAULT_PARAMS: ColumnGraphParams = {
   error_bar: "sd",
   confidence_level: 0.95,
   show_labels: true,
-  style: DEFAULT_STYLE,
+  style: DEFAULT_COLUMN_STYLE,
 };
 
 interface DraftParams {
@@ -41,27 +34,11 @@ interface DraftParams {
   showLabels: boolean;
 }
 
-function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) return error.message;
-  return "The graph could not be generated.";
-}
-
-function formatPercent(value: number): string {
-  return `${Number((value * 100).toPrecision(6))}%`;
-}
-
 function graphTypeLabel(graphType: ColumnGraphType): string {
   if (graphType === "dot") return "dot plot";
   if (graphType === "bar") return "bar chart";
   if (graphType === "box") return "box-and-whisker plot";
   return "violin plot";
-}
-
-function errorBarLabel(errorBar: ErrorBarType): string {
-  if (errorBar === "none") return "none";
-  if (errorBar === "sd") return "SD";
-  if (errorBar === "sem") return "SEM";
-  return "confidence interval";
 }
 
 export default function GraphPanel({
@@ -108,24 +85,12 @@ export default function GraphPanel({
       error_bar: draft.errorBar,
       confidence_level: confidencePercent / 100,
       show_labels: draft.showLabels,
-      style: { ...DEFAULT_STYLE },
+      style: { ...DEFAULT_COLUMN_STYLE },
     });
   };
 
   const data = resultQuery.data;
-  const notes = data
-    ? Array.from(
-        new Set([
-          ...data.notes,
-          ...data.columns
-            .filter((column) => !column.available)
-            .map((column) => `${column.title}: ${column.note ?? "Not available"}`),
-          ...data.columns.flatMap((column) =>
-            column.notes.map((note) => `${column.title}: ${note}`),
-          ),
-        ]),
-      )
-    : [];
+  const notes = data ? collectGraphNotes(data.notes, data.columns) : [];
 
   return (
     <section className="card graph-panel">

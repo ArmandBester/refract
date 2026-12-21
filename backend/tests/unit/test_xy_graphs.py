@@ -1,0 +1,250 @@
+from __future__ import annotations
+
+import json
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+from pydantic import ValidationError
+
+from app.graphs.models import (
+    GraphColumnSpec,
+    GraphInputError,
+    XyGraphInput,
+    XyGraphParams,
+    XyGraphResult,
+    XyGraphStyle,
+)
+from app.graphs.xy import compute_xy_graph
+
+
+def run_xy(
+    columns: list[tuple[str, str]],
+    rows: list[list[str | None]],
+    **params: object,
+) -> XyGraphResult:
+    return compute_xy_graph(
+        XyGraphInput(
+            table_id=7,
+            table_name="XY data",
+            kind="xy",
+            columns=[GraphColumnSpec(title=title, role=role) for title, role in columns],
+            rows=rows,
+        ),
+        XyGraphParams(**params),  # type: ignore[arg-type]
+    )
+
+
+def test_scatter_preserves_row_order_and_echoes_defaults() -> None:
+    result = run_xy(
+        [("Dose", "x"), ("Response", "y")],
+        [["2", "10"], ["0", "20"], ["1", "30"]],
+    )
+    assert result.params.graph_type == "scatter"
+    assert result.params.style.x_axis_title == "X"
+    assert result.params.style.y_axis_title == "Y"
+    assert result.params.style.line_width == 2.0
+    assert result.x_column_index == 0
+    assert result.x_column_title == "Dose"
+    assert result.notes == []
+    assert len(result.series) == 1
+    series = result.series[0]
+    assert series.title == "Response"
+    assert series.available is True
+    assert series.n == 3
+    trace = result.figure.data[0]
+    assert trace["type"] == "scatter"
+    assert trace["mode"] == "markers"
+    assert trace["name"] == "Response"
+    assert trace["x"] == [2.0, 0.0, 1.0]
+    assert trace["y"] == [10.0, 20.0, 30.0]
+    assert trace["marker"] == {"color": "#2f6f9f", "size": 9.0, "symbol": "circle"}
+    assert result.figure.layout["showlegend"] is False
+    assert result.figure.layout["xaxis"]["title"]["text"] == "X"
+    assert result.figure.layout["yaxis"]["title"]["text"] == "Y"
+    assert result.figure.layout["template"] == {}
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_multiple_series_classify_skipped_pairs_and_legend() -> None:
+    result = run_xy(
+        [("X", "x"), ("A", "y"), ("B", "y"), ("Empty", "y")],
+        [
+            ["1", "10", "100", None],
+            ["", "20", "abc", ""],
+            ["abc", "30", "300", "NaN"],
+            ["2", "40", "inf", "x"],
+            ["3", "abc", "500", ""],
+        ],
+    )
+    assert [trace["name"] for trace in result.figure.data] == ["A", "B"]
+    assert result.figure.layout["showlegend"] is True
+    assert result.figure.data[0]["x"] == [1.0, 2.0]
+    assert result.figure.data[0]["y"] == [10.0, 40.0]
+    assert result.figure.data[1]["x"] == [1.0, 3.0]
+    assert result.figure.data[1]["y"] == [100.0, 500.0]
+
+    a = result.series[0]
+    assert (a.n, a.missing, a.non_numeric, a.available) == (2, 1, 2, True)
+    assert a.note is None
+    assert any("missing X or Y" in note for note in a.notes)
+    assert any("non-numeric or non-finite X or Y" in note for note in a.notes)
+
+    b = result.series[1]
+    assert (b.n, b.missing, b.non_numeric, b.available) == (2, 0, 3, True)
+    assert any("non-numeric or non-finite X or Y" in note for note in b.notes)
+
+    empty = result.series[2]
+    assert (empty.n, empty.missing, empty.non_numeric) == (0, 3, 2)
+    assert empty.available is False
+    assert empty.note == "No numeric X-Y pairs"
+    assert len(empty.notes) == 2
+
+
+def test_line_breaks_on_internal_gaps_and_trims_edges() -> None:
+    rows: list[list[str | None]] = [
+        ["", "5"],
+        ["1", "10"],
+        ["", "20"],
+        ["3", "30"],
+        ["4", ""],
+    ]
+    scatter = run_xy([("X", "x"), ("Y", "y")], rows, graph_type="scatter")
+    assert scatter.figure.data[0]["x"] == [1.0, 3.0]
+    assert scatter.figure.data[0]["y"] == [10.0, 30.0]
+
+    line = run_xy([("X", "x"), ("Y", "y")], rows, graph_type="line")
+    trace = line.figure.data[0]
+    assert trace["mode"] == "lines+markers"
+    assert trace["x"] == [1.0, None, 3.0]
+    assert trace["y"] == [10.0, None, 30.0]
+    assert trace["line"] == {"color": "#2f6f9f", "width": 2.0}
+    json.dumps(line.model_dump(), allow_nan=False)
+
+
+def test_unavailable_series_reports_table_note_without_traces() -> None:
+    result = run_xy(
+        [("X", "x"), ("Y", "y")],
+        [[None, "1"], ["abc", "2"], ["", ""]],
+        graph_type="line",
+    )
+    assert result.series[0].available is False
+    assert result.series[0].note == "No numeric X-Y pairs"
+    assert result.figure.data == []
+    assert result.notes == ["No series could be plotted for this graph."]
+
+
+def test_style_is_applied_and_user_text_is_escaped() -> None:
+    style = XyGraphStyle(
+        color="#ff0000",
+        background_color="#000000",
+        font_family="Georgia, serif",
+        font_size=16.0,
+        title="<b>Title</b>",
+        x_axis_title="X & Y",
+        y_axis_title="<Z>",
+        point_shape="diamond",
+        point_size=11.0,
+        line_width=3.5,
+    )
+    result = run_xy(
+        [("<x>", "x"), ("<script>alert(1)</script>", "y")],
+        [["1", "2"], ["3", "4"]],
+        graph_type="line",
+        style=style,
+    )
+    layout = result.figure.layout
+    assert layout["title"]["text"] == "&lt;b&gt;Title&lt;/b&gt;"
+    assert layout["paper_bgcolor"] == "#000000"
+    assert layout["plot_bgcolor"] == "#000000"
+    assert layout["font"] == {"family": "Georgia, serif", "size": 16.0}
+    assert layout["xaxis"]["title"]["text"] == "X &amp; Y"
+    assert layout["yaxis"]["title"]["text"] == "&lt;Z&gt;"
+    trace = result.figure.data[0]
+    assert trace["name"] == "<script>alert(1)</script>"
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in trace["hovertemplate"]
+    assert trace["marker"] == {"color": "#ff0000", "size": 11.0, "symbol": "diamond"}
+    assert trace["line"] == {"color": "#ff0000", "width": 3.5}
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_invalid_inputs_and_params_are_rejected() -> None:
+    with pytest.raises(GraphInputError, match="XY graphs are supported for XY tables"):
+        compute_xy_graph(
+            XyGraphInput(
+                table_id=1,
+                table_name="Column",
+                kind="column",
+                columns=[GraphColumnSpec(title="X", role="x")],
+                rows=[],
+            ),
+            XyGraphParams(),
+        )
+    with pytest.raises(GraphInputError, match="no columns"):
+        compute_xy_graph(
+            XyGraphInput(
+                table_id=1,
+                table_name="XY",
+                kind="xy",
+                columns=[],
+                rows=[],
+            ),
+            XyGraphParams(),
+        )
+    with pytest.raises(GraphInputError, match="only allow x and y"):
+        compute_xy_graph(
+            XyGraphInput(
+                table_id=1,
+                table_name="XY",
+                kind="xy",
+                columns=[GraphColumnSpec(title="Bad", role="value")],
+                rows=[],
+            ),
+            XyGraphParams(),
+        )
+    with pytest.raises(GraphInputError, match="has 0"):
+        run_xy([("Y", "y")], [["1"]])
+    with pytest.raises(GraphInputError, match="has 2"):
+        run_xy([("X1", "x"), ("X2", "x"), ("Y", "y")], [["1", "2", "3"]])
+    with pytest.raises(GraphInputError, match="at least one Y column"):
+        run_xy([("X", "x")], [["1"]])
+
+    for params in (
+        {"graph_type": "bar"},
+        {"style": {"line_width": 0.1}},
+        {"style": {"color": "red"}},
+        {"style": {"point_size": 100}},
+    ):
+        with pytest.raises(ValidationError):
+            XyGraphParams(**params)  # type: ignore[arg-type]
+
+
+def test_extreme_finite_values_are_json_safe() -> None:
+    rows = [["1e308", "1e307"], ["-1e308", "-1e307"], ["0", "0"]]
+    for graph_type in ("scatter", "line"):
+        result = run_xy([("X", "x"), ("Y", "y")], rows, graph_type=graph_type)
+        trace = result.figure.data[0]
+        assert all(value is None or abs(value) <= 1e308 for value in [*trace["x"], *trace["y"]])
+        json.dumps(result.model_dump(), allow_nan=False)
+        json.dumps(result.figure.model_dump(), allow_nan=False)
+
+
+@settings(max_examples=20, deadline=None)
+@given(
+    points=st.lists(
+        st.tuples(
+            st.floats(min_value=-1e6, max_value=1e6, allow_nan=False, allow_infinity=False),
+            st.floats(min_value=-1e6, max_value=1e6, allow_nan=False, allow_infinity=False),
+        ),
+        min_size=1,
+        max_size=20,
+    )
+)
+def test_xy_outputs_are_json_safe_and_keep_row_order(points: list[tuple[float, float]]) -> None:
+    rows = [[str(x), str(y)] for x, y in points]
+    for graph_type in ("scatter", "line"):
+        result = run_xy([("X", "x"), ("Y", "y")], rows, graph_type=graph_type)
+        json.dumps(result.model_dump(), allow_nan=False)
+        trace = result.figure.data[0]
+        assert trace["x"] == pytest.approx([x for x, _ in points])
+        assert trace["y"] == pytest.approx([y for _, y in points])

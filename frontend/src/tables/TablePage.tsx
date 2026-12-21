@@ -5,9 +5,11 @@ import { Link, useParams } from "react-router-dom";
 import { ApiError, getTable } from "../api/client";
 import DescriptivePanel from "./DescriptivePanel";
 import GraphPanel from "./GraphPanel";
+import GroupedGraphPanel from "./GroupedGraphPanel";
 import OneSamplePanel from "./OneSamplePanel";
 import RoutPanel from "./RoutPanel";
 import TableEditor from "./TableEditor";
+import XyGraphPanel from "./XyGraphPanel";
 
 const KIND_LABELS = {
   column: "Column",
@@ -61,11 +63,10 @@ export default function TablePage() {
           <OneSamplePanel tableId={table.id} revision={revision} />
           <RoutPanel tableId={table.id} revision={revision} />
         </>
+      ) : table.kind === "xy" ? (
+        <XyGraphPanel tableId={table.id} revision={revision} />
       ) : (
-        <p className="muted">
-          Column analyses and graphs are available for Column tables. XY and Grouped
-          analyses arrive in a later slice.
-        </p>
+        <GroupedGraphPanel tableId={table.id} revision={revision} />
       )}
     </div>
   );

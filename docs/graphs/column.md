@@ -3,16 +3,17 @@
 Graph key: `column`
 
 - Code: `backend/app/graphs/models.py` (Pydantic graph spec, style, and result models),
-  `column.py` (pure orchestration and table validation), `column_common.py` (shared
-  layout/serialization helpers), `column_figures.py` (dot, bar, box, and violin figure
-  builders), `scene.py` (internal column scene). The service wrapper is
+  `column.py` (pure orchestration and table validation), `common.py` (shared
+  layout/serialization/bar helpers), `column_figures.py` (dot, bar, box, and violin
+  figure builders), `scene.py` (internal column scene). The service wrapper is
   `backend/app/services/graphs.py`; the API route is `backend/app/api/graphs.py`.
 - API: `POST /api/tables/{table_id}/graphs/column` with an optional JSON body of
   explicit `ColumnGraphParams`; returns the figure JSON, echoed `params`, per-column
   availability/notes, and table-level notes. See ADR 0005.
-- Scope: Column tables (`kind = "column"`); XY and Grouped tables return HTTP 422. Each
-  column is drawn at its own x position in table column order. Results are built on
-  demand from the current saved table.
+- Scope: Column tables (`kind = "column"`); XY and Grouped tables return HTTP 422 on
+  this route and have their own `docs/graphs/xy.md` and `docs/graphs/grouped.md`.
+  Each column is drawn at its own x position in table column order. Results are built
+  on demand from the current saved table.
 
 ## Parameters
 
@@ -159,9 +160,10 @@ are computed in TypeScript or by Plotly.js.
 
 ### Known limitations and conventions
 
-- Only Column tables are supported; XY scatter/line and Grouped bars are next.
+- Only Column tables are supported by this graph key; see `docs/graphs/xy.md` and
+  `docs/graphs/grouped.md` for the other table kinds.
 - Style fields are available in the API and echoed, but the UI style inspector (colors,
-  fonts, axes, point shapes) is deferred to the next graphs slice.
+  fonts, axes, point shapes) is deferred to a later graphs slice.
 - No PNG/SVG/PDF export or saved export defaults yet.
 - Dot plots have no jitter, and violin bandwidth is fixed to SciPy's default Scott
   rule (not yet an explicit option).

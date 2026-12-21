@@ -9,15 +9,17 @@ import numpy as np
 import plotly.graph_objects as go
 from scipy import stats as scipy_stats
 
-from app.graphs.column_common import (
+from app.graphs.common import (
     BuiltFigure,
+    bar_error,
+    category_layout,
     column_result,
     escape_text,
-    figure_payload,
     format_number,
     line_shape,
     parsed_notes,
     rgba,
+    serialize_figure,
 )
 from app.graphs.models import ColumnGraphParams, GraphColumnResult
 from app.graphs.scene import ColumnScene
@@ -68,31 +70,10 @@ def _build_dot(scenes: list[ColumnScene], params: ColumnGraphParams) -> BuiltFig
         results.append(column_result(scene, available=True, notes=notes))
 
     return BuiltFigure(
-        figure=figure_payload(figure, params, titles),
+        figure=serialize_figure(figure, category_layout(params.style, titles)),
         columns=results,
         notes=[],
     )
-
-
-def _bar_error(scene: ColumnScene, params: ColumnGraphParams) -> tuple[float | None, list[str]]:
-    notes: list[str] = []
-    stats = scene.stats
-    error: float | None
-    if params.error_bar == "sd":
-        error = stats.sd
-    elif params.error_bar == "sem":
-        error = stats.sem
-    elif params.error_bar == "ci":
-        if stats.ci_lower is None or stats.ci_upper is None:
-            error = None
-        else:
-            error = (stats.ci_upper - stats.ci_lower) / 2.0
-    else:
-        return None, notes
-    if error is None or not math.isfinite(error) or error < 0:
-        notes.append("Error bar could not be computed for this column.")
-        return None, notes
-    return error, notes
 
 
 def _build_bar(scenes: list[ColumnScene], params: ColumnGraphParams) -> BuiltFigure:
@@ -128,7 +109,7 @@ def _build_bar(scenes: list[ColumnScene], params: ColumnGraphParams) -> BuiltFig
 
         error: float | None = None
         if params.error_bar != "none":
-            error, error_notes = _bar_error(scene, params)
+            error, error_notes = bar_error(scene.stats, params.error_bar)
             notes.extend(error_notes)
 
         trace_args: dict[str, Any] = {
@@ -161,7 +142,7 @@ def _build_bar(scenes: list[ColumnScene], params: ColumnGraphParams) -> BuiltFig
         results.append(column_result(scene, available=True, notes=notes))
 
     return BuiltFigure(
-        figure=figure_payload(figure, params, titles),
+        figure=serialize_figure(figure, category_layout(params.style, titles)),
         columns=results,
         notes=[],
     )
@@ -280,7 +261,7 @@ def _build_box(scenes: list[ColumnScene], params: ColumnGraphParams) -> BuiltFig
         results.append(column_result(scene, available=True, notes=notes))
 
     return BuiltFigure(
-        figure=figure_payload(figure, params, titles, shapes),
+        figure=serialize_figure(figure, category_layout(params.style, titles, shapes=shapes)),
         columns=results,
         notes=[],
     )
@@ -424,7 +405,7 @@ def _build_violin(scenes: list[ColumnScene], params: ColumnGraphParams) -> Built
         results.append(column_result(scene, available=True, notes=notes))
 
     return BuiltFigure(
-        figure=figure_payload(figure, params, titles),
+        figure=serialize_figure(figure, category_layout(params.style, titles)),
         columns=results,
         notes=[],
     )

@@ -7,10 +7,10 @@ update live. Licensed under [AGPL-3.0](LICENSE).
 This repository is in **Phase 1**: the Phase 0 foundations (both auth modes, project
 CRUD, Docker, CI) plus Column/XY/Grouped data tables with a spreadsheet-style grid,
 paste-from-Excel, CSV/TSV import, server-computed descriptive statistics and one-sample
-t/Wilcoxon tests, ROUT outlier detection, and backend-built Plotly graphs (dot, bar
-with error bars, box-and-whisker, violin) for Column tables. XY/Grouped graphs, a style
-inspector, exports, and further analyses arrive next — see `docs/playbook/roadmap.md`
-and `docs/PROGRESS.md`.
+t/Wilcoxon tests, ROUT outlier detection, and backend-built Plotly graphs for Column
+(dot, bar with error bars, box-and-whisker, violin), XY (scatter, line), and Grouped
+(bar) tables. A style inspector, exports, and further analyses arrive next — see
+`docs/playbook/roadmap.md` and `docs/PROGRESS.md`.
 
 ## Quick start (Docker)
 
@@ -92,6 +92,10 @@ cd frontend && pnpm lint && pnpm build
   formulas, references, and validation.
 - [docs/graphs/column.md](docs/graphs/column.md) — Column graph types, options, and
   validation.
+- [docs/graphs/xy.md](docs/graphs/xy.md) — XY scatter/line graphs, row ordering, and
+  validation.
+- [docs/graphs/grouped.md](docs/graphs/grouped.md) — Grouped bar graphs, replicate
+  grouping, and validation.
 - [docs/licenses.md](docs/licenses.md) — dependency license inventory.
 - [docs/playbook/](docs/playbook/) — roadmap, prompt templates, statistical validation
   protocol.

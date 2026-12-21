@@ -130,7 +130,7 @@ _Last updated: 2026-12-21_
   and `GraphStyle`, owner-scoped `POST /api/tables/{table_id}/graphs/column` route,
   pure Python figure builders, and Plotly figure JSON in the response alongside echoed
   params, per-column availability/notes, and table notes.
-- Added `backend/app/graphs/` modules: `models.py`, `column.py`, `column_common.py`,
+- Added `backend/app/graphs/` modules: `models.py`, `column.py`, `common.py`,
   `column_figures.py`, and `scene.py`, plus `services/graphs.py` and `api/graphs.py`.
   Implemented Column table graph types: dot plot, bar chart with error bars
   (`none`/SD/SEM/CI) and automatic `mean`/`median` + `n` labels, box-and-whisker with
@@ -158,12 +158,38 @@ _Last updated: 2026-12-21_
 - `ruff check`, `ruff format --check`, `mypy`, and `pytest` (105 tests) pass; frontend
   `lint` and `build` pass.
 
+### Phase 1 — XY and Grouped graphs (slice 5)
+
+- Extended graph specs (ADR 0005): `XyGraphParams`/`XyGraphStyle` (scatter/line, explicit
+  `line_width`, `"X"`/`"Y"` axis defaults) and `GroupedGraphParams`/`GroupedGraphStyle`
+  (bar statistic, error bar, confidence level, labels, `"Groups"`/`"Value"` defaults),
+  with owner-scoped `POST /api/tables/{table_id}/graphs/xy` and
+  `/graphs/grouped` routes. Factored shared layout, serialization, and bar-error
+  helpers into `backend/app/graphs/common.py` (`column_common.py` removed).
+- XY: exactly one X column and at least one Y column; each Y column paired row-by-row
+  with X in table row order (no sorting); missing/non-numeric pairs skipped with
+  per-series notes; line graphs connect points in row order and break at internal
+  skipped rows with `null` coordinates.
+- Grouped: columns sharing a non-blank `group` header are pooled replicate columns of
+  one bar category (first-appearance order); ungrouped columns are their own categories;
+  bar heights/errors/labels reuse `compute_descriptive`.
+- Frontend: added `XyGraphPanel.tsx` and `GroupedGraphPanel.tsx` with explicit
+  graph-type/statistic/error-bar/confidence/label controls and shared graph helpers in
+  `graphDefaults.ts`; `TablePage.tsx` renders the matching panel by table kind.
+- Tests: `backend/tests/unit/test_xy_graphs.py`,
+  `tests/unit/test_grouped_graphs.py`, `tests/golden/test_grouped_graphs_golden.py`
+  (R descriptive fixture), `tests/api/test_xy_graphs.py`, and
+  `tests/api/test_grouped_graphs.py`.
+- Documentation: `docs/graphs/xy.md`, `docs/graphs/grouped.md`, ADR 0005,
+  `docs/graphs/column.md`, `docs/PROGRESS.md`, and `README.md`.
+- `ruff check`, `ruff format --check`, `mypy`, and `pytest` (130 tests) pass; frontend
+  `lint` and `build` pass.
+
 ## Next
 
 1. Push and confirm the CI workflow (including both compose smoke paths) is green.
 2. Phase 1 graphs follow-up slice: style inspector controls (colors, fonts, axes,
-   point shapes), XY scatter/line and Grouped bar graphs, and PNG/SVG/PDF export via
-   Kaleido with saved export defaults.
+   point shapes) and PNG/SVG/PDF export via Kaleido with saved export defaults.
 
 ## Known issues / follow-ups
 
@@ -173,10 +199,11 @@ _Last updated: 2026-12-21_
 - `multi_user` Postgres mode has API coverage via SQLite in pytest and a compose smoke
   path; a dedicated Postgres service-container pytest job is not set up yet.
 - Grid chosen (Glide Data Grid, ADR 0002). Table editing, Column descriptive
-  statistics, one-sample t/Wilcoxon tests, ROUT outlier detection, and Column graphs
-  (dot/bar/box/violin) work; XY/Grouped graphs, style inspector, exports, and other
-  analyses do not exist yet. Table write concurrency is last-write-wins (no version
-  token yet). Analysis results and graphs are not cached/persisted.
+  statistics, one-sample t/Wilcoxon tests, ROUT outlier detection, and graphs for
+  Column (dot/bar/box/violin), XY (scatter/line), and Grouped (bar) tables work; the
+  style inspector, exports, and other analyses do not exist yet. Table write
+  concurrency is last-write-wins (no version token yet). Analysis results and graphs
+  are not cached/persisted.
 - Kolmogorov-Smirnov p-values use fitted mean/SD without Lilliefors correction (matches
   R/SciPy; documented in `docs/stats/descriptive.md`). Shapiro-Wilk p-values for
   `n > 5000` rely on SciPy's asymptotic approximation.

@@ -1,0 +1,218 @@
+from __future__ import annotations
+
+
+def _create_project(client, name: str = "XY graphs") -> int:
+    response = client.post("/api/projects", json={"name": name})
+    assert response.status_code == 201
+    return int(response.json()["id"])
+
+
+def _create_table(
+    client,
+    project_id: int,
+    *,
+    name: str = "Curve",
+    kind: str = "xy",
+    columns: list[dict[str, object]],
+    rows: list[list[str | None]],
+) -> dict:
+    created = client.post(
+        f"/api/projects/{project_id}/tables",
+        json={"name": name, "kind": kind, "columns": columns},
+    )
+    assert created.status_code == 201
+    table = created.json()
+    updated = client.patch(f"/api/tables/{table['id']}", json={"rows": rows})
+    assert updated.status_code == 200
+    return updated.json()
+
+
+def test_xy_graph_defaults_echo_and_preserve_row_order(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Dose response",
+            columns=[
+                {"title": "Dose", "role": "x", "group": None},
+                {"title": "Response", "role": "y", "group": None},
+                {"title": "Rep2", "role": "y", "group": None},
+            ],
+            rows=[
+                ["2", "1", "10"],
+                ["0", "2", "20"],
+                ["1", "abc", "30"],
+                ["3", None, "40"],
+            ],
+        )
+        response = client.post(f"/api/tables/{table['id']}/graphs/xy")
+        assert response.status_code == 200
+        result = response.json()
+        assert result["table_id"] == table["id"]
+        assert result["table_name"] == "Dose response"
+        assert result["kind"] == "xy"
+        assert result["params"] == {
+            "graph_type": "scatter",
+            "style": {
+                "color": "#2f6f9f",
+                "background_color": "#ffffff",
+                "font_family": 'system-ui, -apple-system, "Segoe UI", sans-serif',
+                "font_size": 14.0,
+                "title": "",
+                "x_axis_title": "X",
+                "y_axis_title": "Y",
+                "point_shape": "circle",
+                "point_size": 9.0,
+                "line_width": 2.0,
+            },
+        }
+        assert result["x_column_index"] == 0
+        assert result["x_column_title"] == "Dose"
+        traces = result["figure"]["data"]
+        assert [trace["name"] for trace in traces] == ["Response", "Rep2"]
+        assert traces[0]["mode"] == "markers"
+        assert traces[0]["x"] == [2.0, 0.0]
+        assert traces[0]["y"] == [1.0, 2.0]
+        assert traces[1]["x"] == [2.0, 0.0, 1.0, 3.0]
+        assert traces[1]["y"] == [10.0, 20.0, 30.0, 40.0]
+        assert result["figure"]["layout"]["showlegend"] is True
+        assert result["figure"]["layout"]["template"] == {}
+        assert result["figure"]["layout"]["xaxis"]["title"]["text"] == "X"
+        assert result["series"][0]["n"] == 2
+        assert result["series"][0]["non_numeric"] == 1
+        assert result["series"][0]["missing"] == 1
+        assert result["series"][1]["n"] == 4
+        assert "NaN" not in response.text
+
+
+def test_xy_graph_explicit_line_params_and_recompute_after_edit(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Y", "role": "y", "group": None},
+            ],
+            rows=[["1", "10"], ["2", "20"], ["3", "30"]],
+        )
+        payload = {
+            "graph_type": "line",
+            "style": {
+                "color": "#aa3300",
+                "background_color": "#fafafa",
+                "font_family": "Georgia, serif",
+                "font_size": 16,
+                "title": "Curve",
+                "x_axis_title": "Time",
+                "y_axis_title": "Signal",
+                "point_shape": "diamond",
+                "point_size": 10,
+                "line_width": 3.5,
+            },
+        }
+        response = client.post(f"/api/tables/{table['id']}/graphs/xy", json=payload)
+        assert response.status_code == 200
+        result = response.json()
+        assert result["params"]["graph_type"] == "line"
+        assert result["params"]["style"]["line_width"] == 3.5
+        assert result["params"]["style"]["x_axis_title"] == "Time"
+        trace = result["figure"]["data"][0]
+        assert trace["mode"] == "lines+markers"
+        assert trace["line"] == {"color": "#aa3300", "width": 3.5}
+        assert trace["marker"]["symbol"] == "diamond"
+        assert result["figure"]["layout"]["title"]["text"] == "Curve"
+        assert result["figure"]["layout"]["xaxis"]["title"]["text"] == "Time"
+
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={"updates": [{"row": 0, "col": 1, "value": "99"}]},
+        )
+        assert edited.status_code == 200
+        updated = client.post(f"/api/tables/{table['id']}/graphs/xy", json=payload).json()
+        assert updated["figure"]["data"][0]["y"] == [99.0, 20.0, 30.0]
+
+
+def test_xy_graph_rejects_invalid_params_and_non_xy_tables(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Y", "role": "y", "group": None},
+            ],
+            rows=[["1", "2"], ["3", "4"]],
+        )
+        for payload in (
+            {"graph_type": "bar"},
+            {"style": {"line_width": 0.1}},
+            {"style": {"color": "red"}},
+            {"style": {"font_size": 1}},
+            {"style": {"point_size": 100}},
+        ):
+            response = client.post(f"/api/tables/{table['id']}/graphs/xy", json=payload)
+            assert response.status_code == 422, payload
+
+        multi_x = _create_table(
+            client,
+            project_id,
+            name="Multi X",
+            columns=[
+                {"title": "X1", "role": "x", "group": None},
+                {"title": "X2", "role": "x", "group": None},
+                {"title": "Y", "role": "y", "group": None},
+            ],
+            rows=[["1", "2", "3"]],
+        )
+        response = client.post(f"/api/tables/{multi_x['id']}/graphs/xy")
+        assert response.status_code == 422
+        assert "exactly one X column" in response.json()["detail"]
+
+        column = _create_table(
+            client,
+            project_id,
+            name="Column",
+            kind="column",
+            columns=[{"title": "A", "role": "value", "group": None}],
+            rows=[["1"]],
+        )
+        response = client.post(f"/api/tables/{column['id']}/graphs/xy")
+        assert response.status_code == 422
+        assert "XY tables" in response.json()["detail"]
+
+        grouped = _create_table(
+            client,
+            project_id,
+            name="Grouped",
+            kind="grouped",
+            columns=[{"title": "A", "role": "value", "group": None}],
+            rows=[["1"]],
+        )
+        assert client.post(f"/api/tables/{grouped['id']}/graphs/xy").status_code == 422
+        assert client.post("/api/tables/999/graphs/xy").status_code == 404
+
+
+def test_xy_graph_is_owner_scoped(app_factory) -> None:
+    with app_factory("multi_user") as client:
+        client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
+        client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
+        project_id = _create_project(client, "Alice")
+        table = _create_table(
+            client,
+            project_id,
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Y", "role": "y", "group": None},
+            ],
+            rows=[["1", "2"]],
+        )
+        assert client.post(f"/api/tables/{table['id']}/graphs/xy").status_code == 200
+        client.post("/api/auth/logout")
+
+        client.post("/api/auth/register", json={"username": "bob", "password": "password456"})
+        client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
+        assert client.post(f"/api/tables/{table['id']}/graphs/xy").status_code == 404

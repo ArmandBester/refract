@@ -1,0 +1,129 @@
+# XY table graphs
+
+Graph key: `xy`
+
+- Code: `backend/app/graphs/models.py` (`XyGraphParams`, `XyGraphStyle`,
+  `XyGraphInput`, `XyGraphResult`, `GraphSeriesResult`), `xy.py` (pure orchestration,
+  validation, and row pairing), `xy_figures.py` (Plotly scatter/line builder),
+  `common.py` (shared layout/style/serialization helpers), and `scene.py`
+  (`XySeriesScene`). The service wrapper is `backend/app/services/graphs.py`; the API
+  route is `backend/app/api/graphs.py`.
+- API: `POST /api/tables/{table_id}/graphs/xy` with an optional JSON body of explicit
+  `XyGraphParams`. Missing/unowned tables return 404; invalid params or non-XY tables
+  return 422 with a plain-language detail. Results are computed on demand from the
+  saved table. See ADR 0005.
+- Scope: XY tables (`kind = "xy"`). The table must have **exactly one X column**
+  (`role = "x"`) and at least one Y column (`role = "y"`); every Y column is drawn as
+  its own series paired row-by-row with the shared X column. Zero or multiple X
+  columns, unknown roles, or a missing Y column return 422. For example, a table with
+  two X columns reports `"XY graphs require exactly one X column; this table has 2."`
+
+## Parameters
+
+All options are explicit Pydantic fields, validated by the API and echoed in
+`result.params`:
+
+| Parameter | Default | Choices | Meaning |
+| --- | --- | --- | --- |
+| `graph_type` | `"scatter"` | `"scatter"`, `"line"` | Scatter draws markers only; line draws markers connected in row order |
+| `style` | see below | `XyGraphStyle` | Explicit display style |
+
+`XyGraphStyle` has the shared `GraphStyle` fields plus one XY field:
+
+| Field | Default | Constraints |
+| --- | --- | --- |
+| `color` | `"#2f6f9f"` | six-digit hex color `#rrggbb` |
+| `background_color` | `"#ffffff"` | six-digit hex color `#rrggbb` |
+| `font_family` | `system-ui, -apple-system, "Segoe UI", sans-serif` | max 200 characters |
+| `font_size` | `14.0` | `6 <= x <= 72` |
+| `title` | `""` | max 200 characters |
+| `x_axis_title` | `"X"` | max 200 characters |
+| `y_axis_title` | `"Y"` | max 200 characters |
+| `point_shape` | `"circle"` | `circle`, `square`, `diamond`, `triangle-up`, `cross` |
+| `point_size` | `9.0` | `1 <= x <= 50` |
+| `line_width` | `2.0` | `0.5 <= x <= 10` (used by line graphs) |
+
+The frontend sends explicit params and does not edit style fields yet; the style
+inspector is deferred to a later slice. `line_width` is echoed for scatter graphs but
+is not used there.
+
+## Data preparation and row ordering
+
+- **Row order is preserved exactly; points are never sorted by X.** The X values may be
+  unordered, repeated, or decreasing, and the trace keeps table row order.
+- Each Y series is paired with the table's single X column by row index.
+- A cell is **missing** when it is `null` or whitespace only. A non-blank cell that is
+  not a finite float (text, `NaN`, `inf`, `-Inf`) is **non-numeric**.
+- A row is skipped for a series when either its X or its Y cell is missing or
+  non-numeric. For per-series counts, a skipped row counts as `non_numeric` if either
+  cell is non-numeric/non-finite; otherwise it counts as `missing`. Each count produces
+  a note on the series.
+- A series with no valid pairs is reported unavailable with note
+  `"No numeric X-Y pairs"` and no trace. If no series can be plotted, table notes
+  include `"No series could be plotted for this graph."`.
+- Result metadata includes `x_column_index`, `x_column_title`, per-Y-series
+  `column_index`/`title`/`n`/`missing`/`non_numeric`/`available`/`note`/`notes`, and
+  table-level notes.
+
+## Graph types
+
+### Scatter plot (`scatter`)
+
+One trace per available Y column with mode `markers`, in table row order. Markers use
+the explicit color, shape, and size. A column with no numeric X-Y pairs is unavailable
+as described above. When more than one Y column exists, the layout shows a legend and
+each trace carries its Y column title; the same explicit style is applied to all
+series (no per-series palette yet).
+
+### Line graph (`line`)
+
+Same series and row-order rules, with mode `lines+markers` and line color `color` and
+width `line_width`. Points are connected **in table row order** (not sorted by X).
+Rows skipped because of missing or non-numeric X/Y break the line: an internal gap is
+represented by `null` coordinates in the emitted trace, and leading/trailing skipped
+rows are trimmed from the trace. Skipped rows still count in the per-series
+`missing`/`non_numeric` metadata. A series with no valid pairs is unavailable and emits
+no trace.
+
+## Figure JSON and style
+
+The figure is built with `plotly.graph_objects` and serialized with
+`plotly.io.to_json(validate=True)` through the shared `serialize_figure` helper. The
+returned `figure.data` and `figure.layout` are strict JSON with no `NaN`/`Infinity`
+(checked with `json.dumps(..., allow_nan=False)`). Layout uses the explicit style:
+background colors, font, centered title when non-empty, x/y axis titles, and
+`template: {}` (the wire layout keeps an empty template rather than Plotly's large
+default template). User-supplied titles, axis titles, column titles, and hover text are
+HTML-escaped. No statistics are computed in TypeScript or by Plotly.js.
+
+The frontend `XyGraphPanel.tsx` posts the explicit params through TanStack Query on
+each save revision and form submit and renders the returned figure with
+`PlotlyChart.tsx`.
+
+## Validation
+
+- **Unit/property tests:** `backend/tests/unit/test_xy_graphs.py` covers row-order
+  preservation for unsorted X values, multiple Y series and legend, missing/non-numeric
+  pair classification and notes, scatter vs line gap behavior with edge trimming,
+  unavailable series/table notes, explicit style application and HTML escaping,
+  validation errors, extreme finite values, strict JSON, and Hypothesis row-order/JSON
+  checks.
+- **API tests:** `backend/tests/api/test_xy_graphs.py` covers defaults and explicit
+  param echo, row order, line params, recomputation after cell edits, 422 validation
+  (invalid params, multiple X columns, non-XY tables), 404 for missing tables, and
+  multi-user owner scoping.
+- **Golden tests:** XY graphs plot raw paired values as stored; there is no derived
+  statistical reference to compare. The pairing/missing rules are covered by unit and
+  API tests above.
+- **Not validated in a browser:** Plotly.js rendering/layout is not screenshot-tested
+  in this environment.
+
+### Known limitations and conventions
+
+- Exactly one shared X column per XY table; multiple X columns with pairing rules are
+  deferred.
+- No sorting or curve joining; line graphs connect points in table row order and break
+  at skipped rows. No jitter, smoothing, or curve fitting.
+- All Y series share the single explicit style color; per-series colors/legend styling
+  belong to the later style-inspector slice.
+- No PNG/SVG/PDF export yet.
