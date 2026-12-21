@@ -127,4 +127,5 @@ each save revision and form submit and renders the returned figure with
   at skipped rows. No jitter, smoothing, or curve fitting.
 - All Y series share the single explicit style color; per-series colors and custom
   legend styling are not supported yet.
-- No PNG/SVG/PDF export yet.
+- PNG/SVG/PDF export and per-table saved export defaults are available via the export
+  controls and `/graphs/xy/export`; see `docs/graphs/export.md`.

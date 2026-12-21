@@ -12,8 +12,11 @@ GroupedGraphType = Literal["bar"]
 BarStatistic = Literal["mean", "median"]
 ErrorBarType = Literal["none", "sd", "sem", "ci"]
 PointShape = Literal["circle", "square", "diamond", "triangle-up", "cross"]
+GraphExportFormat = Literal["png", "svg", "pdf"]
 
 HexColor = r"^#[0-9a-fA-F]{6}$"
+MAX_EXPORT_SIDE_PX = 16_000
+MAX_EXPORT_PIXELS = 40_000_000
 
 
 class GraphInputError(ValueError):
@@ -90,6 +93,48 @@ class GroupedGraphParams(BaseModel):
         if self.error_bar != "none" and self.bar_statistic != "mean":
             raise ValueError("Error bars are only available when bar_statistic is 'mean'.")
         return self
+
+
+class GraphExportParams(BaseModel):
+    """Explicit static-export options shared by all graph families."""
+
+    format: GraphExportFormat = "png"
+    width_inches: float = Field(default=8.0, ge=1.0, le=50.0)
+    height_inches: float = Field(default=5.0, ge=1.0, le=50.0)
+    dpi: int = Field(default=300, ge=72, le=600)
+
+    @model_validator(mode="after")
+    def _validate_output_size(self) -> GraphExportParams:
+        width_px = self.width_inches * self.dpi
+        height_px = self.height_inches * self.dpi
+        if width_px > MAX_EXPORT_SIDE_PX or height_px > MAX_EXPORT_SIDE_PX:
+            raise ValueError(
+                f"Export dimensions must not exceed {MAX_EXPORT_SIDE_PX} pixels per side."
+            )
+        if width_px * height_px > MAX_EXPORT_PIXELS:
+            raise ValueError(f"Export pixel count must not exceed {MAX_EXPORT_PIXELS:,} pixels.")
+        return self
+
+
+class ColumnGraphExportRequest(BaseModel):
+    graph: ColumnGraphParams = Field(default_factory=ColumnGraphParams)
+    export: GraphExportParams = Field(default_factory=GraphExportParams)
+
+
+class XyGraphExportRequest(BaseModel):
+    graph: XyGraphParams = Field(default_factory=XyGraphParams)
+    export: GraphExportParams = Field(default_factory=GraphExportParams)
+
+
+class GroupedGraphExportRequest(BaseModel):
+    graph: GroupedGraphParams = Field(default_factory=GroupedGraphParams)
+    export: GraphExportParams = Field(default_factory=GraphExportParams)
+
+
+class GraphExportDefaultsResult(BaseModel):
+    table_id: int
+    params: GraphExportParams
+    saved: bool
 
 
 class ColumnGraphInput(BaseModel):
@@ -197,6 +242,7 @@ class GroupedGraphResult(BaseModel):
 
 __all__ = [
     "BarStatistic",
+    "ColumnGraphExportRequest",
     "ColumnGraphInput",
     "ColumnGraphParams",
     "ColumnGraphResult",
@@ -205,16 +251,23 @@ __all__ = [
     "FigurePayload",
     "GraphColumnResult",
     "GraphColumnSpec",
+    "GraphExportDefaultsResult",
+    "GraphExportFormat",
+    "GraphExportParams",
     "GraphGroupResult",
     "GraphInputError",
     "GraphSeriesResult",
     "GraphStyle",
+    "GroupedGraphExportRequest",
     "GroupedGraphInput",
     "GroupedGraphParams",
     "GroupedGraphResult",
     "GroupedGraphStyle",
     "GroupedGraphType",
+    "MAX_EXPORT_PIXELS",
+    "MAX_EXPORT_SIDE_PX",
     "PointShape",
+    "XyGraphExportRequest",
     "XyGraphInput",
     "XyGraphParams",
     "XyGraphResult",

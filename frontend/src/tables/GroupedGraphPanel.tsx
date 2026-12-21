@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 
 import {
   computeGroupedGraph,
+  exportGroupedGraph,
   type BarStatistic,
   type ErrorBarType,
   type GroupedGraphParams,
@@ -17,6 +18,7 @@ import {
   parseGraphStyleDraft,
   styleToDraft,
 } from "./graphDefaults";
+import GraphExportControls from "./GraphExportControls";
 import GraphStyleControls from "./GraphStyleControls";
 import PlotlyChart from "./PlotlyChart";
 
@@ -200,6 +202,10 @@ export default function GroupedGraphPanel({
             {data.params.show_labels ? "on" : "off"}.
           </p>
           <PlotlyChart figure={data.figure} />
+          <GraphExportControls
+            tableId={tableId}
+            onExport={(params) => exportGroupedGraph(tableId, data.params, params)}
+          />
           {notes.length > 0 && (
             <ul className="descriptive-notes">
               {notes.map((note, index) => (

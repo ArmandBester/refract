@@ -20,7 +20,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PATH="/app/backend/.venv/bin:$PATH" \
     STATIC_DIR="/app/backend/static"
 
-RUN groupadd --system refract \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends chromium fonts-liberation \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system refract \
     && useradd --system --gid refract --home-dir /app --create-home refract \
     && mkdir -p /data /app/backend/static \
     && chown -R refract:refract /app /data

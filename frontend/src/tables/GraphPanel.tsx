@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 
 import {
   computeColumnGraph,
+  exportColumnGraph,
   type BarStatistic,
   type ColumnGraphParams,
   type ColumnGraphType,
@@ -18,6 +19,7 @@ import {
   parseGraphStyleDraft,
   styleToDraft,
 } from "./graphDefaults";
+import GraphExportControls from "./GraphExportControls";
 import GraphStyleControls from "./GraphStyleControls";
 import PlotlyChart from "./PlotlyChart";
 
@@ -230,6 +232,10 @@ export default function GraphPanel({
             {data.params.show_labels ? "on" : "off"}.
           </p>
           <PlotlyChart figure={data.figure} />
+          <GraphExportControls
+            tableId={tableId}
+            onExport={(params) => exportColumnGraph(tableId, data.params, params)}
+          />
           {notes.length > 0 && (
             <ul className="descriptive-notes">
               {notes.map((note, index) => (

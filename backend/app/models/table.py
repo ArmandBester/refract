@@ -23,6 +23,7 @@ class DataTable(Base):
     kind: Mapped[str] = mapped_column(String(16))
     columns: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     rows: Mapped[list[list[str | None]]] = mapped_column(JSON, default=list)
+    graph_export_defaults: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

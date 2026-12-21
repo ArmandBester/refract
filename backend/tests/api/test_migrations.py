@@ -23,9 +23,12 @@ def test_migrations_upgrade_fresh_database(tmp_path: Path, monkeypatch) -> None:
     command.upgrade(config, "head")
 
     engine = create_engine_from_url(url)
-    tables = set(inspect(engine).get_table_names())
+    inspector = inspect(engine)
+    tables = set(inspector.get_table_names())
+    table_columns = {column["name"] for column in inspector.get_columns("tables")}
     engine.dispose()
     assert {"alembic_version", "users", "sessions", "projects", "tables"} <= tables
+    assert "graph_export_defaults" in table_columns
 
     settings = Settings(
         auth_mode="single_user", database_url=url, static_dir=str(tmp_path / "static")

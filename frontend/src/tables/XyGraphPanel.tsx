@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 
 import {
   computeXyGraph,
+  exportXyGraph,
   type XyGraphParams,
   type XyGraphType,
 } from "../api/client";
@@ -14,6 +15,7 @@ import {
   parseXyGraphStyleDraft,
   styleToDraft,
 } from "./graphDefaults";
+import GraphExportControls from "./GraphExportControls";
 import GraphStyleControls from "./GraphStyleControls";
 import PlotlyChart from "./PlotlyChart";
 
@@ -114,6 +116,10 @@ export default function XyGraphPanel({
             {data.x_column_title}; row order preserved.
           </p>
           <PlotlyChart figure={data.figure} />
+          <GraphExportControls
+            tableId={tableId}
+            onExport={(params) => exportXyGraph(tableId, data.params, params)}
+          />
           {notes.length > 0 && (
             <ul className="descriptive-notes">
               {notes.map((note, index) => (

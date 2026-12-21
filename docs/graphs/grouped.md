@@ -135,4 +135,5 @@ each save revision and form submit and renders the figure with `PlotlyChart.tsx`
   label model yet.
 - Bars share the single explicit style color; per-bar palettes are not supported yet.
 - Style state is per-panel and not persisted across page reloads.
-- No PNG/SVG/PDF export yet.
+- PNG/SVG/PDF export and per-table saved export defaults are available via the export
+  controls and `/graphs/grouped/export`; see `docs/graphs/export.md`.

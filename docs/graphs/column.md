@@ -169,7 +169,8 @@ are computed in TypeScript or by Plotly.js.
 - The UI style inspector exposes colors, fonts, titles, axis titles, and point
   shape/size (dot and box) with client-side validation mirroring the backend
   constraints; style state is per-panel and not persisted across page reloads.
-- No PNG/SVG/PDF export or saved export defaults yet.
+- PNG/SVG/PDF export and per-table saved export defaults are available via the
+  export controls and `/graphs/column/export`; see `docs/graphs/export.md`.
 - Dot plots have no jitter, and violin bandwidth is fixed to SciPy's default Scott
   rule (not yet an explicit option).
 - The full `plotly.js-dist-min` bundle is currently imported, which increases the

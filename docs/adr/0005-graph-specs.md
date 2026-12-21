@@ -1,7 +1,8 @@
 # ADR 0005: Graph specs and backend-built Plotly figures
 
 - **Status:** Accepted
-- **Date:** 2026-12-20 (updated 2026-12-21 for XY/Grouped graphs and style inspector)
+- **Date:** 2026-12-20 (updated 2026-12-21 for XY/Grouped graphs, style inspector,
+  and static exports)
 
 ## Context
 
@@ -65,9 +66,11 @@ and Grouped table graphs.
   helpers in `graphDefaults.ts`) are exposed for colors, background, fonts, client-side
   validation, title/axis titles, point shape/size where markers are used, and XY line
   width. Style changes are explicit form submits and are not persisted across page
-  reloads; saved style/export defaults remain for a later slice.
-- **Dependencies:** Python `plotly` (MIT, plus `narwhals`, MIT) and browser
-  `plotly.js-dist-min` (MIT); both are recorded in `docs/licenses.md`.
+  reloads; per-table export defaults are persisted separately (see ADR 0006).
+- **Dependencies:** Python `plotly` (MIT, plus `narwhals`, MIT), `kaleido` and its
+  MIT-licensed Chromium control dependencies, and browser `plotly.js-dist-min` (MIT);
+  all are recorded in `docs/licenses.md`. The Docker runtime includes Chromium and
+  fonts for static export rendering.
 
 ## Consequences
 
@@ -76,7 +79,8 @@ and Grouped table graphs.
 - Column, XY, and Grouped graph families now share explicit style/layout helpers in
   `app/graphs/common.py`; adding further graph families (for example survival or pie)
   extends the graph-spec models and routes without moving computation to the frontend.
-- PNG/SVG/PDF export (Kaleido) with saved export defaults remains for a later slice,
-  along with persisting style preferences.
+- PNG/SVG/PDF export (Kaleido) with explicit size/DPI and per-table saved export
+  defaults is implemented per ADR 0006 and `docs/graphs/export.md`; persisting graph
+  specs/style preferences remains for later work.
 - The full `plotly.js-dist-min` bundle is large; the browser payload can be reduced or
   code-split in a later polish slice without changing the figure contract.

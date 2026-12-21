@@ -17,6 +17,8 @@ jobs:
           enable-cache: true
       - run: uv python install 3.12
       - run: uv sync --frozen --python 3.12
+      - name: Verify Chrome for graph export tests
+        run: google-chrome --version
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy
@@ -59,6 +61,21 @@ jobs:
             http://127.0.0.1:8080/api/projects | tee /tmp/project.json
           grep -q '"CI smoke"' /tmp/project.json
           curl -fsS http://127.0.0.1:8080/api/projects/1 | grep -q 'CI smoke'
+          curl -fsS -X POST -H 'Content-Type: application/json' \
+            -d '{"name":"CI export","kind":"column","row_count":3}' \
+            http://127.0.0.1:8080/api/projects/1/tables > /tmp/table.json
+          grep -q '"CI export"' /tmp/table.json
+          TABLE_ID=$(python3 -c 'import json; print(json.load(open("/tmp/table.json"))["id"])')
+          curl -fsS -X PATCH -H 'Content-Type: application/json' \
+            -d '{"rows":[["1","2"],["3","4"],["5","6"]]}' \
+            "http://127.0.0.1:8080/api/tables/${TABLE_ID}" >/dev/null
+          curl -fsS -X POST -H 'Content-Type: application/json' \
+            -d '{"graph":{"graph_type":"bar"},"export":{"format":"png","width_inches":4,"height_inches":3,"dpi":150}}' \
+            "http://127.0.0.1:8080/api/tables/${TABLE_ID}/graphs/column/export" \
+            -D /tmp/export_headers.txt -o /tmp/export.png
+          grep -qi '^content-type: image/png' /tmp/export_headers.txt
+          grep -qi '^content-disposition: attachment; filename="CI-export-column.png"' /tmp/export_headers.txt
+          python3 -c 'import struct; data=open("/tmp/export.png","rb").read(); assert data[:8]==b"\x89PNG\r\n\x1a\n"; assert struct.unpack(">II", data[16:24])==(600, 450)'
       - name: Smoke test multi_user flow with Postgres
         env:
           AUTH_MODE: multi_user

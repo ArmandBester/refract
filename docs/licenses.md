@@ -3,9 +3,9 @@
 Refract is licensed under **AGPL-3.0**. Every dependency must be license-compatible and
 is recorded here before use.
 
-Inventory generated on 2026-12-20 from the resolved environments (`backend/uv.lock`,
-`frontend/pnpm-lock.yaml`). Transitive packages are grouped by license; re-run the audit
-commands at the bottom when dependencies change.
+Inventory generated on 2026-12-20 and updated 2026-12-21 from the resolved environments
+(`backend/uv.lock`, `frontend/pnpm-lock.yaml`). Transitive packages are grouped by
+license; re-run the audit commands at the bottom when dependencies change.
 
 ## Compatibility notes
 
@@ -21,15 +21,25 @@ they are used:
   source available from PyPI.
 - **CC-BY-4.0** (`caniuse-lite`): browser-compatibility data used at build time only;
   attribution is via the package and this record.
+- **MIT OR AFL-2.1** (`simplejson`, transitive via Kaleido): used under the MIT option;
+  compatible.
 - Container base images: `python:3.12-slim` (Python Software Foundation License, Debian
   packages), `node:20-alpine` (MIT, Alpine packages), `postgres:16-alpine` (PostgreSQL
   License, Alpine packages), `ghcr.io/astral-sh/uv` (uv is Apache-2.0/MIT dual-licensed;
   builder stage only).
+- **Chromium and fonts (runtime image):** Debian `chromium` (BSD-3-Clause and
+  third-party permissive licenses) is installed as a separate system program used by
+  Kaleido for headless static graph rendering; it is not linked into Refract.
+  `fonts-liberation` is installed under the SIL Open Font License 1.1 for text
+  rendering in exported images; both are AGPL-3.0-compatible as used here.
 - **Grid library:** `@glideapps/glide-data-grid` 6.0.3 (MIT) selected in ADR 0002;
   no commercial/Enterprise features are used.
 - **Graphing libraries:** `plotly` 6.9.0 and its `narwhals` 2.31.0 dependency (MIT) build
   Plotly figure JSON in Python; `plotly.js-dist-min` 4.3.1 (MIT) renders those figures in
-  the browser. See ADR 0005. Update this file before each addition.
+  the browser. `kaleido` 1.5.2 (MIT) renders PNG/SVG/PDF exports through headless
+  Chromium, with MIT-licensed `choreographer`, `logistro`, and `platformdirs`
+  dependencies plus `simplejson` (MIT OR AFL-2.1, used under MIT). See ADRs 0005 and
+  0006. Update this file before each addition.
 - **Scientific Python:** NumPy and SciPy are BSD-3-Clause (NumPy ships permissive
   bundled components under BSD-3-Clause/0BSD/MIT/Zlib/CC0-1.0); Hypothesis is MPL-2.0
   and test-only. R is used only to generate committed golden fixtures (GPL R packages
@@ -51,6 +61,7 @@ they are used:
 | numpy | 2.5.5 | BSD-3-Clause (bundled permissive licenses) |
 | scipy | 1.18.1 | BSD-3-Clause |
 | plotly | 6.9.0 | MIT |
+| kaleido | 1.5.2 | MIT |
 | pytest (dev) | 8.4.2 | MIT |
 | httpx (dev) | 0.29.0 | BSD-3-Clause |
 | ruff (dev) | 0.17.8 | MIT |
@@ -60,12 +71,13 @@ they are used:
 
 ## Backend — resolved dependencies (grouped by license)
 
-All 53 resolved backend distributions (direct and transitive) fall into these groups:
+All 58 resolved backend distributions (direct and transitive) fall into these groups:
 
-- **MIT (27):** alembic, annotated-doc, annotated-types, anyio, argon2-cffi,
-  argon2-cffi-bindings, fastapi, h11, httptools, iniconfig, librt, Mako, mypy,
-  mypy_extensions, narwhals, plotly, pluggy, pydantic, pydantic-settings,
-  pydantic_core, pytest, PyYAML, ruff, SQLAlchemy, typing-inspection, uvloop, watchfiles
+- **MIT (31):** alembic, annotated-doc, annotated-types, anyio, argon2-cffi,
+  argon2-cffi-bindings, choreographer, fastapi, h11, httptools, iniconfig, kaleido,
+  librt, logistro, Mako, mypy, mypy_extensions, narwhals, platformdirs, plotly, pluggy,
+  pydantic, pydantic-settings, pydantic_core, pytest, PyYAML, ruff, SQLAlchemy,
+  typing-inspection, uvloop, watchfiles
 - **BSD-3-Clause (14):** click, httpcore, httpx, idna, MarkupSafe, numpy-typing-compat,
   optype, pycparser, python-dotenv, scipy, scipy-stubs, starlette, uvicorn, websockets
 - **BSD-2-Clause (1):** Pygments
@@ -75,6 +87,7 @@ All 53 resolved backend distributions (direct and transitive) fall into these gr
 - **Apache-2.0 OR BSD-2-Clause (1):** packaging
 - **MIT-0 (1):** cffi
 - **PSF-2.0 (1):** typing_extensions
+- **MIT OR AFL-2.1 (1):** simplejson
 - **Composite permissive (1):** numpy (BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0)
 
 Full resolved versions are pinned in `backend/uv.lock`.

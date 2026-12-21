@@ -595,3 +595,145 @@ export function computeGroupedGraph(
     body: JSON.stringify(params),
   });
 }
+
+export type GraphExportFormat = "png" | "svg" | "pdf";
+
+export interface GraphExportParams {
+  format: GraphExportFormat;
+  width_inches: number;
+  height_inches: number;
+  dpi: number;
+}
+
+export interface GraphExportDefaultsResult {
+  table_id: number;
+  params: GraphExportParams;
+  saved: boolean;
+}
+
+export interface GraphExportFile {
+  blob: Blob;
+  filename: string;
+}
+
+function formatErrorDetail(detail: unknown): string | null {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    const messages = detail.map((item) => {
+      if (item && typeof item === "object" && "msg" in item) {
+        return String(item.msg);
+      }
+      return String(item);
+    });
+    return messages.length > 0 ? messages.join("; ") : null;
+  }
+  return null;
+}
+
+async function apiFetchFile(
+  path: string,
+  options: RequestInit,
+  fallbackFilename: string,
+): Promise<GraphExportFile> {
+  const headers = new Headers(options.headers);
+  if (options.body !== undefined) {
+    headers.set("Content-Type", "application/json");
+  }
+  const response = await fetch(path, {
+    ...options,
+    headers,
+    credentials: "same-origin",
+  });
+  if (!response.ok) {
+    let detail = `Request failed (${response.status})`;
+    try {
+      const body = (await response.json()) as { detail?: unknown };
+      const parsed = formatErrorDetail(body.detail);
+      if (parsed) detail = parsed;
+    } catch {
+      // Keep the default message.
+    }
+    throw new ApiError(response.status, detail);
+  }
+  const disposition = response.headers.get("Content-Disposition");
+  const match = disposition?.match(/filename="([^"]+)"/i);
+  return {
+    blob: await response.blob(),
+    filename: match ? match[1] : fallbackFilename,
+  };
+}
+
+export function exportColumnGraph(
+  tableId: number | string,
+  graph: ColumnGraphParams,
+  exportParams: GraphExportParams,
+): Promise<GraphExportFile> {
+  return apiFetchFile(
+    `/api/tables/${tableId}/graphs/column/export`,
+    {
+      method: "POST",
+      body: JSON.stringify({ graph, export: exportParams }),
+    },
+    `graph.${exportParams.format}`,
+  );
+}
+
+export function exportXyGraph(
+  tableId: number | string,
+  graph: XyGraphParams,
+  exportParams: GraphExportParams,
+): Promise<GraphExportFile> {
+  return apiFetchFile(
+    `/api/tables/${tableId}/graphs/xy/export`,
+    {
+      method: "POST",
+      body: JSON.stringify({ graph, export: exportParams }),
+    },
+    `graph.${exportParams.format}`,
+  );
+}
+
+export function exportGroupedGraph(
+  tableId: number | string,
+  graph: GroupedGraphParams,
+  exportParams: GraphExportParams,
+): Promise<GraphExportFile> {
+  return apiFetchFile(
+    `/api/tables/${tableId}/graphs/grouped/export`,
+    {
+      method: "POST",
+      body: JSON.stringify({ graph, export: exportParams }),
+    },
+    `graph.${exportParams.format}`,
+  );
+}
+
+export function getGraphExportDefaults(
+  tableId: number | string,
+): Promise<GraphExportDefaultsResult> {
+  return apiFetch<GraphExportDefaultsResult>(
+    `/api/tables/${tableId}/graphs/export-defaults`,
+  );
+}
+
+export function saveGraphExportDefaults(
+  tableId: number | string,
+  params: GraphExportParams,
+): Promise<GraphExportDefaultsResult> {
+  return apiFetch<GraphExportDefaultsResult>(
+    `/api/tables/${tableId}/graphs/export-defaults`,
+    {
+      method: "PUT",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
+export function clearGraphExportDefaults(
+  tableId: number | string,
+): Promise<GraphExportDefaultsResult> {
+  return apiFetch<GraphExportDefaultsResult>(
+    `/api/tables/${tableId}/graphs/export-defaults`,
+    { method: "DELETE" },
+  );
+}

@@ -200,12 +200,39 @@ _Last updated: 2026-12-21_
 - `ruff check`, `ruff format --check`, `mypy`, and `pytest` (130 tests) pass; frontend
   `lint` and `build` pass.
 
+### Phase 1 — Graph exports and saved export defaults (slice 7)
+
+- Backend: added `kaleido>=1.5.2` and `backend/app/graphs/export.py` to render the
+  existing backend-built `FigurePayload` to PNG/SVG/PDF with explicit
+  `GraphExportParams` (`format`, `width_inches`, `height_inches`, `dpi`), pixel-budget
+  limits, sanitized filenames, and 503 handling on renderer failure. Added
+  `POST /api/tables/{table_id}/graphs/<column|xy|grouped>/export` with binary
+  responses, media types, attachment filenames, and `X-Refract-Export-Params` echo.
+- Persistence: added nullable `tables.graph_export_defaults` JSON column with migration
+  `0003_graph_export_defaults.py` and owner-scoped GET/PUT/DELETE
+  `/api/tables/{table_id}/graphs/export-defaults` routes for per-table saved defaults.
+- Frontend: added shared `GraphExportControls.tsx` in all graph panels with format,
+  size, DPI validation, download, save-defaults, and reset-to-defaults controls; export
+  uses the currently displayed graph params. Added client export/defaults helpers.
+- Runtime/CI: Docker runtime installs `chromium` and `fonts-liberation`; backend CI
+  verifies Chrome; compose smoke test creates a table and verifies a PNG export's
+  headers, magic bytes, and dimensions in the container.
+- Documentation: added `docs/graphs/export.md` and ADR 0006; updated graph docs, ADR
+  0005, `docs/licenses.md`, `PROGRESS.md`, and `README.md`.
+- Tests: `backend/tests/unit/test_graph_export.py` and
+  `backend/tests/api/test_graph_exports.py` cover export params/limits, PNG/SVG/PDF
+  bytes and dimensions, figure preservation, filenames, renderer failure, validation,
+  owner scoping, and defaults roundtrips/cleanup.
+- `ruff check`, `ruff format --check`, `mypy`, and `pytest` (143 tests) pass; frontend
+  `lint` and `build` pass.
+
 ## Next
 
-1. Push and confirm the CI workflow (including both compose smoke paths) is green.
-2. Phase 1 graphs export slice: PNG/SVG/PDF via Kaleido using the same backend-built
-   Plotly figure as on-screen rendering, with explicit size/DPI and saved export
-   defaults (plus style-preference persistence if desired).
+1. Push and confirm the CI workflow (including Chrome export tests and both compose
+   smoke paths) is green.
+2. Decide the next Phase 1 polish slice (for example persisted graph specs/style
+   preferences, QQ/frequency-histogram graph rendering, or further analyses) from
+   `docs/playbook/roadmap.md`.
 
 ## Known issues / follow-ups
 
@@ -217,9 +244,10 @@ _Last updated: 2026-12-21_
 - Grid chosen (Glide Data Grid, ADR 0002). Table editing, Column descriptive
   statistics, one-sample t/Wilcoxon tests, ROUT outlier detection, and graphs for
   Column (dot/bar/box/violin), XY (scatter/line), and Grouped (bar) tables with a
-  style inspector work; exports and other analyses do not exist yet. Style settings
-  are per-panel and not persisted. Table write concurrency is last-write-wins (no
-  version token yet). Analysis results and graphs are not cached/persisted.
+  style inspector and PNG/SVG/PDF export work; other analyses do not exist yet. Style
+  settings are per-panel and not persisted; export defaults persist per table. Table
+  write concurrency is last-write-wins (no version token yet). Analysis results and
+  graphs are not cached/persisted.
 - Kolmogorov-Smirnov p-values use fitted mean/SD without Lilliefors correction (matches
   R/SciPy; documented in `docs/stats/descriptive.md`). Shapiro-Wilk p-values for
   `n > 5000` rely on SciPy's asymptotic approximation.

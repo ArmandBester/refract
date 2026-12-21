@@ -9,7 +9,8 @@ CRUD, Docker, CI) plus Column/XY/Grouped data tables with a spreadsheet-style gr
 paste-from-Excel, CSV/TSV import, server-computed descriptive statistics and one-sample
 t/Wilcoxon tests, ROUT outlier detection, and backend-built Plotly graphs for Column
 (dot, bar with error bars, box-and-whisker, violin), XY (scatter, line), and Grouped
-(bar) tables with a style inspector. Exports and further analyses arrive next — see
+(bar) tables with a style inspector and PNG/SVG/PDF export with per-table saved
+defaults. Further analyses and polish arrive next — see
 `docs/playbook/roadmap.md` and `docs/PROGRESS.md`.
 
 ## Quick start (Docker)
@@ -63,6 +64,9 @@ cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy
 cd frontend && pnpm lint && pnpm build
 ```
 
+Graph export tests and local exports require Chrome or Chromium on the machine; the
+Docker image includes it. See `docs/graphs/export.md`.
+
 ## Project layout
 
 - `backend/app/` — FastAPI app (`api`, `core`, `db`, `models`, `services`, `stats`,
@@ -88,6 +92,8 @@ cd frontend && pnpm lint && pnpm build
   endpoint convention.
 - [docs/adr/0005-graph-specs.md](docs/adr/0005-graph-specs.md) — graph specs and
   backend-built Plotly figures.
+- [docs/adr/0006-graph-exports.md](docs/adr/0006-graph-exports.md) — Kaleido static
+  exports, Chromium runtime, and per-table export defaults.
 - [docs/stats/descriptive.md](docs/stats/descriptive.md) — descriptive statistics
   formulas, references, and validation.
 - [docs/graphs/column.md](docs/graphs/column.md) — Column graph types, options, and
@@ -96,6 +102,8 @@ cd frontend && pnpm lint && pnpm build
   validation.
 - [docs/graphs/grouped.md](docs/graphs/grouped.md) — Grouped bar graphs, replicate
   grouping, and validation.
+- [docs/graphs/export.md](docs/graphs/export.md) — PNG/SVG/PDF export options, routes,
+  saved defaults, and runtime requirements.
 - [docs/licenses.md](docs/licenses.md) — dependency license inventory.
 - [docs/playbook/](docs/playbook/) — roadmap, prompt templates, statistical validation
   protocol.
