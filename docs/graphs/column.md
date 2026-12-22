@@ -163,10 +163,10 @@ Nemenyi). Draws one horizontal marker per available pairwise comparison at Hedge
 g, with noncentral-t confidence-interval error bars and a zero reference line.
 Returned figure axis titles are fixed to `Hedges' g` (x-axis) and `Comparison`
 (y-axis); other style fields apply.
-Manual `significance_brackets` are rejected. The figure uses the same
-R-validated effect sizes as the analysis result. `only_significant` is ignored;
-every available comparison is plotted, and the returned `brackets` list is
-empty.
+Manual `significance_brackets` are rejected. The source `confidence_level`
+controls the Hedges' g interval level. The figure uses the same R-validated
+effect sizes as the analysis result. `only_significant` is ignored; every
+available comparison is plotted, and the returned `brackets` list is empty.
 
 ## Significance brackets
 

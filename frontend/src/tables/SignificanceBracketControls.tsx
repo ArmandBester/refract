@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import type {
   PosthocAnalysis,
   PosthocBracketSource,
@@ -8,6 +10,56 @@ import {
   POSTHOC_ANALYSES,
   bracketSourceFor,
 } from "./significance";
+
+
+function formatConfidencePercent(value: number | undefined): string {
+  return String(Number(((value ?? 0.95) * 100).toPrecision(12)));
+}
+
+function ConfidenceLevelControl({
+  id,
+  source,
+  onChange,
+}: {
+  id: string;
+  source: PosthocBracketSource;
+  onChange: (source: PosthocBracketSource) => void;
+}) {
+  const [draft, setDraft] = useState(() =>
+    formatConfidencePercent(source.params.confidence_level),
+  );
+
+  return (
+    <div>
+      <label htmlFor={id}>Confidence level (%)</label>
+      <input
+        id={id}
+        type="number"
+        min="0.01"
+        max="99.99"
+        step="any"
+        value={draft}
+        onChange={(event) => {
+          const value = event.target.value;
+          setDraft(value);
+          const confidencePercent = Number(value);
+          if (
+            !Number.isFinite(confidencePercent) ||
+            confidencePercent <= 0 ||
+            confidencePercent >= 100
+          ) {
+            return;
+          }
+          onChange({
+            ...source,
+            params: { ...source.params, confidence_level: confidencePercent / 100 },
+          });
+        }}
+        onBlur={() => setDraft(formatConfidencePercent(source.params.confidence_level))}
+      />
+    </div>
+  );
+}
 
 export default function SignificanceBracketControls({
   idPrefix,
@@ -35,7 +87,11 @@ export default function SignificanceBracketControls({
 
   return (
     <div className="significance-bracket-controls">
-      <h3>Significance brackets from post-hoc results</h3>
+      <h3>
+        {forEffectSize
+          ? "Post-hoc source for effect-size intervals"
+          : "Significance brackets from post-hoc results"}
+      </h3>
       <div className="table-form-row descriptive-controls">
         <div>
           <label htmlFor={`${idPrefix}-significance-analysis`}>Post-hoc analysis</label>
@@ -80,6 +136,14 @@ export default function SignificanceBracketControls({
                 }}
               />
             </div>
+            {forEffectSize && (
+              <ConfidenceLevelControl
+                key={source.analysis}
+                id={`${idPrefix}-significance-confidence`}
+                source={source}
+                onChange={onChange}
+              />
+            )}
             {!forEffectSize && (
               <div>
                 <label htmlFor={`${idPrefix}-significance-only`} className="inline-check">
