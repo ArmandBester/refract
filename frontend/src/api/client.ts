@@ -1954,7 +1954,15 @@ export function computeRout(
   });
 }
 
-export type ColumnGraphType = "dot" | "bar" | "box" | "violin" | "qq" | "histogram" | "effect-size";
+export type ColumnGraphType =
+  | "dot"
+  | "bar"
+  | "box"
+  | "violin"
+  | "qq"
+  | "histogram"
+  | "effect-size"
+  | "rank-interval";
 export type BarStatistic = "mean" | "median";
 export type ErrorBarType = "none" | "sd" | "sem" | "ci";
 export type GraphPointShape =
@@ -2099,7 +2107,7 @@ export function computeXyGraph(
   });
 }
 
-export type GroupedGraphType = "bar" | "effect-size";
+export type GroupedGraphType = "bar" | "effect-size" | "rank-interval";
 
 export interface GroupedGraphParams {
   graph_type: GroupedGraphType;

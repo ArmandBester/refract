@@ -8,7 +8,14 @@ from typing import Any
 import pytest
 
 from app.graphs.column import compute_column_graph
-from app.graphs.models import ColumnGraphInput, ColumnGraphParams
+from app.graphs.grouped import compute_grouped_graph
+from app.graphs.models import (
+    ColumnGraphInput,
+    ColumnGraphParams,
+    GraphColumnSpec,
+    GroupedGraphInput,
+    GroupedGraphParams,
+)
 from app.stats.dunn import compute_dunn_posthoc
 from app.stats.dunn_models import (
     DunnPosthocColumn,
@@ -140,3 +147,82 @@ def test_effect_size_graph_matches_golden_hedges_g() -> None:
         rel=1e-7,
         abs=1e-9,
     )
+
+
+def test_rank_interval_graphs_match_golden_rank_intervals() -> None:
+    titles, rows = _load_input()
+    expected = _load_expected()
+
+    dunn = compute_column_graph(
+        ColumnGraphInput(
+            table_id=20,
+            table_name="Effect Size golden",
+            kind="column",
+            column_titles=titles,
+            rows=rows,
+        ),
+        ColumnGraphParams(
+            graph_type="rank-interval",
+            bracket_source={
+                "analysis": "dunn-posthoc",
+                "params": {"alpha": 0.05, "confidence_level": 0.95},
+                "only_significant": False,
+            },
+        ),
+    )
+    trace = dunn.figure.data[0]
+    assert trace["x"] == pytest.approx(
+        [item["mean_rank_difference"] for item in expected["dunn"]], rel=1e-7, abs=1e-9
+    )
+    assert trace["error_x"]["array"] == pytest.approx(
+        [item["ci_upper"] - item["mean_rank_difference"] for item in expected["dunn"]],
+        rel=1e-7,
+        abs=1e-9,
+    )
+    assert trace["error_x"]["arrayminus"] == pytest.approx(
+        [item["mean_rank_difference"] - item["ci_lower"] for item in expected["dunn"]],
+        rel=1e-7,
+        abs=1e-9,
+    )
+    assert trace["customdata"][0][3] == "Pointwise 95% CI"
+    assert dunn.figure.layout["xaxis"]["title"]["text"] == "Mean rank difference"
+    assert dunn.figure.layout["yaxis"]["title"]["text"] == "Comparison"
+    assert dunn.brackets == []
+
+    nemenyi = compute_grouped_graph(
+        GroupedGraphInput(
+            table_id=20,
+            table_name="Effect Size golden",
+            kind="grouped",
+            columns=[GraphColumnSpec(title=title, role="value", group=None) for title in titles],
+            rows=rows,
+        ),
+        GroupedGraphParams(
+            graph_type="rank-interval",
+            bracket_source={
+                "analysis": "nemenyi",
+                "params": {"alpha": 0.05, "confidence_level": 0.95},
+                "only_significant": False,
+            },
+        ),
+    )
+    trace = nemenyi.figure.data[0]
+    assert trace["x"] == pytest.approx(
+        [item["mean_rank_difference"] for item in expected["nemenyi"]],
+        rel=1e-7,
+        abs=1e-9,
+    )
+    assert trace["error_x"]["array"] == pytest.approx(
+        [item["ci_upper"] - item["mean_rank_difference"] for item in expected["nemenyi"]],
+        rel=1e-7,
+        abs=1e-9,
+    )
+    assert trace["error_x"]["arrayminus"] == pytest.approx(
+        [item["mean_rank_difference"] - item["ci_lower"] for item in expected["nemenyi"]],
+        rel=1e-7,
+        abs=1e-9,
+    )
+    assert trace["customdata"][0][3] == "Simultaneous 95% CI"
+    assert nemenyi.figure.layout["xaxis"]["title"]["text"] == "Mean rank difference"
+    assert nemenyi.figure.layout["yaxis"]["title"]["text"] == "Comparison"
+    assert nemenyi.brackets == []

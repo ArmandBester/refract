@@ -341,10 +341,9 @@ def test_effect_size_graph_requires_mean_posthoc_source() -> None:
     first = trace["customdata"][0]
     assert first[1] == pytest.approx(trace["x"][0] - trace["error_x"]["arrayminus"][0])
     assert first[2] == pytest.approx(trace["x"][0] + trace["error_x"]["array"][0])
-    assert first[3] == "90%"
+    assert first[3] == "90% CI"
     assert (
-        "%{customdata[3]} CI: [%{customdata[1]:.4g}, %{customdata[2]:.4g}]"
-        in trace["hovertemplate"]
+        "%{customdata[3]}: [%{customdata[1]:.4g}, %{customdata[2]:.4g}]" in trace["hovertemplate"]
     )
     assert result.figure.layout["xaxis"]["title"]["text"] == "Hedges' g"
     assert result.figure.layout["yaxis"]["title"]["text"] == "Comparison"
@@ -368,3 +367,78 @@ def test_effect_size_graph_requires_mean_posthoc_source() -> None:
                 significance_brackets=[{"group_a_index": 0, "group_b_index": 1, "label": "*"}],
             ),
         )
+
+
+def test_rank_interval_graph_requires_rank_posthoc_source() -> None:
+    input_data = ColumnGraphInput(
+        table_id=1,
+        table_name="Rank Intervals",
+        kind="column",
+        column_titles=["A", "B", "C"],
+        rows=[["1", "5", "9"], ["2", "6", "10"], ["3", "7", "11"], ["4", "8", "12"]],
+    )
+    result = compute_column_graph(
+        input_data,
+        ColumnGraphParams(
+            graph_type="rank-interval",
+            bracket_source={
+                "analysis": "dunn-posthoc",
+                "params": {"confidence_level": 0.9},
+                "only_significant": False,
+            },
+        ),
+    )
+    trace = result.figure.data[0]
+    assert trace["x"]
+    assert trace["error_x"]["array"]
+    assert trace["customdata"][0][3] == "Pointwise 90% CI"
+    assert result.figure.layout["xaxis"]["title"]["text"] == "Mean rank difference"
+    assert result.figure.layout["yaxis"]["title"]["text"] == "Comparison"
+    assert result.brackets == []
+
+    with pytest.raises(GraphInputError, match="require bracket_source"):
+        compute_column_graph(input_data, ColumnGraphParams(graph_type="rank-interval"))
+    with pytest.raises(GraphInputError, match="require Dunn or Nemenyi"):
+        compute_column_graph(
+            input_data,
+            ColumnGraphParams(
+                graph_type="rank-interval",
+                bracket_source={"analysis": "tukey-hsd"},
+            ),
+        )
+    with pytest.raises(GraphInputError, match="Manual significance brackets"):
+        compute_column_graph(
+            input_data,
+            ColumnGraphParams(
+                graph_type="rank-interval",
+                significance_brackets=[{"group_a_index": 0, "group_b_index": 1, "label": "*"}],
+            ),
+        )
+    with pytest.raises(GraphInputError, match="Grouped tables only"):
+        compute_column_graph(
+            input_data,
+            ColumnGraphParams(
+                graph_type="rank-interval",
+                bracket_source={"analysis": "nemenyi"},
+            ),
+        )
+
+
+def test_rank_interval_graph_does_not_apply_bracket_limit() -> None:
+    titles = [f"G{index}" for index in range(15)]
+    rows = [[str(index) for index in range(15)], [str(index + 1) for index in range(15)]]
+    result = compute_column_graph(
+        ColumnGraphInput(
+            table_id=1,
+            table_name="Many groups",
+            kind="column",
+            column_titles=titles,
+            rows=rows,
+        ),
+        ColumnGraphParams(
+            graph_type="rank-interval",
+            bracket_source={"analysis": "dunn-posthoc"},
+        ),
+    )
+    assert len(result.figure.data[0]["x"]) == 105
+    assert result.brackets == []

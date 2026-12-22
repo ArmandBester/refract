@@ -25,8 +25,9 @@ import {
 } from "./graphDefaults";
 import GraphExportControls from "./GraphExportControls";
 import GraphStyleControls from "./GraphStyleControls";
-import SignificanceBracketControls from "./SignificanceBracketControls";
 import PlotlyChart from "./PlotlyChart";
+import SignificanceBracketControls from "./SignificanceBracketControls";
+import { isRankPosthoc, rankIntervalSummary } from "./significance";
 
 const DEFAULT_PARAMS: ColumnGraphParams = {
   graph_type: "dot",
@@ -72,6 +73,7 @@ function graphTypeLabel(graphType: ColumnGraphType): string {
   if (graphType === "violin") return "violin plot";
   if (graphType === "qq") return "QQ plot";
   if (graphType === "effect-size") return "effect-size interval plot";
+  if (graphType === "rank-interval") return "mean-rank difference interval plot";
   return "frequency histogram";
 }
 
@@ -218,24 +220,19 @@ function ColumnGraphPanelContent({
               value={draft.graphType}
               onChange={(event) => {
                 const graphType = event.target.value as ColumnGraphType;
-                const rankBasedSource =
-                  draft.bracketSource?.analysis === "dunn-posthoc" ||
-                  draft.bracketSource?.analysis === "nemenyi";
-                const supportsBrackets =
-                  graphType === "dot" ||
-                  graphType === "bar" ||
-                  graphType === "box" ||
-                  graphType === "violin" ||
-                  graphType === "effect-size";
-                setDraft({
-                  ...draft,
-                  graphType,
-                  bracketSource:
-                    supportsBrackets &&
-                    !(graphType === "effect-size" && rankBasedSource)
-                      ? draft.bracketSource
-                      : null,
-                });
+                const rankBasedSource = isRankPosthoc(draft.bracketSource?.analysis);
+                let bracketSource = draft.bracketSource;
+                if (graphType === "qq" || graphType === "histogram") {
+                  bracketSource = null;
+                } else if (graphType === "effect-size" && rankBasedSource) {
+                  bracketSource = null;
+                } else if (
+                  graphType === "rank-interval" &&
+                  draft.bracketSource?.analysis !== "dunn-posthoc"
+                ) {
+                  bracketSource = null;
+                }
+                setDraft({ ...draft, graphType, bracketSource });
               }}
             >
               <option value="dot">Dot plot</option>
@@ -245,9 +242,10 @@ function ColumnGraphPanelContent({
               <option value="qq">QQ plot</option>
               <option value="histogram">Frequency histogram</option>
               <option value="effect-size">Effect-size intervals (Hedges&apos; g)</option>
+              <option value="rank-interval">Mean-rank difference intervals</option>
             </select>
           </div>
-          {draft.graphType !== "effect-size" && (
+          {draft.graphType !== "effect-size" && draft.graphType !== "rank-interval" && (
             <>
           <div>
             <label htmlFor="graph-bar-statistic">Bar statistic</label>
@@ -339,14 +337,16 @@ function ColumnGraphPanelContent({
             draft.graphType === "dot" ||
             draft.graphType === "box" ||
             draft.graphType === "qq" ||
-            draft.graphType === "effect-size"
+            draft.graphType === "effect-size" ||
+            draft.graphType === "rank-interval"
           }
         />
         {(draft.graphType === "dot" ||
           draft.graphType === "bar" ||
           draft.graphType === "box" ||
           draft.graphType === "violin" ||
-          draft.graphType === "effect-size") && (
+          draft.graphType === "effect-size" ||
+          draft.graphType === "rank-interval") && (
           <SignificanceBracketControls
             idPrefix="column-graph"
             source={draft.bracketSource}
@@ -354,6 +354,7 @@ function ColumnGraphPanelContent({
             supportsNemenyi={false}
             groupTitles={(data?.columns ?? []).map((column) => column.title)}
             forEffectSize={draft.graphType === "effect-size"}
+            forRankInterval={draft.graphType === "rank-interval"}
             onChange={(bracketSource) => setDraft({ ...draft, bracketSource })}
           />
         )}
@@ -374,7 +375,12 @@ function ColumnGraphPanelContent({
           <p className="muted">
             {data.params.graph_type === "effect-size"
               ? `Options used: effect-size interval plot (Hedges' g), confidence level ${formatPercent(data.params.bracket_source?.params.confidence_level ?? data.params.confidence_level)}.`
-              : `Options used: ${graphTypeLabel(data.params.graph_type)}, bar statistic ${data.params.bar_statistic}, error bars ${errorBarLabel(data.params.error_bar)}, confidence level ${formatPercent(data.params.confidence_level)}, frequency bins ${data.params.frequency_bins}, labels ${data.params.show_labels ? "on" : "off"}, significance brackets ${data.brackets.length}.`}
+              : data.params.graph_type === "rank-interval"
+                ? rankIntervalSummary(
+                    data.params.bracket_source,
+                    data.params.bracket_source?.params.confidence_level ?? data.params.confidence_level,
+                  )
+                : `Options used: ${graphTypeLabel(data.params.graph_type)}, bar statistic ${data.params.bar_statistic}, error bars ${errorBarLabel(data.params.error_bar)}, confidence level ${formatPercent(data.params.confidence_level)}, frequency bins ${data.params.frequency_bins}, labels ${data.params.show_labels ? "on" : "off"}, significance brackets ${data.brackets.length}.`}
           </p>
           <PlotlyChart figure={data.figure} />
           <GraphExportControls

@@ -117,7 +117,9 @@ alpha, rejection flags, excluded rows, and ignored non-numeric cell counts.
 The `confidence_level` parameter (default 0.95) controls a simultaneous interval for
 the mean rank difference: `mean_rank_difference ± q(confidence_level, k, Inf) *
 sqrt(k (k + 1) / (12 * blocks))`, using the studentized range critical value.
-Fields are `ci_lower` and `ci_upper` on each comparison.
+Fields are `ci_lower` and `ci_upper` on each comparison. Grouped
+`rank-interval` graphs plot these simultaneous intervals against a zero
+reference line.
 
 ## Validation
 

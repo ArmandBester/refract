@@ -151,6 +151,8 @@ The `confidence_level` parameter (default 0.95) controls a two-sided interval fo
 mean rank difference: `mean_rank_difference ± z(1 - (1 - confidence_level)/2) *
 sqrt(rank_variance * (1/n_a + 1/n_b))`. This interval is pointwise (comparison-wise) and does not apply the chosen
 p-value adjustment. Fields are `ci_lower` and `ci_upper` on each comparison.
+Column and Grouped `rank-interval` graphs plot these intervals against a zero
+reference line.
 
 ## Validation and known differences
 

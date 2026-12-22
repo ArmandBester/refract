@@ -8,7 +8,7 @@ from typing import Any
 
 import plotly.graph_objects as go
 
-from app.graphs.brackets import EffectSizeInterval
+from app.graphs.brackets import EffectSizeInterval, RankDifferenceInterval
 from app.graphs.common import (
     bar_error,
     category_layout,
@@ -23,6 +23,7 @@ from app.graphs.models import (
     GroupedGraphParams,
     SignificanceBracket,
 )
+from app.graphs.rank_interval_figures import build_rank_interval_figure
 from app.graphs.scene import GroupedGroupScene
 from app.graphs.significance import render_significance_brackets
 
@@ -67,16 +68,25 @@ def build_grouped_figure(
     params: GroupedGraphParams,
     brackets: list[SignificanceBracket],
     effect_sizes: list[EffectSizeInterval],
+    rank_intervals: list[RankDifferenceInterval],
 ) -> BuiltGroupedFigure:
     """Build a grouped bar figure from pooled replicate group scenes."""
     style = params.style
-    if params.graph_type == "effect-size":
-        payload, notes = build_effect_size_figure(
-            effect_sizes,
-            style,
-            significance_brackets=params.significance_brackets,
-            bracket_source=params.bracket_source,
-        )
+    if params.graph_type in {"effect-size", "rank-interval"}:
+        if params.graph_type == "effect-size":
+            payload, notes = build_effect_size_figure(
+                effect_sizes,
+                style,
+                significance_brackets=params.significance_brackets,
+                bracket_source=params.bracket_source,
+            )
+        else:
+            payload, notes = build_rank_interval_figure(
+                rank_intervals,
+                style,
+                significance_brackets=params.significance_brackets,
+                bracket_source=params.bracket_source,
+            )
         return BuiltGroupedFigure(
             figure=payload,
             groups=[

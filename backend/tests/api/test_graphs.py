@@ -245,6 +245,29 @@ def test_column_graph_builds_brackets_from_posthoc_source(app_factory) -> None:
         assert effect_result["figure"]["layout"]["yaxis"]["title"]["text"] == "Comparison"
         assert effect_result["brackets"] == []
 
+        rank_source = {
+            "analysis": "dunn-posthoc",
+            "params": {"alpha": 0.05, "confidence_level": 0.9, "adjustment": "holm"},
+            "only_significant": False,
+        }
+        rank = client.post(
+            f"/api/tables/{table['id']}/graphs/column",
+            json={"graph_type": "rank-interval", "bracket_source": rank_source},
+        )
+        assert rank.status_code == 200
+        rank_result = rank.json()
+        assert rank_result["params"]["bracket_source"] == rank_source
+        assert rank_result["figure"]["data"][0]["customdata"][0][3] == "Pointwise 90% CI"
+        assert rank_result["figure"]["layout"]["xaxis"]["title"]["text"] == "Mean rank difference"
+        assert rank_result["brackets"] == []
+
+        invalid_rank = client.post(
+            f"/api/tables/{table['id']}/graphs/column",
+            json={"graph_type": "rank-interval", "bracket_source": source},
+        )
+        assert invalid_rank.status_code == 422
+        assert "Dunn or Nemenyi" in invalid_rank.json()["detail"]
+
         both = client.post(
             f"/api/tables/{table['id']}/graphs/column",
             json={

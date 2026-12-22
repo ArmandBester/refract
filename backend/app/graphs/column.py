@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from app.graphs.brackets import EffectSizeInterval, resolve_posthoc_brackets
+from app.graphs.brackets import (
+    EffectSizeInterval,
+    RankDifferenceInterval,
+    resolve_posthoc_brackets,
+)
 from app.graphs.column_figures import build_column_figure
 from app.graphs.models import (
     ColumnGraphInput,
@@ -59,6 +63,8 @@ def compute_column_graph(data: ColumnGraphInput, params: ColumnGraphParams) -> C
     ]
     bracket_notes: list[str] = []
     effect_sizes: list[EffectSizeInterval] = []
+    rank_intervals: list[RankDifferenceInterval] = []
+    interval_graph = params.graph_type in {"effect-size", "rank-interval"}
     if params.bracket_source is not None:
         resolved_brackets = resolve_posthoc_brackets(
             params.bracket_source,
@@ -70,13 +76,15 @@ def compute_column_graph(data: ColumnGraphInput, params: ColumnGraphParams) -> C
             ],
             rows=data.rows,
             include_effect_sizes=params.graph_type == "effect-size",
+            include_rank_intervals=params.graph_type == "rank-interval",
         )
-        brackets = [] if params.graph_type == "effect-size" else resolved_brackets.brackets
+        brackets = [] if interval_graph else resolved_brackets.brackets
         effect_sizes = resolved_brackets.effect_sizes
+        rank_intervals = resolved_brackets.rank_intervals
         bracket_notes = resolved_brackets.notes
     else:
         brackets = params.significance_brackets
-    built = build_column_figure(scenes, params, brackets, effect_sizes)
+    built = build_column_figure(scenes, params, brackets, effect_sizes, rank_intervals)
     return ColumnGraphResult(
         table_id=data.table_id,
         table_name=data.table_name,

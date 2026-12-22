@@ -23,14 +23,14 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 
 | Parameter | Default | Constraints / choices | Meaning |
 | --- | --- | --- | --- |
-| `graph_type` | `"dot"` | `"dot"`, `"bar"`, `"box"`, `"violin"`, `"qq"`, `"histogram"`, `"effect-size"` | Which column graph to build |
+| `graph_type` | `"dot"` | `"dot"`, `"bar"`, `"box"`, `"violin"`, `"qq"`, `"histogram"`, `"effect-size"`, `"rank-interval"` | Which column graph to build |
 | `bar_statistic` | `"mean"` | `"mean"`, `"median"` | Bar height and label statistic (bar graphs) |
 | `error_bar` | `"sd"` | `"none"`, `"sd"`, `"sem"`, `"ci"` | Error bar type (bar graphs) |
 | `confidence_level` | `0.95` | `0 < x < 1` | Confidence level for `ci` error bars and graph descriptive summaries |
 | `frequency_bins` | `10` | integer `1..200` | Number of equal-width bins for frequency histograms |
 | `show_labels` | `true` | boolean | Show automatic bar labels (`mean`/`median = ..., n = ...`) |
 | `significance_brackets` | `[]` | list of up to 100 bracket objects | Explicit brackets drawn above categories |
-| `bracket_source` | `null` | post-hoc source object or `null` | Generate brackets/stars or the effect-size interval plot from a post-hoc result |
+| `bracket_source` | `null` | post-hoc source object or `null` | Generate brackets/stars or the effect-size/rank-interval plot from a post-hoc result |
 | `style` | see below | `GraphStyle` | Explicit display style |
 
 `GraphStyle` fields, all explicit and echoed:
@@ -170,6 +170,20 @@ confidence level. The figure uses the same R-validated effect sizes as the
 analysis result. `only_significant` and `alpha` do not affect the intervals;
 every available comparison is plotted, and the returned `brackets` list is empty.
 
+### Mean-rank difference intervals (`rank-interval`)
+
+Requires `bracket_source` with `dunn-posthoc`; Nemenyi is Grouped-only. Draws one
+horizontal marker per available pairwise comparison at the mean rank difference
+with pointwise normal confidence-interval error bars and a zero reference line.
+Returned figure axis titles are fixed to `Mean rank difference` (x-axis) and
+`Comparison` (y-axis); other style fields apply. Hover text shows the pointwise
+confidence interval at the selected level and its bounds. The graph panel summary
+shows the method, pointwise interval type, and confidence level. Manual
+`significance_brackets` are rejected. The source `confidence_level` controls the
+interval level, and the figure uses the same R-validated values as the Dunn result.
+`only_significant`, `alpha`, and `adjustment` do not affect the intervals; every
+available comparison is plotted, and the returned `brackets` list is empty.
+
 ## Significance brackets
 
 There are two alternative bracket inputs. Use only one: sending both
@@ -207,10 +221,11 @@ with a graph note. Duplicate category pairs are rejected.
 
 The frontend significance controls select a post-hoc analysis and send explicit
 `bracket_source` params. For Dunnett, the controls also send the selected group
-through `params.control_group_index`. In effect-size mode, the Alpha control is
-hidden because it does not affect the intervals. The backend computes p-values,
-filtering, brackets, and stars; the frontend only displays the returned
-`result.brackets`.
+through `params.control_group_index`. In interval modes, the Alpha and
+only-significant controls are hidden because they do not affect the intervals;
+the controls keep the source analysis choices limited to valid methods. The backend
+computes p-values, filtering, brackets, and intervals; the frontend only displays
+the returned `result.brackets` and figure.
 
 ## Figure JSON and style
 

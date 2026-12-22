@@ -25,8 +25,9 @@ import {
 } from "./graphDefaults";
 import GraphExportControls from "./GraphExportControls";
 import GraphStyleControls from "./GraphStyleControls";
-import SignificanceBracketControls from "./SignificanceBracketControls";
 import PlotlyChart from "./PlotlyChart";
+import SignificanceBracketControls from "./SignificanceBracketControls";
+import { isRankPosthoc, rankIntervalSummary } from "./significance";
 
 const DEFAULT_PARAMS: GroupedGraphParams = {
   graph_type: "bar",
@@ -200,24 +201,22 @@ function GroupedGraphPanelContent({
               value={draft.graphType}
               onChange={(event) => {
                 const graphType = event.target.value as GroupedGraphType;
-                const rankBasedSource =
-                  draft.bracketSource?.analysis === "dunn-posthoc" ||
-                  draft.bracketSource?.analysis === "nemenyi";
-                setDraft({
-                  ...draft,
-                  graphType,
-                  bracketSource:
-                    graphType === "effect-size" && rankBasedSource
-                      ? null
-                      : draft.bracketSource,
-                });
+                const rankBasedSource = isRankPosthoc(draft.bracketSource?.analysis);
+                let bracketSource = draft.bracketSource;
+                if (graphType === "effect-size" && rankBasedSource) {
+                  bracketSource = null;
+                } else if (graphType === "rank-interval" && !rankBasedSource) {
+                  bracketSource = null;
+                }
+                setDraft({ ...draft, graphType, bracketSource });
               }}
             >
               <option value="bar">Bar chart with error bars</option>
               <option value="effect-size">Effect-size intervals (Hedges&apos; g)</option>
+              <option value="rank-interval">Mean-rank difference intervals</option>
             </select>
           </div>
-          {draft.graphType !== "effect-size" && (
+          {draft.graphType !== "effect-size" && draft.graphType !== "rank-interval" && (
             <>
           <div>
             <label htmlFor="grouped-bar-statistic">Bar statistic</label>
@@ -291,7 +290,9 @@ function GroupedGraphPanelContent({
           draft={styleDraft}
           onChange={setStyleDraft}
           onReset={() => setStyleDraft(styleToDraft(DEFAULT_GROUPED_STYLE))}
-          showPointControls={draft.graphType === "effect-size"}
+          showPointControls={
+            draft.graphType === "effect-size" || draft.graphType === "rank-interval"
+          }
         />
         <SignificanceBracketControls
           idPrefix="grouped-graph"
@@ -300,6 +301,7 @@ function GroupedGraphPanelContent({
           supportsNemenyi
           groupTitles={(data?.groups ?? []).map((group) => group.title)}
           forEffectSize={draft.graphType === "effect-size"}
+          forRankInterval={draft.graphType === "rank-interval"}
           onChange={(bracketSource) => setDraft({ ...draft, bracketSource })}
         />
         <div className="graph-form-actions">
@@ -319,7 +321,12 @@ function GroupedGraphPanelContent({
           <p className="muted">
             {data.params.graph_type === "effect-size"
               ? `Options used: effect-size interval plot (Hedges' g), confidence level ${formatPercent(data.params.bracket_source?.params.confidence_level ?? data.params.confidence_level)}.`
-              : `Options used: grouped bar chart, bar statistic ${data.params.bar_statistic}, error bars ${errorBarLabel(data.params.error_bar)}, confidence level ${formatPercent(data.params.confidence_level)}, labels ${data.params.show_labels ? "on" : "off"}, significance brackets ${data.brackets.length}.`}
+              : data.params.graph_type === "rank-interval"
+                ? rankIntervalSummary(
+                    data.params.bracket_source,
+                    data.params.bracket_source?.params.confidence_level ?? data.params.confidence_level,
+                  )
+                : `Options used: grouped bar chart, bar statistic ${data.params.bar_statistic}, error bars ${errorBarLabel(data.params.error_bar)}, confidence level ${formatPercent(data.params.confidence_level)}, labels ${data.params.show_labels ? "on" : "off"}, significance brackets ${data.brackets.length}.`}
           </p>
           <PlotlyChart figure={data.figure} />
           <GraphExportControls

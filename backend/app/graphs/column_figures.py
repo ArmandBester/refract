@@ -9,7 +9,7 @@ import numpy as np
 import plotly.graph_objects as go
 from scipy import stats as scipy_stats
 
-from app.graphs.brackets import EffectSizeInterval
+from app.graphs.brackets import EffectSizeInterval, RankDifferenceInterval
 from app.graphs.column_distribution_figures import build_histogram_figure, build_qq_figure
 from app.graphs.common import (
     BuiltFigure,
@@ -31,6 +31,7 @@ from app.graphs.models import (
     GraphInputError,
     SignificanceBracket,
 )
+from app.graphs.rank_interval_figures import build_rank_interval_figure
 from app.graphs.scene import ColumnScene
 from app.graphs.significance import render_significance_brackets
 from app.stats.column_data import power_of_two_scale
@@ -487,6 +488,7 @@ def build_column_figure(
     params: ColumnGraphParams,
     brackets: list[SignificanceBracket],
     effect_sizes: list[EffectSizeInterval],
+    rank_intervals: list[RankDifferenceInterval],
 ) -> BuiltFigure:
     """Dispatch to the pure figure builder for the requested column graph type."""
     if params.graph_type == "dot":
@@ -498,6 +500,25 @@ def build_column_figure(
     elif params.graph_type == "effect-size":
         payload, notes = build_effect_size_figure(
             effect_sizes,
+            params.style,
+            significance_brackets=params.significance_brackets,
+            bracket_source=params.bracket_source,
+        )
+        built = BuiltFigure(
+            figure=payload,
+            columns=[
+                column_result(
+                    scene,
+                    available=bool(scene.parsed.values),
+                    note=None if scene.parsed.values else "No numeric values",
+                )
+                for scene in scenes
+            ],
+            notes=notes,
+        )
+    elif params.graph_type == "rank-interval":
+        payload, notes = build_rank_interval_figure(
+            rank_intervals,
             params.style,
             significance_brackets=params.significance_brackets,
             bracket_source=params.bracket_source,
@@ -528,7 +549,7 @@ def build_column_figure(
         built = build_histogram_figure(scenes, params)
     else:
         built = _build_violin(scenes, params)
-    if brackets and params.graph_type != "effect-size":
+    if brackets and params.graph_type not in {"effect-size", "rank-interval"}:
         built = _with_brackets(built, scenes, params, brackets)
     if not any(column.available for column in built.columns):
         return BuiltFigure(

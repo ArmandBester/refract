@@ -9,8 +9,8 @@ import {
   POSTHOC_ANALYSIS_LABELS,
   POSTHOC_ANALYSES,
   bracketSourceFor,
+  isRankPosthoc,
 } from "./significance";
-
 
 function formatConfidencePercent(value: number | undefined): string {
   return String(Number(((value ?? 0.95) * 100).toPrecision(12)));
@@ -68,6 +68,7 @@ export default function SignificanceBracketControls({
   supportsNemenyi,
   groupTitles = [],
   forEffectSize = false,
+  forRankInterval = false,
   onChange,
 }: {
   idPrefix: string;
@@ -76,10 +77,16 @@ export default function SignificanceBracketControls({
   supportsNemenyi: boolean;
   groupTitles?: string[];
   forEffectSize?: boolean;
+  forRankInterval?: boolean;
   onChange: (source: PosthocBracketSource | null) => void;
 }) {
+  const intervalMode = forEffectSize || forRankInterval;
+  const showAlpha = !intervalMode;
   const analyses = POSTHOC_ANALYSES.filter((analysis) => {
-    if (forEffectSize) return analysis !== "dunn-posthoc" && analysis !== "nemenyi";
+    if (forEffectSize) return !isRankPosthoc(analysis);
+    if (forRankInterval) {
+      return analysis === "dunn-posthoc" || (supportsNemenyi && analysis === "nemenyi");
+    }
     return supportsNemenyi || analysis !== "nemenyi";
   });
 
@@ -92,7 +99,9 @@ export default function SignificanceBracketControls({
       <h3>
         {forEffectSize
           ? "Post-hoc source for effect-size intervals"
-          : "Significance brackets from post-hoc results"}
+          : forRankInterval
+            ? "Post-hoc source for mean-rank difference intervals"
+            : "Significance brackets from post-hoc results"}
       </h3>
       <div className="table-form-row descriptive-controls">
         <div>
@@ -150,7 +159,7 @@ export default function SignificanceBracketControls({
                 </select>
               </div>
             )}
-            {!forEffectSize && (
+            {showAlpha && (
               <div>
                 <label htmlFor={`${idPrefix}-significance-alpha`}>Alpha</label>
                 <input
@@ -171,7 +180,7 @@ export default function SignificanceBracketControls({
                 />
               </div>
             )}
-            {forEffectSize && (
+            {intervalMode && (
               <ConfidenceLevelControl
                 key={source.analysis}
                 id={`${idPrefix}-significance-confidence`}
@@ -179,7 +188,7 @@ export default function SignificanceBracketControls({
                 onChange={onChange}
               />
             )}
-            {!forEffectSize && (
+            {showAlpha && (
               <div>
                 <label htmlFor={`${idPrefix}-significance-only`} className="inline-check">
                   <input
@@ -197,7 +206,7 @@ export default function SignificanceBracketControls({
           </>
         )}
       </div>
-      {!forEffectSize && brackets.length > 0 && (
+      {showAlpha && brackets.length > 0 && (
         <ul className="descriptive-notes">
           {brackets.map((bracket) => (
             <li key={`${bracket.group_a_index}:${bracket.group_b_index}`}>

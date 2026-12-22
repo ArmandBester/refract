@@ -42,6 +42,7 @@ from app.stats.tukey_hsd_models import TukeyHsdInput
 
 __all__ = [
     "EffectSizeInterval",
+    "RankDifferenceInterval",
     "ResolvedBrackets",
     "resolve_posthoc_brackets",
     "stars_for_p_value",
@@ -62,9 +63,21 @@ class EffectSizeInterval:
 
 
 @dataclass(frozen=True)
+class RankDifferenceInterval:
+    group_a_index: int
+    group_b_index: int
+    group_a_title: str
+    group_b_title: str
+    mean_rank_difference: float
+    ci_lower: float
+    ci_upper: float
+
+
+@dataclass(frozen=True)
 class ResolvedBrackets:
     brackets: list[SignificanceBracket]
     effect_sizes: list[EffectSizeInterval]
+    rank_intervals: list[RankDifferenceInterval]
     notes: list[str]
 
 
@@ -134,6 +147,12 @@ def _comparison_p_value(comparison: Any) -> float | None:
     return float(raw) if raw is not None else None
 
 
+def _comparison_titles(comparison: Any) -> tuple[str, str]:
+    if hasattr(comparison, "group_index"):
+        return comparison.control_group_title, comparison.group_title
+    return comparison.group_a_title, comparison.group_b_title
+
+
 def resolve_posthoc_brackets(
     source: PosthocBracketSource,
     *,
@@ -143,6 +162,7 @@ def resolve_posthoc_brackets(
     columns: list[dict[str, Any]],
     rows: list[list[str | None]],
     include_effect_sizes: bool = False,
+    include_rank_intervals: bool = False,
 ) -> ResolvedBrackets:
     """Compute a post-hoc analysis and build brackets and stars from its comparisons."""
     try:
@@ -160,6 +180,7 @@ def resolve_posthoc_brackets(
     alpha = float(source.params.alpha)
     brackets: list[SignificanceBracket] = []
     effect_sizes: list[EffectSizeInterval] = []
+    rank_intervals: list[RankDifferenceInterval] = []
     seen: set[tuple[int, int]] = set()
     unavailable = 0
     for comparison in result.comparisons:
@@ -173,12 +194,7 @@ def resolve_posthoc_brackets(
             effect_lower = getattr(comparison, "effect_size_ci_lower", None)
             effect_upper = getattr(comparison, "effect_size_ci_upper", None)
             if effect_size is not None and effect_lower is not None and effect_upper is not None:
-                if hasattr(comparison, "group_index"):
-                    title_a = comparison.control_group_title
-                    title_b = comparison.group_title
-                else:
-                    title_a = comparison.group_a_title
-                    title_b = comparison.group_b_title
+                title_a, title_b = _comparison_titles(comparison)
                 effect_sizes.append(
                     EffectSizeInterval(
                         group_a_index=group_a_index,
@@ -190,6 +206,25 @@ def resolve_posthoc_brackets(
                         ci_upper=float(effect_upper),
                     )
                 )
+        if include_rank_intervals:
+            rank_difference = getattr(comparison, "mean_rank_difference", None)
+            rank_lower = getattr(comparison, "ci_lower", None)
+            rank_upper = getattr(comparison, "ci_upper", None)
+            if rank_difference is not None and rank_lower is not None and rank_upper is not None:
+                title_a, title_b = _comparison_titles(comparison)
+                rank_intervals.append(
+                    RankDifferenceInterval(
+                        group_a_index=group_a_index,
+                        group_b_index=group_b_index,
+                        group_a_title=title_a,
+                        group_b_title=title_b,
+                        mean_rank_difference=float(rank_difference),
+                        ci_lower=float(rank_lower),
+                        ci_upper=float(rank_upper),
+                    )
+                )
+        if include_effect_sizes or include_rank_intervals:
+            continue
         p_value = _comparison_p_value(comparison)
         if p_value is None:
             unavailable += 1
@@ -213,8 +248,18 @@ def resolve_posthoc_brackets(
         )
     notes: list[str] = []
     if unavailable:
-        purpose = "effect-size intervals" if include_effect_sizes else "significance brackets"
+        if include_effect_sizes:
+            purpose = "effect-size intervals"
+        elif include_rank_intervals:
+            purpose = "mean-rank difference intervals"
+        else:
+            purpose = "significance brackets"
         notes.append(
             f"{unavailable} unavailable post-hoc comparison(s) were skipped for {purpose}."
         )
-    return ResolvedBrackets(brackets=brackets, effect_sizes=effect_sizes, notes=notes)
+    return ResolvedBrackets(
+        brackets=brackets,
+        effect_sizes=effect_sizes,
+        rank_intervals=rank_intervals,
+        notes=notes,
+    )

@@ -151,6 +151,55 @@ def test_grouped_graph_explicit_params_and_recompute_after_edit(app_factory) -> 
         assert mean["figure"]["data"][0]["y"][0] == pytest.approx((1 + 2 + 20) / 3)
 
 
+def test_grouped_rank_interval_graph_accepts_dunn_and_nemenyi(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            columns=[
+                {"title": "A", "role": "value", "group": None},
+                {"title": "B", "role": "value", "group": None},
+                {"title": "C", "role": "value", "group": None},
+            ],
+            rows=[
+                ["1", "5", "9"],
+                ["2", "6", "10"],
+                ["3", "7", "11"],
+                ["4", "8", "12"],
+            ],
+        )
+        for analysis, expected_label in (
+            ("dunn-posthoc", "Pointwise 90% CI"),
+            ("nemenyi", "Simultaneous 90% CI"),
+        ):
+            source = {
+                "analysis": analysis,
+                "params": {"alpha": 0.05, "confidence_level": 0.9},
+                "only_significant": False,
+            }
+            response = client.post(
+                f"/api/tables/{table['id']}/graphs/grouped",
+                json={"graph_type": "rank-interval", "bracket_source": source},
+            )
+            assert response.status_code == 200, analysis
+            result = response.json()
+            assert result["params"]["bracket_source"]["analysis"] == analysis
+            assert result["figure"]["data"][0]["customdata"][0][3] == expected_label
+            assert result["figure"]["layout"]["xaxis"]["title"]["text"] == "Mean rank difference"
+            assert result["brackets"] == []
+
+        invalid = client.post(
+            f"/api/tables/{table['id']}/graphs/grouped",
+            json={
+                "graph_type": "rank-interval",
+                "bracket_source": {"analysis": "tukey-hsd"},
+            },
+        )
+        assert invalid.status_code == 422
+        assert "Dunn or Nemenyi" in invalid.json()["detail"]
+
+
 def test_grouped_graph_rejects_invalid_params_and_non_grouped_tables(app_factory) -> None:
     with app_factory("single_user") as client:
         project_id = _create_project(client)

@@ -26,11 +26,26 @@ export const POSTHOC_ANALYSES: PosthocAnalysis[] = [
   "nemenyi",
 ];
 
+export function isRankPosthoc(analysis: PosthocAnalysis | null | undefined): boolean {
+  return analysis === "dunn-posthoc" || analysis === "nemenyi";
+}
+
+export function rankIntervalSummary(
+  source: PosthocBracketSource | null | undefined,
+  confidenceLevel: number,
+): string {
+  const analysis = source?.analysis;
+  const label = analysis ? POSTHOC_ANALYSIS_LABELS[analysis] : "Post-hoc";
+  const intervalType = analysis === "nemenyi" ? "simultaneous" : "pointwise";
+  const confidencePercent = Number((confidenceLevel * 100).toPrecision(6));
+  return `Options used: mean-rank difference interval plot (${label}, ${intervalType}), confidence level ${confidencePercent}%.`;
+}
+
 export function bracketSourceFor(analysis: PosthocAnalysis): PosthocBracketSource {
-  const params: PosthocBracketSource["params"] = { alpha: 0.05 };
-  if (analysis !== "dunn-posthoc" && analysis !== "nemenyi") {
-    params.confidence_level = 0.95;
-  }
+  const params: PosthocBracketSource["params"] = {
+    alpha: 0.05,
+    confidence_level: 0.95,
+  };
   if (analysis === "dunnett") {
     params.control_group_index = 0;
   }

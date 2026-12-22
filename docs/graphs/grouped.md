@@ -23,13 +23,13 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 
 | Parameter | Default | Constraints / choices | Meaning |
 | --- | --- | --- | --- |
-| `graph_type` | `"bar"` | `"bar"`, `"effect-size"` | Grouped bar chart or post-hoc effect-size intervals |
+| `graph_type` | `"bar"` | `"bar"`, `"effect-size"`, `"rank-interval"` | Grouped bar chart or post-hoc interval plots |
 | `bar_statistic` | `"mean"` | `"mean"`, `"median"` | Bar height and label statistic |
 | `error_bar` | `"sd"` | `"none"`, `"sd"`, `"sem"`, `"ci"` | Error bar type |
 | `confidence_level` | `0.95` | `0 < x < 1` | Confidence level for `ci` error bars and descriptive summaries |
 | `show_labels` | `true` | boolean | Show automatic labels (`mean`/`median = ..., n = ...`) |
 | `significance_brackets` | `[]` | list of up to 100 bracket objects | Explicit brackets drawn above groups |
-| `bracket_source` | `null` | post-hoc source object or `null` | Generate brackets/stars or the effect-size interval plot from a post-hoc result |
+| `bracket_source` | `null` | post-hoc source object or `null` | Generate brackets/stars or the effect-size/rank-interval plot from a post-hoc result |
 | `style` | see below | `GroupedGraphStyle` | Explicit display style |
 
 `GroupedGraphStyle` has the shared `GraphStyle` fields, with the x-axis title default
@@ -114,6 +114,21 @@ confidence level. The figure uses the same R-validated effect sizes as the
 analysis result. `only_significant` and `alpha` do not affect the intervals;
 every available comparison is plotted, and the returned `brackets` list is empty.
 
+### Mean-rank difference intervals (`rank-interval`)
+
+Requires `bracket_source` with `dunn-posthoc` or `nemenyi`. Draws one horizontal
+marker per available pairwise comparison at the mean rank difference with a zero
+reference line. Dunn intervals are pointwise normal intervals; Nemenyi intervals
+are simultaneous intervals. Returned figure axis titles are fixed to
+`Mean rank difference` (x-axis) and `Comparison` (y-axis); other style fields
+apply. Hover text shows the interval type, confidence level, and interval bounds.
+The graph panel summary shows the method, interval type, and confidence level.
+Manual `significance_brackets` are rejected. The source `confidence_level`
+controls the interval level, and the figure uses the same R-validated values as
+the post-hoc result. `only_significant`, `alpha`, and `adjustment` do not affect
+the intervals; every available comparison is plotted, and the returned `brackets`
+list is empty. Nemenyi still requires each group to be one column.
+
 ## Significance brackets
 
 There are two alternative bracket inputs. Use only one: sending both
@@ -149,10 +164,11 @@ rejected.
 
 The frontend significance controls select a post-hoc analysis and send explicit
 `bracket_source` params. For Dunnett, the controls also send the selected group
-through `params.control_group_index`. In effect-size mode, the Alpha control is
-hidden because it does not affect the intervals. The backend computes p-values,
-filtering, brackets, and stars; the frontend only displays the returned
-`result.brackets`.
+through `params.control_group_index`. In interval modes, the Alpha and
+only-significant controls are hidden because they do not affect the intervals;
+the controls keep the source analysis choices limited to valid methods. The backend
+computes p-values, filtering, brackets, and intervals; the frontend only displays
+the returned `result.brackets` and figure.
 
 ## Figure JSON and style
 

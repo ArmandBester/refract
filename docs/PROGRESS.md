@@ -760,9 +760,15 @@ _Last updated: 2026-12-22_
   confidence level and interval bounds in the graph summary and hover text, and
   support choosing the Dunnett control group.
 
+- Slice 32: Mean-rank difference interval graphs. Added Column and Grouped
+  `rank-interval` graphs from Dunn and Nemenyi `bracket_source` results, with
+  mean-rank difference markers, pointwise or simultaneous confidence-interval
+  bars, a zero reference line, interval labels in hover text and the graph
+  summary, frontend graph type/source controls, golden and API tests, and docs.
+
 ## Next
 
-1. Phase 2 work is complete through slice 31: two-group tests, multiple t tests
+1. Phase 2 work is complete through slice 32: two-group tests, multiple t tests
    and volcano plots, ordinary/Welch one-way ANOVA, Kruskal-Wallis, Dunn, Tukey
    HSD, Games-Howell, Dunnett, Tamhane T2, Friedman, Nemenyi, two-way ANOVA,
    one-way repeated-measures ANOVA, the Fisher LSD, Holm-Sidak, Dunnett T3, and
