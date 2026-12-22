@@ -11,12 +11,12 @@ intervals with the matching Sidak critical t value, group variances, Bartlett's
 homogeneity test (for reference), an assumption checklist, and a
 plain-language summary.
 
-Reference implementation: base R 4.6.2 (`var()`, `mean()`, `pt()`, `qt()`)
-computed from the published formula (Holm-Sidak, 1979). The formula and p-value
-adjustment match CRAN `PMCMRplus` 1.9.12 `tamhaneT2Test(welch = TRUE)` (its
-source uses pairwise Welch t statistics, Welch-Satterthwaite degrees
-of freedom, and `min(1, 1 - (1 - p)^m)` with `m = k (k - 1) / 2`; the package
-is not required to run the generator). Base R `shapiro.test()` and
+Reference implementation: base R 4.6.2 (`var()`, `mean()`, `pt()`, `qt()`,
+`expm1()`, `log1p()`) computed directly from the published Holm and Sidak
+formulas. For each pair, compute the raw two-sided Welch t p-value. Sort the
+available raw p-values ascending and apply the Holm-Sidak step-down
+adjustment `1 - (1 - p_(j))^(m - j + 1)` at rank `j`, taking the cumulative
+maximum so adjusted p-values never decrease. Base R `shapiro.test()` and
 `bartlett.test()` supply the descriptive normality and homogeneity fields.
 SciPy `scipy.stats.t` supplies the t distribution in the app.
 
@@ -31,10 +31,9 @@ Every option is an explicit Pydantic field, validated by the API and echoed in
 | `confidence_level` | `0.95` | `0 < x < 1` | Family-wise confidence level for the pairwise confidence intervals |
 
 There is no adjustment-method parameter: Holm-Sidak always uses the Holm-Sidak
-adjustment over all `m = k (k - 1) / 2` pairs. There is no `welch` switch;
-Refract implements the T2 test with Welch-Satterthwaite degrees of freedom
-(`welch = TRUE` in `PMCMRplus`), not the T2' approximation
-`df = n_i + n_j - 2`.
+step-down adjustment over all `m = k (k - 1) / 2` pairs. There is no pooled
+degrees-of-freedom option: every pair uses its Welch-Satterthwaite degrees of
+freedom.
 
 ## Groups and data preparation
 
@@ -72,7 +71,11 @@ compared (there is no pooled mean square). For pair `(a, b)` in group order:
 - `t_ab = d_ab / SE_ab` (signed Welch t statistic; p-values use `|t_ab|`)
 - `p_raw = 2 * P(T_{df_ab} >= |t_ab|)`
 - `m = k (k - 1) / 2` (all possible pairs)
-- `p_value = min(1, 1 - (1 - p_raw)^m)` (Holm-Sidak adjusted p-value)
+- raw p-values are sorted ascending among the available comparisons; at rank
+  `j` (1-based) the Sidak step-down value is
+  `1 - (1 - p_(j))^(m - j + 1)`; `p_value` is the cumulative maximum of
+  these values in sorted order, mapped back to pair order (Holm-Sidak adjusted
+  p-value)
 - `rejected = p_value <= alpha`
 - `alpha_prime = 1 - confidence_level^(1 / m)` (Sidak per-comparison error)
 - `t_critical = t_{df_ab, 1 - alpha_prime / 2}`
@@ -86,8 +89,8 @@ Sidak-interval convention in IBM SPSS-style descriptions; they are not
 Games-Howell studentized-range intervals.
 
 The `m` in the Holm-Sidak adjustment is the total number of possible pairs
-`k (k - 1) / 2`, matching `PMCMRplus::tamhaneT2Test`; unavailable pairs (for
-example two constant groups) are still counted in `m`.
+`k (k - 1) / 2`; unavailable pairs (for example two constant groups) are
+still counted in `m`.
 
 ## Unavailable cases
 
@@ -151,21 +154,18 @@ Every result includes `checks` with statuses `passed`, `warning`, `failed`, or
 
 ## References and validation
 
-- Holm-Sidak, A. C. (1979). "A comparison of procedures for multiple comparisons
-  of means with unequal variances." *Journal of the American Statistical
-  Association* 74(366), 471–480.
+- Holm, S. (1979). "A simple sequentially rejective multiple test procedure."
+  *Scandinavian Journal of Statistics* 6(2), 65–70.
 - Sidak, Z. (1967). "Rectangular confidence regions for the means of
   multivariate normal distributions." *Journal of the American Statistical
   Association* 62(318), 626–633.
 - Welch, B. L. (1951). "On the comparison of several mean values: an
   alternative approach." *Biometrika* 38(3/4), 330–336.
-- Pohlert, T. (2024). *PMCMRplus: Calculate Pairwise Multiple Comparisons of
-  Mean Rank Sums Extended* (R package version 1.9.12).
-  `tamhaneT2Test(welch = TRUE)`.
+
 - Bartlett, M. S. (1937). "Properties of sufficiency and statistical tests."
   *Proceedings of the Royal Society A* 160(901), 268–282.
 
-Golden data lives in `backend/tests/golden/tamhane_t2/`: `input.csv` has 23
+Golden data lives in `backend/tests/golden/holm_sidak/`: `input.csv` has 23
 columns and 12 rows covering separated means, unequal sample sizes via missing
 cells, heterogeneous variances, wide-variance data, negative values, ties,
 mixed/missing/non-numeric cells, a single-value column, an all-blank column,
@@ -190,15 +190,15 @@ base R 4.6.2 with the explicit Holm-Sidak formula (`var()`, `mean()`, `pt()`,
 Regenerate with:
 
 ```sh
-Rscript backend/tests/golden/tamhane_t2/generate.R
+Rscript backend/tests/golden/holm_sidak/generate.R
 ```
 
-`backend/tests/golden/test_tamhane_t2_golden.py` compares resolved groups,
+`backend/tests/golden/test_holm_sidak_golden.py` compares resolved groups,
 group summaries (including variance), normality tests, Bartlett's test, and
 every comparison field (difference, SE, Welch df, signed t, critical t,
 adjusted p-value, confidence limits, rejection) against R. Default tolerance is
 `rel = 1e-7`, `abs = 1e-9`; p-values use `rel = 1e-6`, `abs = 1e-8`.
-`backend/tests/unit/test_tamhane_t2.py` covers defaults, hand-checked values,
+`backend/tests/unit/test_holm_sidak.py` covers defaults, hand-checked values,
 the two-group identity, unequal sizes and variances with pair-specific Welch
 df, alpha/confidence independence, scale/shift invariance, Grouped pooling and
 direction reversal, input errors, unavailable branches and mixed pair
@@ -215,12 +215,12 @@ after edits, and owner scoping.
   intervals. With two groups both procedures give the same two-sided Welch t
   test, and their critical values agree at the same confidence level.
 - **Signed t statistics:** `t_statistic` keeps the sign of group A minus group
-  B, matching `PMCMRplus::tamhaneT2Test`; p-values and rejection use its
+  B, p-values and rejection use its
   absolute value. Reversing group order flips the sign and confidence limits
   but leaves df, critical t, and p-values unchanged.
 - **Family size:** the Holm-Sidak adjustment and pairwise confidence intervals
   use `m = k (k - 1) / 2` for all resolved groups, including unavailable pairs,
-  matching `PMCMRplus::tamhaneT2Test`. The sample size warning and zero-pair
+  The sample size warning and zero-pair
   variance handling follow the shared Refract post-hoc conventions.
 - **No raw p-values:** `p_value` is already Holm-Sidak adjusted; there is no
   unadjusted p-value or adjustment-method parameter.
