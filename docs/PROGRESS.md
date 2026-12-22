@@ -733,16 +733,22 @@ _Last updated: 2026-12-22_
   p-values and simultaneous confidence intervals using each pair's span, R
   golden cases, API tests, frontend panel/result view, and documentation.
 
+- Slice 29: Post-test for trend after one-way ANOVA on Column and Grouped tables.
+  Added `trend-test` analysis with equally spaced group scores, weighted linear
+  slope and confidence interval, R squared, deviation from linearity when at
+  least three groups exist, R golden cases, API tests, frontend panel/result
+  view, and documentation.
+
 ## Next
 
-1. Phase 2 work is complete through slice 28: two-group tests, multiple t tests
+1. Phase 2 work is complete through slice 29: two-group tests, multiple t tests
    and volcano plots, ordinary/Welch one-way ANOVA, Kruskal-Wallis, Dunn, Tukey
    HSD, Games-Howell, Dunnett, Tamhane T2, Friedman, Nemenyi, two-way ANOVA,
-   one-way repeated-measures ANOVA, and the Fisher LSD, Holm-Sidak, Dunnett T3,
-   and Newman-Keuls post-hoc comparisons, plus significance brackets/stars on
-   Column and Grouped graphs. Next Phase 2 slices: remaining multiple comparisons
-   (post-test for trend), and repeated-measures or mixed-model two-way ANOVA.
-   Pick the next slice from `docs/playbook/roadmap.md`.
+   one-way repeated-measures ANOVA, the Fisher LSD, Holm-Sidak, Dunnett T3, and
+   Newman-Keuls post-hoc comparisons, and the post-test for trend, plus
+   significance brackets/stars on Column and Grouped graphs. Next Phase 2 slice:
+   repeated-measures or mixed-model two-way ANOVA. Pick the next slice from
+   `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 
@@ -810,7 +816,10 @@ _Last updated: 2026-12-22_
   errors) are documented in `docs/stats/dunnett-t3.md`. Newman-Keuls conventions
   (pooled within-group variance, studentized range p-values and simultaneous
   intervals using each pair's span, unequal sample sizes via harmonic mean)
-  are documented in `docs/stats/newman-keuls.md`. Repeated-measures ANOVA
+  are documented in `docs/stats/newman-keuls.md`. Trend-test conventions
+  (equally spaced group scores, pooled MSE, weighted linear slope and
+  deviation-from-linearity F test, minimum three groups for linearity) are
+  documented in `docs/stats/trend-test.md`. Repeated-measures ANOVA
   conventions (Grouped tables only, one column per condition, listwise complete
   subjects, Mauchly/Greenhouse-Geisser/Huynh-Feldt diagnostics, two-condition
   paired-t equivalence, zero error variance and insufficient-sphericity

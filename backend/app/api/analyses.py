@@ -88,6 +88,11 @@ from app.stats.tamhane_t2 import (
     TamhaneT2Params,
     TamhaneT2Result,
 )
+from app.stats.trend_test import (
+    TrendTestInputError,
+    TrendTestParams,
+    TrendTestResult,
+)
 from app.stats.tukey_hsd import (
     TukeyHsdInputError,
     TukeyHsdParams,
@@ -273,6 +278,26 @@ def tukey_hsd_analysis(
     try:
         return analysis_service.tukey_hsd_table(table, resolved)
     except TukeyHsdInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/trend-test",
+    response_model=TrendTestResult,
+)
+def trend_test_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: TrendTestParams | None = Body(default=None),
+) -> TrendTestResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else TrendTestParams()
+    try:
+        return analysis_service.trend_test_table(table, resolved)
+    except TrendTestInputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc

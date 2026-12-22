@@ -114,6 +114,13 @@ from app.stats.tamhane_t2 import (
     TamhaneT2Result,
     compute_tamhane_t2,
 )
+from app.stats.trend_test import (
+    TrendTestColumn,
+    TrendTestInput,
+    TrendTestParams,
+    TrendTestResult,
+    compute_trend_test,
+)
 from app.stats.tukey_hsd import (
     TukeyHsdColumn,
     TukeyHsdInput,
@@ -325,6 +332,32 @@ def table_to_newman_keuls_input(table: DataTable) -> NewmanKeulsInput:
 def newman_keuls_table(table: DataTable, params: NewmanKeulsParams) -> NewmanKeulsResult:
     """Run Newman-Keuls post-hoc comparisons on a table snapshot."""
     return compute_newman_keuls(table_to_newman_keuls_input(table), params)
+
+
+def table_to_trend_test_input(table: DataTable) -> TrendTestInput:
+    columns: list[TrendTestColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            TrendTestColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return TrendTestInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def trend_test_table(table: DataTable, params: TrendTestParams) -> TrendTestResult:
+    """Run the post-test for trend on a table snapshot."""
+    return compute_trend_test(table_to_trend_test_input(table), params)
 
 
 def table_to_tukey_hsd_input(table: DataTable) -> TukeyHsdInput:
@@ -667,9 +700,11 @@ __all__ = [
     "table_to_holm_sidak_input",
     "table_to_tamhane_t2_input",
     "table_to_newman_keuls_input",
+    "table_to_trend_test_input",
     "table_to_tukey_hsd_input",
     "table_to_two_group_input",
     "newman_keuls_table",
+    "trend_test_table",
     "tukey_hsd_table",
     "two_group_table",
     "two_way_anova_table",

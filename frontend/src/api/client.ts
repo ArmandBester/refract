@@ -1117,6 +1117,101 @@ export function computeNewmanKeuls(
   );
 }
 
+export interface TrendTestParams {
+  alpha: number;
+  confidence_level: number;
+}
+
+export interface TrendTestGroupOption {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+}
+
+export interface TrendTestGroupSummary {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+  n: number;
+  missing: number;
+  non_numeric: number;
+  mean: number | null;
+  sd: number | null;
+  median: number | null;
+  normality: NormalityTest;
+  notes: string[];
+}
+
+export interface TrendTestAnova {
+  available: boolean;
+  mse: number | null;
+  df: number | null;
+  total_n: number;
+  num_groups: number;
+  note: string | null;
+}
+
+export interface TrendTestHomogeneity {
+  available: boolean;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  note: string | null;
+}
+
+export interface TrendTestTrend {
+  available: boolean;
+  slope: number | null;
+  standard_error: number | null;
+  t_statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  rejected: boolean | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  r_squared: number | null;
+  ss_linear: number | null;
+  note: string | null;
+}
+
+export interface TrendTestLinearity {
+  available: boolean;
+  ss: number | null;
+  df: number | null;
+  f_statistic: number | null;
+  p_value: number | null;
+  rejected: boolean | null;
+  note: string | null;
+}
+
+export interface TrendTestResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: TrendTestParams;
+  groups: TrendTestGroupOption[];
+  group_summaries: TrendTestGroupSummary[];
+  anova: TrendTestAnova;
+  homogeneity: TrendTestHomogeneity;
+  trend: TrendTestTrend;
+  linearity: TrendTestLinearity;
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeTrendTest(
+  tableId: number | string,
+  params: TrendTestParams,
+): Promise<TrendTestResult> {
+  return apiFetch<TrendTestResult>(
+    `/api/tables/${tableId}/analyses/trend-test`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
 export interface TukeyHsdParams {
   alpha: number;
   confidence_level: number;
