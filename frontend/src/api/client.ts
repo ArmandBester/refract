@@ -800,6 +800,79 @@ export function computeFriedman(
   );
 }
 
+export interface NemenyiParams {
+  alpha: number;
+}
+
+export interface NemenyiGroupOption {
+  group_index: number;
+  title: string;
+  column_index: number;
+}
+
+export interface NemenyiBlocks {
+  total_rows: number;
+  blocks_used: number;
+  excluded_rows: number;
+  excluded_missing_cells: number;
+  excluded_non_numeric_cells: number;
+}
+
+export interface NemenyiGroupSummary {
+  group_index: number;
+  title: string;
+  column_index: number;
+  n: number;
+  missing: number;
+  non_numeric: number;
+  mean: number | null;
+  sd: number | null;
+  median: number | null;
+  rank_sum: number | null;
+  mean_rank: number | null;
+  notes: string[];
+}
+
+export interface NemenyiComparison {
+  comparison_index: number;
+  group_a_index: number;
+  group_b_index: number;
+  group_a_title: string;
+  group_b_title: string;
+  available: boolean;
+  q_statistic: number | null;
+  p_value: number | null;
+  mean_rank_difference: number | null;
+  rejected: boolean | null;
+  note: string | null;
+}
+
+export interface NemenyiResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: NemenyiParams;
+  groups: NemenyiGroupOption[];
+  blocks: NemenyiBlocks;
+  group_summaries: NemenyiGroupSummary[];
+  comparisons: NemenyiComparison[];
+  num_groups: number;
+  total_n: number;
+  ties_present: boolean;
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeNemenyi(
+  tableId: number | string,
+  params: NemenyiParams,
+): Promise<NemenyiResult> {
+  return apiFetch<NemenyiResult>(`/api/tables/${tableId}/analyses/nemenyi`, {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
+
 export interface TukeyHsdParams {
   alpha: number;
   confidence_level: number;

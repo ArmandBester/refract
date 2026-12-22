@@ -2305,3 +2305,129 @@ def test_dunn_posthoc_endpoint_recomputes_after_cell_edits(app_factory) -> None:
         assert tied_pair["rejected"] is False
         assert second["adjustment"]["adjusted_rejections"] == 0
         assert second["summary"] != first["summary"]
+
+
+def test_nemenyi_endpoint_defaults_grouped_validation_and_recompute(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Nemenyi groups",
+            kind="grouped",
+            rows=[
+                ["1", "5", "9"],
+                ["2", "6", "10"],
+                ["3", "7", "11"],
+                ["4", "8", "12"],
+            ],
+            columns=[
+                {"title": "Low", "role": "value", "group": "Block A"},
+                {"title": "Mid", "role": "value", "group": "Block B"},
+                {"title": "High", "role": "value", "group": "Block C"},
+            ],
+        )
+
+        no_body = client.post(f"/api/tables/{table['id']}/analyses/nemenyi")
+        assert no_body.status_code == 200
+        default_result = no_body.json()
+        assert default_result["table_id"] == table["id"]
+        assert default_result["table_name"] == "Nemenyi groups"
+        assert default_result["kind"] == "grouped"
+        assert default_result["params"] == {"alpha": 0.05}
+        assert default_result["groups"] == [
+            {"group_index": 0, "title": "Block A", "column_index": 0},
+            {"group_index": 1, "title": "Block B", "column_index": 1},
+            {"group_index": 2, "title": "Block C", "column_index": 2},
+        ]
+        assert default_result["blocks"]["blocks_used"] == 4
+        assert len(default_result["comparisons"]) == 3
+        assert default_result["comparisons"][0]["available"] is True
+        assert default_result["ties_present"] is False
+        assert default_result["checks"]
+        assert "Nemenyi" in default_result["summary"]
+
+        explicit = client.post(
+            f"/api/tables/{table['id']}/analyses/nemenyi",
+            json={"alpha": 0.001},
+        )
+        assert explicit.status_code == 200
+        assert explicit.json()["params"] == {"alpha": 0.001}
+        assert explicit.json()["comparisons"][0]["p_value"] == pytest.approx(
+            default_result["comparisons"][0]["p_value"]
+        )
+
+        for payload in ({"alpha": 0.0}, {"alpha": 1.0}, {"alpha": -0.1}):
+            invalid = client.post(f"/api/tables/{table['id']}/analyses/nemenyi", json=payload)
+            assert invalid.status_code == 422, payload
+
+        pooled = _create_table(
+            client,
+            project_id,
+            name="Pooled Nemenyi",
+            kind="grouped",
+            rows=[["1", "2", "10"], ["3", "4", "11"]],
+            columns=[
+                {"title": "A1", "role": "value", "group": "Set A"},
+                {"title": "A2", "role": "value", "group": "Set A"},
+                {"title": "B1", "role": "value", "group": "Set B"},
+            ],
+        )
+        pooled_response = client.post(f"/api/tables/{pooled['id']}/analyses/nemenyi")
+        assert pooled_response.status_code == 422
+        assert "one column" in pooled_response.json()["detail"]
+
+        single = _create_table(
+            client,
+            project_id,
+            name="Single group",
+            kind="grouped",
+            rows=[["1"], ["2"], ["3"]],
+            columns=[{"title": "Only", "role": "value", "group": "G"}],
+        )
+        too_few = client.post(f"/api/tables/{single['id']}/analyses/nemenyi")
+        assert too_few.status_code == 422
+        assert "At least two groups" in too_few.json()["detail"]
+
+        xy = client.post(
+            f"/api/projects/{project_id}/tables", json={"name": "XY", "kind": "xy"}
+        ).json()
+        wrong_kind = client.post(f"/api/tables/{xy['id']}/analyses/nemenyi")
+        assert wrong_kind.status_code == 422
+        assert "Grouped tables only" in wrong_kind.json()["detail"]
+
+        first_q = default_result["comparisons"][0]["q_statistic"]
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={"updates": [{"row": 0, "col": 1, "value": "0"}]},
+        )
+        assert edited.status_code == 200
+        second = client.post(f"/api/tables/{table['id']}/analyses/nemenyi").json()
+        assert second["comparisons"][0]["q_statistic"] != pytest.approx(first_q)
+
+
+def test_nemenyi_endpoint_owner_scoping(app_factory) -> None:
+    with app_factory("multi_user") as client:
+        client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
+        client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
+        project_id = _create_project(client, "Alice")
+        table = _create_table(
+            client,
+            project_id,
+            kind="grouped",
+            rows=[["1", "5", "9"], ["2", "6", "10"], ["3", "7", "11"]],
+            columns=[
+                {"title": "A", "role": "value", "group": "A"},
+                {"title": "B", "role": "value", "group": "B"},
+                {"title": "C", "role": "value", "group": "C"},
+            ],
+        )
+        allowed = client.post(f"/api/tables/{table['id']}/analyses/nemenyi")
+        assert allowed.status_code == 200
+        client.post("/api/auth/logout")
+
+        client.post("/api/auth/register", json={"username": "bob", "password": "password456"})
+        client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
+        denied = client.post(f"/api/tables/{table['id']}/analyses/nemenyi")
+        assert denied.status_code == 404
+        assert client.post("/api/tables/9999/analyses/nemenyi").status_code == 404

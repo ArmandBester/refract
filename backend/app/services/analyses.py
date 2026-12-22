@@ -51,6 +51,13 @@ from app.stats.multiple_t import (
     compute_multiple_t,
 )
 from app.stats.multiple_t_models import MultipleTColumn
+from app.stats.nemenyi import (
+    NemenyiColumn,
+    NemenyiInput,
+    NemenyiParams,
+    NemenyiResult,
+    compute_nemenyi,
+)
 from app.stats.one_sample import (
     OneSampleInput,
     OneSampleParams,
@@ -382,6 +389,32 @@ def friedman_table(table: DataTable, params: FriedmanParams) -> FriedmanResult:
     return compute_friedman(table_to_friedman_input(table), params)
 
 
+def table_to_nemenyi_input(table: DataTable) -> NemenyiInput:
+    columns: list[NemenyiColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            NemenyiColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return NemenyiInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def nemenyi_table(table: DataTable, params: NemenyiParams) -> NemenyiResult:
+    """Run Nemenyi comparisons on a table snapshot."""
+    return compute_nemenyi(table_to_nemenyi_input(table), params)
+
+
 def table_to_rout_input(table: DataTable) -> RoutInput:
     return RoutInput(
         table_id=table.id,
@@ -403,6 +436,8 @@ __all__ = [
     "dunn_posthoc_table",
     "dunnett_table",
     "friedman_table",
+    "nemenyi_table",
+    "table_to_nemenyi_input",
     "games_howell_table",
     "kruskal_wallis_table",
     "multiple_t_table",

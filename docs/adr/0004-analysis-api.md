@@ -1,7 +1,7 @@
 # ADR 0004: On-demand analysis endpoint convention
 
 - **Status:** Accepted
-- **Date:** 2026-12-20 (updated 2026-12-22 for Phase 2 one-way ANOVA, Tukey HSD, Games-Howell, Tamhane T2, Dunnett, Kruskal-Wallis, and Dunn post-hoc)
+- **Date:** 2026-12-20 (updated 2026-12-22 for Phase 2 one-way ANOVA, Tukey HSD, Games-Howell, Tamhane T2, Dunnett, Kruskal-Wallis, Dunn post-hoc, and Nemenyi)
 
 ## Context
 
@@ -24,7 +24,7 @@ to request computed results without moving any statistical logic into TypeScript
 - **Route shape:** `POST /api/tables/{table_id}/analyses/<analysis_key>`, with current
   keys   `descriptive`, `one-sample`, `rout`, `two-group`, `multiple-t-tests`,
   `one-way-anova`, `tukey-hsd`, `games-howell`, `tamhane-t2`, `dunnett`,
-  `kruskal-wallis`, `friedman`, and `dunn-posthoc`. Each endpoint loads the owner-scoped
+  `kruskal-wallis`, `friedman`, `nemenyi`, and `dunn-posthoc`. Each endpoint loads the owner-scoped
   table through its project, converts it to the analysis input snapshot, and calls the
   pure compute function. Missing or unowned tables return 404; analysis input errors
   return 422 with a plain-language detail.
@@ -49,10 +49,10 @@ to request computed results without moving any statistical logic into TypeScript
   content hash, and push invalidation updates while keeping the same pure compute
   functions and result/params schemas.
 - **Frontend:** for Column tables the table page renders descriptive, one-sample,
-  two-group, multiple-t-test, one-way-ANOVA, Tukey HSD,   Games-Howell, Tamhane T2, Dunnett, Kruskal-Wallis, Friedman, Dunn post-hoc,
+  two-group, multiple-t-test, one-way-ANOVA, Tukey HSD,   Games-Howell, Tamhane T2, Dunnett,   Kruskal-Wallis, Friedman, Nemenyi, Dunn post-hoc,
   volcano graph, and ROUT panels. Grouped tables render a grouped graph panel,
   two-group, multiple-t-test, one-way-ANOVA, Tukey HSD, Games-Howell, Tamhane T2,
-  Dunnett, Kruskal-Wallis, Friedman, Dunn post-hoc, and volcano graph panels. Each panel calls its endpoint through TanStack Query after
+  Dunnett, Kruskal-Wallis, Friedman, Nemenyi, Dunn post-hoc, and volcano graph panels. Each panel calls its endpoint through TanStack Query after
   each successful save revision and when the user submits explicit analysis options.
   The frontend only renders returned values; it never computes statistics.
 

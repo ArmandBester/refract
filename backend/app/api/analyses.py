@@ -42,6 +42,11 @@ from app.stats.multiple_t import (
     MultipleTParams,
     MultipleTResult,
 )
+from app.stats.nemenyi import (
+    NemenyiInputError,
+    NemenyiParams,
+    NemenyiResult,
+)
 from app.stats.one_sample import (
     OneSampleInputError,
     OneSampleParams,
@@ -274,6 +279,26 @@ def friedman_analysis(
     try:
         return analysis_service.friedman_table(table, resolved)
     except FriedmanInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/nemenyi",
+    response_model=NemenyiResult,
+)
+def nemenyi_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: NemenyiParams | None = Body(default=None),
+) -> NemenyiResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else NemenyiParams()
+    try:
+        return analysis_service.nemenyi_table(table, resolved)
+    except NemenyiInputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc

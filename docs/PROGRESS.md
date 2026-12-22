@@ -633,6 +633,25 @@ _Last updated: 2026-12-22_
   treatment summaries, assumption checks, and a plain-language summary. With two
   groups it is equivalent to a sign test on paired differences.
 
+- Slice 21: Nemenyi all-pairs post-hoc comparisons on Grouped tables. Backend adds
+  `app/stats/nemenyi.py`, `nemenyi_models.py`, `nemenyi_checks.py`, and
+  `nemenyi_summary.py`; input model `NemenyiInput`, params `NemenyiParams`
+  (alpha), result `NemenyiResult`; endpoint `POST
+  /api/tables/{table_id}/analyses/nemenyi`; services
+  `table_to_nemenyi_input` and `nemenyi_table`. Golden fixture
+  `backend/tests/golden/nemenyi/` (10 cases, base R 4.6.2 `ptukey`),
+  unit/Hypothesis tests in `tests/unit/test_nemenyi.py`, API tests in
+  `tests/api/test_analyses.py`. Frontend adds `NemenyiPanel.tsx` and
+  `NemenyiResultView.tsx`, client types and `computeNemenyi`, rendered on
+  Grouped table pages only. Documentation: `docs/stats/nemenyi.md`, plus ADR
+  0004, `docs/stats/friedman.md`, `README.md`, and this log. Rows are blocks;
+  each group must be one column; pooled replicate groups return HTTP 422.
+  Incomplete rows are excluded listwise with counts. At least two groups and
+  two complete rows are required. Reports q statistics, studentized range
+  p-values, mean rank differences, rejection flags, group and block summaries,
+  assumption checks, and a plain-language summary. Uses the standard Nemenyi
+  formula without a tie correction; ties are still reported.
+
 ## Next
 
 1. Slices 13 to 20 (ordinary/Welch one-way ANOVA, Kruskal-Wallis core, Dunn
@@ -680,11 +699,13 @@ _Last updated: 2026-12-22_
   in `docs/stats/one-way-anova.md`. Kruskal-Wallis conventions (minimum one value per
   group, all-tied unavailable, asymptotic chi-square p with small-group warning,
   tie-corrected rank epsilon squared, descriptive Shapiro-Wilk field, deferred
-  post-hoc comparisons) are documented in `docs/stats/kruskal-wallis.md`. Friedman
-  conventions (Grouped tables only, one column per treatment, listwise row exclusion,
+  post-hoc comparisons) are documented in `docs/stats/kruskal-wallis.md`.   Friedman conventions (Grouped tables only, one column per treatment, listwise row exclusion,
   two-treatment sign-test equivalence, all-tied and single-block unavailability,
   asymptotic chi-square p with small-block warning, Kendall's W) are documented in
-  `docs/stats/friedman.md`. Dunn post-hoc
+  `docs/stats/friedman.md`. Nemenyi conventions (Grouped tables only, one column per
+  treatment, listwise row exclusion, all-pairs comparisons, standard formula without
+  tie correction, studentized range p-values with infinite df, at least two groups
+  and two complete rows) are documented in `docs/stats/nemenyi.md`. Dunn post-hoc
   conventions (tie-corrected average-rank standard error, unavailable comparisons
   excluded from the adjustment family, Holm default, no confidence intervals) are
   documented in `docs/stats/dunn.md`. Tukey HSD and Games-Howell conventions

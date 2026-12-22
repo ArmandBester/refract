@@ -11,7 +11,7 @@ t/Wilcoxon tests, ROUT outlier detection, two-group comparisons (Student/Welch/p
 Mann-Whitney U, paired Wilcoxon signed-rank, two-sample Kolmogorov-Smirnov), and
 multiple t tests with Benjamini-Hochberg, Benjamini-Krieger-Yekutieli, or Bonferroni
 adjustment, ordinary or Welch one-way ANOVA, Tukey HSD, Games-Howell, Tamhane T2,
-Dunnett, and Dunn post-hoc comparisons, Kruskal-Wallis, and Friedman on Column and
+Dunnett, and Dunn post-hoc comparisons, Kruskal-Wallis, Friedman, and Nemenyi on Column and
 Grouped tables, plus backend-built
 Plotly graphs for Column
 (dot, bar with error bars, box-and-whisker, violin, QQ, frequency histogram), XY
@@ -114,6 +114,9 @@ Docker image includes it. See `docs/graphs/export.md`.
   Kruskal-Wallis, tie correction, rank epsilon squared, formulas, and R validation.
 - [docs/stats/friedman.md](docs/stats/friedman.md) — Friedman repeated-measures test,
   tie correction, Kendall's W, block and treatment summaries, formulas, and R validation.
+- [docs/stats/nemenyi.md](docs/stats/nemenyi.md) — Nemenyi all-pairs post-hoc
+  comparisons after Friedman, q statistics, studentized range p-values, formulas,
+  and R validation.
 - [docs/stats/dunn.md](docs/stats/dunn.md) — Dunn post-hoc comparisons, p-value
   adjustments, formulas, and R validation.
 - [docs/stats/tukey-hsd.md](docs/stats/tukey-hsd.md) — Tukey HSD post-hoc
