@@ -352,6 +352,7 @@ function ColumnGraphPanelContent({
             source={draft.bracketSource}
             brackets={data?.brackets ?? []}
             supportsNemenyi={false}
+            groupTitles={(data?.columns ?? []).map((column) => column.title)}
             forEffectSize={draft.graphType === "effect-size"}
             onChange={(bracketSource) => setDraft({ ...draft, bracketSource })}
           />
@@ -372,7 +373,7 @@ function ColumnGraphPanelContent({
         <div className="graph-results">
           <p className="muted">
             {data.params.graph_type === "effect-size"
-              ? "Options used: effect-size interval plot (Hedges' g)."
+              ? `Options used: effect-size interval plot (Hedges' g), confidence level ${formatPercent(data.params.bracket_source?.params.confidence_level ?? data.params.confidence_level)}.`
               : `Options used: ${graphTypeLabel(data.params.graph_type)}, bar statistic ${data.params.bar_statistic}, error bars ${errorBarLabel(data.params.error_bar)}, confidence level ${formatPercent(data.params.confidence_level)}, frequency bins ${data.params.frequency_bins}, labels ${data.params.show_labels ? "on" : "off"}, significance brackets ${data.brackets.length}.`}
           </p>
           <PlotlyChart figure={data.figure} />

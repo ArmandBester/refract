@@ -66,6 +66,7 @@ export default function SignificanceBracketControls({
   source,
   brackets,
   supportsNemenyi,
+  groupTitles = [],
   forEffectSize = false,
   onChange,
 }: {
@@ -73,6 +74,7 @@ export default function SignificanceBracketControls({
   source: PosthocBracketSource | null;
   brackets: SignificanceBracket[];
   supportsNemenyi: boolean;
+  groupTitles?: string[];
   forEffectSize?: boolean;
   onChange: (source: PosthocBracketSource | null) => void;
 }) {
@@ -117,25 +119,58 @@ export default function SignificanceBracketControls({
         </div>
         {source && (
           <>
-            <div>
-              <label htmlFor={`${idPrefix}-significance-alpha`}>Alpha</label>
-              <input
-                id={`${idPrefix}-significance-alpha`}
-                type="number"
-                min="0.000001"
-                max="0.999999"
-                step="any"
-                value={source.params.alpha}
-                onChange={(event) => {
-                  const alpha = Number(event.target.value);
-                  if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) return;
-                  onChange({
-                    ...source,
-                    params: { ...source.params, alpha },
-                  });
-                }}
-              />
-            </div>
+            {source.analysis === "dunnett" && (
+              <div>
+                <label htmlFor={`${idPrefix}-significance-control`}>Control group</label>
+                <select
+                  id={`${idPrefix}-significance-control`}
+                  value={String(source.params.control_group_index ?? 0)}
+                  disabled={groupTitles.length === 0}
+                  onChange={(event) =>
+                    onChange({
+                      ...source,
+                      params: {
+                        ...source.params,
+                        control_group_index: Number(event.target.value),
+                      },
+                    })
+                  }
+                >
+                  {groupTitles.length === 0 ? (
+                    <option value={String(source.params.control_group_index ?? 0)}>
+                      Loading groups…
+                    </option>
+                  ) : (
+                    groupTitles.map((title, index) => (
+                      <option key={index} value={String(index)}>
+                        {title}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+            )}
+            {!forEffectSize && (
+              <div>
+                <label htmlFor={`${idPrefix}-significance-alpha`}>Alpha</label>
+                <input
+                  id={`${idPrefix}-significance-alpha`}
+                  type="number"
+                  min="0.000001"
+                  max="0.999999"
+                  step="any"
+                  value={source.params.alpha}
+                  onChange={(event) => {
+                    const alpha = Number(event.target.value);
+                    if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) return;
+                    onChange({
+                      ...source,
+                      params: { ...source.params, alpha },
+                    });
+                  }}
+                />
+              </div>
+            )}
             {forEffectSize && (
               <ConfidenceLevelControl
                 key={source.analysis}

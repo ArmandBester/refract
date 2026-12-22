@@ -756,7 +756,9 @@ _Last updated: 2026-12-22_
   explicit `confidence_level`. Added Column/Grouped `effect-size` interval graphs
   from `bracket_source` with returned figure axis titles `Hedges' g` and
   `Comparison`, result-table columns and controls, base R golden tests, and
-  documentation updates.
+  documentation updates. Effect-size graph source controls hide Alpha, show the
+  confidence level and interval bounds in the graph summary and hover text, and
+  support choosing the Dunnett control group.
 
 ## Next
 

@@ -164,9 +164,11 @@ g, with noncentral-t confidence-interval error bars and a zero reference line.
 Returned figure axis titles are fixed to `Hedges' g` (x-axis) and `Comparison`
 (y-axis); other style fields apply.
 Manual `significance_brackets` are rejected. The source `confidence_level`
-controls the Hedges' g interval level. The figure uses the same R-validated
-effect sizes as the analysis result. `only_significant` is ignored; every
-available comparison is plotted, and the returned `brackets` list is empty.
+controls the Hedges' g interval level. Hover text shows each Hedges' g with its
+confidence interval bounds, and the graph panel summary shows the chosen
+confidence level. The figure uses the same R-validated effect sizes as the
+analysis result. `only_significant` and `alpha` do not affect the intervals;
+every available comparison is plotted, and the returned `brackets` list is empty.
 
 ## Significance brackets
 
@@ -204,8 +206,11 @@ different heights. A bracket that refers to an unavailable column is skipped
 with a graph note. Duplicate category pairs are rejected.
 
 The frontend significance controls select a post-hoc analysis and send explicit
-`bracket_source` params. The backend computes p-values, filtering, brackets, and
-stars; the frontend only displays the returned `result.brackets`.
+`bracket_source` params. For Dunnett, the controls also send the selected group
+through `params.control_group_index`. In effect-size mode, the Alpha control is
+hidden because it does not affect the intervals. The backend computes p-values,
+filtering, brackets, and stars; the frontend only displays the returned
+`result.brackets`.
 
 ## Figure JSON and style
 

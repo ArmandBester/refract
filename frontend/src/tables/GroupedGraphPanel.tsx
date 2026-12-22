@@ -298,6 +298,7 @@ function GroupedGraphPanelContent({
           source={draft.bracketSource}
           brackets={data?.brackets ?? []}
           supportsNemenyi
+          groupTitles={(data?.groups ?? []).map((group) => group.title)}
           forEffectSize={draft.graphType === "effect-size"}
           onChange={(bracketSource) => setDraft({ ...draft, bracketSource })}
         />
@@ -317,7 +318,7 @@ function GroupedGraphPanelContent({
         <div className="graph-results">
           <p className="muted">
             {data.params.graph_type === "effect-size"
-              ? "Options used: effect-size interval plot (Hedges' g)."
+              ? `Options used: effect-size interval plot (Hedges' g), confidence level ${formatPercent(data.params.bracket_source?.params.confidence_level ?? data.params.confidence_level)}.`
               : `Options used: grouped bar chart, bar statistic ${data.params.bar_statistic}, error bars ${errorBarLabel(data.params.error_bar)}, confidence level ${formatPercent(data.params.confidence_level)}, labels ${data.params.show_labels ? "on" : "off"}, significance brackets ${data.brackets.length}.`}
           </p>
           <PlotlyChart figure={data.figure} />

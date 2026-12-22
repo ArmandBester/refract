@@ -44,6 +44,7 @@ def build_effect_size_figure(
     effects = [interval.effect_size for interval in intervals]
     upper_errors = [interval.ci_upper - interval.effect_size for interval in intervals]
     lower_errors = [interval.effect_size - interval.ci_lower for interval in intervals]
+    confidence_percent = f"{float(bracket_source.params.confidence_level) * 100:g}%"
     figure.add_trace(
         go.Scatter(
             x=effects,
@@ -59,8 +60,20 @@ def build_effect_size_figure(
                 "thickness": 1.5,
                 "width": 4,
             },
-            customdata=labels,
-            hovertemplate=("%{customdata}<br>Hedges' g: %{x:.4g}<extra></extra>"),
+            customdata=[
+                [
+                    escape_text(label),
+                    interval.ci_lower,
+                    interval.ci_upper,
+                    confidence_percent,
+                ]
+                for label, interval in zip(labels, intervals, strict=True)
+            ],
+            hovertemplate=(
+                "%{customdata[0]}<br>Hedges' g: %{x:.4g}"
+                "<br>%{customdata[3]} CI: [%{customdata[1]:.4g}, %{customdata[2]:.4g}]"
+                "<extra></extra>"
+            ),
         )
     )
     shapes: list[dict[str, Any]] = [

@@ -330,13 +330,22 @@ def test_effect_size_graph_requires_mean_posthoc_source() -> None:
             graph_type="effect-size",
             bracket_source={
                 "analysis": "tukey-hsd",
-                "params": {},
+                "params": {"confidence_level": 0.9},
                 "only_significant": False,
             },
         ),
     )
-    assert result.figure.data[0]["x"]
-    assert result.figure.data[0]["error_x"]["array"]
+    trace = result.figure.data[0]
+    assert trace["x"]
+    assert trace["error_x"]["array"]
+    first = trace["customdata"][0]
+    assert first[1] == pytest.approx(trace["x"][0] - trace["error_x"]["arrayminus"][0])
+    assert first[2] == pytest.approx(trace["x"][0] + trace["error_x"]["array"][0])
+    assert first[3] == "90%"
+    assert (
+        "%{customdata[3]} CI: [%{customdata[1]:.4g}, %{customdata[2]:.4g}]"
+        in trace["hovertemplate"]
+    )
     assert result.figure.layout["xaxis"]["title"]["text"] == "Hedges' g"
     assert result.figure.layout["yaxis"]["title"]["text"] == "Comparison"
     assert result.brackets == []
