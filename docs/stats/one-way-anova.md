@@ -114,9 +114,10 @@ numerator but rescales the denominator using group variances weighted by
 
 This matches the standard Brown-Forsythe F* formula and the `bf.test`
 implementation in R's `onewaytests` package. Like Welch ANOVA, Brown-Forsythe
-ANOVA requires at least two numeric values in every group; if any variance is
-non-finite or the denominator or degrees of freedom are not positive, the result
-is `available = false` with a note. Sparse sums-of-squares fields are `null`.
+ANOVA requires at least two numeric values in every group. A zero-variance group
+by itself does not make the test unavailable; the result is `available = false`
+only when a variance is non-finite or the denominator or degrees of freedom are
+not positive. Sparse sums-of-squares fields are `null`.
 `eta_squared` is reported descriptively from the ordinary sums-of-squares
 decomposition, while `omega_squared` is `null` with a note.
 
@@ -188,8 +189,10 @@ sums-of-squares decomposition. Committed `expected.json` has 16 cases spanning:
 - ordinary, Welch, and Brown-Forsythe ANOVA on Column and Grouped tables
   (replicate pooling);
 - two, three, and four groups, `alpha` values 0.01 and 0.05;
-- mixed/missing/non-numeric cells and single-value/constant unavailable cases;
-- unavailable branches for single-value groups and zero variance.
+- mixed/missing/non-numeric cells, single-value unavailable cases, and a
+  zero-variance group that remains available for Brown-Forsythe;
+- unavailable branches for ordinary/Welch single-value groups and Welch zero
+  variance.
 
 Regenerate with:
 

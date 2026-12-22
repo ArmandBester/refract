@@ -413,7 +413,7 @@ cases <- list(
     base_params(test = "brown_forsythe")
   ),
   anova_case(
-    "brown_forsythe_constant_unavailable", "column",
+    "brown_forsythe_constant_group", "column",
     column_groups(c("Wide1", "Constant1")),
     base_params(test = "brown_forsythe")
   )
