@@ -3,7 +3,7 @@
 All-pairs mean comparisons after an ordinary (equal-variance) one-way ANOVA for
 Column and Grouped tables. Refract reports the pooled within-group mean square,
 Newman-Keuls standard errors, studentized range q statistics and p-values,
-simultaneous confidence intervals, group summaries, Bartlett's homogeneity test,
+confidence intervals, group summaries, Bartlett's homogeneity test,
 an assumption checklist, and a plain-language summary.
 
 Reference implementation: base R 4.6.2 (`aov()`, `ptukey()`, `qtukey()`)
@@ -23,7 +23,7 @@ Every option is an explicit Pydantic field, validated by the API and echoed in
 | Parameter | Default | Constraints / choices | Meaning |
 | --- | --- | --- | --- |
 | `alpha` | `0.05` | `0 < x < 1` | Rejection threshold for each Newman-Keuls p-value and for normality/Bartlett warnings |
-| `confidence_level` | `0.95` | `0 < x < 1` | Family-wise confidence level for the simultaneous confidence intervals |
+| `confidence_level` | `0.95` | `0 < x < 1` | Family-wise confidence level for the confidence intervals |
 
 ## Groups and data preparation
 
@@ -121,8 +121,8 @@ Every result includes `checks` with statuses `passed`, `warning`, `failed`, or
   suggesting Welch ANOVA and Games-Howell when equal variances are rejected;
   `not_applicable` when Bartlett's test is unavailable.
 - **Multiple-comparison control** — always `not_applicable`: records that
-  Newman-Keuls p-values and simultaneous confidence intervals use the
-  studentized range distribution with each pair's span.
+  Newman-Keuls p-values use the studentized range distribution with each
+  pair's span.
 - **Independent observations** — always `not_applicable`: cannot be tested
   automatically; verify it matches the experimental design.
 
@@ -154,25 +154,20 @@ single-value column, an all-blank column, and constant columns.
 Regenerate with:
 
 ```sh
-Rscript backend/tests/golden/newman-keuls_hsd/generate.R
+Rscript backend/tests/golden/newman_keuls/generate.R
 ```
 
-`backend/tests/golden/test_newman-keuls_hsd_golden.py` compares resolved groups, group
-summaries, normality tests, ANOVA fields, Bartlett's test, and every comparison
-field (difference, SE, q, p-value, confidence limits, rejection) against R with
-tolerance `rel = 1e-7`, `abs = 1e-9` (CI bounds use `rel = 1e-6`, `abs = 1e-7`;
-see known differences). `backend/tests/unit/test_newman-keuls_hsd.py` covers defaults,
-hand-checked values, unequal-sample-size SciPy `studentized_range` agreement,
-alpha/confidence independence, scale/shift invariance, Grouped pooling and
-direction reversal, input errors, unavailable branches, mixed cells and
-warnings, extreme/tiny values, and Hypothesis property tests.
-`backend/tests/api/test_analyses.py` covers defaults/echo, validation errors,
-wrong kinds, too-few-groups, Grouped pooling, recomputation after edits, and
-owner scoping.
+`backend/tests/golden/test_newman_keuls_golden.py` compares resolved groups,
+group summaries, normality tests, ANOVA fields, Bartlett's test, and every
+comparison field (difference, SE, q, p-value, confidence limits, rejection)
+against R with tolerance `rel = 1e-7`, `abs = 1e-9` (CI bounds use `rel = 1e-6`,
+`abs = 1e-7`; see known differences). `backend/tests/api/test_analyses.py`
+covers defaults/echo, validation errors, wrong kinds, too-few-groups, Grouped
+pooling, recomputation after edits, and owner scoping.
 
 ### Known differences and conventions
 
-- **Quantile precision:** base R `qnewman-keuls()` and SciPy
+- **Quantile precision:** base R `qtukey()` and SciPy
   `scipy.stats.studentized_range` differ by about `5e-8` relative. This is
   visible in confidence limits near zero (for example `-0.18410362` vs
   `-0.18410357`), so golden CI comparisons use `rel = 1e-6`, `abs = 1e-7`.
@@ -184,10 +179,8 @@ owner scoping.
 - **Minimum group size:** every group must have at least two numeric values,
   matching ordinary one-way ANOVA; such cases return `available = false` with
   a note.
-- **No raw p-values:** Newman-Keuls p-values are already family-wise adjusted;
-  there is no unadjusted p-value or adjustment-method parameter.
-- **Deferred:** Games-Howell post-hoc comparisons are documented in
-  `docs/stats/games-howell.md`, Tamhane T2 in `docs/stats/tamhane-t2.md`, and
-  Dunnett comparisons against a control group in `docs/stats/dunnett.md`; other
-  post-hoc methods, confidence interval plots, and significance brackets on
-  graphs are separate slices.
+- **No raw p-values:** Newman-Keuls p-values are already span-adjusted; there is
+  no unadjusted p-value or adjustment-method parameter.
+- **Other methods:** Games-Howell, Tamhane T2, Dunnett, Dunnett T3, Holm-Sidak,
+  and Fisher LSD have separate documents. Confidence interval plots and
+  significance brackets on graphs are separate slices.

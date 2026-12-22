@@ -3,9 +3,8 @@
 Column tables treat every column as one group. Grouped tables reuse the
 replicate-pooling rules in :mod:`app.stats.grouping`. All pairwise comparisons
 use the pooled within-group mean square (equal-variance ANOVA), the
-Newman-Keuls post-hoc comparisons following an ordinary one-way ANOVA.
-distribution for simultaneous p-values and confidence intervals, and an
-explicit family-wise coverage level. Values are divided by a power of two
+studentized range distribution with each pair's span for p-values and
+confidence intervals, and an explicit confidence level. Values are divided by a power of two
 before computation so extreme finite data stays finite; scale-dependent
 outputs are multiplied back afterwards.
 """

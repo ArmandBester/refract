@@ -1746,6 +1746,169 @@ def test_tukey_hsd_endpoint_owner_scoping(app_factory) -> None:
         assert client.post("/api/tables/9999/analyses/tukey-hsd").status_code == 404
 
 
+def test_newman_keuls_endpoint_defaults_grouped_validation_and_recompute(app_factory) -> None:
+    from scipy.stats import studentized_range
+
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Newman-Keuls groups",
+            rows=[
+                ["1", "5", "9"],
+                ["2", "6", "10"],
+                ["3", "7", "11"],
+                ["4", "8", "12"],
+            ],
+            columns=[
+                {"title": "Low", "role": "value", "group": None},
+                {"title": "Mid", "role": "value", "group": None},
+                {"title": "High", "role": "value", "group": None},
+            ],
+        )
+
+        no_body = client.post(f"/api/tables/{table['id']}/analyses/newman-keuls")
+        assert no_body.status_code == 200
+        default_result = no_body.json()
+        assert default_result["table_id"] == table["id"]
+        assert default_result["table_name"] == "Newman-Keuls groups"
+        assert default_result["kind"] == "column"
+        assert default_result["params"] == {"alpha": 0.05, "confidence_level": 0.95}
+        assert default_result["groups"] == [
+            {"group_index": 0, "title": "Low", "column_indices": [0]},
+            {"group_index": 1, "title": "Mid", "column_indices": [1]},
+            {"group_index": 2, "title": "High", "column_indices": [2]},
+        ]
+        assert [g["n"] for g in default_result["group_summaries"]] == [4, 4, 4]
+        anova = default_result["anova"]
+        assert anova["available"] is True
+        mse = 15.0 / 9.0
+        assert anova["mse"] == pytest.approx(mse)
+        assert anova["df"] == 9
+        assert anova["total_n"] == 12
+        assert anova["num_groups"] == 3
+        assert anova["q_critical"] == pytest.approx(float(studentized_range.isf(0.05, 3, 9)))
+        assert default_result["homogeneity"]["available"] is True
+        assert len(default_result["comparisons"]) == 3
+        first = default_result["comparisons"][0]
+        assert (first["group_a_title"], first["group_b_title"]) == ("Low", "Mid")
+        assert first["available"] is True
+        assert first["mean_difference"] == pytest.approx(-4.0)
+        se = (mse / 4.0) ** 0.5
+        assert first["standard_error"] == pytest.approx(se)
+        q_statistic = 4.0 / se
+        assert first["q_statistic"] == pytest.approx(q_statistic)
+        expected_p = float(studentized_range.sf(q_statistic, 2, 9))
+        assert first["p_value"] == pytest.approx(expected_p)
+        assert first["rejected"] is True
+        assert first["ci_lower"] < first["mean_difference"] < first["ci_upper"]
+        assert default_result["checks"]
+        assert "Newman-Keuls" in default_result["summary"]
+
+        explicit = client.post(
+            f"/api/tables/{table['id']}/analyses/newman-keuls",
+            json={"alpha": 0.001, "confidence_level": 0.90},
+        )
+        assert explicit.status_code == 200
+        explicit_result = explicit.json()
+        assert explicit_result["params"] == {"alpha": 0.001, "confidence_level": 0.90}
+        assert explicit_result["anova"]["q_critical"] == pytest.approx(
+            float(studentized_range.isf(0.10, 3, 9))
+        )
+        assert explicit_result["comparisons"][0]["p_value"] == pytest.approx(expected_p)
+
+        for payload in (
+            {"alpha": 0.0},
+            {"alpha": 1.0},
+            {"confidence_level": 0.0},
+            {"confidence_level": 1.0},
+            {"confidence_level": -0.5},
+        ):
+            invalid = client.post(
+                f"/api/tables/{table['id']}/analyses/newman-keuls", json=payload
+            )
+            assert invalid.status_code == 422, payload
+
+        grouped = _create_table(
+            client,
+            project_id,
+            name="Grouped Newman-Keuls",
+            kind="grouped",
+            rows=[["1", "2", "10"], ["3", "4", "11"], ["5", "6", "12"]],
+            columns=[
+                {"title": "A1", "role": "value", "group": "Set A"},
+                {"title": "A2", "role": "value", "group": "Set A"},
+                {"title": "B1", "role": "value", "group": "Set B"},
+            ],
+        )
+        pooled = client.post(f"/api/tables/{grouped['id']}/analyses/newman-keuls")
+        assert pooled.status_code == 200
+        pooled_result = pooled.json()
+        assert pooled_result["kind"] == "grouped"
+        assert pooled_result["groups"][0]["column_indices"] == [0, 1]
+        assert [g["n"] for g in pooled_result["group_summaries"]] == [6, 3]
+        assert pooled_result["anova"]["df"] == 7
+        assert len(pooled_result["comparisons"]) == 1
+        pooled_se = (19.5 / 7.0 / 4.0) ** 0.5
+        assert pooled_result["comparisons"][0]["standard_error"] == pytest.approx(pooled_se)
+        assert pooled_result["comparisons"][0]["p_value"] == pytest.approx(
+            float(studentized_range.sf(abs(7.5) / pooled_se, 2, 7))
+        )
+
+        single = _create_table(
+            client,
+            project_id,
+            name="Single column",
+            rows=[["1"], ["2"], ["3"]],
+        )
+        too_few = client.post(f"/api/tables/{single['id']}/analyses/newman-keuls")
+        assert too_few.status_code == 422
+        assert "At least two groups" in too_few.json()["detail"]
+
+        first_p = default_result["comparisons"][0]["p_value"]
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={"updates": [{"row": 0, "col": 1, "value": "50"}]},
+        )
+        assert edited.status_code == 200
+        second = client.post(f"/api/tables/{table['id']}/analyses/newman-keuls").json()
+        assert second["comparisons"][0]["p_value"] != pytest.approx(first_p)
+
+        xy = client.post(
+            f"/api/projects/{project_id}/tables", json={"name": "XY", "kind": "xy"}
+        ).json()
+        wrong_kind = client.post(f"/api/tables/{xy['id']}/analyses/newman-keuls")
+        assert wrong_kind.status_code == 422
+        assert "Column and Grouped" in wrong_kind.json()["detail"]
+
+
+def test_newman_keuls_endpoint_owner_scoping(app_factory) -> None:
+    with app_factory("multi_user") as client:
+        client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
+        client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
+        project_id = _create_project(client, "Alice")
+        table = _create_table(
+            client,
+            project_id,
+            rows=[["1", "2", "3"], ["2", "3", "4"], ["4", "5", "6"]],
+            columns=[
+                {"title": "A", "role": "value", "group": None},
+                {"title": "B", "role": "value", "group": None},
+                {"title": "C", "role": "value", "group": None},
+            ],
+        )
+        allowed = client.post(f"/api/tables/{table['id']}/analyses/newman-keuls")
+        assert allowed.status_code == 200
+        client.post("/api/auth/logout")
+
+        client.post("/api/auth/register", json={"username": "bob", "password": "password456"})
+        client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
+        denied = client.post(f"/api/tables/{table['id']}/analyses/newman-keuls")
+        assert denied.status_code == 404
+        assert client.post("/api/tables/9999/analyses/newman-keuls").status_code == 404
+
+
 def test_games_howell_endpoint_defaults_grouped_validation_and_recompute(app_factory) -> None:
     from scipy.stats import studentized_range
 
