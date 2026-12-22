@@ -23,6 +23,13 @@ from app.stats.dunnett import (
     DunnettResult,
     compute_dunnett,
 )
+from app.stats.friedman import (
+    FriedmanColumn,
+    FriedmanInput,
+    FriedmanParams,
+    FriedmanResult,
+    compute_friedman,
+)
 from app.stats.games_howell import (
     GamesHowellColumn,
     GamesHowellInput,
@@ -349,6 +356,32 @@ def tamhane_t2_table(table: DataTable, params: TamhaneT2Params) -> TamhaneT2Resu
     return compute_tamhane_t2(table_to_tamhane_t2_input(table), params)
 
 
+def table_to_friedman_input(table: DataTable) -> FriedmanInput:
+    columns: list[FriedmanColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            FriedmanColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return FriedmanInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def friedman_table(table: DataTable, params: FriedmanParams) -> FriedmanResult:
+    """Run Friedman's test on a table snapshot."""
+    return compute_friedman(table_to_friedman_input(table), params)
+
+
 def table_to_rout_input(table: DataTable) -> RoutInput:
     return RoutInput(
         table_id=table.id,
@@ -369,6 +402,7 @@ __all__ = [
     "describe_table",
     "dunn_posthoc_table",
     "dunnett_table",
+    "friedman_table",
     "games_howell_table",
     "kruskal_wallis_table",
     "multiple_t_table",
@@ -379,6 +413,7 @@ __all__ = [
     "table_to_descriptive_input",
     "table_to_dunn_posthoc_input",
     "table_to_dunnett_input",
+    "table_to_friedman_input",
     "table_to_games_howell_input",
     "table_to_kruskal_wallis_input",
     "table_to_multiple_t_input",

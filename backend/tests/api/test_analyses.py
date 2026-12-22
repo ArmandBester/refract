@@ -1136,6 +1136,138 @@ def test_kruskal_wallis_endpoint_owner_scoping(app_factory) -> None:
         assert client.post("/api/tables/9999/analyses/kruskal-wallis").status_code == 404
 
 
+def test_friedman_endpoint_defaults_grouped_validation_and_recompute(
+    app_factory,
+) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Friedman groups",
+            kind="grouped",
+            rows=[
+                ["1", "5", "9"],
+                ["2", "6", "10"],
+                ["3", "7", "11"],
+                ["4", "8", "12"],
+            ],
+            columns=[
+                {"title": "Low", "role": "value", "group": "Block A"},
+                {"title": "Mid", "role": "value", "group": "Block B"},
+                {"title": "High", "role": "value", "group": "Block C"},
+            ],
+        )
+
+        no_body = client.post(f"/api/tables/{table['id']}/analyses/friedman")
+        assert no_body.status_code == 200
+        default_result = no_body.json()
+        assert default_result["table_id"] == table["id"]
+        assert default_result["table_name"] == "Friedman groups"
+        assert default_result["kind"] == "grouped"
+        assert default_result["params"] == {"alpha": 0.05}
+        assert default_result["groups"] == [
+            {"group_index": 0, "title": "Block A", "column_index": 0},
+            {"group_index": 1, "title": "Block B", "column_index": 1},
+            {"group_index": 2, "title": "Block C", "column_index": 2},
+        ]
+        assert default_result["blocks"]["blocks_used"] == 4
+        assert default_result["omnibus"]["available"] is True
+        assert default_result["omnibus"]["num_groups"] == 3
+        assert default_result["omnibus"]["total_blocks"] == 4
+        assert 0.0 <= default_result["omnibus"]["p_value"] <= 1.0
+        assert default_result["checks"]
+        assert "Friedman test" in default_result["summary"]
+        assert "Kendall's W" in default_result["summary"]
+
+        explicit = client.post(
+            f"/api/tables/{table['id']}/analyses/friedman",
+            json={"alpha": 0.001},
+        )
+        assert explicit.status_code == 200
+        explicit_result = explicit.json()
+        assert explicit_result["params"] == {"alpha": 0.001}
+        assert explicit_result["omnibus"]["statistic"] == pytest.approx(
+            default_result["omnibus"]["statistic"]
+        )
+        assert (
+            "do not reject" in explicit_result["summary"] or "reject" in explicit_result["summary"]
+        )
+
+        for payload in ({"alpha": 0.0}, {"alpha": 1.0}, {"alpha": -0.1}):
+            invalid = client.post(f"/api/tables/{table['id']}/analyses/friedman", json=payload)
+            assert invalid.status_code == 422, payload
+
+        pooled = _create_table(
+            client,
+            project_id,
+            name="Pooled Friedman",
+            kind="grouped",
+            rows=[["1", "2", "10"], ["3", "4", "11"], ["5", "6", "12"]],
+            columns=[
+                {"title": "A1", "role": "value", "group": "Set A"},
+                {"title": "A2", "role": "value", "group": "Set A"},
+                {"title": "B1", "role": "value", "group": "Set B"},
+            ],
+        )
+        pooled_response = client.post(f"/api/tables/{pooled['id']}/analyses/friedman")
+        assert pooled_response.status_code == 422
+        assert "one column" in pooled_response.json()["detail"]
+
+        single = _create_table(
+            client,
+            project_id,
+            name="Single column",
+            rows=[["1"], ["2"], ["3"]],
+        )
+        too_few = client.post(f"/api/tables/{single['id']}/analyses/friedman")
+        assert too_few.status_code == 422
+        assert "Grouped tables only" in too_few.json()["detail"]
+
+        first_statistic = default_result["omnibus"]["statistic"]
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={"updates": [{"row": 0, "col": 1, "value": "0"}]},
+        )
+        assert edited.status_code == 200
+        second = client.post(f"/api/tables/{table['id']}/analyses/friedman").json()
+        assert second["omnibus"]["statistic"] != pytest.approx(first_statistic)
+
+        xy = client.post(
+            f"/api/projects/{project_id}/tables", json={"name": "XY", "kind": "xy"}
+        ).json()
+        wrong_kind = client.post(f"/api/tables/{xy['id']}/analyses/friedman")
+        assert wrong_kind.status_code == 422
+        assert "Grouped tables only" in wrong_kind.json()["detail"]
+
+
+def test_friedman_endpoint_owner_scoping(app_factory) -> None:
+    with app_factory("multi_user") as client:
+        client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
+        client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
+        project_id = _create_project(client, "Alice")
+        table = _create_table(
+            client,
+            project_id,
+            kind="grouped",
+            rows=[["1", "2", "3"], ["2", "3", "4"], ["4", "5", "6"]],
+            columns=[
+                {"title": "A", "role": "value", "group": "G1"},
+                {"title": "B", "role": "value", "group": "G2"},
+                {"title": "C", "role": "value", "group": "G3"},
+            ],
+        )
+        allowed = client.post(f"/api/tables/{table['id']}/analyses/friedman")
+        assert allowed.status_code == 200
+        client.post("/api/auth/logout")
+
+        client.post("/api/auth/register", json={"username": "bob", "password": "password456"})
+        client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
+        denied = client.post(f"/api/tables/{table['id']}/analyses/friedman")
+        assert denied.status_code == 404
+        assert client.post("/api/tables/9999/analyses/friedman").status_code == 404
+
+
 def test_dunn_posthoc_endpoint_defaults_grouped_validation_and_recompute(
     app_factory,
 ) -> None:

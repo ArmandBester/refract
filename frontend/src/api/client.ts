@@ -717,6 +717,89 @@ export function computeKruskalWallis(
   );
 }
 
+export interface FriedmanParams {
+  alpha: number;
+}
+
+export interface FriedmanGroupOption {
+  group_index: number;
+  title: string;
+  column_index: number;
+}
+
+export interface FriedmanBlocks {
+  total_rows: number;
+  blocks_used: number;
+  excluded_rows: number;
+  excluded_missing_cells: number;
+  excluded_non_numeric_cells: number;
+}
+
+export interface FriedmanBlockSummary {
+  row_index: number;
+  ranks: number[];
+  tied: boolean;
+}
+
+export interface FriedmanGroupSummary {
+  group_index: number;
+  title: string;
+  column_index: number;
+  n: number;
+  missing: number;
+  non_numeric: number;
+  mean: number | null;
+  sd: number | null;
+  median: number | null;
+  q1: number | null;
+  q3: number | null;
+  iqr: number | null;
+  rank_sum: number | null;
+  mean_rank: number | null;
+  normality: NormalityTest;
+  notes: string[];
+}
+
+export interface FriedmanOmnibus {
+  available: boolean;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  total_blocks: number;
+  num_groups: number;
+  ties_present: boolean;
+  tie_correction: number | null;
+  kendall_w: number | null;
+  note: string | null;
+}
+
+export interface FriedmanResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: FriedmanParams;
+  groups: FriedmanGroupOption[];
+  blocks: FriedmanBlocks;
+  block_summaries: FriedmanBlockSummary[];
+  group_summaries: FriedmanGroupSummary[];
+  omnibus: FriedmanOmnibus;
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeFriedman(
+  tableId: number | string,
+  params: FriedmanParams,
+): Promise<FriedmanResult> {
+  return apiFetch<FriedmanResult>(
+    `/api/tables/${tableId}/analyses/friedman`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
 export interface TukeyHsdParams {
   alpha: number;
   confidence_level: number;

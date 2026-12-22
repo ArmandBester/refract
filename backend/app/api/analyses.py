@@ -22,6 +22,11 @@ from app.stats.dunnett import (
     DunnettParams,
     DunnettResult,
 )
+from app.stats.friedman import (
+    FriedmanInputError,
+    FriedmanParams,
+    FriedmanResult,
+)
 from app.stats.games_howell import (
     GamesHowellInputError,
     GamesHowellParams,
@@ -249,6 +254,26 @@ def dunnett_analysis(
     try:
         return analysis_service.dunnett_table(table, resolved)
     except DunnettInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/friedman",
+    response_model=FriedmanResult,
+)
+def friedman_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: FriedmanParams | None = Body(default=None),
+) -> FriedmanResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else FriedmanParams()
+    try:
+        return analysis_service.friedman_table(table, resolved)
+    except FriedmanInputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc

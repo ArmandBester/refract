@@ -194,5 +194,6 @@ owner scoping.
 - **Shapiro-Wilk field:** group Shapiro-Wilk results are reported descriptively for
   consistency with the other group analyses; a small p-value does not invalidate
   Kruskal-Wallis.
-- **Deferred:** Dunn or other post-hoc pairwise comparisons, Friedman's test for
-  repeated measures, and joint significance brackets on graphs are separate slices.
+- **Deferred:** Dunn or other post-hoc pairwise comparisons and joint significance
+  brackets on graphs are separate slices. Friedman's repeated-measures test is
+  documented in `docs/stats/friedman.md`.
