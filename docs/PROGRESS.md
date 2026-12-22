@@ -326,12 +326,59 @@ _Last updated: 2026-12-22_
   tests in `tests/unit/test_two_group.py`; API tests in `tests/api/test_analyses.py`.
   Documentation: `docs/stats/two-group.md`, ADR 0004, `README.md`, this log.
 
+### Phase 2 — Multiple t tests, FDR adjustments, and volcano plots (slice 12)
+
+- Added pure multiple-t-test analysis: `multiple_t.py`, `multiple_t_models.py`,
+  `multiple_t_adjust.py`, `multiple_t_checks.py`, and `multiple_t_summary.py`. Supports
+  Column and Grouped tables (shared replicate-pooling rules from `grouping.py`), Student
+  and Welch unpaired t tests, all-pairs and vs-control comparison modes (`vs_control`
+  orders comparisons as `(comparison group, control)`), both-sided/less/greater
+  alternatives, explicit confidence level/alpha, and explicit adjustment choice
+  (`benjamini_hochberg`, `benjamini_krieger_yekutieli`, `bonferroni`). Results include
+  resolved groups, group summaries/normality, per-comparison raw and adjusted p-values,
+  unadjusted CIs, Cohen's d, rejection flags, adjustment metadata, assumption checklist,
+  and plain-language summary. Unavailable comparisons (insufficient data or zero pooled
+  SE) are reported with notes and excluded from the adjustment family. BKY implements
+  the published two-stage adaptive BH procedure with adjusted p-values defined as the
+  smallest `q` rejecting each comparison.
+- API: owner-scoped `POST /api/tables/{table_id}/analyses/multiple-t-tests` with
+  optional JSON body, 422 on invalid params/wrong kinds/out-of-range control groups,
+  recomputation after edits. Services expose `table_to_multiple_t_input` and
+  `multiple_t_table`.
+- Volcano graph family: added `VolcanoGraphParams`/`VolcanoGraphStyle` and
+  `VolcanoGraphResult`/`VolcanoPointResult`, `backend/app/graphs/volcano.py`, and
+  owner-scoped `POST /api/tables/{table_id}/graphs/volcano` plus `/export` and
+  `GET/PUT/DELETE /graphs/volcano/settings`. The graph reuses `compute_multiple_t`;
+  explicit effect metric (mean difference or Cohen's d), p-value type (raw or
+  adjusted), plot alpha, effect-threshold reference lines, labels, and style are echoed.
+  Unavailable comparisons are reported but not plotted; p = 0 is plotted at the finite
+  `-log10` floor 300 with a note. Settings use a separate nullable
+  `tables.volcano_graph_settings` JSON column (migration `0005_volcano_graph_settings.py`)
+  so saving volcano options does not overwrite existing Column/Grouped graph settings.
+- Frontend: added multiple-t-test client types/call and `MultipleTTestPanel.tsx` /
+  `MultipleTTestResultView.tsx` with test/mode/control/alternative/adjustment/
+  confidence/alpha controls, options echo, adjustment metadata, checklist, summary,
+  group summaries, and comparison table. Added `VolcanoPanel.tsx` with analysis and
+  plot controls, style/extra colors, saved-settings loading/persistence, Plotly
+  rendering, export controls, and notes. Both render on Column and Grouped table pages
+  and refresh after saves.
+- Golden fixture: `backend/tests/golden/multiple_t/` (`input.csv`, base R 4.6.2
+  `generate.R`, committed 10-case `expected.json`) and
+  `tests/golden/test_multiple_t_golden.py`; unit/Hypothesis tests in
+  `tests/unit/test_multiple_t.py`; volcano unit tests in
+  `tests/unit/test_volcano_graph.py`; API tests in `tests/api/test_analyses.py` and
+  `tests/api/test_volcano_graphs.py`.
+- Documentation: added `docs/stats/multiple-t-tests.md` and `docs/graphs/volcano.md`;
+  updated ADR 0004/0005/0007, `docs/graphs/export.md`, `README.md`, and this log.
+- `ruff check`, `ruff format --check`, `mypy`, and `pytest` (198 tests) pass; frontend
+  `lint` and `build` pass.
+
 ## Next
 
-1. Slice 11 (two-group comparisons) is complete. Next Phase 2 slices: many t tests /
-   multiple-comparison correction (FDR) and volcano plots; one-way ANOVA, Kruskal-Wallis,
-   and Friedman tests; post-hoc comparisons; two-way ANOVA; graph brackets and
-   significance stars. Pick the next slice from `docs/playbook/roadmap.md`.
+1. Slice 12 (multiple t tests with FDR/Bonferroni and volcano plots) is complete. Next
+   Phase 2 slices: one-way ANOVA, Kruskal-Wallis, and Friedman tests; post-hoc
+   comparisons; two-way ANOVA; graph brackets and significance stars. Pick the next
+   slice from `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 
@@ -343,9 +390,10 @@ _Last updated: 2026-12-22_
 - `multi_user` Postgres mode has API coverage via SQLite in pytest and a compose smoke
   path; a dedicated Postgres service-container pytest job is not set up yet.
 - Grid chosen (Glide Data Grid, ADR 0002). Table editing, Column descriptive
-  statistics, one-sample t/Wilcoxon tests, two-group comparisons, ROUT outlier detection,
-  and graphs for Column (dot/bar/box/violin/QQ/histogram), XY (scatter/line), and
-  Grouped (bar) tables with a style inspector, persisted graph settings, and PNG/SVG/PDF
+  statistics, one-sample t/Wilcoxon tests, two-group comparisons, multiple t tests with
+  FDR/Bonferroni adjustment, ROUT outlier detection, and graphs for Column
+  (dot/bar/box/violin/QQ/histogram), XY (scatter/line), Grouped (bar), and Volcano
+  tables with a style inspector, persisted graph settings, and PNG/SVG/PDF
   export work; other analyses do not exist yet. Graph core/style settings and export
   defaults persist per table. Table write concurrency is last-write-wins (no version
   token yet). Analysis results and graphs are not cached/persisted. Replicate entry
@@ -360,7 +408,10 @@ _Last updated: 2026-12-22_
   treats zero robust spread as unavailable; see `docs/stats/rout.md`. Two-group
   conventions and R differences (Mann-Whitney tied exact/asymptotic CI, KS asymptotic
   formula with ties, paired pooled-group rejection) are documented in
-  `docs/stats/two-group.md`.
+  `docs/stats/two-group.md`. Multiple-t-test conventions (unavailable comparisons
+  excluded from the adjustment family, unadjusted CIs, BKY two-stage adaptive adjusted
+  p-values) are documented in `docs/stats/multiple-t-tests.md`; volcano plot point,
+  threshold, and p = 0 floor conventions are documented in `docs/graphs/volcano.md`.
 - Column graph conventions and limitations (backend-computed violin KDE, fixed Scott
   bandwidth, no jitter, full Plotly.js bundle) are documented in `docs/graphs/column.md`.
 - `fitting`, `jobs`, and the remaining analyses/graphs are reserved or partial packages.

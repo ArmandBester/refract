@@ -1,7 +1,7 @@
 # ADR 0007: Persisted per-table graph settings
 
 - **Status:** Accepted
-- **Date:** 2026-12-21
+- **Date:** 2026-12-21 (updated 2026-12-22 for volcano graph settings)
 
 ## Context
 
@@ -26,18 +26,23 @@ Options considered:
 
 - **Storage:** add nullable `tables.graph_settings` JSON column with migration
   `0004_graph_settings.py`. It stores the full resolved family params model (core
-  options plus explicit `style`), and is removed with the table.
+  options plus explicit `style`), and is removed with the table. Because Column and
+  Grouped tables can also render volcano plots, volcano settings use a separate
+  nullable `tables.volcano_graph_settings` JSON column added by migration
+  `0005_volcano_graph_settings.py`, so saving volcano params never overwrites the
+  primary Column/Grouped graph settings. Both columns are removed with the table.
 - **Routes:** owner-scoped per-family settings endpoints:
-  - `GET /api/tables/{table_id}/graphs/{column|xy|grouped}/settings`
-  - `PUT /api/tables/{table_id}/graphs/{column|xy|grouped}/settings`
-  - `DELETE /api/tables/{table_id}/graphs/{column|xy|grouped}/settings`
+  - `GET /api/tables/{table_id}/graphs/{column|xy|grouped|volcano}/settings`
+  - `PUT /api/tables/{table_id}/graphs/{column|xy|grouped|volcano}/settings`
+  - `DELETE /api/tables/{table_id}/graphs/{column|xy|grouped|volcano}/settings`
   - `GET` returns saved params with `saved: true`, or the family's built-in defaults
     with `saved: false` when none are stored (including when stored JSON fails
     validation).
   - `PUT` validates the explicit family params model (`ColumnGraphParams`,
-    `XyGraphParams`, or `GroupedGraphParams`), rejects a mismatched table kind or
-    invalid params with 422, stores the JSON, and returns the echoed params with
-    `saved: true`.
+    `XyGraphParams`, `GroupedGraphParams`, or `VolcanoGraphParams`), rejects a
+    mismatched table kind or invalid params with 422, stores the JSON, and returns the
+    echoed params with `saved: true`. Volcano settings accept only Column and Grouped
+    tables.
   - `DELETE` clears saved settings and returns built-in defaults with `saved: false`.
   - Missing or unowned tables return 404. Saving settings does not alter table cells
     or export defaults.
@@ -51,8 +56,10 @@ Options considered:
   hiding or reverting the updated graph. Table cell-edit revisions keep the loaded or
   applied settings. **Reset style** only resets the style draft; the defaults are
   persisted when the user next clicks **Update graph**.
-- **Separation from exports:** export defaults (`graph_export_defaults`, ADR 0006) and
-  graph settings (`graph_settings`) are independent persistence slots.
+- **Separation from exports and graph families:** export defaults
+  (`graph_export_defaults`, ADR 0006) and graph settings (`graph_settings`,
+  `volcano_graph_settings`) are independent persistence slots; Column/Grouped settings
+  and volcano settings on the same table do not overwrite one another.
 
 ## Consequences
 

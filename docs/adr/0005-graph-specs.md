@@ -1,8 +1,7 @@
 # ADR 0005: Graph specs and backend-built Plotly figures
 
 - **Status:** Accepted
-- **Date:** 2026-12-20 (updated 2026-12-21 for XY/Grouped graphs, style inspector,
-  static exports, and persisted graph settings)
+- **Date:** 2026-12-22 (updated for volcano plots)
 
 ## Context
 
@@ -29,17 +28,24 @@ and Grouped table graphs.
   - `GroupedGraphParams` for Grouped tables (`graph_type = "bar"`, `bar_statistic`,
     `error_bar`, `confidence_level`, `show_labels`; nested `GroupedGraphStyle` with
     `"Groups"`/`"Value"` axis-title defaults).
+  - `VolcanoGraphParams` for Column and Grouped tables (`analysis` = nested
+    `MultipleTParams`, `effect_metric`, `p_value_type`, `alpha`, `effect_threshold`,
+    `show_labels`, and nested `VolcanoGraphStyle` adding `down_color` and
+    `non_significant_color`). Volcano significance uses the graph's explicit `alpha`
+    and the effect threshold draws reference lines only; p = 0 is plotted at the
+    finite `-log10` floor of 300 with a note.
 - **Endpoint convention:** `POST /api/tables/{table_id}/graphs/<graph_key>`, with keys
-  `column`, `xy`, and `grouped`. The optional JSON body follows ADR 0004. Missing or
+  `column`, `xy`, `grouped`, and `volcano`. The optional JSON body follows ADR 0004. Missing or
   unowned tables return 404; invalid params return 422; a table whose kind does not
   match the route returns 422 with a plain-language detail. Graph results are recomputed
   from the current saved table on demand and are not cached; applied per-table settings
   are persisted separately via `/graphs/<graph_key>/settings` (ADR 0007).
-- **Pure graph functions:** `compute_column_graph`, `compute_xy_graph`, and
-  `compute_grouped_graph` take a table snapshot and params, compute everything in
-  Python, build the figure, and return the echoed params, figure JSON, per-family
-  metadata (column, XY series, or grouped group availability/counts/notes), and
-  table-level notes.
+- **Pure graph functions:** `compute_column_graph`, `compute_xy_graph`,
+  `compute_grouped_graph`, and `compute_volcano_graph` compute everything in Python,
+  build the figure, and return the echoed params, figure JSON, per-family metadata
+  (column, XY series, grouped availability/counts/notes, or volcano points/groups),
+  and table-level notes. The volcano graph reuses `compute_multiple_t` so plotted
+  effects and p-values come from the validated multiple-t-test result.
 - **No client-side statistics:** Column summaries, error bars, quartiles, Tukey
   whiskers, outlier markers, violin density, QQ points/reference lines, and histogram
   bins are computed in Python before the figure is serialized. Box and violin traces

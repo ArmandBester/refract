@@ -55,12 +55,13 @@ params:
 - `POST /api/tables/{table_id}/graphs/column/export`
 - `POST /api/tables/{table_id}/graphs/xy/export`
 - `POST /api/tables/{table_id}/graphs/grouped/export`
+- `POST /api/tables/{table_id}/graphs/volcano/export`
 
 Request body (all members optional; defaults are resolved and echoed):
 
 ```json
 {
-  "graph": { "...": "existing ColumnGraphParams, XyGraphParams, or GroupedGraphParams" },
+  "graph": { "...": "existing ColumnGraphParams, XyGraphParams, GroupedGraphParams, or VolcanoGraphParams" },
   "export": {
     "format": "png",
     "width_inches": 8.0,
@@ -88,7 +89,7 @@ so unsaved form edits must be applied first.
 
 ### Filenames
 
-The filename stem is `<sanitized table name>-<column|xy|grouped>`, with the selected
+The filename stem is `<sanitized table name>-<column|xy|grouped|volcano>`, with the selected
 extension. Sanitization NFKD-normalizes to ASCII, replaces non-`[A-Za-z0-9._-]` runs
 with `-`, trims leading/trailing `-._`, limits the stem to 80 characters, and falls
 back to `graph` if nothing remains (for example `Dose/response: trial #2` becomes
@@ -114,7 +115,7 @@ are removed with the table. Saving defaults never changes graph params or table 
 
 ## Frontend
 
-`GraphExportControls.tsx` is shared by Column, XY, and Grouped panels and appears below
+`GraphExportControls.tsx` is shared by Column, XY, Grouped, and Volcano panels and appears below
 the rendered figure:
 
 - format, width, height, and DPI inputs with client-side validation mirroring the

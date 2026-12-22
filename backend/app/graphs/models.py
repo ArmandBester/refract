@@ -6,9 +6,14 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.stats.multiple_t_models import MultipleTGroupOption, MultipleTParams
+
 ColumnGraphType = Literal["dot", "bar", "box", "violin", "qq", "histogram"]
 XyGraphType = Literal["scatter", "line"]
 GroupedGraphType = Literal["bar"]
+VolcanoEffectMetric = Literal["mean_difference", "cohens_d"]
+VolcanoPValueType = Literal["raw", "adjusted"]
+VolcanoDirection = Literal["up", "down", "none"]
 BarStatistic = Literal["mean", "median"]
 ErrorBarType = Literal["none", "sd", "sem", "ci"]
 PointShape = Literal["circle", "square", "diamond", "triangle-up", "cross"]
@@ -52,6 +57,28 @@ class GroupedGraphStyle(GraphStyle):
     """Explicit style options for Grouped table bar graphs."""
 
     x_axis_title: str = Field(default="Groups", max_length=200)
+
+
+class VolcanoGraphStyle(GraphStyle):
+    """Explicit style options for volcano plots."""
+
+    color: str = Field(default="#b23a48", pattern=HexColor)
+    x_axis_title: str = Field(default="Effect size", max_length=200)
+    y_axis_title: str = Field(default="-log10(p-value)", max_length=200)
+    down_color: str = Field(default="#2f6f9f", pattern=HexColor)
+    non_significant_color: str = Field(default="#9aa5b1", pattern=HexColor)
+
+
+class VolcanoGraphParams(BaseModel):
+    """Explicit options for a volcano plot built from multiple t tests."""
+
+    analysis: MultipleTParams = Field(default_factory=MultipleTParams)
+    effect_metric: VolcanoEffectMetric = "mean_difference"
+    p_value_type: VolcanoPValueType = "adjusted"
+    alpha: float = Field(default=0.05, gt=0.0, lt=1.0)
+    effect_threshold: float = Field(default=0.0, allow_inf_nan=False)
+    show_labels: bool = True
+    style: VolcanoGraphStyle = Field(default_factory=VolcanoGraphStyle)
 
 
 class ColumnGraphParams(BaseModel):
@@ -132,6 +159,11 @@ class GroupedGraphExportRequest(BaseModel):
     export: GraphExportParams = Field(default_factory=GraphExportParams)
 
 
+class VolcanoGraphExportRequest(BaseModel):
+    graph: VolcanoGraphParams = Field(default_factory=VolcanoGraphParams)
+    export: GraphExportParams = Field(default_factory=GraphExportParams)
+
+
 class GraphExportDefaultsResult(BaseModel):
     table_id: int
     params: GraphExportParams
@@ -153,6 +185,12 @@ class XyGraphSettingsResult(BaseModel):
 class GroupedGraphSettingsResult(BaseModel):
     table_id: int
     params: GroupedGraphParams
+    saved: bool
+
+
+class VolcanoGraphSettingsResult(BaseModel):
+    table_id: int
+    params: VolcanoGraphParams
     saved: bool
 
 
@@ -259,6 +297,32 @@ class GroupedGraphResult(BaseModel):
     notes: list[str] = Field(default_factory=list)
 
 
+class VolcanoPointResult(BaseModel):
+    comparison_index: int
+    group_a_index: int
+    group_b_index: int
+    group_a_title: str
+    group_b_title: str
+    available: bool
+    effect: float | None = None
+    p_value: float | None = None
+    neg_log10_p: float | None = None
+    significant: bool | None = None
+    direction: VolcanoDirection | None = None
+    note: str | None = None
+
+
+class VolcanoGraphResult(BaseModel):
+    table_id: int
+    table_name: str
+    kind: str
+    params: VolcanoGraphParams
+    groups: list[MultipleTGroupOption]
+    figure: FigurePayload
+    points: list[VolcanoPointResult]
+    notes: list[str] = Field(default_factory=list)
+
+
 __all__ = [
     "BarStatistic",
     "ColumnGraphExportRequest",
@@ -288,6 +352,15 @@ __all__ = [
     "MAX_EXPORT_PIXELS",
     "MAX_EXPORT_SIDE_PX",
     "PointShape",
+    "VolcanoDirection",
+    "VolcanoEffectMetric",
+    "VolcanoGraphExportRequest",
+    "VolcanoGraphParams",
+    "VolcanoGraphResult",
+    "VolcanoGraphSettingsResult",
+    "VolcanoGraphStyle",
+    "VolcanoPValueType",
+    "VolcanoPointResult",
     "XyGraphExportRequest",
     "XyGraphInput",
     "XyGraphParams",

@@ -1,13 +1,14 @@
 # ADR 0004: On-demand analysis endpoint convention
 
 - **Status:** Accepted
-- **Date:** 2026-12-20 (updated 2026-12-21 for Phase 2 two-group comparisons)
+- **Date:** 2026-12-20 (updated 2026-12-22 for Phase 2 multiple t tests)
 
 ## Context
 
 Phase 1 slice 2 adds descriptive statistics for Column tables; slice 3 adds one-sample
 t/Wilcoxon tests and ROUT outlier detection on the same pattern. Phase 2 slice 11 adds
-two-group comparisons on Column and Grouped tables using the same endpoint convention. The table model and
+two-group comparisons and slice 12 adds multiple t tests with multiple-comparison
+adjustment on Column and Grouped tables using the same endpoint convention. The table model and
 grid are already in place; analysis persistence, content-hash caching, and background
 recomputation are planned for later slices. The API needs a stable way for the frontend
 to request computed results without moving any statistical logic into TypeScript.
@@ -15,7 +16,7 @@ to request computed results without moving any statistical logic into TypeScript
 ## Decision
 
 - **Route shape:** `POST /api/tables/{table_id}/analyses/<analysis_key>`, with current
-  keys `descriptive`, `one-sample`, `rout`, and `two-group`. Each endpoint loads the owner-scoped
+  keys `descriptive`, `one-sample`, `rout`, `two-group`, and `multiple-t-tests`. Each endpoint loads the owner-scoped
   table through its project, converts it to the analysis input snapshot, and calls the
   pure compute function. Missing or unowned tables return 404; analysis input errors
   return 422 with a plain-language detail.
@@ -33,8 +34,9 @@ to request computed results without moving any statistical logic into TypeScript
   content hash, and push invalidation updates while keeping the same pure compute
   functions and result/params schemas.
 - **Frontend:** for Column tables the table page renders descriptive, one-sample,
-  two-group, and ROUT panels. Grouped tables render a grouped graph panel and the
-  two-group panel. Each panel calls its endpoint through TanStack Query after each
+  two-group, multiple-t-test, volcano graph, and ROUT panels. Grouped tables render a
+  grouped graph panel, two-group, multiple-t-test, and volcano graph panels. Each
+  panel calls its endpoint through TanStack Query after each
   successful save revision and when the user submits explicit analysis options. The
   frontend only renders returned values; it never computes statistics.
 

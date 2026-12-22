@@ -19,14 +19,20 @@ from app.graphs.models import (
     GroupedGraphParams,
     GroupedGraphResult,
     GroupedGraphSettingsResult,
+    VolcanoGraphParams,
+    VolcanoGraphResult,
+    VolcanoGraphSettingsResult,
     XyGraphInput,
     XyGraphParams,
     XyGraphResult,
     XyGraphSettingsResult,
 )
+from app.graphs.volcano import compute_volcano_graph
 from app.graphs.xy import compute_xy_graph
 from app.models import DataTable
+from app.services.analyses import table_to_multiple_t_input
 from app.stats.column_data import column_title
+from app.stats.multiple_t import MultipleTInputError, compute_multiple_t
 
 
 def _column_titles(table: DataTable) -> list[str]:
@@ -93,6 +99,15 @@ def grouped_graph_table(table: DataTable, params: GroupedGraphParams) -> Grouped
     return compute_grouped_graph(table_to_grouped_graph_input(table), params)
 
 
+def volcano_graph_table(table: DataTable, params: VolcanoGraphParams) -> VolcanoGraphResult:
+    """Build a volcano plot from multiple t tests on a table snapshot."""
+    try:
+        analysis = compute_multiple_t(table_to_multiple_t_input(table), params.analysis)
+    except MultipleTInputError as exc:
+        raise GraphInputError(str(exc)) from exc
+    return compute_volcano_graph(analysis, params)
+
+
 def export_column_graph_table(
     table: DataTable, params: ColumnGraphParams, export_params: GraphExportParams
 ) -> RenderedGraphExport:
@@ -101,6 +116,17 @@ def export_column_graph_table(
         result.figure,
         export_params,
         filename_stem=f"{table.name}-column",
+    )
+
+
+def export_volcano_graph_table(
+    table: DataTable, params: VolcanoGraphParams, export_params: GraphExportParams
+) -> RenderedGraphExport:
+    result = volcano_graph_table(table, params)
+    return render_graph_export(
+        result.figure,
+        export_params,
+        filename_stem=f"{table.name}-volcano",
     )
 
 
@@ -287,26 +313,79 @@ def clear_grouped_graph_settings(db: Session, table: DataTable) -> GroupedGraphS
     )
 
 
+def _stored_volcano_settings(table: DataTable) -> VolcanoGraphParams | None:
+    if table.volcano_graph_settings is None:
+        return None
+    try:
+        return VolcanoGraphParams.model_validate(table.volcano_graph_settings)
+    except ValidationError:
+        return None
+
+
+def _require_volcano_table_kind(table: DataTable) -> None:
+    if table.kind not in {"column", "grouped"}:
+        raise GraphInputError("Volcano graphs are supported for Column and Grouped tables.")
+
+
+def get_volcano_graph_settings(table: DataTable) -> VolcanoGraphSettingsResult:
+    _require_volcano_table_kind(table)
+    saved = _stored_volcano_settings(table)
+    if saved is not None:
+        return VolcanoGraphSettingsResult(table_id=table.id, params=saved, saved=True)
+    return VolcanoGraphSettingsResult(
+        table_id=table.id,
+        params=VolcanoGraphParams(),
+        saved=False,
+    )
+
+
+def save_volcano_graph_settings(
+    db: Session, table: DataTable, params: VolcanoGraphParams
+) -> VolcanoGraphSettingsResult:
+    _require_volcano_table_kind(table)
+    table.volcano_graph_settings = params.model_dump(mode="json")
+    db.commit()
+    db.refresh(table)
+    return VolcanoGraphSettingsResult(table_id=table.id, params=params, saved=True)
+
+
+def clear_volcano_graph_settings(db: Session, table: DataTable) -> VolcanoGraphSettingsResult:
+    _require_volcano_table_kind(table)
+    table.volcano_graph_settings = None
+    db.commit()
+    db.refresh(table)
+    return VolcanoGraphSettingsResult(
+        table_id=table.id,
+        params=VolcanoGraphParams(),
+        saved=False,
+    )
+
+
 __all__ = [
     "clear_column_graph_settings",
     "clear_graph_export_defaults",
     "clear_grouped_graph_settings",
+    "clear_volcano_graph_settings",
     "clear_xy_graph_settings",
     "column_graph_table",
     "export_column_graph_table",
     "export_grouped_graph_table",
+    "export_volcano_graph_table",
     "export_xy_graph_table",
     "get_column_graph_settings",
     "get_graph_export_defaults",
     "get_grouped_graph_settings",
+    "get_volcano_graph_settings",
     "get_xy_graph_settings",
     "grouped_graph_table",
     "save_column_graph_settings",
     "save_graph_export_defaults",
     "save_grouped_graph_settings",
+    "save_volcano_graph_settings",
     "save_xy_graph_settings",
     "table_to_column_graph_input",
     "table_to_grouped_graph_input",
     "table_to_xy_graph_input",
+    "volcano_graph_table",
     "xy_graph_table",
 ]

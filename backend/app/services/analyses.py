@@ -9,6 +9,13 @@ from app.stats.descriptive import (
     DescriptiveResult,
     compute_descriptive,
 )
+from app.stats.multiple_t import (
+    MultipleTInput,
+    MultipleTParams,
+    MultipleTResult,
+    compute_multiple_t,
+)
+from app.stats.multiple_t_models import MultipleTColumn
 from app.stats.one_sample import (
     OneSampleInput,
     OneSampleParams,
@@ -85,6 +92,32 @@ def two_group_table(table: DataTable, params: TwoGroupParams) -> TwoGroupResult:
     return compute_two_group(table_to_two_group_input(table), params)
 
 
+def table_to_multiple_t_input(table: DataTable) -> MultipleTInput:
+    columns: list[MultipleTColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            MultipleTColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return MultipleTInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def multiple_t_table(table: DataTable, params: MultipleTParams) -> MultipleTResult:
+    """Run multiple unpaired t tests on a table snapshot."""
+    return compute_multiple_t(table_to_multiple_t_input(table), params)
+
+
 def table_to_rout_input(table: DataTable) -> RoutInput:
     return RoutInput(
         table_id=table.id,
@@ -103,9 +136,11 @@ def rout_table(table: DataTable, params: RoutParams) -> RoutResult:
 __all__ = [
     "ColumnStats",
     "describe_table",
+    "multiple_t_table",
     "one_sample_table",
     "rout_table",
     "table_to_descriptive_input",
+    "table_to_multiple_t_input",
     "table_to_one_sample_input",
     "table_to_rout_input",
     "table_to_two_group_input",

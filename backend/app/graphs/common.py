@@ -104,9 +104,10 @@ def continuous_layout(
     style: GraphStyle,
     *,
     showlegend: bool = False,
+    shapes: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Layout for continuous numeric x/y axes."""
-    layout = style_layout(style, showlegend=showlegend)
+    layout = style_layout(style, showlegend=showlegend, shapes=shapes)
     layout["xaxis"] = {
         "automargin": True,
         "title": {"text": escape_text(style.x_axis_title)},

@@ -8,12 +8,13 @@ This repository is in **Phase 2**: the Phase 0 foundations (both auth modes, pro
 CRUD, Docker, CI) plus Column/XY/Grouped data tables with a spreadsheet-style grid,
 paste-from-Excel, CSV/TSV import, server-computed descriptive statistics, one-sample
 t/Wilcoxon tests, ROUT outlier detection, two-group comparisons (Student/Welch/paired t,
-Mann-Whitney U, paired Wilcoxon signed-rank, two-sample Kolmogorov-Smirnov) on Column
-and Grouped tables, and backend-built Plotly graphs for Column
+Mann-Whitney U, paired Wilcoxon signed-rank, two-sample Kolmogorov-Smirnov), and
+multiple t tests with Benjamini-Hochberg, Benjamini-Krieger-Yekutieli, or Bonferroni
+adjustment on Column and Grouped tables, and backend-built Plotly graphs for Column
 (dot, bar with error bars, box-and-whisker, violin, QQ, frequency histogram), XY
-(scatter, line), and Grouped (bar) tables with a style inspector, per-table persisted
-graph settings, and PNG/SVG/PDF export with saved defaults. Further analyses and polish
-arrive next — see `docs/playbook/roadmap.md` and `docs/PROGRESS.md`.
+(scatter, line), Grouped (bar), and Volcano tables with a style inspector, per-table
+persisted graph settings, and PNG/SVG/PDF export with saved defaults. Further analyses
+and polish arrive next — see `docs/playbook/roadmap.md` and `docs/PROGRESS.md`.
 
 ## Quick start (Docker)
 
@@ -102,12 +103,16 @@ Docker image includes it. See `docs/graphs/export.md`.
   formulas, references, and validation.
 - [docs/stats/two-group.md](docs/stats/two-group.md) — two-group test parameters,
   formulas, references, R validation, and known differences.
+- [docs/stats/multiple-t-tests.md](docs/stats/multiple-t-tests.md) — multiple t tests,
+  p-value adjustments, formulas, R validation, and conventions.
 - [docs/graphs/column.md](docs/graphs/column.md) — Column graph types, options, and
   validation.
 - [docs/graphs/xy.md](docs/graphs/xy.md) — XY scatter/line graphs, row ordering, and
   validation.
 - [docs/graphs/grouped.md](docs/graphs/grouped.md) — Grouped bar graphs, replicate
   grouping, and validation.
+- [docs/graphs/volcano.md](docs/graphs/volcano.md) — Volcano plots from multiple t
+  tests, options, thresholds, and validation.
 - [docs/graphs/export.md](docs/graphs/export.md) — PNG/SVG/PDF export options, routes,
   saved defaults, and runtime requirements.
 - [docs/licenses.md](docs/licenses.md) — dependency license inventory.

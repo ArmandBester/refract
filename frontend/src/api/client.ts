@@ -480,6 +480,98 @@ export function computeTwoGroup(
   });
 }
 
+
+export type MultipleTTest = "student_t" | "welch_t";
+export type ComparisonMode = "all_pairs" | "vs_control";
+export type MultipleTAdjustment =
+  | "benjamini_hochberg"
+  | "benjamini_krieger_yekutieli"
+  | "bonferroni";
+
+export interface MultipleTParams {
+  test: MultipleTTest;
+  comparison_mode: ComparisonMode;
+  control_group: number;
+  alternative: Alternative;
+  confidence_level: number;
+  alpha: number;
+  adjustment: MultipleTAdjustment;
+}
+
+export interface MultipleTGroupOption {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+}
+
+export interface MultipleTGroupSummary {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+  n: number;
+  missing: number;
+  non_numeric: number;
+  mean: number | null;
+  sd: number | null;
+  median: number | null;
+  normality: NormalityTest;
+  notes: string[];
+}
+
+export interface MultipleTComparison {
+  comparison_index: number;
+  group_a_index: number;
+  group_b_index: number;
+  group_a_title: string;
+  group_b_title: string;
+  available: boolean;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  adjusted_p_value: number | null;
+  estimate: number | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  effect_size: number | null;
+  raw_rejected: boolean | null;
+  rejected: boolean | null;
+  note: string | null;
+}
+
+export interface MultipleTAdjustmentResult {
+  method: MultipleTAdjustment;
+  total_comparisons: number;
+  family_size: number;
+  raw_rejections: number;
+  adjusted_rejections: number;
+}
+
+export interface MultipleTResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: MultipleTParams;
+  groups: MultipleTGroupOption[];
+  group_summaries: MultipleTGroupSummary[];
+  comparisons: MultipleTComparison[];
+  adjustment: MultipleTAdjustmentResult;
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeMultipleT(
+  tableId: number | string,
+  params: MultipleTParams,
+): Promise<MultipleTResult> {
+  return apiFetch<MultipleTResult>(
+    `/api/tables/${tableId}/analyses/multiple-t-tests`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
 export interface RoutParams {
   q: number;
 }
@@ -691,6 +783,62 @@ export function computeGroupedGraph(
   });
 }
 
+
+export type VolcanoEffectMetric = "mean_difference" | "cohens_d";
+export type VolcanoPValueType = "raw" | "adjusted";
+export type VolcanoDirection = "up" | "down" | "none";
+
+export interface VolcanoGraphStyle extends GraphStyle {
+  down_color: string;
+  non_significant_color: string;
+}
+
+export interface VolcanoGraphParams {
+  analysis: MultipleTParams;
+  effect_metric: VolcanoEffectMetric;
+  p_value_type: VolcanoPValueType;
+  alpha: number;
+  effect_threshold: number;
+  show_labels: boolean;
+  style: VolcanoGraphStyle;
+}
+
+export interface VolcanoPointResult {
+  comparison_index: number;
+  group_a_index: number;
+  group_b_index: number;
+  group_a_title: string;
+  group_b_title: string;
+  available: boolean;
+  effect: number | null;
+  p_value: number | null;
+  neg_log10_p: number | null;
+  significant: boolean | null;
+  direction: VolcanoDirection | null;
+  note: string | null;
+}
+
+export interface VolcanoGraphResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: VolcanoGraphParams;
+  groups: MultipleTGroupOption[];
+  figure: FigurePayload;
+  points: VolcanoPointResult[];
+  notes: string[];
+}
+
+export function computeVolcanoGraph(
+  tableId: number | string,
+  params: VolcanoGraphParams,
+): Promise<VolcanoGraphResult> {
+  return apiFetch<VolcanoGraphResult>(`/api/tables/${tableId}/graphs/volcano`, {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
+
 export type GraphExportFormat = "png" | "svg" | "pdf";
 
 export interface GraphExportParams {
@@ -803,6 +951,21 @@ export function exportGroupedGraph(
   );
 }
 
+export function exportVolcanoGraph(
+  tableId: number | string,
+  graph: VolcanoGraphParams,
+  exportParams: GraphExportParams,
+): Promise<GraphExportFile> {
+  return apiFetchFile(
+    `/api/tables/${tableId}/graphs/volcano/export`,
+    {
+      method: "POST",
+      body: JSON.stringify({ graph, export: exportParams }),
+    },
+    `graph.${exportParams.format}`,
+  );
+}
+
 export function getGraphExportDefaults(
   tableId: number | string,
 ): Promise<GraphExportDefaultsResult> {
@@ -848,6 +1011,12 @@ export interface XyGraphSettingsResult {
 export interface GroupedGraphSettingsResult {
   table_id: number;
   params: GroupedGraphParams;
+  saved: boolean;
+}
+
+export interface VolcanoGraphSettingsResult {
+  table_id: number;
+  params: VolcanoGraphParams;
   saved: boolean;
 }
 
@@ -928,6 +1097,33 @@ export function clearGroupedGraphSettings(
 ): Promise<GroupedGraphSettingsResult> {
   return apiFetch<GroupedGraphSettingsResult>(
     `/api/tables/${tableId}/graphs/grouped/settings`,
+    { method: "DELETE" },
+  );
+}
+
+export function getVolcanoGraphSettings(
+  tableId: number | string,
+): Promise<VolcanoGraphSettingsResult> {
+  return apiFetch<VolcanoGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/volcano/settings`,
+  );
+}
+
+export function saveVolcanoGraphSettings(
+  tableId: number | string,
+  params: VolcanoGraphParams,
+): Promise<VolcanoGraphSettingsResult> {
+  return apiFetch<VolcanoGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/volcano/settings`,
+    { method: "PUT", body: JSON.stringify(params) },
+  );
+}
+
+export function clearVolcanoGraphSettings(
+  tableId: number | string,
+): Promise<VolcanoGraphSettingsResult> {
+  return apiFetch<VolcanoGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/volcano/settings`,
     { method: "DELETE" },
   );
 }

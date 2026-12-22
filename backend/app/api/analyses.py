@@ -12,6 +12,11 @@ from app.stats.descriptive import (
     DescriptiveParams,
     DescriptiveResult,
 )
+from app.stats.multiple_t import (
+    MultipleTInputError,
+    MultipleTParams,
+    MultipleTResult,
+)
 from app.stats.one_sample import (
     OneSampleInputError,
     OneSampleParams,
@@ -89,6 +94,26 @@ def rout_analysis(
     try:
         return analysis_service.rout_table(table, resolved)
     except RoutInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/multiple-t-tests",
+    response_model=MultipleTResult,
+)
+def multiple_t_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: MultipleTParams | None = Body(default=None),
+) -> MultipleTResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else MultipleTParams()
+    try:
+        return analysis_service.multiple_t_table(table, resolved)
+    except MultipleTInputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc

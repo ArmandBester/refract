@@ -664,3 +664,169 @@ def test_two_group_endpoint_rejects_wrong_kind_recomputes_and_owner_scoping(
         client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
         assert client.post(f"/api/tables/{table['id']}/analyses/two-group").status_code == 404
         assert client.post("/api/tables/9999/analyses/two-group").status_code == 404
+
+
+def test_multiple_t_endpoint_defaults_grouped_validation_and_recompute(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Many groups",
+            rows=[
+                ["1.0", "5.0", "9.0"],
+                ["2.0", "6.0", "10.0"],
+                ["3.0", "7.0", "11.0"],
+                ["4.0", "8.0", "12.0"],
+            ],
+            columns=[
+                {"title": "Low", "role": "value", "group": None},
+                {"title": "Mid", "role": "value", "group": None},
+                {"title": "High", "role": "value", "group": None},
+            ],
+        )
+
+        no_body = client.post(f"/api/tables/{table['id']}/analyses/multiple-t-tests")
+        assert no_body.status_code == 200
+        default_result = no_body.json()
+        assert default_result["params"] == {
+            "test": "student_t",
+            "comparison_mode": "all_pairs",
+            "control_group": 0,
+            "alternative": "two-sided",
+            "confidence_level": 0.95,
+            "alpha": 0.05,
+            "adjustment": "benjamini_hochberg",
+        }
+        assert default_result["groups"] == [
+            {"group_index": 0, "title": "Low", "column_indices": [0]},
+            {"group_index": 1, "title": "Mid", "column_indices": [1]},
+            {"group_index": 2, "title": "High", "column_indices": [2]},
+        ]
+        assert len(default_result["comparisons"]) == 3
+        assert default_result["adjustment"] == {
+            "method": "benjamini_hochberg",
+            "total_comparisons": 3,
+            "family_size": 3,
+            "raw_rejections": 3,
+            "adjusted_rejections": 3,
+        }
+        assert default_result["checks"]
+        assert "Student two-sample t test" in default_result["summary"]
+
+        explicit = client.post(
+            f"/api/tables/{table['id']}/analyses/multiple-t-tests",
+            json={
+                "test": "welch_t",
+                "comparison_mode": "vs_control",
+                "control_group": 1,
+                "alternative": "greater",
+                "confidence_level": 0.9,
+                "alpha": 0.01,
+                "adjustment": "benjamini_krieger_yekutieli",
+            },
+        )
+        assert explicit.status_code == 200
+        explicit_result = explicit.json()
+        assert explicit_result["params"]["test"] == "welch_t"
+        assert explicit_result["params"]["control_group"] == 1
+        assert [
+            (c["group_a_title"], c["group_b_title"]) for c in explicit_result["comparisons"]
+        ] == [
+            ("Low", "Mid"),
+            ("High", "Mid"),
+        ]
+        assert all(c["ci_upper"] is None for c in explicit_result["comparisons"])
+
+        for payload in (
+            {"test": "paired_t"},
+            {"comparison_mode": "nope"},
+            {"adjustment": "holm"},
+            {"confidence_level": 1.0},
+            {"alpha": 0.0},
+            {"control_group": -1},
+        ):
+            invalid = client.post(
+                f"/api/tables/{table['id']}/analyses/multiple-t-tests", json=payload
+            )
+            assert invalid.status_code == 422, payload
+
+        for mode in ("vs_control", "all_pairs"):
+            out_of_range = client.post(
+                f"/api/tables/{table['id']}/analyses/multiple-t-tests",
+                json={"comparison_mode": mode, "control_group": 9},
+            )
+            assert out_of_range.status_code == 422
+            assert "out of range" in out_of_range.json()["detail"]
+
+        grouped = _create_table(
+            client,
+            project_id,
+            name="Grouped",
+            kind="grouped",
+            rows=[["1", "2", "10"], ["3", "4", "11"], ["5", "6", "12"]],
+            columns=[
+                {"title": "A1", "role": "value", "group": "Set A"},
+                {"title": "A2", "role": "value", "group": "Set A"},
+                {"title": "B1", "role": "value", "group": "Set B"},
+            ],
+        )
+        pooled = client.post(
+            f"/api/tables/{grouped['id']}/analyses/multiple-t-tests",
+            json={"adjustment": "bonferroni"},
+        )
+        assert pooled.status_code == 200
+        pooled_result = pooled.json()
+        assert pooled_result["kind"] == "grouped"
+        assert pooled_result["groups"][0]["column_indices"] == [0, 1]
+        assert [g["n"] for g in pooled_result["group_summaries"]] == [6, 3]
+        assert pooled_result["comparisons"][0]["group_a_title"] == "Set A"
+
+        first_estimate = default_result["comparisons"][0]["estimate"]
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={
+                "updates": [
+                    {"row": 0, "col": 1, "value": "50"},
+                    {"row": 1, "col": 1, "value": "51"},
+                    {"row": 2, "col": 1, "value": "52"},
+                    {"row": 3, "col": 1, "value": "53"},
+                ]
+            },
+        )
+        assert edited.status_code == 200
+        second = client.post(f"/api/tables/{table['id']}/analyses/multiple-t-tests").json()
+        assert second["comparisons"][0]["estimate"] != pytest.approx(first_estimate)
+
+        xy = client.post(
+            f"/api/projects/{project_id}/tables", json={"name": "XY", "kind": "xy"}
+        ).json()
+        wrong_kind = client.post(f"/api/tables/{xy['id']}/analyses/multiple-t-tests")
+        assert wrong_kind.status_code == 422
+        assert "Column and Grouped" in wrong_kind.json()["detail"]
+
+
+def test_multiple_t_endpoint_owner_scoping(app_factory) -> None:
+    with app_factory("multi_user") as client:
+        client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
+        client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
+        project_id = _create_project(client, "Alice")
+        table = _create_table(
+            client,
+            project_id,
+            rows=[["1", "2", "3"], ["2", "3", "4"], ["4", "5", "6"]],
+            columns=[
+                {"title": "A", "role": "value", "group": None},
+                {"title": "B", "role": "value", "group": None},
+                {"title": "C", "role": "value", "group": None},
+            ],
+        )
+        allowed = client.post(f"/api/tables/{table['id']}/analyses/multiple-t-tests")
+        assert allowed.status_code == 200
+        client.post("/api/auth/logout")
+
+        client.post("/api/auth/register", json={"username": "bob", "password": "password456"})
+        client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
+        denied = client.post(f"/api/tables/{table['id']}/analyses/multiple-t-tests")
+        assert denied.status_code == 404
+        assert client.post("/api/tables/9999/analyses/multiple-t-tests").status_code == 404

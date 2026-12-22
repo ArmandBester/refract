@@ -2,6 +2,7 @@ import {
   ApiError,
   type GraphPointShape,
   type GraphStyle,
+  type VolcanoGraphStyle,
   type XyGraphStyle,
 } from "../api/client";
 
@@ -29,6 +30,15 @@ export const DEFAULT_XY_STYLE: XyGraphStyle = {
 export const DEFAULT_GROUPED_STYLE: GraphStyle = {
   ...BASE_STYLE,
   x_axis_title: "Groups",
+};
+
+export const DEFAULT_VOLCANO_STYLE: VolcanoGraphStyle = {
+  ...BASE_STYLE,
+  color: "#b23a48",
+  x_axis_title: "Effect size",
+  y_axis_title: "-log10(p-value)",
+  down_color: "#2f6f9f",
+  non_significant_color: "#9aa5b1",
 };
 
 export interface GraphStyleDraft {

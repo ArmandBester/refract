@@ -6,10 +6,12 @@ import { ApiError, getTable } from "../api/client";
 import DescriptivePanel from "./DescriptivePanel";
 import GraphPanel from "./GraphPanel";
 import GroupedGraphPanel from "./GroupedGraphPanel";
+import MultipleTTestPanel from "./MultipleTTestPanel";
 import OneSamplePanel from "./OneSamplePanel";
 import TwoGroupPanel from "./TwoGroupPanel";
 import RoutPanel from "./RoutPanel";
 import TableEditor from "./TableEditor";
+import VolcanoPanel from "./VolcanoPanel";
 import XyGraphPanel from "./XyGraphPanel";
 
 const KIND_LABELS = {
@@ -63,6 +65,8 @@ export default function TablePage() {
           <DescriptivePanel tableId={table.id} revision={revision} />
           <OneSamplePanel tableId={table.id} revision={revision} />
           <TwoGroupPanel tableId={table.id} revision={revision} />
+          <MultipleTTestPanel tableId={table.id} revision={revision} />
+          <VolcanoPanel tableId={table.id} revision={revision} />
           <RoutPanel tableId={table.id} revision={revision} />
         </>
       ) : table.kind === "xy" ? (
@@ -71,6 +75,8 @@ export default function TablePage() {
         <>
           <GroupedGraphPanel tableId={table.id} revision={revision} />
           <TwoGroupPanel tableId={table.id} revision={revision} />
+          <MultipleTTestPanel tableId={table.id} revision={revision} />
+          <VolcanoPanel tableId={table.id} revision={revision} />
         </>
       )}
     </div>

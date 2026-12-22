@@ -30,6 +30,7 @@ def test_migrations_upgrade_fresh_database(tmp_path: Path, monkeypatch) -> None:
     assert {"alembic_version", "users", "sessions", "projects", "tables"} <= tables
     assert "graph_export_defaults" in table_columns
     assert "graph_settings" in table_columns
+    assert "volcano_graph_settings" in table_columns
 
     settings = Settings(
         auth_mode="single_user", database_url=url, static_dir=str(tmp_path / "static")
