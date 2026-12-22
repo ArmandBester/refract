@@ -17,6 +17,20 @@ interface AnalysisCandidate {
   comparisons: AnalysisWithComparisons["comparisons"];
 }
 
+function isAnalysisQueryKey(
+  key: readonly unknown[],
+  tableId: number,
+  revision: number,
+): key is readonly [string, number, number, unknown] {
+  return (
+    key.length >= 4 &&
+    typeof key[0] === "string" &&
+    key[0] in ANALYSIS_LABELS &&
+    key[1] === tableId &&
+    key[2] === revision
+  );
+}
+
 export default function SignificanceBracketControls({
   tableId,
   revision,
@@ -35,21 +49,25 @@ export default function SignificanceBracketControls({
   const [selectedId, setSelectedId] = useState("");
 
   useEffect(() => {
-    const unsubscribe = queryClient.getQueryCache().subscribe(() => {
-      setCacheVersion((version) => version + 1);
+    let scheduled = false;
+    const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
+      if (!isAnalysisQueryKey(event.query.queryKey, tableId, revision)) return;
+      if (scheduled) return;
+      scheduled = true;
+      queueMicrotask(() => {
+        scheduled = false;
+        setCacheVersion((version) => version + 1);
+      });
     });
     return unsubscribe;
-  }, [queryClient]);
+  }, [queryClient, revision, tableId]);
 
   const analyses = useMemo<AnalysisCandidate[]>(() => {
     void cacheVersion;
-    const known = new Set(Object.keys(ANALYSIS_LABELS));
     const candidates: AnalysisCandidate[] = [];
     for (const query of queryClient.getQueryCache().getAll()) {
       const key = query.queryKey;
-      if (key.length < 4) continue;
-      if (typeof key[0] !== "string" || !known.has(key[0])) continue;
-      if (key[1] !== tableId || key[2] !== revision) continue;
+      if (!isAnalysisQueryKey(key, tableId, revision)) continue;
       if (query.state.status !== "success") continue;
       const data: unknown = query.state.data;
       if (!isAnalysisWithComparisons(data)) continue;
