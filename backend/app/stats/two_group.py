@@ -12,13 +12,11 @@ to a single column and use only rows with numeric values in both columns.
 from __future__ import annotations
 
 import math
-import warnings
 
 import numpy as np
-from scipy import stats
 
 from app.stats.column_data import ParsedColumn, parse_numeric_column, power_of_two_scale
-from app.stats.common import NormalityTest
+from app.stats.common import shapiro_wilk
 from app.stats.grouping import (
     parse_pooled_group,
     resolve_grouped_columns,
@@ -62,32 +60,6 @@ def _rescale(value: float | None, scale: float) -> float | None:
     if value is None:
         return None
     return _finite_or_none(value * scale)
-
-
-def _normality(values: np.ndarray) -> NormalityTest:
-    n = values.size
-    if n < 3:
-        return NormalityTest(available=False, note="Requires at least 3 numeric values")
-    if float(np.std(values, ddof=1)) == 0:
-        return NormalityTest(
-            available=False,
-            note="All values are identical; normality test is not meaningful",
-        )
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)
-        try:
-            result = stats.shapiro(values)
-        except ValueError:
-            return NormalityTest(available=False, note="Shapiro-Wilk is not computable")
-    statistic = float(result.statistic)
-    p_value = float(result.pvalue)
-    if not (math.isfinite(statistic) and math.isfinite(p_value)):
-        return NormalityTest(available=False, note="Shapiro-Wilk is not computable")
-    return NormalityTest(
-        available=True,
-        statistic=statistic,
-        p_value=min(1.0, max(0.0, p_value)),
-    )
 
 
 def _resolve_groups(data: TwoGroupInput) -> list[GroupOption]:
@@ -159,7 +131,7 @@ def _group_summary(
         mean=_finite_or_none(mean),
         sd=_finite_or_none(sd),
         median=_finite_or_none(median),
-        normality=_normality(scaled_values),
+        normality=shapiro_wilk(scaled_values),
         notes=notes,
     )
 
@@ -241,7 +213,7 @@ def _paired_columns(
         mean_difference=_finite_or_none(mean_difference),
         sd_difference=_finite_or_none(sd_difference),
         median_difference=_finite_or_none(median_difference),
-        normality=_normality(differences_scaled),
+        normality=shapiro_wilk(differences_scaled),
     )
     return parsed_a, parsed_b, x_scaled, y_scaled, paired, scale
 

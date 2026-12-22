@@ -53,8 +53,8 @@ export default function KruskalWallisPanel({
             Rank-based omnibus comparison across Column and Grouped tables using
             the shared replicate-pooling group rules. Reports the tie-corrected
             Kruskal-Wallis statistic, rank epsilon squared, group summaries,
-            assumption checks, and a plain-language summary. Post-hoc comparisons
-            are not included yet.
+            assumption checks, and a plain-language summary. All-pairs follow-up
+            comparisons are in the Dunn post-hoc panel below.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Recalculating…</span>}

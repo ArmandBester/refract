@@ -10,8 +10,10 @@ paste-from-Excel, CSV/TSV import, server-computed descriptive statistics, one-sa
 t/Wilcoxon tests, ROUT outlier detection, two-group comparisons (Student/Welch/paired t,
 Mann-Whitney U, paired Wilcoxon signed-rank, two-sample Kolmogorov-Smirnov), and
 multiple t tests with Benjamini-Hochberg, Benjamini-Krieger-Yekutieli, or Bonferroni
-adjustment, ordinary or Welch one-way ANOVA, and Kruskal-Wallis on Column and Grouped
-tables, plus backend-built Plotly graphs for Column
+adjustment, ordinary or Welch one-way ANOVA, Tukey HSD, Games-Howell, Tamhane T2,
+Dunnett, and Dunn post-hoc comparisons, and Kruskal-Wallis on Column and Grouped
+tables, plus backend-built
+Plotly graphs for Column
 (dot, bar with error bars, box-and-whisker, violin, QQ, frequency histogram), XY
 (scatter, line), Grouped (bar), and Volcano tables with a style inspector, per-table
 persisted graph settings, and PNG/SVG/PDF export with saved defaults. Further analyses
@@ -110,6 +112,20 @@ Docker image includes it. See `docs/graphs/export.md`.
   one-way ANOVA, effect sizes, Bartlett's test, formulas, and R validation.
 - [docs/stats/kruskal-wallis.md](docs/stats/kruskal-wallis.md) — rank-based
   Kruskal-Wallis, tie correction, rank epsilon squared, formulas, and R validation.
+- [docs/stats/dunn.md](docs/stats/dunn.md) — Dunn post-hoc comparisons, p-value
+  adjustments, formulas, and R validation.
+- [docs/stats/tukey-hsd.md](docs/stats/tukey-hsd.md) — Tukey HSD post-hoc
+  comparisons after one-way ANOVA, simultaneous intervals, formulas, and R
+  validation.
+- [docs/stats/games-howell.md](docs/stats/games-howell.md) — Games-Howell
+  post-hoc comparisons for unequal sample sizes and variances, simultaneous
+  intervals, formulas, and R validation.
+- [docs/stats/tamhane-t2.md](docs/stats/tamhane-t2.md) — Tamhane T2 post-hoc
+  comparisons for unequal variances, Dunn-Sidak adjusted p-values, pairwise
+  intervals, formulas, and R validation.
+- [docs/stats/dunnett.md](docs/stats/dunnett.md) — Dunnett post-hoc
+  comparisons against a control group, simultaneous intervals, formulas, and R
+  validation.
 - [docs/graphs/column.md](docs/graphs/column.md) — Column graph types, options, and
   validation.
 - [docs/graphs/xy.md](docs/graphs/xy.md) — XY scatter/line graphs, row ordering, and

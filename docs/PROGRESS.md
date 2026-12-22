@@ -437,12 +437,189 @@ _Last updated: 2026-12-22_
 - `ruff check`, `ruff format --check`, `mypy`, and `pytest` (225 tests) pass; frontend
   `lint` and `build` pass.
 
+### Phase 2 — Dunn post-hoc comparisons (slice 15)
+
+- Added pure Dunn post-hoc analysis: `dunn.py`, `dunn_models.py`, `dunn_checks.py`,
+  and `dunn_summary.py`. Supports Column and Grouped tables (shared replicate-pooling
+  rules from `grouping.py`), all-pairs comparisons using pooled average ranks and the
+  tie-corrected Dunn standard error, two-sided normal raw p-values, and explicit
+  `alpha` and `adjustment` (`holm` default, `bonferroni`, `benjamini_hochberg`,
+  `benjamini_krieger_yekutieli`), all echoed in results. Results include resolved
+  groups, group summaries with rank sums/mean ranks, per-comparison mean rank
+  difference/z/raw and adjusted p-values/raw and adjusted rejection flags,
+  adjustment metadata, assumption checklist, and plain-language summary. Unavailable
+  comparisons (empty groups, all values tied, non-computable statistics) return notes
+  and are excluded from the adjustment family; power-of-two scaling keeps extreme
+  finite data strict-JSON safe.
+- Shared p-value adjustments extracted to `app/stats/p_adjust.py`: one method type
+  (`AdjustmentMethod`, with `BaseAdjustmentMethod` for multiple t tests, which excludes
+  Holm), one `ADJUSTMENT_LABELS` map, and one `adjust_p_values` function used by both
+  multiple t tests and Dunn post-hoc. `multiple_t_adjust.py` is removed.
+- API: owner-scoped `POST /api/tables/{table_id}/analyses/dunn-posthoc` with optional
+  JSON body, 422 on invalid params/wrong kinds/too-few-groups, recomputation after
+  edits. Services expose `table_to_dunn_posthoc_input` and `dunn_posthoc_table`.
+- Frontend: added Dunn post-hoc client types/call and `DunnPosthocPanel.tsx` /
+  `DunnPosthocResultView.tsx` with alpha and adjustment controls, options echo,
+  assumption checklist, plain-language summary, adjustment panel, pairwise comparison
+  table, and group summaries. Rendered on Column and Grouped table pages and refreshed
+  after saves; Kruskal-Wallis panel text now points to the Dunn panel.
+- Golden fixture: `backend/tests/golden/dunn_posthoc/` (`input.csv`, R generator
+  using `dunn.test` 1.4.3 and base R `p.adjust`, committed 15-case `expected.json`)
+  and `tests/golden/test_dunn_posthoc_golden.py`; unit/Hypothesis tests in
+  `tests/unit/test_dunn.py`; API tests in `tests/api/test_analyses.py`.
+- Documentation: added `docs/stats/dunn.md`; updated ADR 0004,
+  `docs/stats/kruskal-wallis.md`, `README.md`, and this log.
+
+### Phase 2 — Tukey HSD post-hoc comparisons (slice 16)
+
+- Added shared `shapiro_wilk` and `bartlett_homogeneity` helpers to
+  `app/stats/common.py` (with `BartlettResult`). All group analyses now use the single
+  `shapiro_wilk` helper (one-sample, two-group, multiple t tests, one-way ANOVA,
+  Kruskal-Wallis, Tukey HSD); one-way ANOVA and Tukey HSD share
+  `bartlett_homogeneity`, and `OneWayAnovaHomogeneity` is an alias of
+  `BartlettResult` with the same JSON fields.
+- Added pure Tukey HSD analysis after ordinary one-way ANOVA: `tukey_hsd.py`,
+  `tukey_hsd_models.py`, `tukey_hsd_checks.py`, and `tukey_hsd_summary.py`. Supports
+  Column and Grouped tables (shared replicate-pooling rules from `grouping.py`),
+  pooled ANOVA mean square, Tukey-Kramer standard errors for unequal sample sizes,
+  all-pairs mean differences, studentized range q statistics and family-wise p-values,
+  simultaneous confidence intervals, Bartlett's homogeneity test, explicit `alpha` and
+  `confidence_level` echoed in results, group summaries, assumption checklist, and
+  plain-language summary. Unavailable cases (any group with fewer than 2 numeric
+  values, zero within-group variance, non-computable critical value) return all
+  comparisons with `available = false` and notes; power-of-two scaling keeps extreme
+  finite data strict-JSON safe.
+- API: owner-scoped `POST /api/tables/{table_id}/analyses/tukey-hsd` with optional
+  JSON body, 422 on invalid params/wrong kinds/too-few-groups, recomputation after
+  edits. Services expose `table_to_tukey_hsd_input` and `tukey_hsd_table`.
+- Frontend: added Tukey HSD client types/call and `TukeyHsdPanel.tsx` /
+  `TukeyHsdResultView.tsx` with alpha and confidence-level controls, options echo,
+  assumption checklist, plain-language summary, pooled ANOVA panel, Bartlett's test,
+  pairwise comparison table with confidence limits, and group summaries. Rendered
+  after the one-way ANOVA panel on Column and Grouped table pages and refreshed after
+  saves.
+- Golden fixture: `backend/tests/golden/tukey_hsd/` (`input.csv`, base R 4.6.2
+  `generate.R` using `aov`, `TukeyHSD`, `qtukey`, `shapiro.test`, `bartlett.test`,
+  committed 15-case `expected.json`) and `tests/golden/test_tukey_hsd_golden.py`;
+  unit/Hypothesis tests in `tests/unit/test_tukey_hsd.py`; API tests in
+  `tests/api/test_analyses.py`.
+- Documentation: added `docs/stats/tukey-hsd.md`; updated ADR 0004,
+  `docs/stats/one-way-anova.md`, `README.md`, and this log.
+
+### Phase 2 — Games-Howell post-hoc comparisons (slice 17)
+
+- Added pure Games-Howell analysis for unequal sample sizes and unequal variances:
+  `games_howell.py`, `games_howell_models.py`, `games_howell_checks.py`, and
+  `games_howell_summary.py`. Supports Column and Grouped tables (shared
+  replicate-pooling rules from `grouping.py`), unpooled Welch standard errors
+  (`sqrt(s_a^2/n_a + s_b^2/n_b)`), pair-specific Welch-Satterthwaite degrees of
+  freedom, all-pairs mean differences, studentized range q statistics and family-wise
+  p-values (`sqrt(2) * |d| / SE`), per-pair critical q and simultaneous confidence
+  intervals (`d +/- q_crit * SE / sqrt(2)`), group summaries with variance,
+  Bartlett's homogeneity test for reference, explicit `alpha` and `confidence_level`
+  echoed in results, assumption checklist, and plain-language summary. Pairs with two
+  constant groups are unavailable with a note while other pairs stay available; any
+  group with fewer than 2 numeric values makes all comparisons unavailable. Power-of-two
+  scaling keeps extreme finite data strict-JSON safe.
+- API: owner-scoped `POST /api/tables/{table_id}/analyses/games-howell` with optional
+  JSON body, 422 on invalid params/wrong kinds/too-few-groups, recomputation after
+  edits. Services expose `table_to_games_howell_input` and `games_howell_table`.
+- Frontend: added Games-Howell client types/call and `GamesHowellPanel.tsx` /
+  `GamesHowellResultView.tsx` with alpha and confidence-level controls, options echo,
+  assumption checklist, plain-language summary, Bartlett's test reference, pairwise
+  comparison table with Welch df, q, critical q, and confidence limits, and group
+  summaries with variance. Rendered after the Tukey HSD panel on Column and Grouped
+  table pages and refreshed after saves.
+- Golden fixture: `backend/tests/golden/games_howell/` (`input.csv`, base R 4.6.2
+  `generate.R` computing Games-Howell directly with `var`, `ptukey`, `qtukey`,
+  `shapiro.test`, `bartlett.test`, committed 16-case `expected.json`) and
+  `tests/golden/test_games_howell_golden.py`; unit/Hypothesis tests in
+  `tests/unit/test_games_howell.py`; API tests in `tests/api/test_analyses.py`.
+  SciPy/R studentized range differences at small fractional df and high confidence
+  are documented in `docs/stats/games-howell.md`.
+- Documentation: added `docs/stats/games-howell.md`; updated ADR 0004,
+  `docs/stats/one-way-anova.md`, `docs/stats/tukey-hsd.md`, `README.md`, and this log.
+
+### Phase 2 — Dunnett post-hoc comparisons (slice 18)
+
+- Added pure Dunnett treatment-versus-control analysis: `dunnett.py`,
+  `dunnett_models.py`, `dunnett_checks.py`, and `dunnett_summary.py`. Supports
+  Column and Grouped tables (shared replicate-pooling rules), explicit `alpha`,
+  `confidence_level`, and zero-based `control_group_index` echoed in results;
+  pooled ANOVA MSE and df, treatment-minus-control mean differences and pooled
+  standard errors, two-sided single-step Dunnett p-values and critical value,
+  simultaneous confidence intervals, group summaries, Bartlett's homogeneity test,
+  assumption checklist, and plain-language summary. Dunnett probabilities use
+  deterministic Gauss-Hermite/Gauss-Laguerre quadrature over the shared control
+  variate and pooled chi-square variance (160 nodes each), because SciPy's
+  `dunnett` uses randomized quasi-Monte Carlo; one treatment group reduces to
+  Student's t. Unavailable cases: any group with fewer than 2 numeric values,
+  zero pooled within-group variance, or a non-computable critical value. Power-of-
+  two scaling keeps extreme finite data strict-JSON safe.
+- API: owner-scoped `POST /api/tables/{table_id}/analyses/dunnett` with optional
+  JSON body, 422 on invalid params/wrong kinds/too-few-groups/out-of-range control
+  index, recomputation after edits. Services expose `table_to_dunnett_input` and
+  `dunnett_table`.
+- Frontend: added Dunnett client types/call and `DunnettPanel.tsx` /
+  `DunnettResultView.tsx` with control-group selector (from returned groups),
+  alpha and confidence-level controls, options echo, assumption checklist,
+  plain-language summary, pooled ANOVA panel, Bartlett's test, treatment-versus-
+  control table with confidence limits, and group summaries. Rendered after the
+  Games-Howell panel on Column and Grouped table pages and refreshed after saves.
+- Golden fixture: `backend/tests/golden/dunnett/` (`input.csv`, R 4.6.2 `generate.R`
+  using CRAN `multcomp` 1.4-32 `glht(..., mcp(g = "Dunnett"))` plus `aov`,
+  `shapiro.test`, `bartlett.test`; committed 16-case `expected.json`) and
+  `tests/golden/test_dunnett_golden.py`; unit/Hypothesis tests in
+  `tests/unit/test_dunnett.py`; API tests in `tests/api/test_analyses.py`.
+  R/mvtnorm integration tolerance differences and deterministic quadrature are
+  documented in `docs/stats/dunnett.md`.
+- Documentation: added `docs/stats/dunnett.md`; updated ADR 0004,
+  `docs/stats/one-way-anova.md`, `docs/stats/tukey-hsd.md`,
+  `docs/stats/games-howell.md`, `README.md`, and this log.
+
+### Phase 2 — Tamhane T2 post-hoc comparisons (slice 19)
+
+- Added pure Tamhane T2 analysis: `tamhane_t2.py`, `tamhane_t2_models.py`,
+  `tamhane_t2_checks.py`, and `tamhane_t2_summary.py`. Supports Column and Grouped
+  tables (shared replicate-pooling rules), explicit `alpha` and
+  `confidence_level` echoed in results, unpooled Welch standard errors,
+  pair-specific Welch-Satterthwaite degrees of freedom, signed Welch t
+  statistics, two-sided p-values with the Dunn-Sidak adjustment over all
+  `k (k - 1) / 2` pairs, matching Sidak critical t values and pairwise confidence
+  intervals, group summaries with variances, Bartlett's homogeneity test (for
+  reference), assumption checklist, and plain-language summary. Production logic
+  matches base R 4.6.2 formulas and CRAN `PMCMRplus` 1.9.12
+  `tamhaneT2Test(welch = TRUE)`; unavailable cases follow Games-Howell conventions
+  (groups with fewer than 2 numeric values, pairs with both groups constant,
+  non-computable pairs). Power-of-two scaling keeps extreme finite data
+  strict-JSON safe.
+- API: owner-scoped `POST /api/tables/{table_id}/analyses/tamhane-t2` with
+  optional JSON body, 422 on invalid params/wrong kinds/too-few-groups,
+  recomputation after edits. Services expose `table_to_tamhane_t2_input` and
+  `tamhane_t2_table`.
+- Frontend: added Tamhane T2 client types/call and `TamhaneT2Panel.tsx` /
+  `TamhaneT2ResultView.tsx` with alpha and confidence-level controls, options echo,
+  assumption checklist, plain-language summary, Bartlett reference panel, pairwise
+  comparison table (SE, Welch df, t, critical t, Dunn-Sidak p-value, confidence
+  limits, decision), and group summaries with variances. Rendered after the
+  Games-Howell panel on Column and Grouped table pages and refreshed after saves.
+- Golden fixture: `backend/tests/golden/tamhane_t2/` (`input.csv`, base R 4.6.2
+  `generate.R` using the Tamhane T2 formula matching `PMCMRplus`, plus
+  `shapiro.test`, `bartlett.test`; committed 16-case `expected.json`) and
+  `tests/golden/test_tamhane_t2_golden.py`; unit/Hypothesis tests in
+  `tests/unit/test_tamhane_t2.py`; API tests in `tests/api/test_analyses.py`.
+- Documentation: added `docs/stats/tamhane-t2.md`; updated ADR 0004,
+  `docs/stats/one-way-anova.md`, `docs/stats/tukey-hsd.md`,
+  `docs/stats/games-howell.md`, `docs/stats/dunnett.md`, `README.md`, and this
+  log.
+
 ## Next
 
-1. Slices 13 and 14 (ordinary/Welch one-way ANOVA and Kruskal-Wallis core) are
+1. Slices 13 to 19 (ordinary/Welch one-way ANOVA, Kruskal-Wallis core, Dunn
+   post-hoc, Tukey HSD, Games-Howell, Dunnett, and Tamhane T2 post-hoc) are
    complete. Next Phase 2 slices: repeated-measures and Brown-Forsythe ANOVA,
-   Kruskal-Wallis post-hoc (Dunn) and Tukey/post-hoc comparisons, Friedman's test,
-   two-way ANOVA, and graph brackets/significance stars. Pick the next slice from
+   other post-hoc comparisons (Dunnett T3 and others), Friedman's test, two-way
+   ANOVA, and graph brackets/significance stars. Pick the next slice from
    `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
@@ -483,7 +660,20 @@ _Last updated: 2026-12-22_
   in `docs/stats/one-way-anova.md`. Kruskal-Wallis conventions (minimum one value per
   group, all-tied unavailable, asymptotic chi-square p with small-group warning,
   tie-corrected rank epsilon squared, descriptive Shapiro-Wilk field, deferred
-  Dunn/Friedman) are documented in `docs/stats/kruskal-wallis.md`.
+  Friedman) are documented in `docs/stats/kruskal-wallis.md`. Dunn post-hoc
+  conventions (tie-corrected average-rank standard error, unavailable comparisons
+  excluded from the adjustment family, Holm default, no confidence intervals) are
+  documented in `docs/stats/dunn.md`. Tukey HSD and Games-Howell conventions
+  (minimum two values per group, family-wise studentized range p-values,
+  unavailable zero-variance cases, and SciPy/R quantile differences) are documented
+  in `docs/stats/tukey-hsd.md` and `docs/stats/games-howell.md`; Games-Howell uses
+  pair-specific Welch degrees of freedom and unpooled standard errors. Dunnett
+  conventions (explicit zero-based control group index, treatment minus control,
+  pooled MSE, deterministic quadrature versus R multcomp's randomized integration
+  tolerance, two-sided only) are documented in `docs/stats/dunnett.md`. Tamhane
+  T2 conventions (pairwise Welch df, signed t, Dunn-Sidak over all `k (k - 1) / 2`
+  pairs including unavailable ones, pairwise Sidak-t intervals, no raw p-value)
+  are documented in `docs/stats/tamhane-t2.md`.
 - Column graph conventions and limitations (backend-computed violin KDE, fixed Scott
   bandwidth, no jitter, full Plotly.js bundle) are documented in `docs/graphs/column.md`.
 - `fitting`, `jobs`, and the remaining analyses/graphs are reserved or partial packages.

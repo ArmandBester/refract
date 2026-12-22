@@ -9,6 +9,27 @@ from app.stats.descriptive import (
     DescriptiveResult,
     compute_descriptive,
 )
+from app.stats.dunn import (
+    DunnPosthocColumn,
+    DunnPosthocInput,
+    DunnPosthocParams,
+    DunnPosthocResult,
+    compute_dunn_posthoc,
+)
+from app.stats.dunnett import (
+    DunnettColumn,
+    DunnettInput,
+    DunnettParams,
+    DunnettResult,
+    compute_dunnett,
+)
+from app.stats.games_howell import (
+    GamesHowellColumn,
+    GamesHowellInput,
+    GamesHowellParams,
+    GamesHowellResult,
+    compute_games_howell,
+)
 from app.stats.kruskal_wallis import (
     KruskalWallisColumn,
     KruskalWallisInput,
@@ -37,6 +58,20 @@ from app.stats.one_way_anova import (
     compute_one_way_anova,
 )
 from app.stats.rout import RoutInput, RoutParams, RoutResult, compute_rout
+from app.stats.tamhane_t2 import (
+    TamhaneT2Column,
+    TamhaneT2Input,
+    TamhaneT2Params,
+    TamhaneT2Result,
+    compute_tamhane_t2,
+)
+from app.stats.tukey_hsd import (
+    TukeyHsdColumn,
+    TukeyHsdInput,
+    TukeyHsdParams,
+    TukeyHsdResult,
+    compute_tukey_hsd,
+)
 from app.stats.two_group import (
     TwoGroupInput,
     TwoGroupParams,
@@ -184,6 +219,136 @@ def kruskal_wallis_table(table: DataTable, params: KruskalWallisParams) -> Krusk
     return compute_kruskal_wallis(table_to_kruskal_wallis_input(table), params)
 
 
+def table_to_dunn_posthoc_input(table: DataTable) -> DunnPosthocInput:
+    columns: list[DunnPosthocColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            DunnPosthocColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return DunnPosthocInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def dunn_posthoc_table(table: DataTable, params: DunnPosthocParams) -> DunnPosthocResult:
+    """Run Dunn post-hoc comparisons on a table snapshot."""
+    return compute_dunn_posthoc(table_to_dunn_posthoc_input(table), params)
+
+
+def table_to_tukey_hsd_input(table: DataTable) -> TukeyHsdInput:
+    columns: list[TukeyHsdColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            TukeyHsdColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return TukeyHsdInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def tukey_hsd_table(table: DataTable, params: TukeyHsdParams) -> TukeyHsdResult:
+    """Run Tukey HSD post-hoc comparisons on a table snapshot."""
+    return compute_tukey_hsd(table_to_tukey_hsd_input(table), params)
+
+
+def table_to_dunnett_input(table: DataTable) -> DunnettInput:
+    columns: list[DunnettColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            DunnettColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return DunnettInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def dunnett_table(table: DataTable, params: DunnettParams) -> DunnettResult:
+    """Run Dunnett post-hoc comparisons on a table snapshot."""
+    return compute_dunnett(table_to_dunnett_input(table), params)
+
+
+def table_to_games_howell_input(table: DataTable) -> GamesHowellInput:
+    columns: list[GamesHowellColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            GamesHowellColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return GamesHowellInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def games_howell_table(table: DataTable, params: GamesHowellParams) -> GamesHowellResult:
+    """Run Games-Howell post-hoc comparisons on a table snapshot."""
+    return compute_games_howell(table_to_games_howell_input(table), params)
+
+
+def table_to_tamhane_t2_input(table: DataTable) -> TamhaneT2Input:
+    columns: list[TamhaneT2Column] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            TamhaneT2Column(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return TamhaneT2Input(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def tamhane_t2_table(table: DataTable, params: TamhaneT2Params) -> TamhaneT2Result:
+    """Run Tamhane T2 post-hoc comparisons on a table snapshot."""
+    return compute_tamhane_t2(table_to_tamhane_t2_input(table), params)
+
+
 def table_to_rout_input(table: DataTable) -> RoutInput:
     return RoutInput(
         table_id=table.id,
@@ -202,17 +367,27 @@ def rout_table(table: DataTable, params: RoutParams) -> RoutResult:
 __all__ = [
     "ColumnStats",
     "describe_table",
+    "dunn_posthoc_table",
+    "dunnett_table",
+    "games_howell_table",
     "kruskal_wallis_table",
     "multiple_t_table",
     "one_sample_table",
     "one_way_anova_table",
     "rout_table",
+    "tamhane_t2_table",
     "table_to_descriptive_input",
+    "table_to_dunn_posthoc_input",
+    "table_to_dunnett_input",
+    "table_to_games_howell_input",
     "table_to_kruskal_wallis_input",
     "table_to_multiple_t_input",
     "table_to_one_sample_input",
     "table_to_one_way_anova_input",
     "table_to_rout_input",
+    "table_to_tamhane_t2_input",
+    "table_to_tukey_hsd_input",
     "table_to_two_group_input",
+    "tukey_hsd_table",
     "two_group_table",
 ]

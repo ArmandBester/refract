@@ -11,9 +11,12 @@ Analysis key: `one-way-anova`
   body of explicit options; returns the full result, including echoed `params`. See
   ADR 0004.
 - Scope: Column tables and Grouped tables. XY and other kinds return HTTP 422.
-  Repeated-measures ANOVA, Brown-Forsythe ANOVA, and post-hoc comparisons are not
-  part of this analysis yet. Results are computed on demand and are not persisted or
-  cached yet.
+  Repeated-measures ANOVA and Brown-Forsythe ANOVA are not part of this analysis yet;
+  Tukey HSD post-hoc comparisons are documented in `docs/stats/tukey-hsd.md` and
+  Games-Howell post-hoc comparisons in `docs/stats/games-howell.md`, Tamhane T2
+  post-hoc comparisons in `docs/stats/tamhane-t2.md`, and Dunnett comparisons
+  against a control group in `docs/stats/dunnett.md`. Results are computed on
+  demand and are not persisted or cached yet.
 
 ## Parameters
 
@@ -192,5 +195,9 @@ kinds, too-few-groups, grouped flows, recomputation after edits, and owner scopi
 - **Extreme values:** power-of-two scaling keeps computations finite; a true sums-of-
   squares or measure outside double-precision range becomes `null` rather than
   non-finite JSON, and F/p-values remain dimensionless finite or `null`.
-- **Deferred:** repeated-measures ANOVA, Brown-Forsythe ANOVA, post-hoc comparisons,
-  and interaction designs are separate slices and not included here.
+- **Deferred:** repeated-measures ANOVA, Brown-Forsythe ANOVA, and interaction
+  designs are separate slices and not included here. Tukey HSD post-hoc comparisons
+  are in `docs/stats/tukey-hsd.md`, Games-Howell post-hoc comparisons in
+  `docs/stats/games-howell.md`, Tamhane T2 in `docs/stats/tamhane-t2.md`, and
+  Dunnett comparisons against a control group in `docs/stats/dunnett.md`; other
+  post-hoc methods are later slices.

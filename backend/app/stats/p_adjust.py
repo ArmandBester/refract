@@ -1,24 +1,66 @@
-"""Multiple-comparison p-value adjustments for multiple t tests.
+"""Shared multiple-comparison p-value adjustments.
 
-Bonferroni and Benjamini-Hochberg follow base R ``p.adjust()``. The
-Benjamini-Krieger-Yekutieli (2006) two-stage adaptive Benjamini-Hochberg
-procedure follows the published procedure: first test at
-``q' = q / (1 + q)``, estimate the null count from the number rejected in
-stage one, then test at ``q'' = q' * m / m0``. Its adjusted p-value is the
+Bonferroni, Holm, and Benjamini-Hochberg follow base R ``p.adjust()``. Holm
+adjusted p-values enforce monotonicity by taking the cumulative maximum from the
+smallest p-value upward. The Benjamini-Krieger-Yekutieli (2006) two-stage
+adaptive Benjamini-Hochberg procedure follows the published procedure: first
+test at ``q' = q / (1 + q)``, estimate the null count from the number rejected
+in stage one, then test at ``q'' = q' * m / m0``. Its adjusted p-value is the
 smallest ``q`` for which the procedure rejects that comparison, found by
 bisection on ``[0, 1]``.
 """
 
 from __future__ import annotations
 
-from app.stats.multiple_t_models import MultipleTAdjustment
+from typing import Literal
 
-__all__ = ["adjust_p_values"]
+BaseAdjustmentMethod = Literal[
+    "benjamini_hochberg",
+    "benjamini_krieger_yekutieli",
+    "bonferroni",
+]
+AdjustmentMethod = Literal[
+    "benjamini_hochberg",
+    "benjamini_krieger_yekutieli",
+    "bonferroni",
+    "holm",
+]
+
+ADJUSTMENT_LABELS: dict[AdjustmentMethod, str] = {
+    "benjamini_hochberg": "Benjamini-Hochberg",
+    "benjamini_krieger_yekutieli": "Benjamini-Krieger-Yekutieli",
+    "bonferroni": "Bonferroni",
+    "holm": "Holm",
+}
+
+__all__ = [
+    "ADJUSTMENT_LABELS",
+    "AdjustmentMethod",
+    "BaseAdjustmentMethod",
+    "adjust_p_values",
+]
 
 
 def _bonferroni(p_values: list[float]) -> list[float]:
     m = len(p_values)
     return [min(1.0, value * m) for value in p_values]
+
+
+def _holm(p_values: list[float]) -> list[float]:
+    m = len(p_values)
+    if m == 0:
+        return []
+    order = sorted(range(m), key=lambda index: p_values[index])
+    adjusted_sorted: list[float] = []
+    running = 0.0
+    for rank, index in enumerate(order):
+        candidate = min(1.0, p_values[index] * (m - rank))
+        running = max(running, candidate)
+        adjusted_sorted.append(running)
+    result = [0.0] * m
+    for rank, index in enumerate(order):
+        result[index] = adjusted_sorted[rank]
+    return result
 
 
 def _benjamini_hochberg(p_values: list[float]) -> list[float]:
@@ -74,10 +116,12 @@ def _benjamini_krieger_yekutieli(p_values: list[float]) -> list[float]:
     return adjusted
 
 
-def adjust_p_values(p_values: list[float], method: MultipleTAdjustment) -> list[float]:
+def adjust_p_values(p_values: list[float], method: AdjustmentMethod) -> list[float]:
     """Return adjusted p-values in the input order for the selected method."""
     if method == "bonferroni":
         return _bonferroni(p_values)
+    if method == "holm":
+        return _holm(p_values)
     if method == "benjamini_hochberg":
         return _benjamini_hochberg(p_values)
     return _benjamini_krieger_yekutieli(p_values)

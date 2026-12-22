@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from statistics import NormalDist
+
 import pytest
 
 
@@ -1132,3 +1134,1042 @@ def test_kruskal_wallis_endpoint_owner_scoping(app_factory) -> None:
         denied = client.post(f"/api/tables/{table['id']}/analyses/kruskal-wallis")
         assert denied.status_code == 404
         assert client.post("/api/tables/9999/analyses/kruskal-wallis").status_code == 404
+
+
+def test_dunn_posthoc_endpoint_defaults_grouped_validation_and_recompute(
+    app_factory,
+) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Dunn groups",
+            rows=[
+                ["1", "5", "9"],
+                ["2", "6", "10"],
+                ["3", "7", "11"],
+                ["4", "8", "12"],
+            ],
+            columns=[
+                {"title": "Low", "role": "value", "group": None},
+                {"title": "Mid", "role": "value", "group": None},
+                {"title": "High", "role": "value", "group": None},
+            ],
+        )
+
+        no_body = client.post(f"/api/tables/{table['id']}/analyses/dunn-posthoc")
+        assert no_body.status_code == 200
+        default_result = no_body.json()
+        assert default_result["table_id"] == table["id"]
+        assert default_result["table_name"] == "Dunn groups"
+        assert default_result["kind"] == "column"
+        assert default_result["params"] == {"alpha": 0.05, "adjustment": "holm"}
+        assert default_result["groups"] == [
+            {"group_index": 0, "title": "Low", "column_indices": [0]},
+            {"group_index": 1, "title": "Mid", "column_indices": [1]},
+            {"group_index": 2, "title": "High", "column_indices": [2]},
+        ]
+        assert [g["n"] for g in default_result["group_summaries"]] == [4, 4, 4]
+        assert [g["mean_rank"] for g in default_result["group_summaries"]] == [
+            pytest.approx(2.5),
+            pytest.approx(6.5),
+            pytest.approx(10.5),
+        ]
+        assert default_result["total_n"] == 12
+        assert default_result["num_groups"] == 3
+        assert default_result["ties_present"] is False
+        assert len(default_result["comparisons"]) == 3
+        first = default_result["comparisons"][0]
+        assert (first["group_a_title"], first["group_b_title"]) == ("Low", "Mid")
+        assert first["available"] is True
+        assert first["mean_rank_difference"] == pytest.approx(-4.0)
+        assert first["z_value"] == pytest.approx(-4.0 / (6.5**0.5))
+        expected_p = 2.0 * NormalDist().cdf(-4.0 / (6.5**0.5))
+        assert first["p_value"] == pytest.approx(expected_p, rel=1e-9)
+        assert first["raw_rejected"] is False
+        assert first["adjusted_p_value"] is not None
+        assert first["rejected"] is False
+        assert default_result["adjustment"] == {
+            "method": "holm",
+            "total_comparisons": 3,
+            "family_size": 3,
+            "raw_rejections": 1,
+            "adjusted_rejections": 1,
+        }
+        assert default_result["checks"]
+        assert "Dunn post-hoc" in default_result["summary"]
+
+        explicit = client.post(
+            f"/api/tables/{table['id']}/analyses/dunn-posthoc",
+            json={"alpha": 0.01, "adjustment": "bonferroni"},
+        )
+        assert explicit.status_code == 200
+        explicit_result = explicit.json()
+        assert explicit_result["params"] == {"alpha": 0.01, "adjustment": "bonferroni"}
+        assert explicit_result["adjustment"]["method"] == "bonferroni"
+        assert explicit_result["adjustment"]["adjusted_rejections"] == 1
+        assert explicit_result["comparisons"][0]["rejected"] is False
+        assert explicit_result["comparisons"][1]["rejected"] is True
+        assert explicit_result["comparisons"][2]["rejected"] is False
+
+        for payload in (
+            {"adjustment": "none"},
+            {"adjustment": "sidak"},
+            {"alpha": 0.0},
+            {"alpha": 1.0},
+            {"alpha": -0.1},
+        ):
+            invalid = client.post(f"/api/tables/{table['id']}/analyses/dunn-posthoc", json=payload)
+            assert invalid.status_code == 422, payload
+
+        grouped = _create_table(
+            client,
+            project_id,
+            name="Grouped Dunn",
+            kind="grouped",
+            rows=[["1", "2", "10"], ["3", "4", "11"], ["5", "6", "12"]],
+            columns=[
+                {"title": "A1", "role": "value", "group": "Set A"},
+                {"title": "A2", "role": "value", "group": "Set A"},
+                {"title": "B1", "role": "value", "group": "Set B"},
+            ],
+        )
+        pooled = client.post(f"/api/tables/{grouped['id']}/analyses/dunn-posthoc")
+        assert pooled.status_code == 200
+        pooled_result = pooled.json()
+        assert pooled_result["kind"] == "grouped"
+        assert pooled_result["groups"][0]["column_indices"] == [0, 1]
+        assert [g["n"] for g in pooled_result["group_summaries"]] == [6, 3]
+        assert len(pooled_result["comparisons"]) == 1
+        assert pooled_result["adjustment"]["family_size"] == 1
+
+        single = _create_table(
+            client,
+            project_id,
+            name="Single column",
+            rows=[["1"], ["2"], ["3"]],
+        )
+        too_few = client.post(f"/api/tables/{single['id']}/analyses/dunn-posthoc")
+        assert too_few.status_code == 422
+        assert "At least two groups" in too_few.json()["detail"]
+
+        first_z = default_result["comparisons"][0]["z_value"]
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={"updates": [{"row": 0, "col": 1, "value": "50"}]},
+        )
+        assert edited.status_code == 200
+        second = client.post(f"/api/tables/{table['id']}/analyses/dunn-posthoc").json()
+        assert second["comparisons"][0]["z_value"] != pytest.approx(first_z)
+
+        xy = client.post(
+            f"/api/projects/{project_id}/tables", json={"name": "XY", "kind": "xy"}
+        ).json()
+        wrong_kind = client.post(f"/api/tables/{xy['id']}/analyses/dunn-posthoc")
+        assert wrong_kind.status_code == 422
+        assert "Column and Grouped" in wrong_kind.json()["detail"]
+
+
+def test_dunn_posthoc_endpoint_owner_scoping(app_factory) -> None:
+    with app_factory("multi_user") as client:
+        client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
+        client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
+        project_id = _create_project(client, "Alice")
+        table = _create_table(
+            client,
+            project_id,
+            rows=[["1", "2", "3"], ["2", "3", "4"], ["4", "5", "6"]],
+            columns=[
+                {"title": "A", "role": "value", "group": None},
+                {"title": "B", "role": "value", "group": None},
+                {"title": "C", "role": "value", "group": None},
+            ],
+        )
+        allowed = client.post(f"/api/tables/{table['id']}/analyses/dunn-posthoc")
+        assert allowed.status_code == 200
+        client.post("/api/auth/logout")
+
+        client.post("/api/auth/register", json={"username": "bob", "password": "password456"})
+        client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
+        denied = client.post(f"/api/tables/{table['id']}/analyses/dunn-posthoc")
+        assert denied.status_code == 404
+        assert client.post("/api/tables/9999/analyses/dunn-posthoc").status_code == 404
+
+
+def test_tukey_hsd_endpoint_defaults_grouped_validation_and_recompute(app_factory) -> None:
+    from scipy.stats import studentized_range
+
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Tukey groups",
+            rows=[
+                ["1", "5", "9"],
+                ["2", "6", "10"],
+                ["3", "7", "11"],
+                ["4", "8", "12"],
+            ],
+            columns=[
+                {"title": "Low", "role": "value", "group": None},
+                {"title": "Mid", "role": "value", "group": None},
+                {"title": "High", "role": "value", "group": None},
+            ],
+        )
+
+        no_body = client.post(f"/api/tables/{table['id']}/analyses/tukey-hsd")
+        assert no_body.status_code == 200
+        default_result = no_body.json()
+        assert default_result["table_id"] == table["id"]
+        assert default_result["table_name"] == "Tukey groups"
+        assert default_result["kind"] == "column"
+        assert default_result["params"] == {"alpha": 0.05, "confidence_level": 0.95}
+        assert default_result["groups"] == [
+            {"group_index": 0, "title": "Low", "column_indices": [0]},
+            {"group_index": 1, "title": "Mid", "column_indices": [1]},
+            {"group_index": 2, "title": "High", "column_indices": [2]},
+        ]
+        assert [g["n"] for g in default_result["group_summaries"]] == [4, 4, 4]
+        assert [g["mean"] for g in default_result["group_summaries"]] == [
+            pytest.approx(2.5),
+            pytest.approx(6.5),
+            pytest.approx(10.5),
+        ]
+        anova = default_result["anova"]
+        assert anova["available"] is True
+        mse = 15.0 / 9.0
+        assert anova["mse"] == pytest.approx(mse)
+        assert anova["df"] == 9
+        assert anova["total_n"] == 12
+        assert anova["num_groups"] == 3
+        assert anova["q_critical"] == pytest.approx(float(studentized_range.isf(0.05, 3, 9)))
+        assert default_result["homogeneity"]["available"] is True
+        assert len(default_result["comparisons"]) == 3
+        first = default_result["comparisons"][0]
+        assert (first["group_a_title"], first["group_b_title"]) == ("Low", "Mid")
+        assert first["available"] is True
+        assert first["mean_difference"] == pytest.approx(-4.0)
+        se = (mse / 2.0 * 0.5) ** 0.5
+        assert first["standard_error"] == pytest.approx(se)
+        q_statistic = 4.0 / se
+        assert first["q_statistic"] == pytest.approx(q_statistic)
+        expected_p = float(studentized_range.sf(q_statistic, 3, 9))
+        assert first["p_value"] == pytest.approx(expected_p)
+        assert first["rejected"] is True
+        assert first["ci_lower"] < first["mean_difference"] < first["ci_upper"]
+        assert default_result["checks"]
+        assert "Tukey HSD" in default_result["summary"]
+
+        explicit = client.post(
+            f"/api/tables/{table['id']}/analyses/tukey-hsd",
+            json={"alpha": 0.01, "confidence_level": 0.90},
+        )
+        assert explicit.status_code == 200
+        explicit_result = explicit.json()
+        assert explicit_result["params"] == {"alpha": 0.01, "confidence_level": 0.90}
+        assert explicit_result["anova"]["q_critical"] == pytest.approx(
+            float(studentized_range.isf(0.10, 3, 9))
+        )
+        assert explicit_result["comparisons"][0]["p_value"] == pytest.approx(expected_p)
+
+        for payload in (
+            {"alpha": 0.0},
+            {"alpha": 1.0},
+            {"confidence_level": 0.0},
+            {"confidence_level": 1.0},
+            {"confidence_level": -0.5},
+        ):
+            invalid = client.post(f"/api/tables/{table['id']}/analyses/tukey-hsd", json=payload)
+            assert invalid.status_code == 422, payload
+
+        grouped = _create_table(
+            client,
+            project_id,
+            name="Grouped Tukey",
+            kind="grouped",
+            rows=[["1", "2", "10"], ["3", "4", "11"], ["5", "6", "12"]],
+            columns=[
+                {"title": "A1", "role": "value", "group": "Set A"},
+                {"title": "A2", "role": "value", "group": "Set A"},
+                {"title": "B1", "role": "value", "group": "Set B"},
+            ],
+        )
+        pooled = client.post(f"/api/tables/{grouped['id']}/analyses/tukey-hsd")
+        assert pooled.status_code == 200
+        pooled_result = pooled.json()
+        assert pooled_result["kind"] == "grouped"
+        assert pooled_result["groups"][0]["column_indices"] == [0, 1]
+        assert [g["n"] for g in pooled_result["group_summaries"]] == [6, 3]
+        assert pooled_result["anova"]["df"] == 7
+        assert len(pooled_result["comparisons"]) == 1
+
+        single = _create_table(
+            client,
+            project_id,
+            name="Single column",
+            rows=[["1"], ["2"], ["3"]],
+        )
+        too_few = client.post(f"/api/tables/{single['id']}/analyses/tukey-hsd")
+        assert too_few.status_code == 422
+        assert "At least two groups" in too_few.json()["detail"]
+
+        first_p = default_result["comparisons"][0]["p_value"]
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={"updates": [{"row": 0, "col": 1, "value": "50"}]},
+        )
+        assert edited.status_code == 200
+        second = client.post(f"/api/tables/{table['id']}/analyses/tukey-hsd").json()
+        assert second["comparisons"][0]["p_value"] != pytest.approx(first_p)
+
+        xy = client.post(
+            f"/api/projects/{project_id}/tables", json={"name": "XY", "kind": "xy"}
+        ).json()
+        wrong_kind = client.post(f"/api/tables/{xy['id']}/analyses/tukey-hsd")
+        assert wrong_kind.status_code == 422
+        assert "Column and Grouped" in wrong_kind.json()["detail"]
+
+
+def test_tukey_hsd_endpoint_owner_scoping(app_factory) -> None:
+    with app_factory("multi_user") as client:
+        client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
+        client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
+        project_id = _create_project(client, "Alice")
+        table = _create_table(
+            client,
+            project_id,
+            rows=[["1", "2", "3"], ["2", "3", "4"], ["4", "5", "6"]],
+            columns=[
+                {"title": "A", "role": "value", "group": None},
+                {"title": "B", "role": "value", "group": None},
+                {"title": "C", "role": "value", "group": None},
+            ],
+        )
+        allowed = client.post(f"/api/tables/{table['id']}/analyses/tukey-hsd")
+        assert allowed.status_code == 200
+        client.post("/api/auth/logout")
+
+        client.post("/api/auth/register", json={"username": "bob", "password": "password456"})
+        client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
+        denied = client.post(f"/api/tables/{table['id']}/analyses/tukey-hsd")
+        assert denied.status_code == 404
+        assert client.post("/api/tables/9999/analyses/tukey-hsd").status_code == 404
+
+
+def test_games_howell_endpoint_defaults_grouped_validation_and_recompute(app_factory) -> None:
+    from scipy.stats import studentized_range
+
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Games-Howell groups",
+            rows=[
+                ["1", "5", "9"],
+                ["2", "6", "10"],
+                ["3", "7", "11"],
+                ["4", "8", "12"],
+            ],
+            columns=[
+                {"title": "Low", "role": "value", "group": None},
+                {"title": "Mid", "role": "value", "group": None},
+                {"title": "High", "role": "value", "group": None},
+            ],
+        )
+
+        no_body = client.post(f"/api/tables/{table['id']}/analyses/games-howell")
+        assert no_body.status_code == 200
+        default_result = no_body.json()
+        assert default_result["table_id"] == table["id"]
+        assert default_result["table_name"] == "Games-Howell groups"
+        assert default_result["kind"] == "column"
+        assert default_result["params"] == {"alpha": 0.05, "confidence_level": 0.95}
+        assert default_result["groups"] == [
+            {"group_index": 0, "title": "Low", "column_indices": [0]},
+            {"group_index": 1, "title": "Mid", "column_indices": [1]},
+            {"group_index": 2, "title": "High", "column_indices": [2]},
+        ]
+        assert [g["n"] for g in default_result["group_summaries"]] == [4, 4, 4]
+        assert [g["mean"] for g in default_result["group_summaries"]] == [
+            pytest.approx(2.5),
+            pytest.approx(6.5),
+            pytest.approx(10.5),
+        ]
+        assert [g["variance"] for g in default_result["group_summaries"]] == [
+            pytest.approx(5.0 / 3.0)
+        ] * 3
+        assert default_result["homogeneity"]["available"] is True
+        assert len(default_result["comparisons"]) == 3
+        first = default_result["comparisons"][0]
+        assert (first["group_a_title"], first["group_b_title"]) == ("Low", "Mid")
+        assert first["available"] is True
+        assert first["mean_difference"] == pytest.approx(-4.0)
+        se = (2.0 * (5.0 / 3.0) / 4.0) ** 0.5
+        assert first["standard_error"] == pytest.approx(se)
+        assert first["df"] == pytest.approx(6.0)
+        q_statistic = (2.0**0.5) * 4.0 / se
+        assert first["q_statistic"] == pytest.approx(q_statistic)
+        assert first["q_critical"] == pytest.approx(float(studentized_range.isf(0.05, 3, 6)))
+        expected_p = float(studentized_range.sf(q_statistic, 3, 6))
+        assert first["p_value"] == pytest.approx(expected_p)
+        assert first["rejected"] is True
+        assert first["ci_lower"] < first["mean_difference"] < first["ci_upper"]
+        assert default_result["checks"]
+        assert "Games-Howell" in default_result["summary"]
+
+        explicit = client.post(
+            f"/api/tables/{table['id']}/analyses/games-howell",
+            json={"alpha": 0.01, "confidence_level": 0.90},
+        )
+        assert explicit.status_code == 200
+        explicit_result = explicit.json()
+        assert explicit_result["params"] == {"alpha": 0.01, "confidence_level": 0.90}
+        assert explicit_result["comparisons"][0]["q_critical"] == pytest.approx(
+            float(studentized_range.isf(0.10, 3, 6))
+        )
+        assert explicit_result["comparisons"][0]["p_value"] == pytest.approx(expected_p)
+
+        for payload in (
+            {"alpha": 0.0},
+            {"alpha": 1.0},
+            {"confidence_level": 0.0},
+            {"confidence_level": 1.0},
+            {"confidence_level": -0.5},
+        ):
+            invalid = client.post(f"/api/tables/{table['id']}/analyses/games-howell", json=payload)
+            assert invalid.status_code == 422, payload
+
+        grouped = _create_table(
+            client,
+            project_id,
+            name="Grouped Games-Howell",
+            kind="grouped",
+            rows=[["1", "2", "10"], ["3", "4", "11"], ["5", "6", "12"]],
+            columns=[
+                {"title": "A1", "role": "value", "group": "Set A"},
+                {"title": "A2", "role": "value", "group": "Set A"},
+                {"title": "B1", "role": "value", "group": "Set B"},
+            ],
+        )
+        pooled = client.post(f"/api/tables/{grouped['id']}/analyses/games-howell")
+        assert pooled.status_code == 200
+        pooled_result = pooled.json()
+        assert pooled_result["kind"] == "grouped"
+        assert pooled_result["groups"][0]["column_indices"] == [0, 1]
+        assert [g["n"] for g in pooled_result["group_summaries"]] == [6, 3]
+        assert len(pooled_result["comparisons"]) == 1
+        variance_a = float(pooled_result["group_summaries"][0]["variance"])
+        variance_b = float(pooled_result["group_summaries"][1]["variance"])
+        component_a = variance_a / 6.0
+        component_b = variance_b / 3.0
+        expected_df = (component_a + component_b) ** 2 / (
+            component_a**2 / 5.0 + component_b**2 / 2.0
+        )
+        assert pooled_result["comparisons"][0]["df"] == pytest.approx(expected_df)
+
+        single = _create_table(
+            client,
+            project_id,
+            name="Single column",
+            rows=[["1"], ["2"], ["3"]],
+        )
+        too_few = client.post(f"/api/tables/{single['id']}/analyses/games-howell")
+        assert too_few.status_code == 422
+        assert "At least two groups" in too_few.json()["detail"]
+
+        first_p = default_result["comparisons"][0]["p_value"]
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={"updates": [{"row": 0, "col": 1, "value": "50"}]},
+        )
+        assert edited.status_code == 200
+        second = client.post(f"/api/tables/{table['id']}/analyses/games-howell").json()
+        assert second["comparisons"][0]["p_value"] != pytest.approx(first_p)
+
+        xy = client.post(
+            f"/api/projects/{project_id}/tables", json={"name": "XY", "kind": "xy"}
+        ).json()
+        wrong_kind = client.post(f"/api/tables/{xy['id']}/analyses/games-howell")
+        assert wrong_kind.status_code == 422
+        assert "Column and Grouped" in wrong_kind.json()["detail"]
+
+
+def test_games_howell_endpoint_owner_scoping(app_factory) -> None:
+    with app_factory("multi_user") as client:
+        client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
+        client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
+        project_id = _create_project(client, "Alice")
+        table = _create_table(
+            client,
+            project_id,
+            rows=[["1", "2", "3"], ["2", "3", "4"], ["4", "5", "6"]],
+            columns=[
+                {"title": "A", "role": "value", "group": None},
+                {"title": "B", "role": "value", "group": None},
+                {"title": "C", "role": "value", "group": None},
+            ],
+        )
+        allowed = client.post(f"/api/tables/{table['id']}/analyses/games-howell")
+        assert allowed.status_code == 200
+        client.post("/api/auth/logout")
+
+        client.post("/api/auth/register", json={"username": "bob", "password": "password456"})
+        client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
+        denied = client.post(f"/api/tables/{table['id']}/analyses/games-howell")
+        assert denied.status_code == 404
+        assert client.post("/api/tables/9999/analyses/games-howell").status_code == 404
+
+
+def test_dunnett_endpoint_defaults_grouped_validation_and_recompute(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Dunnett groups",
+            rows=[
+                ["1", "5", "9"],
+                ["2", "6", "10"],
+                ["3", "7", "11"],
+                ["4", "8", "12"],
+            ],
+            columns=[
+                {"title": "Low", "role": "value", "group": None},
+                {"title": "Mid", "role": "value", "group": None},
+                {"title": "High", "role": "value", "group": None},
+            ],
+        )
+
+        no_body = client.post(f"/api/tables/{table['id']}/analyses/dunnett")
+        assert no_body.status_code == 200
+        default_result = no_body.json()
+        assert default_result["table_id"] == table["id"]
+        assert default_result["table_name"] == "Dunnett groups"
+        assert default_result["kind"] == "column"
+        assert default_result["params"] == {
+            "alpha": 0.05,
+            "confidence_level": 0.95,
+            "control_group_index": 0,
+        }
+        assert default_result["groups"] == [
+            {"group_index": 0, "title": "Low", "column_indices": [0]},
+            {"group_index": 1, "title": "Mid", "column_indices": [1]},
+            {"group_index": 2, "title": "High", "column_indices": [2]},
+        ]
+        assert [g["n"] for g in default_result["group_summaries"]] == [4, 4, 4]
+        assert [g["mean"] for g in default_result["group_summaries"]] == [
+            pytest.approx(2.5),
+            pytest.approx(6.5),
+            pytest.approx(10.5),
+        ]
+        anova = default_result["anova"]
+        assert anova["available"] is True
+        mse = 5.0 / 3.0
+        assert anova["mse"] == pytest.approx(mse)
+        assert anova["df"] == 9
+        assert anova["total_n"] == 12
+        assert anova["num_groups"] == 3
+        assert anova["d_critical"] > 2.0
+        assert default_result["homogeneity"]["available"] is True
+        assert len(default_result["comparisons"]) == 2
+        first = default_result["comparisons"][0]
+        assert first["group_title"] == "Mid"
+        assert first["control_group_title"] == "Low"
+        assert first["control_group_index"] == 0
+        assert first["available"] is True
+        assert first["mean_difference"] == pytest.approx(4.0)
+        se = (mse * (1.0 / 4.0 + 1.0 / 4.0)) ** 0.5
+        assert first["standard_error"] == pytest.approx(se)
+        assert first["t_statistic"] == pytest.approx(4.0 / se)
+        assert 0.0 < first["p_value"] < 1.0
+        assert first["rejected"] is (first["p_value"] <= 0.05)
+        assert first["ci_lower"] < first["mean_difference"] < first["ci_upper"]
+        assert default_result["checks"]
+        assert "Dunnett" in default_result["summary"]
+        assert "Low" in default_result["summary"]
+
+        explicit = client.post(
+            f"/api/tables/{table['id']}/analyses/dunnett",
+            json={"alpha": 0.01, "confidence_level": 0.90, "control_group_index": 1},
+        )
+        assert explicit.status_code == 200
+        explicit_result = explicit.json()
+        assert explicit_result["params"] == {
+            "alpha": 0.01,
+            "confidence_level": 0.90,
+            "control_group_index": 1,
+        }
+        assert explicit_result["comparisons"][0]["group_title"] == "Low"
+        assert explicit_result["comparisons"][0]["control_group_title"] == "Mid"
+        assert explicit_result["comparisons"][0]["mean_difference"] == pytest.approx(-4.0)
+        assert explicit_result["comparisons"][1]["group_title"] == "High"
+        assert explicit_result["comparisons"][1]["mean_difference"] == pytest.approx(4.0)
+        assert explicit_result["comparisons"][0]["p_value"] == pytest.approx(first["p_value"])
+        assert explicit_result["comparisons"][1]["p_value"] == pytest.approx(first["p_value"])
+        assert explicit_result["anova"]["d_critical"] < anova["d_critical"]
+
+        for payload in (
+            {"alpha": 0.0},
+            {"alpha": 1.0},
+            {"confidence_level": 0.0},
+            {"confidence_level": 1.0},
+            {"control_group_index": -1},
+        ):
+            invalid = client.post(f"/api/tables/{table['id']}/analyses/dunnett", json=payload)
+            assert invalid.status_code == 422, payload
+
+        out_of_range = client.post(
+            f"/api/tables/{table['id']}/analyses/dunnett",
+            json={"control_group_index": 5},
+        )
+        assert out_of_range.status_code == 422
+        assert "out of range" in out_of_range.json()["detail"]
+
+        grouped = _create_table(
+            client,
+            project_id,
+            name="Grouped Dunnett",
+            kind="grouped",
+            rows=[["1", "2", "10"], ["3", "4", "11"], ["5", "6", "12"]],
+            columns=[
+                {"title": "A1", "role": "value", "group": "Set A"},
+                {"title": "A2", "role": "value", "group": "Set A"},
+                {"title": "B1", "role": "value", "group": "Set B"},
+            ],
+        )
+        pooled = client.post(f"/api/tables/{grouped['id']}/analyses/dunnett")
+        assert pooled.status_code == 200
+        pooled_result = pooled.json()
+        assert pooled_result["kind"] == "grouped"
+        assert pooled_result["groups"][0]["column_indices"] == [0, 1]
+        assert [g["n"] for g in pooled_result["group_summaries"]] == [6, 3]
+        assert pooled_result["anova"]["df"] == 7
+        assert len(pooled_result["comparisons"]) == 1
+        pooled_comp = pooled_result["comparisons"][0]
+        assert pooled_comp["group_title"] == "Set B"
+        assert pooled_comp["control_group_title"] == "Set A"
+        assert pooled_comp["mean_difference"] == pytest.approx(7.5)
+        pooled_mse = (17.5 + 2.0) / 7.0
+        assert pooled_result["anova"]["mse"] == pytest.approx(pooled_mse)
+        pooled_se = (pooled_mse * (1.0 / 6.0 + 1.0 / 3.0)) ** 0.5
+        assert pooled_comp["standard_error"] == pytest.approx(pooled_se)
+        assert pooled_comp["t_statistic"] == pytest.approx(7.5 / pooled_se)
+
+        single = _create_table(
+            client,
+            project_id,
+            name="Single column",
+            rows=[["1"], ["2"], ["3"]],
+        )
+        too_few = client.post(f"/api/tables/{single['id']}/analyses/dunnett")
+        assert too_few.status_code == 422
+        assert "At least two groups" in too_few.json()["detail"]
+
+        first_p = first["p_value"]
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={"updates": [{"row": 0, "col": 1, "value": "50"}]},
+        )
+        assert edited.status_code == 200
+        second = client.post(f"/api/tables/{table['id']}/analyses/dunnett").json()
+        assert second["comparisons"][0]["p_value"] != pytest.approx(first_p)
+
+        xy = client.post(
+            f"/api/projects/{project_id}/tables", json={"name": "XY", "kind": "xy"}
+        ).json()
+        wrong_kind = client.post(f"/api/tables/{xy['id']}/analyses/dunnett")
+        assert wrong_kind.status_code == 422
+        assert "Column and Grouped" in wrong_kind.json()["detail"]
+
+
+def test_dunnett_endpoint_owner_scoping(app_factory) -> None:
+    with app_factory("multi_user") as client:
+        client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
+        client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
+        project_id = _create_project(client, "Alice")
+        table = _create_table(
+            client,
+            project_id,
+            rows=[["1", "2", "3"], ["2", "3", "4"], ["4", "5", "6"]],
+            columns=[
+                {"title": "A", "role": "value", "group": None},
+                {"title": "B", "role": "value", "group": None},
+                {"title": "C", "role": "value", "group": None},
+            ],
+        )
+        allowed = client.post(f"/api/tables/{table['id']}/analyses/dunnett")
+        assert allowed.status_code == 200
+        client.post("/api/auth/logout")
+
+        client.post("/api/auth/register", json={"username": "bob", "password": "password456"})
+        client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
+        denied = client.post(f"/api/tables/{table['id']}/analyses/dunnett")
+        assert denied.status_code == 404
+        assert client.post("/api/tables/9999/analyses/dunnett").status_code == 404
+
+
+def test_tamhane_t2_endpoint_defaults_grouped_validation_and_recompute(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Tamhane groups",
+            rows=[
+                ["1", "5", "9"],
+                ["2", "6", "10"],
+                ["3", "7", "11"],
+                ["4", "8", "12"],
+            ],
+            columns=[
+                {"title": "Low", "role": "value", "group": None},
+                {"title": "Mid", "role": "value", "group": None},
+                {"title": "High", "role": "value", "group": None},
+            ],
+        )
+
+        no_body = client.post(f"/api/tables/{table['id']}/analyses/tamhane-t2")
+        assert no_body.status_code == 200
+        default_result = no_body.json()
+        assert default_result["table_id"] == table["id"]
+        assert default_result["table_name"] == "Tamhane groups"
+        assert default_result["kind"] == "column"
+        assert default_result["params"] == {"alpha": 0.05, "confidence_level": 0.95}
+        assert default_result["groups"] == [
+            {"group_index": 0, "title": "Low", "column_indices": [0]},
+            {"group_index": 1, "title": "Mid", "column_indices": [1]},
+            {"group_index": 2, "title": "High", "column_indices": [2]},
+        ]
+        assert [g["n"] for g in default_result["group_summaries"]] == [4, 4, 4]
+        assert [g["mean"] for g in default_result["group_summaries"]] == [
+            pytest.approx(2.5),
+            pytest.approx(6.5),
+            pytest.approx(10.5),
+        ]
+        assert [g["variance"] for g in default_result["group_summaries"]] == [
+            pytest.approx(5.0 / 3.0)
+        ] * 3
+        assert default_result["homogeneity"]["available"] is True
+        assert len(default_result["comparisons"]) == 3
+        first, second, third = default_result["comparisons"]
+        assert (first["group_a_title"], first["group_b_title"]) == ("Low", "Mid")
+        assert (second["group_a_title"], second["group_b_title"]) == ("Low", "High")
+        assert (third["group_a_title"], third["group_b_title"]) == ("Mid", "High")
+        assert first["available"] is True
+        assert first["mean_difference"] == pytest.approx(-4.0)
+        se = (5.0 / 3.0 * (1.0 / 4.0 + 1.0 / 4.0)) ** 0.5
+        assert first["standard_error"] == pytest.approx(se)
+        assert first["t_statistic"] == pytest.approx(-4.0 / se)
+        assert first["df"] == pytest.approx(6.0)
+        assert first["t_critical"] > 2.5
+        assert 0.0 < first["p_value"] < 0.05
+        assert first["rejected"] is True
+        assert first["ci_lower"] < first["mean_difference"] < first["ci_upper"]
+        assert default_result["checks"]
+        assert "Tamhane T2" in default_result["summary"]
+        assert "Dunn-Sidak" in default_result["summary"]
+
+        explicit = client.post(
+            f"/api/tables/{table['id']}/analyses/tamhane-t2",
+            json={"alpha": 0.01, "confidence_level": 0.90},
+        )
+        assert explicit.status_code == 200
+        explicit_result = explicit.json()
+        assert explicit_result["params"] == {"alpha": 0.01, "confidence_level": 0.90}
+        explicit_first = explicit_result["comparisons"][0]
+        assert explicit_first["p_value"] == pytest.approx(first["p_value"])
+        assert explicit_first["t_critical"] < first["t_critical"]
+        assert explicit_first["rejected"] is False
+
+        for payload in (
+            {"alpha": 0.0},
+            {"alpha": 1.0},
+            {"confidence_level": 0.0},
+            {"confidence_level": 1.0},
+        ):
+            invalid = client.post(f"/api/tables/{table['id']}/analyses/tamhane-t2", json=payload)
+            assert invalid.status_code == 422, payload
+
+        grouped = _create_table(
+            client,
+            project_id,
+            name="Grouped Tamhane",
+            kind="grouped",
+            rows=[["1", "2", "10"], ["3", "4", "11"], ["5", "6", "12"]],
+            columns=[
+                {"title": "A1", "role": "value", "group": "Set A"},
+                {"title": "A2", "role": "value", "group": "Set A"},
+                {"title": "B1", "role": "value", "group": "Set B"},
+            ],
+        )
+        pooled = client.post(f"/api/tables/{grouped['id']}/analyses/tamhane-t2")
+        assert pooled.status_code == 200
+        pooled_result = pooled.json()
+        assert pooled_result["kind"] == "grouped"
+        assert pooled_result["groups"][0]["column_indices"] == [0, 1]
+        assert [g["n"] for g in pooled_result["group_summaries"]] == [6, 3]
+        assert len(pooled_result["comparisons"]) == 1
+        pooled_comp = pooled_result["comparisons"][0]
+        assert (pooled_comp["group_a_title"], pooled_comp["group_b_title"]) == (
+            "Set A",
+            "Set B",
+        )
+        assert pooled_comp["mean_difference"] == pytest.approx(-7.5)
+        pooled_se = (3.5 / 6.0 + 1.0 / 3.0) ** 0.5
+        assert pooled_comp["standard_error"] == pytest.approx(pooled_se)
+        assert pooled_comp["t_statistic"] == pytest.approx(-7.5 / pooled_se)
+        # With one pair, Dunn-Sidak leaves the raw p-value unchanged.
+        assert pooled_comp["p_value"] < 0.05
+        assert pooled_comp["rejected"] is True
+        assert pooled_comp["t_critical"] > 2.0
+
+        single = _create_table(
+            client,
+            project_id,
+            name="Single column",
+            rows=[["1"], ["2"], ["3"]],
+        )
+        too_few = client.post(f"/api/tables/{single['id']}/analyses/tamhane-t2")
+        assert too_few.status_code == 422
+        assert "At least two groups" in too_few.json()["detail"]
+
+        first_p = first["p_value"]
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={"updates": [{"row": 0, "col": 1, "value": "50"}]},
+        )
+        assert edited.status_code == 200
+        second_result = client.post(f"/api/tables/{table['id']}/analyses/tamhane-t2").json()
+        assert second_result["comparisons"][0]["p_value"] != pytest.approx(first_p)
+
+        xy = client.post(
+            f"/api/projects/{project_id}/tables", json={"name": "XY", "kind": "xy"}
+        ).json()
+        wrong_kind = client.post(f"/api/tables/{xy['id']}/analyses/tamhane-t2")
+        assert wrong_kind.status_code == 422
+        assert "Column and Grouped" in wrong_kind.json()["detail"]
+
+
+def test_tamhane_t2_endpoint_owner_scoping(app_factory) -> None:
+    with app_factory("multi_user") as client:
+        client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
+        client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
+        project_id = _create_project(client, "Alice")
+        table = _create_table(
+            client,
+            project_id,
+            rows=[["1", "2", "3"], ["2", "3", "4"], ["4", "5", "6"]],
+            columns=[
+                {"title": "A", "role": "value", "group": None},
+                {"title": "B", "role": "value", "group": None},
+                {"title": "C", "role": "value", "group": None},
+            ],
+        )
+        allowed = client.post(f"/api/tables/{table['id']}/analyses/tamhane-t2")
+        assert allowed.status_code == 200
+        client.post("/api/auth/logout")
+
+        client.post("/api/auth/register", json={"username": "bob", "password": "password456"})
+        client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
+        denied = client.post(f"/api/tables/{table['id']}/analyses/tamhane-t2")
+        assert denied.status_code == 404
+        assert client.post("/api/tables/9999/analyses/tamhane-t2").status_code == 404
+
+
+def test_dunn_posthoc_endpoint_grouped_table_pools_replicate_columns(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Grouped Dunn pools",
+            kind="grouped",
+            rows=[
+                ["1", "2", "10", "20"],
+                ["3", "4", "11", "21"],
+                ["5", "6", "12", "22"],
+            ],
+            columns=[
+                {"title": "A1", "role": "value", "group": "Set A"},
+                {"title": "A2", "role": "value", "group": "Set A"},
+                {"title": "B1", "role": "value", "group": "Set B"},
+                {"title": "Loose", "role": "value", "group": None},
+            ],
+        )
+        response = client.post(f"/api/tables/{table['id']}/analyses/dunn-posthoc")
+        assert response.status_code == 200
+        result = response.json()
+        assert result["kind"] == "grouped"
+        assert result["params"] == {"alpha": 0.05, "adjustment": "holm"}
+        assert result["groups"] == [
+            {"group_index": 0, "title": "Set A", "column_indices": [0, 1]},
+            {"group_index": 1, "title": "Set B", "column_indices": [2]},
+            {"group_index": 2, "title": "Loose", "column_indices": [3]},
+        ]
+        assert [g["n"] for g in result["group_summaries"]] == [6, 3, 3]
+        assert [g["mean_rank"] for g in result["group_summaries"]] == [
+            pytest.approx(3.5),
+            pytest.approx(8.0),
+            pytest.approx(11.0),
+        ]
+        assert result["total_n"] == 12
+        assert result["num_groups"] == 3
+        assert result["ties_present"] is False
+        assert result["tie_correction"] == pytest.approx(1.0)
+
+        assert len(result["comparisons"]) == 3
+        first, second, third = result["comparisons"]
+        assert (first["group_a_title"], first["group_b_title"]) == ("Set A", "Set B")
+        for comparison, difference, se_squared in (
+            (first, -4.5, 6.5),
+            (second, -7.5, 6.5),
+            (third, -3.0, 26.0 / 3.0),
+        ):
+            expected_z = difference / (se_squared**0.5)
+            assert comparison["available"] is True
+            assert comparison["mean_rank_difference"] == pytest.approx(difference)
+            assert comparison["z_value"] == pytest.approx(expected_z)
+            expected_p = 2.0 * NormalDist().cdf(-abs(expected_z))
+            assert comparison["p_value"] == pytest.approx(expected_p, rel=1e-9)
+        assert result["adjustment"] == {
+            "method": "holm",
+            "total_comparisons": 3,
+            "family_size": 3,
+            "raw_rejections": 1,
+            "adjusted_rejections": 1,
+        }
+        assert result["checks"]
+        assert "Dunn post-hoc" in result["summary"]
+
+
+def test_dunn_posthoc_endpoint_empty_groups_are_unavailable_and_excluded(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Dunn empty column",
+            rows=[
+                ["1", "5", None],
+                ["2", "6", None],
+                ["3", "7", None],
+                ["4", "8", None],
+            ],
+            columns=[
+                {"title": "A", "role": "value", "group": None},
+                {"title": "B", "role": "value", "group": None},
+                {"title": "Blank", "role": "value", "group": None},
+            ],
+        )
+        response = client.post(f"/api/tables/{table['id']}/analyses/dunn-posthoc")
+        assert response.status_code == 200
+        result = response.json()
+        assert [g["n"] for g in result["group_summaries"]] == [4, 4, 0]
+        assert result["group_summaries"][2]["mean"] is None
+        assert result["group_summaries"][2]["mean_rank"] is None
+        assert len(result["comparisons"]) == 3
+        assert result["comparisons"][0]["available"] is True
+        assert result["comparisons"][0]["z_value"] == pytest.approx(-4.0 / (3.0**0.5))
+        assert result["comparisons"][0]["rejected"] is True
+        for unavailable in result["comparisons"][1:]:
+            assert unavailable["available"] is False
+            assert unavailable["z_value"] is None
+            assert unavailable["p_value"] is None
+            assert unavailable["adjusted_p_value"] is None
+            assert unavailable["raw_rejected"] is None
+            assert unavailable["rejected"] is None
+            assert "at least one numeric value" in unavailable["note"]
+        assert result["adjustment"] == {
+            "method": "holm",
+            "total_comparisons": 3,
+            "family_size": 1,
+            "raw_rejections": 1,
+            "adjusted_rejections": 1,
+        }
+        checks = {check["name"]: check for check in result["checks"]}
+        assert checks["At least 1 numeric value per group"]["status"] == "failed"
+        assert checks["Nonzero rank variability"]["status"] == "warning"
+        assert "excluded from the adjustment family" in result["summary"]
+        assert "unavailable" in result["summary"].lower()
+
+        grouped = _create_table(
+            client,
+            project_id,
+            name="Dunn grouped empty",
+            kind="grouped",
+            rows=[["1", "10", None], ["2", "11", None], ["3", "12", None]],
+            columns=[
+                {"title": "A1", "role": "value", "group": "Set A"},
+                {"title": "B1", "role": "value", "group": "Set B"},
+                {"title": "C1", "role": "value", "group": "Set C"},
+            ],
+        )
+        grouped_response = client.post(f"/api/tables/{grouped['id']}/analyses/dunn-posthoc")
+        assert grouped_response.status_code == 200
+        grouped_result = grouped_response.json()
+        assert [g["n"] for g in grouped_result["group_summaries"]] == [3, 3, 0]
+        assert grouped_result["comparisons"][0]["available"] is True
+        assert grouped_result["comparisons"][1]["available"] is False
+        assert grouped_result["comparisons"][2]["available"] is False
+        assert grouped_result["adjustment"]["family_size"] == 1
+
+
+def test_dunn_posthoc_endpoint_recomputes_after_cell_edits(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Dunn recompute",
+            rows=[
+                ["1", "5", "9"],
+                ["2", "6", "10"],
+                ["3", "7", "11"],
+                ["4", "8", "12"],
+            ],
+            columns=[
+                {"title": "Low", "role": "value", "group": None},
+                {"title": "Mid", "role": "value", "group": None},
+                {"title": "High", "role": "value", "group": None},
+            ],
+        )
+        first = client.post(f"/api/tables/{table['id']}/analyses/dunn-posthoc").json()
+        first_z = first["comparisons"][0]["z_value"]
+        first_high_z = first["comparisons"][1]["z_value"]
+        assert first["ties_present"] is False
+        assert first["tie_correction"] == pytest.approx(1.0)
+        assert first["adjustment"]["raw_rejections"] == 1
+        assert first["adjustment"]["adjusted_rejections"] == 1
+
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={
+                "updates": [
+                    {"row": 0, "col": 1, "value": "1"},
+                    {"row": 1, "col": 1, "value": "2"},
+                    {"row": 2, "col": 1, "value": "3"},
+                    {"row": 3, "col": 1, "value": "4"},
+                ]
+            },
+        )
+        assert edited.status_code == 200
+        second = client.post(f"/api/tables/{table['id']}/analyses/dunn-posthoc").json()
+        assert second["comparisons"][0]["z_value"] != pytest.approx(first_z)
+        assert second["comparisons"][1]["z_value"] != pytest.approx(first_high_z)
+        assert second["ties_present"] is True
+        tie_term = 4 * (2**3 - 2)
+        assert second["tie_correction"] == pytest.approx(1.0 - tie_term / (12**3 - 12))
+        assert second["group_summaries"][0]["mean_rank"] == pytest.approx(4.5)
+        assert second["group_summaries"][1]["mean_rank"] == pytest.approx(4.5)
+        assert second["group_summaries"][2]["mean_rank"] == pytest.approx(10.5)
+        tied_pair = second["comparisons"][0]
+        assert tied_pair["mean_rank_difference"] == pytest.approx(0.0)
+        assert tied_pair["z_value"] == pytest.approx(0.0)
+        assert tied_pair["p_value"] == pytest.approx(1.0)
+        assert tied_pair["raw_rejected"] is False
+        assert tied_pair["rejected"] is False
+        assert second["adjustment"]["adjusted_rejections"] == 0
+        assert second["summary"] != first["summary"]

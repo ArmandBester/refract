@@ -3,8 +3,8 @@
 Rank-based omnibus test comparing two or more independent groups. Refract
 implements the tie-corrected Kruskal-Wallis test for Column and Grouped tables,
 along with group summaries, an assumption checklist, rank epsilon squared, and a
-plain-language summary. Post-hoc comparisons (for example Dunn's test) and
-Friedman's repeated-measures test are separate slices.
+plain-language summary. Dunn post-hoc comparisons are documented in
+`docs/stats/dunn.md`; Friedman's repeated-measures test is a separate slice.
 
 Reference implementations: base R 4.6.2 `kruskal.test()` for the omnibus statistic
 and p-value, base R `shapiro.test()` for the descriptive group normality field,

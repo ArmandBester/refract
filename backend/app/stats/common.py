@@ -1,10 +1,18 @@
-"""Models shared by every statistical analysis."""
+"""Models and shared helpers used by statistical analyses.
+
+Shapiro-Wilk normality and Bartlett homogeneity helpers live here so
+multiple-comparison analyses reuse the same validated implementations.
+"""
 
 from __future__ import annotations
 
+import math
+import warnings
 from typing import Literal
 
+import numpy as np
 from pydantic import BaseModel
+from scipy import stats
 
 CheckStatus = Literal["passed", "warning", "failed", "not_applicable"]
 
@@ -22,4 +30,93 @@ class NormalityTest(BaseModel):
     note: str | None = None
 
 
-__all__ = ["AssumptionCheck", "CheckStatus", "NormalityTest"]
+class BartlettResult(BaseModel):
+    available: bool
+    statistic: float | None = None
+    df: int | None = None
+    p_value: float | None = None
+    note: str | None = None
+
+
+def shapiro_wilk(values: np.ndarray) -> NormalityTest:
+    """Run a descriptive Shapiro-Wilk test on numeric values (usually scaled)."""
+    n = values.size
+    if n < 3:
+        return NormalityTest(available=False, note="Requires at least 3 numeric values")
+    if float(np.std(values, ddof=1)) == 0:
+        return NormalityTest(
+            available=False,
+            note="All values are identical; normality test is not meaningful",
+        )
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        try:
+            result = stats.shapiro(values)
+        except ValueError:
+            return NormalityTest(available=False, note="Shapiro-Wilk is not computable")
+    statistic = float(result.statistic)
+    p_value = float(result.pvalue)
+    if not (math.isfinite(statistic) and math.isfinite(p_value)):
+        return NormalityTest(available=False, note="Shapiro-Wilk is not computable")
+    return NormalityTest(
+        available=True,
+        statistic=statistic,
+        p_value=min(1.0, max(0.0, p_value)),
+    )
+
+
+def bartlett_homogeneity(values: list[np.ndarray]) -> BartlettResult:
+    """Run Bartlett's test of equal variances on scaled group values."""
+    if len(values) < 2:
+        return BartlettResult(available=False, note="At least two groups are required")
+    counts = [int(value.size) for value in values]
+    if any(count < 2 for count in counts):
+        return BartlettResult(
+            available=False,
+            note="Requires at least 2 numeric values in every group",
+        )
+    variances = [float(np.var(value, ddof=1)) for value in values]
+    if any(not math.isfinite(value) or value <= 0.0 for value in variances):
+        return BartlettResult(
+            available=False,
+            note="Bartlett's test requires nonzero variance in every group",
+        )
+    k = len(values)
+    total = sum(counts)
+    pooled = sum(
+        (count - 1) * variance for count, variance in zip(counts, variances, strict=True)
+    ) / (total - k)
+    if pooled <= 0.0 or not math.isfinite(pooled):
+        return BartlettResult(
+            available=False,
+            note="Bartlett's test is not computable for these data",
+        )
+    numerator = (total - k) * math.log(pooled) - sum(
+        (count - 1) * math.log(variance) for count, variance in zip(counts, variances, strict=True)
+    )
+    correction = 1.0 + (1.0 / (3.0 * (k - 1))) * (
+        sum(1.0 / (count - 1) for count in counts) - 1.0 / (total - k)
+    )
+    statistic = numerator / correction
+    if not math.isfinite(statistic) or correction <= 0.0:
+        return BartlettResult(
+            available=False,
+            note="Bartlett's test is not computable for these data",
+        )
+    p_value = float(stats.chi2.sf(statistic, k - 1))
+    return BartlettResult(
+        available=True,
+        statistic=statistic,
+        df=k - 1,
+        p_value=p_value if math.isfinite(p_value) else None,
+    )
+
+
+__all__ = [
+    "AssumptionCheck",
+    "BartlettResult",
+    "CheckStatus",
+    "NormalityTest",
+    "bartlett_homogeneity",
+    "shapiro_wilk",
+]

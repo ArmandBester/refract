@@ -6,9 +6,10 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.stats.common import AssumptionCheck, NormalityTest
+from app.stats.common import AssumptionCheck, BartlettResult, NormalityTest
 
 OneWayAnovaTest = Literal["ordinary", "welch"]
+OneWayAnovaHomogeneity = BartlettResult
 
 
 class OneWayAnovaInputError(ValueError):
@@ -68,14 +69,6 @@ class OneWayAnovaOmnibus(BaseModel):
     ms_within: float | None = None
     eta_squared: float | None = None
     omega_squared: float | None = None
-    note: str | None = None
-
-
-class OneWayAnovaHomogeneity(BaseModel):
-    available: bool
-    statistic: float | None = None
-    df: int | None = None
-    p_value: float | None = None
     note: str | None = None
 
 

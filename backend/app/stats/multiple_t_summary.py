@@ -3,12 +3,7 @@
 from __future__ import annotations
 
 from app.stats.multiple_t_models import MultipleTComparison, MultipleTResult
-
-_ADJUSTMENT_LABELS = {
-    "benjamini_hochberg": "Benjamini-Hochberg",
-    "benjamini_krieger_yekutieli": "Benjamini-Krieger-Yekutieli",
-    "bonferroni": "Bonferroni",
-}
+from app.stats.p_adjust import ADJUSTMENT_LABELS
 
 
 def _fmt(value: float | None) -> str:
@@ -77,7 +72,7 @@ def summarize_multiple_t(result: MultipleTResult) -> str:
     sentences.append(
         f"{adjustment.total_comparisons} comparison(s) were requested ({mode}); "
         f"{adjustment.family_size} comparison(s) were defined and entered the "
-        f"{_ADJUSTMENT_LABELS[adjustment.method]} adjustment family."
+        f"{ADJUSTMENT_LABELS[adjustment.method]} adjustment family."
     )
     if adjustment.total_comparisons != adjustment.family_size:
         excluded = adjustment.total_comparisons - adjustment.family_size
@@ -87,7 +82,7 @@ def summarize_multiple_t(result: MultipleTResult) -> str:
     sentences.append(
         f"At alpha = {result.params.alpha:g}, {adjustment.raw_rejections} comparison(s) "
         f"had raw p <= alpha and {adjustment.adjusted_rejections} remained rejected after "
-        f"{_ADJUSTMENT_LABELS[adjustment.method]} adjustment. Confidence intervals are "
+        f"{ADJUSTMENT_LABELS[adjustment.method]} adjustment. Confidence intervals are "
         "reported at the requested level and are unadjusted for multiple comparisons."
     )
     most_significant = _most_significant(result)

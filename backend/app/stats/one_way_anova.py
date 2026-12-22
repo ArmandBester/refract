@@ -10,20 +10,18 @@ finite; dimensionless ANOVA statistics and effect sizes are unchanged.
 from __future__ import annotations
 
 import math
-import warnings
 
 import numpy as np
 from scipy import stats
 
 from app.stats.column_data import ParsedColumn, parse_numeric_column, power_of_two_scale
-from app.stats.common import NormalityTest
+from app.stats.common import bartlett_homogeneity, shapiro_wilk
 from app.stats.grouping import parse_pooled_group, resolve_grouped_columns
 from app.stats.one_way_anova_checks import build_checks
 from app.stats.one_way_anova_models import (
     OneWayAnovaColumn,
     OneWayAnovaGroupOption,
     OneWayAnovaGroupSummary,
-    OneWayAnovaHomogeneity,
     OneWayAnovaInput,
     OneWayAnovaInputError,
     OneWayAnovaOmnibus,
@@ -47,32 +45,6 @@ def _finite_or_none(value: float | None) -> float | None:
     if value is None:
         return None
     return value if math.isfinite(value) else None
-
-
-def _normality(values: np.ndarray) -> NormalityTest:
-    n = values.size
-    if n < 3:
-        return NormalityTest(available=False, note="Requires at least 3 numeric values")
-    if float(np.std(values, ddof=1)) == 0:
-        return NormalityTest(
-            available=False,
-            note="All values are identical; normality test is not meaningful",
-        )
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)
-        try:
-            result = stats.shapiro(values)
-        except ValueError:
-            return NormalityTest(available=False, note="Shapiro-Wilk is not computable")
-    statistic = float(result.statistic)
-    p_value = float(result.pvalue)
-    if not (math.isfinite(statistic) and math.isfinite(p_value)):
-        return NormalityTest(available=False, note="Shapiro-Wilk is not computable")
-    return NormalityTest(
-        available=True,
-        statistic=statistic,
-        p_value=min(1.0, max(0.0, p_value)),
-    )
 
 
 def _resolve_groups(data: OneWayAnovaInput) -> list[OneWayAnovaGroupOption]:
@@ -133,7 +105,7 @@ def _group_summary(
         mean=_finite_or_none(mean),
         sd=_finite_or_none(sd),
         median=_finite_or_none(median),
-        normality=_normality(scaled_values),
+        normality=shapiro_wilk(scaled_values),
         notes=notes,
     )
 
@@ -249,50 +221,6 @@ def _welch_anova(values: list[np.ndarray]) -> OneWayAnovaOmnibus:
     )
 
 
-def _bartlett_homogeneity(values: list[np.ndarray]) -> OneWayAnovaHomogeneity:
-    counts = [int(value.size) for value in values]
-    if any(count < 2 for count in counts):
-        return OneWayAnovaHomogeneity(
-            available=False,
-            note="Requires at least 2 numeric values in every group",
-        )
-    variances = [float(np.var(value, ddof=1)) for value in values]
-    if any(not math.isfinite(value) or value <= 0.0 for value in variances):
-        return OneWayAnovaHomogeneity(
-            available=False,
-            note="Bartlett's test requires nonzero variance in every group",
-        )
-    k = len(values)
-    total = sum(counts)
-    pooled = sum(
-        (count - 1) * variance for count, variance in zip(counts, variances, strict=True)
-    ) / (total - k)
-    if pooled <= 0.0 or not math.isfinite(pooled):
-        return OneWayAnovaHomogeneity(
-            available=False,
-            note="Bartlett's test is not computable for these data",
-        )
-    numerator = (total - k) * math.log(pooled) - sum(
-        (count - 1) * math.log(variance) for count, variance in zip(counts, variances, strict=True)
-    )
-    correction = 1.0 + (1.0 / (3.0 * (k - 1))) * (
-        sum(1.0 / (count - 1) for count in counts) - 1.0 / (total - k)
-    )
-    statistic = numerator / correction
-    if not math.isfinite(statistic) or correction <= 0.0:
-        return OneWayAnovaHomogeneity(
-            available=False,
-            note="Bartlett's test is not computable for these data",
-        )
-    p_value = float(stats.chi2.sf(statistic, k - 1))
-    return OneWayAnovaHomogeneity(
-        available=True,
-        statistic=_finite_or_none(statistic),
-        df=k - 1,
-        p_value=_finite_or_none(p_value),
-    )
-
-
 def compute_one_way_anova(data: OneWayAnovaInput, params: OneWayAnovaParams) -> OneWayAnovaResult:
     """Run ordinary or Welch one-way ANOVA for the resolved groups."""
     groups = _resolve_groups(data)
@@ -312,7 +240,7 @@ def compute_one_way_anova(data: OneWayAnovaInput, params: OneWayAnovaParams) -> 
         if params.test == "ordinary"
         else _welch_anova(scaled_values)
     )
-    homogeneity = _bartlett_homogeneity(scaled_values)
+    homogeneity = bartlett_homogeneity(scaled_values)
     result = OneWayAnovaResult(
         table_id=data.table_id,
         table_name=data.table_name,

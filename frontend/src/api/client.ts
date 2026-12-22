@@ -717,6 +717,425 @@ export function computeKruskalWallis(
   );
 }
 
+export interface TukeyHsdParams {
+  alpha: number;
+  confidence_level: number;
+}
+
+export interface TukeyHsdGroupOption {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+}
+
+export interface TukeyHsdGroupSummary {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+  n: number;
+  missing: number;
+  non_numeric: number;
+  mean: number | null;
+  sd: number | null;
+  median: number | null;
+  normality: NormalityTest;
+  notes: string[];
+}
+
+export interface TukeyHsdAnova {
+  available: boolean;
+  mse: number | null;
+  df: number | null;
+  q_critical: number | null;
+  total_n: number;
+  num_groups: number;
+  note: string | null;
+}
+
+export interface TukeyHsdHomogeneity {
+  available: boolean;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  note: string | null;
+}
+
+export interface TukeyHsdComparison {
+  comparison_index: number;
+  group_a_index: number;
+  group_b_index: number;
+  group_a_title: string;
+  group_b_title: string;
+  available: boolean;
+  mean_difference: number | null;
+  standard_error: number | null;
+  q_statistic: number | null;
+  p_value: number | null;
+  rejected: boolean | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  note: string | null;
+}
+
+export interface TukeyHsdResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: TukeyHsdParams;
+  groups: TukeyHsdGroupOption[];
+  group_summaries: TukeyHsdGroupSummary[];
+  anova: TukeyHsdAnova;
+  homogeneity: TukeyHsdHomogeneity;
+  comparisons: TukeyHsdComparison[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeTukeyHsd(
+  tableId: number | string,
+  params: TukeyHsdParams,
+): Promise<TukeyHsdResult> {
+  return apiFetch<TukeyHsdResult>(
+    `/api/tables/${tableId}/analyses/tukey-hsd`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
+export interface GamesHowellParams {
+  alpha: number;
+  confidence_level: number;
+}
+
+export interface GamesHowellGroupOption {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+}
+
+export interface GamesHowellGroupSummary {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+  n: number;
+  missing: number;
+  non_numeric: number;
+  mean: number | null;
+  sd: number | null;
+  variance: number | null;
+  median: number | null;
+  normality: NormalityTest;
+  notes: string[];
+}
+
+export interface GamesHowellHomogeneity {
+  available: boolean;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  note: string | null;
+}
+
+export interface GamesHowellComparison {
+  comparison_index: number;
+  group_a_index: number;
+  group_b_index: number;
+  group_a_title: string;
+  group_b_title: string;
+  available: boolean;
+  mean_difference: number | null;
+  standard_error: number | null;
+  df: number | null;
+  q_statistic: number | null;
+  q_critical: number | null;
+  p_value: number | null;
+  rejected: boolean | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  note: string | null;
+}
+
+export interface GamesHowellResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: GamesHowellParams;
+  groups: GamesHowellGroupOption[];
+  group_summaries: GamesHowellGroupSummary[];
+  homogeneity: GamesHowellHomogeneity;
+  comparisons: GamesHowellComparison[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeGamesHowell(
+  tableId: number | string,
+  params: GamesHowellParams,
+): Promise<GamesHowellResult> {
+  return apiFetch<GamesHowellResult>(
+    `/api/tables/${tableId}/analyses/games-howell`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
+export interface TamhaneT2Params {
+  alpha: number;
+  confidence_level: number;
+}
+
+export interface TamhaneT2GroupOption {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+}
+
+export interface TamhaneT2GroupSummary {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+  n: number;
+  missing: number;
+  non_numeric: number;
+  mean: number | null;
+  sd: number | null;
+  variance: number | null;
+  median: number | null;
+  normality: NormalityTest;
+  notes: string[];
+}
+
+export interface TamhaneT2Homogeneity {
+  available: boolean;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  note: string | null;
+}
+
+export interface TamhaneT2Comparison {
+  comparison_index: number;
+  group_a_index: number;
+  group_b_index: number;
+  group_a_title: string;
+  group_b_title: string;
+  available: boolean;
+  mean_difference: number | null;
+  standard_error: number | null;
+  df: number | null;
+  t_statistic: number | null;
+  t_critical: number | null;
+  p_value: number | null;
+  rejected: boolean | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  note: string | null;
+}
+
+export interface TamhaneT2Result {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: TamhaneT2Params;
+  groups: TamhaneT2GroupOption[];
+  group_summaries: TamhaneT2GroupSummary[];
+  homogeneity: TamhaneT2Homogeneity;
+  comparisons: TamhaneT2Comparison[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeTamhaneT2(
+  tableId: number | string,
+  params: TamhaneT2Params,
+): Promise<TamhaneT2Result> {
+  return apiFetch<TamhaneT2Result>(
+    `/api/tables/${tableId}/analyses/tamhane-t2`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
+export interface DunnettParams {
+  alpha: number;
+  confidence_level: number;
+  control_group_index: number;
+}
+
+export interface DunnettGroupOption {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+}
+
+export interface DunnettGroupSummary {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+  n: number;
+  missing: number;
+  non_numeric: number;
+  mean: number | null;
+  sd: number | null;
+  median: number | null;
+  normality: NormalityTest;
+  notes: string[];
+}
+
+export interface DunnettAnova {
+  available: boolean;
+  mse: number | null;
+  df: number | null;
+  d_critical: number | null;
+  total_n: number;
+  num_groups: number;
+  note: string | null;
+}
+
+export interface DunnettHomogeneity {
+  available: boolean;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  note: string | null;
+}
+
+export interface DunnettComparison {
+  comparison_index: number;
+  group_index: number;
+  group_title: string;
+  control_group_index: number;
+  control_group_title: string;
+  available: boolean;
+  mean_difference: number | null;
+  standard_error: number | null;
+  t_statistic: number | null;
+  p_value: number | null;
+  rejected: boolean | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  note: string | null;
+}
+
+export interface DunnettResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: DunnettParams;
+  groups: DunnettGroupOption[];
+  group_summaries: DunnettGroupSummary[];
+  anova: DunnettAnova;
+  homogeneity: DunnettHomogeneity;
+  comparisons: DunnettComparison[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeDunnett(
+  tableId: number | string,
+  params: DunnettParams,
+): Promise<DunnettResult> {
+  return apiFetch<DunnettResult>(
+    `/api/tables/${tableId}/analyses/dunnett`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
+export type DunnPosthocAdjustment =
+  | "benjamini_hochberg"
+  | "benjamini_krieger_yekutieli"
+  | "bonferroni"
+  | "holm";
+
+export interface DunnPosthocParams {
+  alpha: number;
+  adjustment: DunnPosthocAdjustment;
+}
+
+export interface DunnPosthocGroupOption {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+}
+
+export interface DunnPosthocGroupSummary {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+  n: number;
+  missing: number;
+  non_numeric: number;
+  mean: number | null;
+  sd: number | null;
+  median: number | null;
+  rank_sum: number | null;
+  mean_rank: number | null;
+  notes: string[];
+}
+
+export interface DunnPosthocComparison {
+  comparison_index: number;
+  group_a_index: number;
+  group_b_index: number;
+  group_a_title: string;
+  group_b_title: string;
+  available: boolean;
+  z_value: number | null;
+  p_value: number | null;
+  adjusted_p_value: number | null;
+  mean_rank_difference: number | null;
+  raw_rejected: boolean | null;
+  rejected: boolean | null;
+  note: string | null;
+}
+
+export interface DunnPosthocAdjustmentResult {
+  method: DunnPosthocAdjustment;
+  total_comparisons: number;
+  family_size: number;
+  raw_rejections: number;
+  adjusted_rejections: number;
+}
+
+export interface DunnPosthocResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: DunnPosthocParams;
+  groups: DunnPosthocGroupOption[];
+  group_summaries: DunnPosthocGroupSummary[];
+  comparisons: DunnPosthocComparison[];
+  adjustment: DunnPosthocAdjustmentResult;
+  total_n: number;
+  num_groups: number;
+  ties_present: boolean;
+  tie_correction: number | null;
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeDunnPosthoc(
+  tableId: number | string,
+  params: DunnPosthocParams,
+): Promise<DunnPosthocResult> {
+  return apiFetch<DunnPosthocResult>(
+    `/api/tables/${tableId}/analyses/dunn-posthoc`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
 export interface RoutParams {
   q: number;
 }

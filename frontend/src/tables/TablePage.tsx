@@ -4,6 +4,9 @@ import { Link, useParams } from "react-router-dom";
 
 import { ApiError, getTable } from "../api/client";
 import DescriptivePanel from "./DescriptivePanel";
+import DunnPosthocPanel from "./DunnPosthocPanel";
+import DunnettPanel from "./DunnettPanel";
+import GamesHowellPanel from "./GamesHowellPanel";
 import GraphPanel from "./GraphPanel";
 import GroupedGraphPanel from "./GroupedGraphPanel";
 import KruskalWallisPanel from "./KruskalWallisPanel";
@@ -13,6 +16,8 @@ import OneWayAnovaPanel from "./OneWayAnovaPanel";
 import TwoGroupPanel from "./TwoGroupPanel";
 import RoutPanel from "./RoutPanel";
 import TableEditor from "./TableEditor";
+import TamhaneT2Panel from "./TamhaneT2Panel";
+import TukeyHsdPanel from "./TukeyHsdPanel";
 import VolcanoPanel from "./VolcanoPanel";
 import XyGraphPanel from "./XyGraphPanel";
 
@@ -69,7 +74,12 @@ export default function TablePage() {
           <TwoGroupPanel tableId={table.id} revision={revision} />
           <MultipleTTestPanel tableId={table.id} revision={revision} />
           <OneWayAnovaPanel tableId={table.id} revision={revision} />
+          <TukeyHsdPanel tableId={table.id} revision={revision} />
+          <GamesHowellPanel tableId={table.id} revision={revision} />
+          <TamhaneT2Panel tableId={table.id} revision={revision} />
+          <DunnettPanel tableId={table.id} revision={revision} />
           <KruskalWallisPanel tableId={table.id} revision={revision} />
+          <DunnPosthocPanel tableId={table.id} revision={revision} />
           <VolcanoPanel tableId={table.id} revision={revision} />
           <RoutPanel tableId={table.id} revision={revision} />
         </>
@@ -81,7 +91,12 @@ export default function TablePage() {
           <TwoGroupPanel tableId={table.id} revision={revision} />
           <MultipleTTestPanel tableId={table.id} revision={revision} />
           <OneWayAnovaPanel tableId={table.id} revision={revision} />
+          <TukeyHsdPanel tableId={table.id} revision={revision} />
+          <GamesHowellPanel tableId={table.id} revision={revision} />
+          <TamhaneT2Panel tableId={table.id} revision={revision} />
+          <DunnettPanel tableId={table.id} revision={revision} />
           <KruskalWallisPanel tableId={table.id} revision={revision} />
+          <DunnPosthocPanel tableId={table.id} revision={revision} />
           <VolcanoPanel tableId={table.id} revision={revision} />
         </>
       )}

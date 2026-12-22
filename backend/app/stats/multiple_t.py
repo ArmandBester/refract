@@ -12,15 +12,12 @@ multiple-comparison family.
 from __future__ import annotations
 
 import math
-import warnings
 
 import numpy as np
-from scipy import stats
 
 from app.stats.column_data import ParsedColumn, parse_numeric_column, power_of_two_scale
-from app.stats.common import NormalityTest
+from app.stats.common import shapiro_wilk
 from app.stats.grouping import parse_pooled_group, resolve_grouped_columns
-from app.stats.multiple_t_adjust import adjust_p_values
 from app.stats.multiple_t_checks import build_checks
 from app.stats.multiple_t_models import (
     MultipleTAdjustmentResult,
@@ -34,6 +31,7 @@ from app.stats.multiple_t_models import (
     MultipleTResult,
 )
 from app.stats.multiple_t_summary import summarize_multiple_t
+from app.stats.p_adjust import adjust_p_values
 from app.stats.two_group_models import TwoGroupParams
 from app.stats.two_group_tests import unpaired_t
 
@@ -57,32 +55,6 @@ def _rescale(value: float | None, scale: float) -> float | None:
     if value is None:
         return None
     return _finite_or_none(value * scale)
-
-
-def _normality(values: np.ndarray) -> NormalityTest:
-    n = values.size
-    if n < 3:
-        return NormalityTest(available=False, note="Requires at least 3 numeric values")
-    if float(np.std(values, ddof=1)) == 0:
-        return NormalityTest(
-            available=False,
-            note="All values are identical; normality test is not meaningful",
-        )
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)
-        try:
-            result = stats.shapiro(values)
-        except ValueError:
-            return NormalityTest(available=False, note="Shapiro-Wilk is not computable")
-    statistic = float(result.statistic)
-    p_value = float(result.pvalue)
-    if not (math.isfinite(statistic) and math.isfinite(p_value)):
-        return NormalityTest(available=False, note="Shapiro-Wilk is not computable")
-    return NormalityTest(
-        available=True,
-        statistic=statistic,
-        p_value=min(1.0, max(0.0, p_value)),
-    )
 
 
 def _resolve_groups(data: MultipleTInput) -> list[MultipleTGroupOption]:
@@ -141,7 +113,7 @@ def _group_summary(
         mean=_finite_or_none(mean),
         sd=_finite_or_none(sd),
         median=_finite_or_none(median),
-        normality=_normality(scaled_values),
+        normality=shapiro_wilk(scaled_values),
         notes=notes,
     )
 

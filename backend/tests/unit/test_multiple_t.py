@@ -16,7 +16,7 @@ from app.stats.multiple_t import (
     MultipleTResult,
     compute_multiple_t,
 )
-from app.stats.multiple_t_adjust import adjust_p_values
+from app.stats.p_adjust import adjust_p_values
 
 Cell = float | None | str
 

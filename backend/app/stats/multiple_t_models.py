@@ -7,15 +7,12 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.stats.common import AssumptionCheck, NormalityTest
+from app.stats.p_adjust import BaseAdjustmentMethod
 from app.stats.two_group_models import Alternative
 
 MultipleTTest = Literal["student_t", "welch_t"]
 ComparisonMode = Literal["all_pairs", "vs_control"]
-MultipleTAdjustment = Literal[
-    "benjamini_hochberg",
-    "benjamini_krieger_yekutieli",
-    "bonferroni",
-]
+MultipleTAdjustment = BaseAdjustmentMethod
 
 
 class MultipleTInputError(ValueError):

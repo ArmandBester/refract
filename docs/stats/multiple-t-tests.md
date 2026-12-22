@@ -3,8 +3,8 @@
 Analysis key: `multiple-t-tests`
 
 - Code: `backend/app/stats/multiple_t.py` (group resolution, scaling, comparisons, and
-  orchestration), `multiple_t_adjust.py` (Bonferroni, Benjamini-Hochberg, and
-  Benjamini-Krieger-Yekutieli adjustments), `multiple_t_models.py` (Pydantic models),
+  orchestration), shared `p_adjust.py` (Bonferroni, Benjamini-Hochberg, and
+  Benjamini-Krieger-Yekutieli adjustments alongside Holm), `multiple_t_models.py` (Pydantic models),
   `multiple_t_checks.py` (assumption checklist), and `multiple_t_summary.py`
   (plain-language summary). Group resolution and pooled parsing reuse
   `backend/app/stats/grouping.py`; each comparison uses the validated `unpaired_t`

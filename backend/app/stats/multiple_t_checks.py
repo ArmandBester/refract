@@ -4,12 +4,7 @@ from __future__ import annotations
 
 from app.stats.common import AssumptionCheck, CheckStatus
 from app.stats.multiple_t_models import MultipleTResult
-
-_ADJUSTMENT_LABELS = {
-    "benjamini_hochberg": "Benjamini-Hochberg",
-    "benjamini_krieger_yekutieli": "Benjamini-Krieger-Yekutieli",
-    "bonferroni": "Bonferroni",
-}
+from app.stats.p_adjust import ADJUSTMENT_LABELS
 
 
 def _names(titles: list[str]) -> str:
@@ -120,7 +115,7 @@ def _adjustment_check(result: MultipleTResult) -> AssumptionCheck:
         name="Multiple-comparison control",
         status="not_applicable",
         detail=(
-            f"Adjusted p-values use {_ADJUSTMENT_LABELS[adjustment.method]} across "
+            f"Adjusted p-values use {ADJUSTMENT_LABELS[adjustment.method]} across "
             f"{adjustment.family_size} defined comparison(s)"
             + (
                 f"; {excluded} unavailable comparison(s) were excluded from the family"

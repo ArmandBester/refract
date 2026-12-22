@@ -9,13 +9,12 @@ See ``docs/stats/one-sample.md`` for formulas and validation notes.
 from __future__ import annotations
 
 import math
-import warnings
 
 import numpy as np
 from scipy import stats
 
 from app.stats.column_data import parse_numeric_column, power_of_two_scale
-from app.stats.common import NormalityTest
+from app.stats.common import NormalityTest, shapiro_wilk
 from app.stats.one_sample_checks import build_checks
 from app.stats.one_sample_models import (
     OneSampleColumnResult,
@@ -62,27 +61,6 @@ def _rescale(value: float | None, scale: float) -> float | None:
     if value is None:
         return None
     return _finite_or_none(value * scale)
-
-
-def _normality(values: np.ndarray) -> NormalityTest:
-    n = values.size
-    if n < 3:
-        return NormalityTest(available=False, note="Requires at least 3 numeric values")
-    if float(np.std(values, ddof=1)) == 0:
-        return NormalityTest(
-            available=False, note="All values are identical; normality test is not meaningful"
-        )
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)
-        try:
-            result = stats.shapiro(values)
-        except ValueError:
-            return NormalityTest(available=False, note="Shapiro-Wilk is not computable")
-    statistic = float(result.statistic)
-    p_value = float(result.pvalue)
-    if not (math.isfinite(statistic) and math.isfinite(p_value)):
-        return NormalityTest(available=False, note="Shapiro-Wilk is not computable")
-    return NormalityTest(available=True, statistic=statistic, p_value=min(1.0, max(0.0, p_value)))
 
 
 def _t_test(values: np.ndarray, null_value: float, params: OneSampleParams) -> TTestResult:
@@ -191,7 +169,7 @@ def _analyze_column(
         mean=_finite_or_none(mean),
         sd=_finite_or_none(sd) if sd is not None else None,
         median=_finite_or_none(median),
-        normality=_normality(scaled),
+        normality=shapiro_wilk(scaled),
         t_test=t_result,
         wilcoxon=wilcoxon_result,
         notes=notes,

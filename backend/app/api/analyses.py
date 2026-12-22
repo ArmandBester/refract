@@ -12,6 +12,21 @@ from app.stats.descriptive import (
     DescriptiveParams,
     DescriptiveResult,
 )
+from app.stats.dunn import (
+    DunnPosthocInputError,
+    DunnPosthocParams,
+    DunnPosthocResult,
+)
+from app.stats.dunnett import (
+    DunnettInputError,
+    DunnettParams,
+    DunnettResult,
+)
+from app.stats.games_howell import (
+    GamesHowellInputError,
+    GamesHowellParams,
+    GamesHowellResult,
+)
 from app.stats.kruskal_wallis import (
     KruskalWallisInputError,
     KruskalWallisParams,
@@ -33,6 +48,16 @@ from app.stats.one_way_anova import (
     OneWayAnovaResult,
 )
 from app.stats.rout import RoutInputError, RoutParams, RoutResult
+from app.stats.tamhane_t2 import (
+    TamhaneT2InputError,
+    TamhaneT2Params,
+    TamhaneT2Result,
+)
+from app.stats.tukey_hsd import (
+    TukeyHsdInputError,
+    TukeyHsdParams,
+    TukeyHsdResult,
+)
 from app.stats.two_group import (
     TwoGroupInputError,
     TwoGroupParams,
@@ -164,6 +189,106 @@ def kruskal_wallis_analysis(
     try:
         return analysis_service.kruskal_wallis_table(table, resolved)
     except KruskalWallisInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/dunn-posthoc",
+    response_model=DunnPosthocResult,
+)
+def dunn_posthoc_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: DunnPosthocParams | None = Body(default=None),
+) -> DunnPosthocResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else DunnPosthocParams()
+    try:
+        return analysis_service.dunn_posthoc_table(table, resolved)
+    except DunnPosthocInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/tukey-hsd",
+    response_model=TukeyHsdResult,
+)
+def tukey_hsd_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: TukeyHsdParams | None = Body(default=None),
+) -> TukeyHsdResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else TukeyHsdParams()
+    try:
+        return analysis_service.tukey_hsd_table(table, resolved)
+    except TukeyHsdInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/dunnett",
+    response_model=DunnettResult,
+)
+def dunnett_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: DunnettParams | None = Body(default=None),
+) -> DunnettResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else DunnettParams()
+    try:
+        return analysis_service.dunnett_table(table, resolved)
+    except DunnettInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/games-howell",
+    response_model=GamesHowellResult,
+)
+def games_howell_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: GamesHowellParams | None = Body(default=None),
+) -> GamesHowellResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else GamesHowellParams()
+    try:
+        return analysis_service.games_howell_table(table, resolved)
+    except GamesHowellInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/tamhane-t2",
+    response_model=TamhaneT2Result,
+)
+def tamhane_t2_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: TamhaneT2Params | None = Body(default=None),
+) -> TamhaneT2Result:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else TamhaneT2Params()
+    try:
+        return analysis_service.tamhane_t2_table(table, resolved)
+    except TamhaneT2InputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
