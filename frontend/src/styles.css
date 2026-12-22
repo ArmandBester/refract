@@ -291,6 +291,11 @@ h3 {
   padding: 0.4rem 0.55rem;
 }
 
+.check-item > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .check-badge {
   flex: 0 0 auto;
   border-radius: 999px;
