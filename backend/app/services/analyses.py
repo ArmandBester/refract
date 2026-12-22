@@ -23,6 +23,13 @@ from app.stats.dunnett import (
     DunnettResult,
     compute_dunnett,
 )
+from app.stats.dunnett_t3 import (
+    DunnettT3Column,
+    DunnettT3Input,
+    DunnettT3Params,
+    DunnettT3Result,
+    compute_dunnett_t3,
+)
 from app.stats.fisher_lsd import (
     FisherLSDColumn,
     FisherLSDInput,
@@ -417,6 +424,32 @@ def holm_sidak_table(table: DataTable, params: HolmSidakParams) -> HolmSidakResu
     return compute_holm_sidak(table_to_holm_sidak_input(table), params)
 
 
+def table_to_dunnett_t3_input(table: DataTable) -> DunnettT3Input:
+    columns: list[DunnettT3Column] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            DunnettT3Column(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return DunnettT3Input(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def dunnett_t3_table(table: DataTable, params: DunnettT3Params) -> DunnettT3Result:
+    """Run Dunnett T3 post-hoc comparisons on a table snapshot."""
+    return compute_dunnett_t3(table_to_dunnett_t3_input(table), params)
+
+
 def table_to_fisher_lsd_input(table: DataTable) -> FisherLSDInput:
     columns: list[FisherLSDColumn] = []
     for index, column in enumerate(table.columns):
@@ -582,6 +615,7 @@ __all__ = [
     "one_sample_table",
     "one_way_anova_table",
     "rout_table",
+    "dunnett_t3_table",
     "fisher_lsd_table",
     "holm_sidak_table",
     "tamhane_t2_table",
@@ -595,6 +629,7 @@ __all__ = [
     "table_to_one_sample_input",
     "table_to_one_way_anova_input",
     "table_to_rout_input",
+    "table_to_dunnett_t3_input",
     "table_to_fisher_lsd_input",
     "table_to_holm_sidak_input",
     "table_to_tamhane_t2_input",

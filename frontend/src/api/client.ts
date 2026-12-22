@@ -1433,6 +1433,85 @@ export function computeFisherLSD(
   );
 }
 
+export interface DunnettT3Params {
+  alpha: number;
+  confidence_level: number;
+}
+
+export interface DunnettT3GroupOption {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+}
+
+export interface DunnettT3GroupSummary {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+  n: number;
+  missing: number;
+  non_numeric: number;
+  mean: number | null;
+  sd: number | null;
+  variance: number | null;
+  median: number | null;
+  normality: NormalityTest;
+  notes: string[];
+}
+
+export interface DunnettT3Homogeneity {
+  available: boolean;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  note: string | null;
+}
+
+export interface DunnettT3Comparison {
+  comparison_index: number;
+  group_a_index: number;
+  group_b_index: number;
+  group_a_title: string;
+  group_b_title: string;
+  available: boolean;
+  mean_difference: number | null;
+  standard_error: number | null;
+  df: number | null;
+  t_statistic: number | null;
+  t_critical: number | null;
+  p_value: number | null;
+  rejected: boolean | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  note: string | null;
+}
+
+export interface DunnettT3Result {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: DunnettT3Params;
+  groups: DunnettT3GroupOption[];
+  group_summaries: DunnettT3GroupSummary[];
+  homogeneity: DunnettT3Homogeneity;
+  comparisons: DunnettT3Comparison[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeDunnettT3(
+  tableId: number | string,
+  params: DunnettT3Params,
+): Promise<DunnettT3Result> {
+  return apiFetch<DunnettT3Result>(
+    `/api/tables/${tableId}/analyses/dunnett-t3`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
 export interface DunnettParams {
   alpha: number;
   confidence_level: number;

@@ -1,0 +1,224 @@
+# Dunnett T3 post-hoc comparisons
+
+All-pairs mean comparisons for unequal sample sizes and unequal variances on
+Column and Grouped tables. Dunnett T3 is an unequal-variance follow-up to a
+one-way design (for example, after Welch ANOVA) that keeps the unpooled Welch
+standard error and pair-specific Welch-Satterthwaite degrees of freedom and
+uses a Dunnett T3 adjustment over all `k (k - 1) / 2` pairs. Refract reports
+unpooled Welch standard errors, pair-specific degrees of freedom, signed
+Welch t statistics, Dunnett T3 adjusted p-values, pairwise confidence
+intervals with the matching studentized maximum modulus critical t value, group variances, Bartlett's
+homogeneity test (for reference), an assumption checklist, and a
+plain-language summary.
+
+Reference implementation: base R 4.6.2 (`var()`, `mean()`, `pnorm()`,
+`dchisq()`, `integrate()`, `uniroot()`) computed directly from the
+studentized maximum modulus distribution. For each pair, compute the signed
+Welch t statistic and its Welch-Satterthwaite degrees of freedom rounded to
+the nearest integer. The p-value and critical value come from the
+distribution of the maximum absolute t statistic among `m = k (k - 1) / 2`
+independent comparisons, integrated over the common chi-square denominator.
+Base R `shapiro.test()` and `bartlett.test()` supply the descriptive
+normality and homogeneity fields. SciPy `scipy.stats.norm` and
+`scipy.stats.chi2` supply the normal and chi-square distributions in the app.
+
+## Parameters
+
+Every option is an explicit Pydantic field, validated by the API and echoed in
+`result.params`:
+
+| Parameter | Default | Constraints / choices | Meaning |
+| --- | --- | --- | --- |
+| `alpha` | `0.05` | `0 < x < 1` | Rejection threshold for each adjusted p-value and for normality warnings |
+| `confidence_level` | `0.95` | `0 < x < 1` | Family-wise confidence level for the pairwise confidence intervals |
+
+There is no adjustment-method parameter: Dunnett T3 always uses the Dunnett T3
+step-down adjustment over all `m = k (k - 1) / 2` pairs. There is no pooled
+degrees-of-freedom option: every pair uses its Welch-Satterthwaite degrees of
+freedom.
+
+## Groups and data preparation
+
+- **Column tables:** each column is one group in column order; a blank title
+  falls back to `Column N` as in the other group analyses.
+- **Grouped tables:** columns sharing a non-blank `group` header are pooled
+  replicate columns of one group in first-appearance order; each ungrouped
+  column is its own group. These are the shared rules from
+  `app/stats/grouping.py` used by Grouped graphs and the other group analyses.
+- **Resolved groups:** groups are resolved from the whole table and echoed in
+  `result.groups` (`group_index`, `title`, `column_indices`).
+- **Parsing and scaling:** each group's columns are parsed with the shared
+  column parser: cells are trimmed, empty cells count as `missing`, and
+  non-numeric/non-finite cells count as `non_numeric`; both are ignored. All
+  numeric values are divided by a power of two near the maximum absolute value
+  before computation, preserving ties and exact zeros while keeping extreme
+  finite values finite. Mean differences, standard errors, variances, and
+  confidence limits are multiplied back afterwards; t statistics, degrees of
+  freedom, critical values, and p-values are dimensionless.
+
+The analysis requires Column or Grouped tables and at least two resolved
+groups; other table kinds or tables with one resolved group return HTTP 422
+with a plain-language detail.
+
+## Model and test statistic
+
+Let there be `k` groups with sample sizes `n_i`, means `m_i`, and sample
+variances `s_i^2` (`ddof = 1`). Every pair uses only the two groups being
+compared (there is no pooled mean square). For pair `(a, b)` in group order:
+
+- `d_ab = m_a - m_b` (group A minus group B, reported as `mean_difference`)
+- `SE_ab = sqrt(s_a^2 / n_a + s_b^2 / n_b)` (unpooled Welch standard error)
+- `df_ab = (s_a^2 / n_a + s_b^2 / n_b)^2 / ((s_a^2 / n_a)^2 / (n_a - 1) + (s_b^2 / n_b)^2 / (n_b - 1))`
+  (Welch-Satterthwaite degrees of freedom for that pair)
+- `t_ab = d_ab / SE_ab` (signed Welch t statistic; p-values use `|t_ab|`)
+- `m = k (k - 1) / 2` (all possible pairs)
+- `df_rounded = round(df_ab)` (Welch-Satterthwaite degrees of freedom)
+- the p-value is `1 - P(max |T_i| <= |t_ab|)` under the studentized
+  maximum modulus distribution with `m` comparisons and `df_rounded` degrees
+  of freedom
+- `t_critical` is the value `c` such that `P(max |T_i| <= c) = confidence_level`
+- `rejected = p_value <= alpha`
+- pairwise confidence limits: `d_ab +/- t_critical * SE_ab`
+
+With two groups (`m = 1`), the distribution reduces to the ordinary
+two-sided Student t distribution, so `t_critical` is the ordinary two-sided
+Student t critical value at `confidence_level`. Refract treats the intervals
+as simultaneous pairwise intervals using the studentized maximum modulus
+critical t value.
+
+The `m` in the Dunnett T3 distribution is the total number of possible pairs
+`k (k - 1) / 2`; unavailable pairs (for example two constant groups) are
+still counted in `m`.
+
+## Unavailable cases
+
+- Every group needs at least two numeric values so its variance is defined. If
+  any group has `n < 2`, all comparisons are unavailable with the note "Every
+  group requires at least 2 numeric values".
+- A comparison is unavailable when both groups have zero variance (so the
+  standard error is zero) with the note "Both groups have zero variance;
+  Dunnett T3 comparison is undefined". Other comparisons in the same table can
+  still be available: one constant group alongside a varied group is valid
+  because only the two groups in the pair enter its standard error and degrees
+  of freedom. For a pair with one constant group, `df_ab` equals the varied
+  group's `n - 1`.
+- A defensive check marks a comparison unavailable with the note "Dunnett T3
+  comparison is not computable for these data" if a pair's statistic, degrees
+  of freedom, or critical value is not finite and positive.
+- Unavailable comparisons have `available = false`, null numeric fields, and a
+  plain-language `note`.
+
+## Group summaries
+
+Each `group_summaries` entry reports `group_index`, `title`,
+`column_indices`, `n`, `missing`, `non_numeric`, `mean`, `sd` (`ddof = 1`
+when `n >= 2`), `variance` (`ddof = 1` when `n >= 2`), `median`, Shapiro-Wilk
+normality (descriptive), and `notes`. All numeric output is finite or `null`,
+so results serialize as strict JSON.
+
+## Homogeneity of variance (Bartlett's test, reference only)
+
+Dunnett T3 does not assume equal variances. Bartlett's test is still computed
+when every group has at least two values and nonzero finite variance, using the
+same shared helper as one-way ANOVA, Tukey HSD, and Games-Howell. The result
+includes a `homogeneity` object (`available`, `statistic`, `df`, `p_value`,
+`note`); when any group is constant it is unavailable and reported with a note.
+The checklist marks homogeneity `not_applicable` and reports Bartlett's
+p-value for reference.
+
+## Assumption checklist
+
+Every result includes `checks` with statuses `passed`, `warning`, `failed`, or
+`not_applicable` and a plain-language detail:
+
+- **Numeric data** — warning when any group has ignored non-numeric/non-finite
+  cells, listing the affected groups and counts.
+- **At least 2 numeric values per group** — failed when a group has `n = 0`,
+  warning when any group has `n = 1`, passed otherwise.
+- **Nonzero variance in each comparison** — passed when every pairwise
+  comparison has a positive standard error and positive Welch-Satterthwaite
+  degrees of freedom; warning with the unavailable comparison notes otherwise.
+- **Approximately normal data** — Shapiro-Wilk per group (`n >= 3` and
+  non-constant); warning when any testable group rejects normality at `alpha`,
+  passed otherwise, `not_applicable` when no group can be tested.
+- **Homogeneity of variance** — always `not_applicable` because Dunnett T3
+  does not assume equal variances; reports Bartlett's test p-value for
+  reference when available.
+- **Multiple-comparison control** — always `not_applicable`: records that
+  Dunnett T3 p-values and pairwise confidence intervals control the family-wise
+  error rate using the Dunnett T3 adjustment.
+- **Independent observations** — always `not_applicable`: cannot be tested
+  automatically; verify it matches the experimental design.
+
+## References and validation
+
+- Holm, S. (1979). "A simple sequentially rejective multiple test procedure."
+  *Scandinavian Journal of Statistics* 6(2), 65–70.
+- Sidak, Z. (1967). "Rectangular confidence regions for the means of
+  multivariate normal distributions." *Journal of the American Statistical
+  Association* 62(318), 626–633.
+- Welch, B. L. (1951). "On the comparison of several mean values: an
+  alternative approach." *Biometrika* 38(3/4), 330–336.
+
+- Bartlett, M. S. (1937). "Properties of sufficiency and statistical tests."
+  *Proceedings of the Royal Society A* 160(901), 268–282.
+
+Golden data lives in `backend/tests/golden/holm_sidak/`: `input.csv` has 23
+columns and 12 rows covering separated means, unequal sample sizes via missing
+cells, heterogeneous variances, wide-variance data, negative values, ties,
+mixed/missing/non-numeric cells, a single-value column, an all-blank column,
+constant columns, and unequal-size/unequal-variance triples. `generate.R` uses
+base R 4.6.2 with the explicit Dunnett T3 formula (`var()`, `mean()`, `pt()`,
+`qt()`, and an `expm1`/`log1p` stable Dunnett T3 adjustment), plus
+`shapiro.test()` and `bartlett.test()`; no R package is required. The committed
+`expected.json` has 16 cases spanning:
+
+- Column tables with two, three, and four groups, unequal `n`, heterogeneous
+  variances, and `alpha`/`confidence_level` pairs `(0.05, 0.95)`,
+  `(0.01, 0.99)`, and `(0.001, 0.999)`;
+- Grouped tables with replicate pooling and mixed cells;
+- unavailable cases: single-value group, empty column, all-constant groups,
+  and a grouped table with an empty pooled group;
+- constant plus varied groups (available, with Welch df equal to the varied
+  group's `n - 1`);
+- mixed availability when two constant groups sit beside a varied group (the
+  constant-constant pair is unavailable, the other two pairs are available,
+  and the Dunnett T3 family still has `m = 3`).
+
+Regenerate with:
+
+```sh
+Rscript backend/tests/golden/holm_sidak/generate.R
+```
+
+`backend/tests/golden/test_holm_sidak_golden.py` compares resolved groups,
+group summaries (including variance), normality tests, Bartlett's test, and
+every comparison field (difference, SE, Welch df, signed t, critical t,
+adjusted p-value, confidence limits, rejection) against R. Default tolerance is
+`rel = 1e-7`, `abs = 1e-9`; p-values use `rel = 1e-6`, `abs = 1e-8`.
+`backend/tests/api/test_analyses.py` covers defaults/echo,
+validation errors, wrong kinds, too-few-groups, Grouped pooling, recomputation
+after edits, and owner scoping.
+
+### Known differences and conventions
+
+- **Not Games-Howell:** Dunnett T3 uses the Welch t distribution with
+  Dunnett T3 adjustment, not the studentized range distribution; its intervals
+  are pairwise Sidak-t intervals rather than Games-Howell simultaneous
+  intervals. With two groups both procedures give the same two-sided Welch t
+  test, and their critical values agree at the same confidence level.
+- **Signed t statistics:** `t_statistic` keeps the sign of group A minus group
+  B, p-values and rejection use its
+  absolute value. Reversing group order flips the sign and confidence limits
+  but leaves df, critical t, and p-values unchanged.
+- **Family size:** the Dunnett T3 adjustment and pairwise confidence intervals
+  use `m = k (k - 1) / 2` for all resolved groups, including unavailable pairs,
+  The sample size warning and zero-pair
+  variance handling follow the shared Refract post-hoc conventions.
+- **No raw p-values:** `p_value` is already Dunnett T3 adjusted; there is no
+  unadjusted p-value or adjustment-method parameter.
+- **Deferred:** Dunnett T3 and other post-hoc methods, confidence interval
+  plots, and significance brackets on graphs are separate slices. Games-Howell
+  is documented in `docs/stats/games-howell.md`, Dunnett in
+  `docs/stats/dunnett.md`, Tukey HSD in `docs/stats/tukey-hsd.md`, and Dunn in
+  `docs/stats/dunn.md`.

@@ -22,6 +22,11 @@ from app.stats.dunnett import (
     DunnettParams,
     DunnettResult,
 )
+from app.stats.dunnett_t3 import (
+    DunnettT3InputError,
+    DunnettT3Params,
+    DunnettT3Result,
+)
 from app.stats.fisher_lsd import (
     FisherLSDInputError,
     FisherLSDParams,
@@ -323,6 +328,26 @@ def dunnett_analysis(
     try:
         return analysis_service.dunnett_table(table, resolved)
     except DunnettInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/dunnett-t3",
+    response_model=DunnettT3Result,
+)
+def dunnett_t3_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: DunnettT3Params | None = Body(default=None),
+) -> DunnettT3Result:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else DunnettT3Params()
+    try:
+        return analysis_service.dunnett_t3_table(table, resolved)
+    except DunnettT3InputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc

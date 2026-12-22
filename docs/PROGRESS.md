@@ -721,13 +721,20 @@ _Last updated: 2026-12-22_
   degrees of freedom, unadjusted p-values and confidence intervals, R golden
   cases, frontend panel/result view, API tests, and documentation.
 
+- Slice 27: Dunnett T3 post-hoc comparisons on Column and Grouped tables. Added
+  `dunnett-t3` analysis with Welch standard errors, pair-specific
+  Welch-Satterthwaite degrees of freedom, studentized maximum modulus
+  p-values and simultaneous confidence intervals over all
+  `k (k - 1) / 2` pairs, R golden cases, frontend panel/result view, and
+  documentation.
+
 ## Next
 
 1. Phase 2 work is complete through slice 24: two-group tests, multiple t tests
    and volcano plots, ordinary/Welch one-way ANOVA, Kruskal-Wallis, Dunn, Tukey
    HSD, Games-Howell, Dunnett, Tamhane T2, Friedman, Nemenyi, two-way ANOVA,
    one-way repeated-measures ANOVA, and significance brackets/stars on Column
-   and Grouped graphs. Next Phase 2 slices: remaining multiple comparisons (Dunnett T3, Holm-Sidak, Newman-Keuls, and
+   and Grouped graphs. Next Phase 2 slices: remaining multiple comparisons (Holm-Sidak, Newman-Keuls, and
    post-test for trend), and repeated-measures or mixed-model two-way ANOVA.
    Pick the next slice from `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
@@ -791,7 +798,10 @@ _Last updated: 2026-12-22_
   are documented in `docs/stats/tamhane-t2.md`. Holm-Sidak conventions (pairwise Welch df, signed t, Holm-Sidak
   step-down p-values over all `k (k - 1) / 2` pairs including unavailable ones,
   pairwise Sidak-t confidence intervals, Welch standard errors) are documented
-  in `docs/stats/holm-sidak.md`. Repeated-measures ANOVA
+  in `docs/stats/holm-sidak.md`. Dunnett T3 conventions (pairwise Welch df,
+  signed t, studentized maximum modulus p-values and simultaneous intervals
+  over all `k (k - 1) / 2` pairs including unavailable ones, Welch standard
+  errors) are documented in `docs/stats/dunnett-t3.md`. Repeated-measures ANOVA
   conventions (Grouped tables only, one column per condition, listwise complete
   subjects, Mauchly/Greenhouse-Geisser/Huynh-Feldt diagnostics, two-condition
   paired-t equivalence, zero error variance and insufficient-sphericity
