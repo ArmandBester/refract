@@ -17,9 +17,14 @@ import math
 import numpy as np
 from scipy import stats
 
-from app.stats.column_data import ParsedColumn, parse_numeric_column, power_of_two_scale
-from app.stats.common import bartlett_homogeneity, shapiro_wilk
-from app.stats.grouping import parse_pooled_group, resolve_grouped_columns
+from app.stats.common import bartlett_homogeneity
+from app.stats.posthoc import (
+    build_group_summaries,
+    finite_or_none,
+    parse_groups,
+    resolve_groups,
+    scale_groups,
+)
 from app.stats.tukey_hsd_checks import build_checks
 from app.stats.tukey_hsd_models import (
     TukeyHsdAnova,
@@ -44,73 +49,6 @@ __all__ = [
 ]
 
 
-def _finite_or_none(value: float | None) -> float | None:
-    if value is None:
-        return None
-    return value if math.isfinite(value) else None
-
-
-def _resolve_groups(data: TukeyHsdInput) -> list[TukeyHsdGroupOption]:
-    raw_groups: list[tuple[str, tuple[int, ...]]]
-    if data.kind == "column":
-        raw_groups = [
-            (column.title.strip() or f"Column {index + 1}", (index,))
-            for index, column in enumerate(data.columns)
-        ]
-    elif data.kind == "grouped":
-        raw_groups = [
-            (group.title, group.column_indices) for group in resolve_grouped_columns(data.columns)
-        ]
-    else:
-        raise TukeyHsdInputError("Tukey HSD is supported for Column and Grouped tables.")
-    return [
-        TukeyHsdGroupOption(
-            group_index=index,
-            title=title,
-            column_indices=list(column_indices),
-        )
-        for index, (title, column_indices) in enumerate(raw_groups)
-    ]
-
-
-def _parsed_groups(data: TukeyHsdInput, groups: list[TukeyHsdGroupOption]) -> list[ParsedColumn]:
-    parsed: list[ParsedColumn] = []
-    for group in groups:
-        if len(group.column_indices) == 1:
-            parsed.append(parse_numeric_column(data.rows, group.column_indices[0]))
-        else:
-            parsed.append(parse_pooled_group(data.rows, group.column_indices))
-    return parsed
-
-
-def _group_summary(
-    group: TukeyHsdGroupOption,
-    parsed: ParsedColumn,
-    scaled_values: np.ndarray,
-    scale: float,
-) -> TukeyHsdGroupSummary:
-    n = int(scaled_values.size)
-    mean = float(np.mean(scaled_values)) * scale if n >= 1 else None
-    sd = float(np.std(scaled_values, ddof=1)) * scale if n >= 2 else None
-    median = float(np.median(scaled_values)) * scale if n >= 1 else None
-    notes: list[str] = []
-    if parsed.non_numeric:
-        notes.append(f"{parsed.non_numeric} non-numeric or non-finite cell(s) were ignored.")
-    return TukeyHsdGroupSummary(
-        group_index=group.group_index,
-        title=group.title,
-        column_indices=group.column_indices,
-        n=n,
-        missing=parsed.missing,
-        non_numeric=parsed.non_numeric,
-        mean=_finite_or_none(mean),
-        sd=_finite_or_none(sd),
-        median=_finite_or_none(median),
-        normality=shapiro_wilk(scaled_values),
-        notes=notes,
-    )
-
-
 def _unavailable_comparison(
     comparison_index: int,
     group_a: TukeyHsdGroupOption,
@@ -130,18 +68,14 @@ def _unavailable_comparison(
 
 def compute_tukey_hsd(data: TukeyHsdInput, params: TukeyHsdParams) -> TukeyHsdResult:
     """Run Tukey HSD all-pairs comparisons for the resolved groups."""
-    groups = _resolve_groups(data)
+    groups = resolve_groups(
+        data.kind, data.columns, TukeyHsdGroupOption, "Tukey HSD", TukeyHsdInputError
+    )
     if len(groups) < 2:
         raise TukeyHsdInputError("At least two groups are required for Tukey HSD comparisons.")
-    parsed = _parsed_groups(data, groups)
-    all_values = [value for group in parsed for value in group.values]
-    max_absolute = max([abs(value) for value in all_values] + [0.0])
-    scale = power_of_two_scale(max_absolute)
-    scaled_values = [np.asarray(group.values, dtype=float) / scale for group in parsed]
-    summaries = [
-        _group_summary(group, parsed_group, scaled, scale)
-        for group, parsed_group, scaled in zip(groups, parsed, scaled_values, strict=True)
-    ]
+    parsed = parse_groups(data.rows, groups)
+    scaled_values, scale = scale_groups(parsed)
+    summaries = build_group_summaries(TukeyHsdGroupSummary, groups, parsed, scaled_values, scale)
     homogeneity = bartlett_homogeneity(scaled_values)
 
     k = len(groups)
@@ -192,20 +126,20 @@ def compute_tukey_hsd(data: TukeyHsdInput, params: TukeyHsdParams) -> TukeyHsdRe
                 group_a_title=group_a.title,
                 group_b_title=group_b.title,
                 available=True,
-                mean_difference=_finite_or_none(mean_difference * scale),
-                standard_error=_finite_or_none(standard_error * scale),
-                q_statistic=_finite_or_none(q_statistic),
-                p_value=_finite_or_none(p_value),
+                mean_difference=finite_or_none(mean_difference * scale),
+                standard_error=finite_or_none(standard_error * scale),
+                q_statistic=finite_or_none(q_statistic),
+                p_value=finite_or_none(p_value),
                 rejected=p_value <= params.alpha,
-                ci_lower=_finite_or_none((mean_difference - half_width) * scale),
-                ci_upper=_finite_or_none((mean_difference + half_width) * scale),
+                ci_lower=finite_or_none((mean_difference - half_width) * scale),
+                ci_upper=finite_or_none((mean_difference + half_width) * scale),
             )
         )
     anova = TukeyHsdAnova(
         available=note is None,
-        mse=_finite_or_none(mse * scale * scale) if mse is not None else None,
+        mse=finite_or_none(mse * scale * scale) if mse is not None else None,
         df=df if note is None else None,
-        q_critical=_finite_or_none(q_critical),
+        q_critical=finite_or_none(q_critical),
         total_n=total_n,
         num_groups=k,
         note=note,

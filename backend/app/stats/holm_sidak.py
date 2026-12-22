@@ -18,9 +18,7 @@ import math
 import numpy as np
 from scipy import stats
 
-from app.stats.column_data import ParsedColumn, parse_numeric_column, power_of_two_scale
-from app.stats.common import bartlett_homogeneity, shapiro_wilk
-from app.stats.grouping import parse_pooled_group, resolve_grouped_columns
+from app.stats.common import bartlett_homogeneity
 from app.stats.holm_sidak_checks import build_checks
 from app.stats.holm_sidak_models import (
     HolmSidakColumn,
@@ -33,6 +31,13 @@ from app.stats.holm_sidak_models import (
     HolmSidakResult,
 )
 from app.stats.holm_sidak_summary import summarize_holm_sidak
+from app.stats.posthoc import (
+    build_group_summaries,
+    finite_or_none,
+    parse_groups,
+    resolve_groups,
+    scale_groups,
+)
 
 __all__ = [
     "HolmSidakColumn",
@@ -46,12 +51,6 @@ __all__ = [
 _MISSING_SIZE_NOTE = "Every group requires at least 2 numeric values"
 _ZERO_PAIR_VARIANCE_NOTE = "Both groups have zero variance; Holm-Sidak comparison is undefined"
 _NOT_COMPUTABLE_NOTE = "Holm-Sidak comparison is not computable for these data"
-
-
-def _finite_or_none(value: float | None) -> float | None:
-    if value is None:
-        return None
-    return value if math.isfinite(value) else None
 
 
 def _holm_sidak_adjust(raw_p_values: list[float], family_size: int) -> list[float]:
@@ -82,69 +81,6 @@ def _holm_sidak_adjust(raw_p_values: list[float], family_size: int) -> list[floa
     for rank, index in enumerate(order):
         result[index] = adjusted_sorted[rank]
     return result
-
-
-def _resolve_groups(data: HolmSidakInput) -> list[HolmSidakGroupOption]:
-    raw_groups: list[tuple[str, tuple[int, ...]]]
-    if data.kind == "column":
-        raw_groups = [
-            (column.title.strip() or f"Column {index + 1}", (index,))
-            for index, column in enumerate(data.columns)
-        ]
-    elif data.kind == "grouped":
-        raw_groups = [
-            (group.title, group.column_indices) for group in resolve_grouped_columns(data.columns)
-        ]
-    else:
-        raise HolmSidakInputError("Holm-Sidak is supported for Column and Grouped tables.")
-    return [
-        HolmSidakGroupOption(
-            group_index=index,
-            title=title,
-            column_indices=list(column_indices),
-        )
-        for index, (title, column_indices) in enumerate(raw_groups)
-    ]
-
-
-def _parsed_groups(data: HolmSidakInput, groups: list[HolmSidakGroupOption]) -> list[ParsedColumn]:
-    parsed: list[ParsedColumn] = []
-    for group in groups:
-        if len(group.column_indices) == 1:
-            parsed.append(parse_numeric_column(data.rows, group.column_indices[0]))
-        else:
-            parsed.append(parse_pooled_group(data.rows, group.column_indices))
-    return parsed
-
-
-def _group_summary(
-    group: HolmSidakGroupOption,
-    parsed: ParsedColumn,
-    scaled_values: np.ndarray,
-    scale: float,
-) -> HolmSidakGroupSummary:
-    n = int(scaled_values.size)
-    mean = float(np.mean(scaled_values)) * scale if n >= 1 else None
-    sd = float(np.std(scaled_values, ddof=1)) * scale if n >= 2 else None
-    variance = float(np.var(scaled_values, ddof=1)) * scale * scale if n >= 2 else None
-    median = float(np.median(scaled_values)) * scale if n >= 1 else None
-    notes: list[str] = []
-    if parsed.non_numeric:
-        notes.append(f"{parsed.non_numeric} non-numeric or non-finite cell(s) were ignored.")
-    return HolmSidakGroupSummary(
-        group_index=group.group_index,
-        title=group.title,
-        column_indices=group.column_indices,
-        n=n,
-        missing=parsed.missing,
-        non_numeric=parsed.non_numeric,
-        mean=_finite_or_none(mean),
-        sd=_finite_or_none(sd),
-        variance=_finite_or_none(variance),
-        median=_finite_or_none(median),
-        normality=shapiro_wilk(scaled_values),
-        notes=notes,
-    )
 
 
 def _unavailable_comparison(
@@ -217,32 +153,28 @@ def _pairwise_comparison(
         group_a_title=group_a.title,
         group_b_title=group_b.title,
         available=True,
-        mean_difference=_finite_or_none(mean_difference * scale),
-        standard_error=_finite_or_none(standard_error * scale),
-        df=_finite_or_none(df),
-        t_statistic=_finite_or_none(t_statistic),
-        t_critical=_finite_or_none(t_critical),
-        p_value=_finite_or_none(raw_p),
+        mean_difference=finite_or_none(mean_difference * scale),
+        standard_error=finite_or_none(standard_error * scale),
+        df=finite_or_none(df),
+        t_statistic=finite_or_none(t_statistic),
+        t_critical=finite_or_none(t_critical),
+        p_value=finite_or_none(raw_p),
         rejected=raw_p <= params.alpha,
-        ci_lower=_finite_or_none((mean_difference - half_width) * scale),
-        ci_upper=_finite_or_none((mean_difference + half_width) * scale),
+        ci_lower=finite_or_none((mean_difference - half_width) * scale),
+        ci_upper=finite_or_none((mean_difference + half_width) * scale),
     )
 
 
 def compute_holm_sidak(data: HolmSidakInput, params: HolmSidakParams) -> HolmSidakResult:
     """Run Holm-Sidak all-pairs comparisons for the resolved groups."""
-    groups = _resolve_groups(data)
+    groups = resolve_groups(
+        data.kind, data.columns, HolmSidakGroupOption, "Holm-Sidak", HolmSidakInputError
+    )
     if len(groups) < 2:
         raise HolmSidakInputError("At least two groups are required for Holm-Sidak comparisons.")
-    parsed = _parsed_groups(data, groups)
-    all_values = [value for group in parsed for value in group.values]
-    max_absolute = max([abs(value) for value in all_values] + [0.0])
-    scale = power_of_two_scale(max_absolute)
-    scaled_values = [np.asarray(group.values, dtype=float) / scale for group in parsed]
-    summaries = [
-        _group_summary(group, parsed_group, scaled, scale)
-        for group, parsed_group, scaled in zip(groups, parsed, scaled_values, strict=True)
-    ]
+    parsed = parse_groups(data.rows, groups)
+    scaled_values, scale = scale_groups(parsed)
+    summaries = build_group_summaries(HolmSidakGroupSummary, groups, parsed, scaled_values, scale)
     homogeneity = bartlett_homogeneity(scaled_values)
 
     k = len(groups)
@@ -284,7 +216,7 @@ def compute_holm_sidak(data: HolmSidakInput, params: HolmSidakParams) -> HolmSid
         adjusted = adjusted_values[offset]
         comparisons[index] = comparison.model_copy(
             update={
-                "p_value": _finite_or_none(adjusted),
+                "p_value": finite_or_none(adjusted),
                 "rejected": adjusted <= params.alpha,
             }
         )

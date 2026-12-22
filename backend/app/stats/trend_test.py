@@ -16,9 +16,14 @@ import math
 import numpy as np
 from scipy import stats
 
-from app.stats.column_data import ParsedColumn, parse_numeric_column, power_of_two_scale
-from app.stats.common import bartlett_homogeneity, shapiro_wilk
-from app.stats.grouping import parse_pooled_group, resolve_grouped_columns
+from app.stats.common import bartlett_homogeneity
+from app.stats.posthoc import (
+    build_group_summaries,
+    finite_or_none,
+    parse_groups,
+    resolve_groups,
+    scale_groups,
+)
 from app.stats.trend_test_checks import build_checks
 from app.stats.trend_test_models import (
     TrendTestAnova,
@@ -44,87 +49,16 @@ __all__ = [
 ]
 
 
-def _finite_or_none(value: float | None) -> float | None:
-    if value is None:
-        return None
-    return value if math.isfinite(value) else None
-
-
-def _resolve_groups(data: TrendTestInput) -> list[TrendTestGroupOption]:
-    raw_groups: list[tuple[str, tuple[int, ...]]]
-    if data.kind == "column":
-        raw_groups = [
-            (column.title.strip() or f"Column {index + 1}", (index,))
-            for index, column in enumerate(data.columns)
-        ]
-    elif data.kind == "grouped":
-        raw_groups = [
-            (group.title, group.column_indices) for group in resolve_grouped_columns(data.columns)
-        ]
-    else:
-        raise TrendTestInputError("Trend test is supported for Column and Grouped tables.")
-    return [
-        TrendTestGroupOption(
-            group_index=index,
-            title=title,
-            column_indices=list(column_indices),
-        )
-        for index, (title, column_indices) in enumerate(raw_groups)
-    ]
-
-
-def _parsed_groups(data: TrendTestInput, groups: list[TrendTestGroupOption]) -> list[ParsedColumn]:
-    parsed: list[ParsedColumn] = []
-    for group in groups:
-        if len(group.column_indices) == 1:
-            parsed.append(parse_numeric_column(data.rows, group.column_indices[0]))
-        else:
-            parsed.append(parse_pooled_group(data.rows, group.column_indices))
-    return parsed
-
-
-def _group_summary(
-    group: TrendTestGroupOption,
-    parsed: ParsedColumn,
-    scaled_values: np.ndarray,
-    scale: float,
-) -> TrendTestGroupSummary:
-    n = int(scaled_values.size)
-    mean = float(np.mean(scaled_values)) * scale if n >= 1 else None
-    sd = float(np.std(scaled_values, ddof=1)) * scale if n >= 2 else None
-    median = float(np.median(scaled_values)) * scale if n >= 1 else None
-    notes: list[str] = []
-    if parsed.non_numeric:
-        notes.append(f"{parsed.non_numeric} non-numeric or non-finite cell(s) were ignored.")
-    return TrendTestGroupSummary(
-        group_index=group.group_index,
-        title=group.title,
-        column_indices=group.column_indices,
-        n=n,
-        missing=parsed.missing,
-        non_numeric=parsed.non_numeric,
-        mean=_finite_or_none(mean),
-        sd=_finite_or_none(sd),
-        median=_finite_or_none(median),
-        normality=shapiro_wilk(scaled_values),
-        notes=notes,
-    )
-
-
 def compute_trend_test(data: TrendTestInput, params: TrendTestParams) -> TrendTestResult:
     """Run the post-test for linear trend for the resolved groups."""
-    groups = _resolve_groups(data)
+    groups = resolve_groups(
+        data.kind, data.columns, TrendTestGroupOption, "Trend test", TrendTestInputError
+    )
     if len(groups) < 2:
         raise TrendTestInputError("At least two groups are required for the trend test.")
-    parsed = _parsed_groups(data, groups)
-    all_values = [value for group in parsed for value in group.values]
-    max_absolute = max([abs(value) for value in all_values] + [0.0])
-    scale = power_of_two_scale(max_absolute)
-    scaled_values = [np.asarray(group.values, dtype=float) / scale for group in parsed]
-    summaries = [
-        _group_summary(group, parsed_group, scaled, scale)
-        for group, parsed_group, scaled in zip(groups, parsed, scaled_values, strict=True)
-    ]
+    parsed = parse_groups(data.rows, groups)
+    scaled_values, scale = scale_groups(parsed)
+    summaries = build_group_summaries(TrendTestGroupSummary, groups, parsed, scaled_values, scale)
     homogeneity = bartlett_homogeneity(scaled_values)
 
     k = len(groups)
@@ -173,16 +107,16 @@ def compute_trend_test(data: TrendTestInput, params: TrendTestParams) -> TrendTe
             else:
                 trend = TrendTestTrend(
                     available=True,
-                    slope=_finite_or_none(slope * scale),
-                    standard_error=_finite_or_none(standard_error * scale),
-                    t_statistic=_finite_or_none(t_statistic),
+                    slope=finite_or_none(slope * scale),
+                    standard_error=finite_or_none(standard_error * scale),
+                    t_statistic=finite_or_none(t_statistic),
                     df=df,
-                    p_value=_finite_or_none(p_value),
+                    p_value=finite_or_none(p_value),
                     rejected=p_value <= params.alpha,
-                    ci_lower=_finite_or_none((slope - half_width) * scale),
-                    ci_upper=_finite_or_none((slope + half_width) * scale),
-                    r_squared=_finite_or_none(r_squared),
-                    ss_linear=_finite_or_none(ss_linear * scale * scale),
+                    ci_lower=finite_or_none((slope - half_width) * scale),
+                    ci_upper=finite_or_none((slope + half_width) * scale),
+                    r_squared=finite_or_none(r_squared),
+                    ss_linear=finite_or_none(ss_linear * scale * scale),
                 )
                 if k >= 3:
                     df_nonlinear = k - 2
@@ -194,10 +128,10 @@ def compute_trend_test(data: TrendTestInput, params: TrendTestParams) -> TrendTe
                     )
                     linearity = TrendTestLinearity(
                         available=True,
-                        ss=_finite_or_none(ss_nonlinear * scale * scale),
+                        ss=finite_or_none(ss_nonlinear * scale * scale),
                         df=df_nonlinear,
-                        f_statistic=_finite_or_none(f_statistic),
-                        p_value=_finite_or_none(p_nonlinear),
+                        f_statistic=finite_or_none(f_statistic),
+                        p_value=finite_or_none(p_nonlinear),
                         rejected=p_nonlinear <= params.alpha,
                     )
                 else:
@@ -212,7 +146,7 @@ def compute_trend_test(data: TrendTestInput, params: TrendTestParams) -> TrendTe
         mse = None
     anova = TrendTestAnova(
         available=note is None,
-        mse=_finite_or_none(mse * scale * scale) if mse is not None else None,
+        mse=finite_or_none(mse * scale * scale) if mse is not None else None,
         df=df if note is None else None,
         total_n=total_n,
         num_groups=k,
