@@ -1,6 +1,6 @@
 # Refract progress
 
-_Last updated: 2026-12-21_
+_Last updated: 2026-12-22_
 
 ## Done
 
@@ -293,12 +293,45 @@ _Last updated: 2026-12-21_
 - `ruff check`, `ruff format --check`, `mypy`, and `pytest` (155 tests) pass; frontend
   `lint` and `build` pass.
 
+### Phase 2 — Two-group comparisons (slice 11)
+
+- Shared Grouped-table grouping rules extracted to `backend/app/stats/grouping.py`
+  (`resolve_grouped_columns`, `parse_pooled_group`) and reused by Grouped graphs.
+- Added pure two-group analysis: `two_group.py`, `two_group_models.py`,
+  `two_group_tests.py` (Student/Welch/paired t and paired Wilcoxon wrapper),
+  `two_group_nonparametric.py` (Mann-Whitney U and two-sample Kolmogorov-Smirnov),
+  `two_group_checks.py`, `two_group_summary.py`. Supports Column tables and Grouped
+  tables (replicate pooling for unpaired tests; paired tests require single-column
+  groups). Explicit `test`, `group_a`, `group_b`, `alternative`, `confidence_level`,
+  `alpha`, and `continuity_correction` are validated and echoed. Results include group
+  summaries, paired-row exclusion counts, test statistic/df/p-values, estimates and CIs
+  where defined, effect sizes, method/CI flags, notes, assumption checklist, and
+  plain-language summary.
+- Methods match base R 4.6.2: t tests (`t.test`), paired Wilcoxon via the existing
+  R-matched signed-rank engine, Mann-Whitney with R's `< 50` exact-path rule and
+  conditional mid-rank distribution including ties (ties use the normal-approximation
+  CI), and Kolmogorov-Smirnov with exact p-values only for no ties and
+  `n_a * n_b < 10000` (otherwise R's asymptotic Smirnov formulas). Power-of-two scaling
+  preserves ties/zeros and keeps JSON strict and finite.
+- API: owner-scoped `POST /api/tables/{table_id}/analyses/two-group` with optional JSON
+  body, 422 on invalid params/wrong kinds/pooled paired groups, and recomputation after
+  edits. Services expose `table_to_two_group_input` and `two_group_table`.
+- Frontend: added two-group client types/call and `TwoGroupPanel.tsx` /
+  `TwoGroupResultView.tsx` with test/group/alternative/confidence/alpha/continuity
+  controls, options echo, assumption checklist, plain-language summary, group and
+  paired-row summaries, and test results; rendered on both Column and Grouped table
+  pages and refreshed after saves.
+- Golden fixture: `backend/tests/golden/two_group/` (`input.csv`, base R `generate.R`,
+  committed 28-case `expected.json`) and `test_two_group_golden.py`; unit/Hypothesis
+  tests in `tests/unit/test_two_group.py`; API tests in `tests/api/test_analyses.py`.
+  Documentation: `docs/stats/two-group.md`, ADR 0004, `README.md`, this log.
+
 ## Next
 
-1. Phase 1 is complete for the agreed scope (graphs + acceptance; replicate entry via
-   side-by-side subcolumns). Propose a Phase 2 slice from `docs/playbook/roadmap.md`,
-   starting with group comparisons (t tests / Mann-Whitney/Wilcoxon and the assumptions
-   checklist workflow).
+1. Slice 11 (two-group comparisons) is complete. Next Phase 2 slices: many t tests /
+   multiple-comparison correction (FDR) and volcano plots; one-way ANOVA, Kruskal-Wallis,
+   and Friedman tests; post-hoc comparisons; two-way ANOVA; graph brackets and
+   significance stars. Pick the next slice from `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 
@@ -310,10 +343,10 @@ _Last updated: 2026-12-21_
 - `multi_user` Postgres mode has API coverage via SQLite in pytest and a compose smoke
   path; a dedicated Postgres service-container pytest job is not set up yet.
 - Grid chosen (Glide Data Grid, ADR 0002). Table editing, Column descriptive
-  statistics, one-sample t/Wilcoxon tests, ROUT outlier detection, and graphs for
-  Column (dot/bar/box/violin/QQ/histogram), XY (scatter/line), and Grouped (bar)
-  tables with a style inspector, persisted graph settings, and PNG/SVG/PDF export
-  work; other analyses do not exist yet. Graph core/style settings and export
+  statistics, one-sample t/Wilcoxon tests, two-group comparisons, ROUT outlier detection,
+  and graphs for Column (dot/bar/box/violin/QQ/histogram), XY (scatter/line), and
+  Grouped (bar) tables with a style inspector, persisted graph settings, and PNG/SVG/PDF
+  export work; other analyses do not exist yet. Graph core/style settings and export
   defaults persist per table. Table write concurrency is last-write-wins (no version
   token yet). Analysis results and graphs are not cached/persisted. Replicate entry
   uses side-by-side subcolumns; a Mean/SD/N summary-entry table mode is a tracked
@@ -324,7 +357,10 @@ _Last updated: 2026-12-21_
 - One-sample/Wilcoxon edge-case conventions and R differences are documented in
   `docs/stats/one-sample.md` (Hodges-Lehmann with ties, tiny-sample exact CI,
   constant/zero-variance columns). ROUT supports the constant model (`K = 1`) only and
-  treats zero robust spread as unavailable; see `docs/stats/rout.md`.
+  treats zero robust spread as unavailable; see `docs/stats/rout.md`. Two-group
+  conventions and R differences (Mann-Whitney tied exact/asymptotic CI, KS asymptotic
+  formula with ties, paired pooled-group rejection) are documented in
+  `docs/stats/two-group.md`.
 - Column graph conventions and limitations (backend-computed violin KDE, fixed Scott
   bandwidth, no jitter, full Plotly.js bundle) are documented in `docs/graphs/column.md`.
 - `fitting`, `jobs`, and the remaining analyses/graphs are reserved or partial packages.

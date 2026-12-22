@@ -10,13 +10,13 @@ from app.graphs.models import (
     GroupedGraphResult,
 )
 from app.graphs.scene import GroupedGroupScene
-from app.stats.column_data import parse_numeric_column
 from app.stats.descriptive import (
     ColumnStats,
     DescriptiveInput,
     DescriptiveParams,
     compute_descriptive,
 )
+from app.stats.grouping import parse_pooled_group, resolve_grouped_columns
 
 __all__ = ["compute_grouped_graph"]
 
@@ -50,44 +50,18 @@ def compute_grouped_graph(
     if any(column.role != "value" for column in data.columns):
         raise GraphInputError("Grouped tables only allow value columns.")
 
-    order: list[tuple[str, int | str]] = []
-    titles_by_key: dict[tuple[str, int | str], str] = {}
-    indices_by_key: dict[tuple[str, int | str], list[int]] = {}
-    for index, column in enumerate(data.columns):
-        label = column.group.strip() if column.group else ""
-        if label:
-            key: tuple[str, int | str] = ("group", label)
-            title = label
-        else:
-            key = ("column", index)
-            title = column.title if column.title.strip() else f"Column {index + 1}"
-        if key not in titles_by_key:
-            order.append(key)
-            titles_by_key[key] = title
-            indices_by_key[key] = []
-        indices_by_key[key].append(index)
-
     scenes: list[GroupedGroupScene] = []
-    for group_index, key in enumerate(order):
-        title = titles_by_key[key]
-        column_indices = indices_by_key[key]
-        values: list[float] = []
-        missing = 0
-        non_numeric = 0
-        for column_index in column_indices:
-            parsed = parse_numeric_column(data.rows, column_index)
-            values.extend(parsed.values)
-            missing += parsed.missing
-            non_numeric += parsed.non_numeric
+    for group_index, group in enumerate(resolve_grouped_columns(data.columns)):
+        parsed = parse_pooled_group(data.rows, group.column_indices)
         scenes.append(
             GroupedGroupScene(
                 group_index=group_index,
-                title=title,
-                column_indices=column_indices,
-                values=values,
-                missing=missing,
-                non_numeric=non_numeric,
-                stats=_stats_for_values(values, title, params.confidence_level),
+                title=group.title,
+                column_indices=list(group.column_indices),
+                values=parsed.values,
+                missing=parsed.missing,
+                non_numeric=parsed.non_numeric,
+                stats=_stats_for_values(parsed.values, group.title, params.confidence_level),
             )
         )
 

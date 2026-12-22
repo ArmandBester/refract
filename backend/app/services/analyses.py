@@ -16,6 +16,13 @@ from app.stats.one_sample import (
     compute_one_sample,
 )
 from app.stats.rout import RoutInput, RoutParams, RoutResult, compute_rout
+from app.stats.two_group import (
+    TwoGroupInput,
+    TwoGroupParams,
+    TwoGroupResult,
+    compute_two_group,
+)
+from app.stats.two_group_models import TwoGroupColumn
 
 
 def _column_titles(table: DataTable) -> list[str]:
@@ -52,6 +59,32 @@ def one_sample_table(table: DataTable, params: OneSampleParams) -> OneSampleResu
     return compute_one_sample(table_to_one_sample_input(table), params)
 
 
+def table_to_two_group_input(table: DataTable) -> TwoGroupInput:
+    columns: list[TwoGroupColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            TwoGroupColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return TwoGroupInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def two_group_table(table: DataTable, params: TwoGroupParams) -> TwoGroupResult:
+    """Run the pure two-group comparison on a table snapshot."""
+    return compute_two_group(table_to_two_group_input(table), params)
+
+
 def table_to_rout_input(table: DataTable) -> RoutInput:
     return RoutInput(
         table_id=table.id,
@@ -75,4 +108,6 @@ __all__ = [
     "table_to_descriptive_input",
     "table_to_one_sample_input",
     "table_to_rout_input",
+    "table_to_two_group_input",
+    "two_group_table",
 ]

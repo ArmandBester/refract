@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 
 def _create_project(client, name: str = "Experiment") -> int:
     response = client.post("/api/projects", json={"name": name})
@@ -452,3 +454,213 @@ def test_rout_endpoint_rejects_non_column_tables_and_checks_owner(app_factory) -
         client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
         assert client.post(f"/api/tables/{table['id']}/analyses/rout").status_code == 404
         assert client.post("/api/tables/999/analyses/rout").status_code == 404
+
+
+def test_two_group_endpoint_defaults_grouped_and_paired(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Two groups",
+            rows=[
+                ["1.2", "5.1"],
+                ["2.4", "6.3"],
+                ["1.8", "5.9"],
+                ["3.1", "7.2"],
+                ["2.2", "6.0"],
+            ],
+            columns=[
+                {"title": "Control", "role": "value", "group": None},
+                {"title": "Treated", "role": "value", "group": None},
+            ],
+        )
+
+        no_body = client.post(f"/api/tables/{table['id']}/analyses/two-group")
+        assert no_body.status_code == 200
+        default_result = no_body.json()
+        assert default_result["params"] == {
+            "test": "student_t",
+            "group_a": 0,
+            "group_b": 1,
+            "alternative": "two-sided",
+            "confidence_level": 0.95,
+            "alpha": 0.05,
+            "continuity_correction": True,
+        }
+        assert default_result["groups"] == [
+            {"group_index": 0, "title": "Control", "column_indices": [0]},
+            {"group_index": 1, "title": "Treated", "column_indices": [1]},
+        ]
+        assert default_result["group_a"]["n"] == 5
+        assert default_result["group_b"]["n"] == 5
+        assert default_result["paired"] is None
+        assert default_result["test"]["available"] is True
+        assert default_result["test"]["df"] == 8.0
+        assert default_result["checks"]
+        assert "Student two-sample t test" in default_result["summary"]
+
+        explicit = client.post(
+            f"/api/tables/{table['id']}/analyses/two-group",
+            json={
+                "test": "welch_t",
+                "group_a": 1,
+                "group_b": 0,
+                "alternative": "less",
+                "confidence_level": 0.9,
+                "alpha": 0.01,
+                "continuity_correction": False,
+            },
+        )
+        assert explicit.status_code == 200
+        explicit_result = explicit.json()
+        assert explicit_result["params"]["test"] == "welch_t"
+        assert explicit_result["group_a"]["title"] == "Treated"
+        assert explicit_result["group_b"]["title"] == "Control"
+        assert explicit_result["test"]["method"] is None
+
+        for payload in (
+            {"test": "unknown"},
+            {"group_a": 1, "group_b": 1},
+            {"confidence_level": 1.0},
+            {"alpha": 0.0},
+            {"group_a": -1},
+        ):
+            invalid = client.post(f"/api/tables/{table['id']}/analyses/two-group", json=payload)
+            assert invalid.status_code == 422
+
+        out_of_range = client.post(
+            f"/api/tables/{table['id']}/analyses/two-group", json={"group_b": 4}
+        )
+        assert out_of_range.status_code == 422
+        assert "out of range" in out_of_range.json()["detail"]
+
+        grouped = client.post(
+            f"/api/projects/{project_id}/tables",
+            json={
+                "name": "Grouped pairs",
+                "kind": "grouped",
+                "columns": [
+                    {"title": "Replicate 1", "role": "value", "group": "Control"},
+                    {"title": "Replicate 2", "role": "value", "group": "Control"},
+                    {"title": "Treated", "role": "value", "group": "Treated"},
+                ],
+            },
+        )
+        assert grouped.status_code == 201
+        grouped_id = grouped.json()["id"]
+        assert (
+            client.patch(
+                f"/api/tables/{grouped_id}",
+                json={
+                    "rows": [
+                        ["1", "2", "4"],
+                        ["3", "4", "7"],
+                        ["5", "6", "9"],
+                    ]
+                },
+            ).status_code
+            == 200
+        )
+        pooled = client.post(
+            f"/api/tables/{grouped_id}/analyses/two-group",
+            json={"test": "mann_whitney"},
+        )
+        assert pooled.status_code == 200
+        pooled_result = pooled.json()
+        assert pooled_result["kind"] == "grouped"
+        assert pooled_result["groups"][0]["column_indices"] == [0, 1]
+        assert pooled_result["group_a"]["n"] == 6
+        assert pooled_result["group_b"]["n"] == 3
+
+        rejected = client.post(
+            f"/api/tables/{grouped_id}/analyses/two-group",
+            json={"test": "paired_t", "group_a": 0, "group_b": 1},
+        )
+        assert rejected.status_code == 422
+        assert "single column" in rejected.json()["detail"]
+
+        paired_table = client.post(
+            f"/api/projects/{project_id}/tables",
+            json={
+                "name": "Grouped paired",
+                "kind": "grouped",
+                "columns": [
+                    {"title": "Left", "role": "value", "group": "Pair A"},
+                    {"title": "Right", "role": "value", "group": "Pair B"},
+                ],
+            },
+        ).json()
+        client.patch(
+            f"/api/tables/{paired_table['id']}",
+            json={"rows": [["1", "4"], ["2", "5"], ["3", "9"]]},
+        )
+        paired = client.post(
+            f"/api/tables/{paired_table['id']}/analyses/two-group",
+            json={"test": "paired_t"},
+        )
+        assert paired.status_code == 200
+        paired_result = paired.json()
+        assert paired_result["paired"]["pairs_used"] == 3
+        assert paired_result["paired"]["excluded_rows"] == 0
+        assert paired_result["test"]["available"] is True
+
+
+def test_two_group_endpoint_rejects_wrong_kind_recomputes_and_owner_scoping(
+    app_factory,
+) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        xy = client.post(
+            f"/api/projects/{project_id}/tables", json={"name": "XY", "kind": "xy"}
+        ).json()
+        response = client.post(f"/api/tables/{xy['id']}/analyses/two-group")
+        assert response.status_code == 422
+        assert "Column and Grouped" in response.json()["detail"]
+
+        table = _create_table(
+            client,
+            project_id,
+            rows=[["1", "2"], ["2", "4"], ["3", "5"], ["4", "8"]],
+            columns=[
+                {"title": "A", "role": "value", "group": None},
+                {"title": "B", "role": "value", "group": None},
+            ],
+        )
+        first = client.post(f"/api/tables/{table['id']}/analyses/two-group").json()
+        assert first["test"]["estimate"] == pytest.approx(-2.25)
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={
+                "updates": [
+                    {"row": 0, "col": 1, "value": "10"},
+                    {"row": 1, "col": 1, "value": "10"},
+                    {"row": 2, "col": 1, "value": "10"},
+                    {"row": 3, "col": 1, "value": "10"},
+                ]
+            },
+        )
+        assert edited.status_code == 200
+        second = client.post(f"/api/tables/{table['id']}/analyses/two-group").json()
+        assert second["test"]["estimate"] == pytest.approx(-7.5)
+
+    with app_factory("multi_user") as client:
+        client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
+        client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
+        project_id = _create_project(client, "Alice")
+        table = _create_table(
+            client,
+            project_id,
+            rows=[["1", "2"], ["3", "4"], ["5", "7"]],
+            columns=[
+                {"title": "A", "role": "value", "group": None},
+                {"title": "B", "role": "value", "group": None},
+            ],
+        )
+        assert client.post(f"/api/tables/{table['id']}/analyses/two-group").status_code == 200
+        client.post("/api/auth/logout")
+
+        client.post("/api/auth/register", json={"username": "bob", "password": "password456"})
+        client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
+        assert client.post(f"/api/tables/{table['id']}/analyses/two-group").status_code == 404
+        assert client.post("/api/tables/9999/analyses/two-group").status_code == 404

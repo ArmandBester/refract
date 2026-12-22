@@ -386,6 +386,100 @@ export function computeOneSample(
   });
 }
 
+export type TwoGroupTest =
+  | "student_t"
+  | "welch_t"
+  | "paired_t"
+  | "mann_whitney"
+  | "wilcoxon"
+  | "ks";
+export type TwoGroupMethod = "exact" | "normal_approximation" | "asymptotic";
+
+export interface TwoGroupParams {
+  test: TwoGroupTest;
+  group_a: number;
+  group_b: number;
+  alternative: Alternative;
+  confidence_level: number;
+  alpha: number;
+  continuity_correction: boolean;
+}
+
+export interface GroupOption {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+}
+
+export interface GroupSummaryResult {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+  n: number;
+  missing: number;
+  non_numeric: number;
+  mean: number | null;
+  sd: number | null;
+  median: number | null;
+  normality: NormalityTest;
+  notes: string[];
+}
+
+export interface PairedResult {
+  total_rows: number;
+  pairs_used: number;
+  excluded_rows: number;
+  excluded_missing_cells: number;
+  excluded_non_numeric_cells: number;
+  mean_difference: number | null;
+  sd_difference: number | null;
+  median_difference: number | null;
+  normality: NormalityTest;
+}
+
+export interface TwoGroupTestResult {
+  available: boolean;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  estimate: number | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  ci_method: TwoGroupMethod | null;
+  achieved_confidence_level: number | null;
+  effect_size: number | null;
+  method: TwoGroupMethod | null;
+  z: number | null;
+  zeros: number;
+  ties: boolean;
+  n_used: number | null;
+  note: string | null;
+}
+
+export interface TwoGroupResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: TwoGroupParams;
+  groups: GroupOption[];
+  group_a: GroupSummaryResult;
+  group_b: GroupSummaryResult;
+  paired: PairedResult | null;
+  test: TwoGroupTestResult;
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeTwoGroup(
+  tableId: number | string,
+  params: TwoGroupParams,
+): Promise<TwoGroupResult> {
+  return apiFetch<TwoGroupResult>(`/api/tables/${tableId}/analyses/two-group`, {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
+
 export interface RoutParams {
   q: number;
 }

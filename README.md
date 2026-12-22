@@ -4,10 +4,12 @@ Open-source, browser-based tool for scientific data analysis and publication-qua
 graphing: structured data tables → analyses with plain-language results → graphs that
 update live. Licensed under [AGPL-3.0](LICENSE).
 
-This repository is in **Phase 1**: the Phase 0 foundations (both auth modes, project
+This repository is in **Phase 2**: the Phase 0 foundations (both auth modes, project
 CRUD, Docker, CI) plus Column/XY/Grouped data tables with a spreadsheet-style grid,
-paste-from-Excel, CSV/TSV import, server-computed descriptive statistics and one-sample
-t/Wilcoxon tests, ROUT outlier detection, and backend-built Plotly graphs for Column
+paste-from-Excel, CSV/TSV import, server-computed descriptive statistics, one-sample
+t/Wilcoxon tests, ROUT outlier detection, two-group comparisons (Student/Welch/paired t,
+Mann-Whitney U, paired Wilcoxon signed-rank, two-sample Kolmogorov-Smirnov) on Column
+and Grouped tables, and backend-built Plotly graphs for Column
 (dot, bar with error bars, box-and-whisker, violin, QQ, frequency histogram), XY
 (scatter, line), and Grouped (bar) tables with a style inspector, per-table persisted
 graph settings, and PNG/SVG/PDF export with saved defaults. Further analyses and polish
@@ -98,6 +100,8 @@ Docker image includes it. See `docs/graphs/export.md`.
   per-table graph core/style settings.
 - [docs/stats/descriptive.md](docs/stats/descriptive.md) — descriptive statistics
   formulas, references, and validation.
+- [docs/stats/two-group.md](docs/stats/two-group.md) — two-group test parameters,
+  formulas, references, R validation, and known differences.
 - [docs/graphs/column.md](docs/graphs/column.md) — Column graph types, options, and
   validation.
 - [docs/graphs/xy.md](docs/graphs/xy.md) — XY scatter/line graphs, row ordering, and

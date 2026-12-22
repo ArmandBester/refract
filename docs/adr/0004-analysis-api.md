@@ -1,12 +1,13 @@
 # ADR 0004: On-demand analysis endpoint convention
 
 - **Status:** Accepted
-- **Date:** 2026-12-20 (updated for slice 3 analyses)
+- **Date:** 2026-12-20 (updated 2026-12-21 for Phase 2 two-group comparisons)
 
 ## Context
 
 Phase 1 slice 2 adds descriptive statistics for Column tables; slice 3 adds one-sample
-t/Wilcoxon tests and ROUT outlier detection on the same pattern. The table model and
+t/Wilcoxon tests and ROUT outlier detection on the same pattern. Phase 2 slice 11 adds
+two-group comparisons on Column and Grouped tables using the same endpoint convention. The table model and
 grid are already in place; analysis persistence, content-hash caching, and background
 recomputation are planned for later slices. The API needs a stable way for the frontend
 to request computed results without moving any statistical logic into TypeScript.
@@ -14,7 +15,7 @@ to request computed results without moving any statistical logic into TypeScript
 ## Decision
 
 - **Route shape:** `POST /api/tables/{table_id}/analyses/<analysis_key>`, with current
-  keys `descriptive`, `one-sample`, and `rout`. Each endpoint loads the owner-scoped
+  keys `descriptive`, `one-sample`, `rout`, and `two-group`. Each endpoint loads the owner-scoped
   table through its project, converts it to the analysis input snapshot, and calls the
   pure compute function. Missing or unowned tables return 404; analysis input errors
   return 422 with a plain-language detail.
@@ -22,17 +23,20 @@ to request computed results without moving any statistical logic into TypeScript
   Omitting the body uses the Pydantic defaults, which are echoed in the result (no hidden
   defaults). Invalid params return FastAPI's 422 validation response.
 - **Response:** the analysis's full result model, including `table_id`, `table_name`,
-  `kind`, echoed `params`, per-column results, the assumptions checklist, and the
-  plain-language summary. Each analysis has its own Pydantic params/result models and
-  documentation under `docs/stats/`.
+  `kind`, echoed `params`, per-column or per-group results, the assumptions checklist,
+  and the plain-language summary. Each analysis has its own Pydantic params/result
+  models and documentation under `docs/stats/`. Two-group results additionally echo
+  resolved `groups` (group index, title, column indices), the selected groups'
+  summaries, and paired-row alignment details when applicable.
 - **Persistence:** none yet. Each request recomputes from the current saved table, so
   results immediately reflect edits. Later slices may store analyses, cache by table
   content hash, and push invalidation updates while keeping the same pure compute
   functions and result/params schemas.
-- **Frontend:** for Column tables the table page renders a descriptive panel, a
-  one-sample panel, and a ROUT panel. Each calls its endpoint through TanStack Query
-  after each successful save revision and when the user submits explicit analysis
-  options. The frontend only renders returned values; it never computes statistics.
+- **Frontend:** for Column tables the table page renders descriptive, one-sample,
+  two-group, and ROUT panels. Grouped tables render a grouped graph panel and the
+  two-group panel. Each panel calls its endpoint through TanStack Query after each
+  successful save revision and when the user submits explicit analysis options. The
+  frontend only renders returned values; it never computes statistics.
 
 ## Consequences
 

@@ -7,6 +7,7 @@ import DescriptivePanel from "./DescriptivePanel";
 import GraphPanel from "./GraphPanel";
 import GroupedGraphPanel from "./GroupedGraphPanel";
 import OneSamplePanel from "./OneSamplePanel";
+import TwoGroupPanel from "./TwoGroupPanel";
 import RoutPanel from "./RoutPanel";
 import TableEditor from "./TableEditor";
 import XyGraphPanel from "./XyGraphPanel";
@@ -61,12 +62,16 @@ export default function TablePage() {
           <GraphPanel tableId={table.id} revision={revision} />
           <DescriptivePanel tableId={table.id} revision={revision} />
           <OneSamplePanel tableId={table.id} revision={revision} />
+          <TwoGroupPanel tableId={table.id} revision={revision} />
           <RoutPanel tableId={table.id} revision={revision} />
         </>
       ) : table.kind === "xy" ? (
         <XyGraphPanel tableId={table.id} revision={revision} />
       ) : (
-        <GroupedGraphPanel tableId={table.id} revision={revision} />
+        <>
+          <GroupedGraphPanel tableId={table.id} revision={revision} />
+          <TwoGroupPanel tableId={table.id} revision={revision} />
+        </>
       )}
     </div>
   );

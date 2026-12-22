@@ -18,6 +18,11 @@ from app.stats.one_sample import (
     OneSampleResult,
 )
 from app.stats.rout import RoutInputError, RoutParams, RoutResult
+from app.stats.two_group import (
+    TwoGroupInputError,
+    TwoGroupParams,
+    TwoGroupResult,
+)
 
 router = APIRouter(tags=["analyses"])
 
@@ -84,6 +89,26 @@ def rout_analysis(
     try:
         return analysis_service.rout_table(table, resolved)
     except RoutInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/two-group",
+    response_model=TwoGroupResult,
+)
+def two_group_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: TwoGroupParams | None = Body(default=None),
+) -> TwoGroupResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else TwoGroupParams()
+    try:
+        return analysis_service.two_group_table(table, resolved)
+    except TwoGroupInputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
