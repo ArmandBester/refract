@@ -1,7 +1,7 @@
 # ADR 0004: On-demand analysis endpoint convention
 
 - **Status:** Accepted
-- **Date:** 2026-12-20 (updated 2026-12-22 for Phase 2 one-way ANOVA, Tukey HSD, Games-Howell, Tamhane T2, Dunnett, Kruskal-Wallis, Dunn post-hoc, and Nemenyi)
+- **Date:** 2026-12-20 (updated 2026-12-22 for Phase 2 one-way ANOVA, Tukey HSD, Games-Howell, Tamhane T2, Dunnett, Kruskal-Wallis, Dunn post-hoc, Friedman, Nemenyi, two-way ANOVA, and one-way repeated-measures ANOVA)
 
 ## Context
 
@@ -14,7 +14,9 @@ comparisons, slice 16 adds Tukey HSD post-hoc comparisons, slice 17 adds
 Games-Howell post-hoc comparisons for unequal variances, slice 18 adds
 Dunnett post-hoc comparisons against a control group, and slice 19 adds
 Tamhane T2 post-hoc comparisons for unequal variances on Column and Grouped
-tables using the same endpoint convention. The table model and
+tables using the same endpoint convention. Slice 22 adds two-way ANOVA, and
+slice 24 adds one-way repeated-measures ANOVA with Mauchly, Greenhouse-Geisser,
+and Huynh-Feldt sphericity diagnostics, using the same endpoint convention. The table model and
 grid are already in place; analysis persistence, content-hash caching, and background
 recomputation are planned for later slices. The API needs a stable way for the frontend
 to request computed results without moving any statistical logic into TypeScript.
@@ -24,7 +26,8 @@ to request computed results without moving any statistical logic into TypeScript
 - **Route shape:** `POST /api/tables/{table_id}/analyses/<analysis_key>`, with current
   keys   `descriptive`, `one-sample`, `rout`, `two-group`, `multiple-t-tests`,
   `one-way-anova`, `tukey-hsd`, `games-howell`, `tamhane-t2`, `dunnett`,
-  `kruskal-wallis`, `friedman`, `nemenyi`, `dunn-posthoc`, and `two-way-anova`. Each endpoint loads the owner-scoped
+  `kruskal-wallis`, `friedman`, `nemenyi`, `dunn-posthoc`, `two-way-anova`, and
+  `repeated-measures-anova`. Each endpoint loads the owner-scoped
   table through its project, converts it to the analysis input snapshot, and calls the
   pure compute function. Missing or unowned tables return 404; analysis input errors
   return 422 with a plain-language detail.
@@ -43,7 +46,10 @@ to request computed results without moving any statistical logic into TypeScript
   per-comparison Welch degrees of freedom, signed t statistics, critical t
   values, and Dunn-Sidak adjusted p-values; Dunnett echoes its pooled ANOVA
   summary, Bartlett's homogeneity test, and explicit control group index; two-group
-  paired results include paired-row alignment details when applicable.
+  paired results include paired-row alignment details when applicable;
+  repeated-measures ANOVA echoes complete-subject counts, the ANOVA effects table,
+  residual normality, and the Mauchly/Greenhouse-Geisser/Huynh-Feldt sphericity
+  diagnostics.
 - **Persistence:** none yet. Each request recomputes from the current saved table, so
   results immediately reflect edits. Later slices may store analyses, cache by table
   content hash, and push invalidation updates while keeping the same pure compute
@@ -52,7 +58,8 @@ to request computed results without moving any statistical logic into TypeScript
   two-group, multiple-t-test, one-way-ANOVA, Tukey HSD,   Games-Howell, Tamhane T2, Dunnett,   Kruskal-Wallis, Friedman, Nemenyi, Dunn post-hoc,
   volcano graph, and ROUT panels. Grouped tables render a grouped graph panel,
   two-group, multiple-t-test, one-way-ANOVA, Tukey HSD, Games-Howell, Tamhane T2,
-  Dunnett, Kruskal-Wallis, Friedman, Nemenyi, Dunn post-hoc, and volcano graph panels. Each panel calls its endpoint through TanStack Query after
+  Dunnett, Kruskal-Wallis, Friedman, Nemenyi, repeated-measures ANOVA, Dunn post-hoc,
+  and volcano graph panels. Each panel calls its endpoint through TanStack Query after
   each successful save revision and when the user submits explicit analysis options.
   The frontend only renders returned values; it never computes statistics.
 

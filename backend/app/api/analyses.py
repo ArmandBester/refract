@@ -57,6 +57,11 @@ from app.stats.one_way_anova import (
     OneWayAnovaParams,
     OneWayAnovaResult,
 )
+from app.stats.repeated_measures_anova import (
+    RepeatedMeasuresAnovaInputError,
+    RepeatedMeasuresAnovaParams,
+    RepeatedMeasuresAnovaResult,
+)
 from app.stats.rout import RoutInputError, RoutParams, RoutResult
 from app.stats.tamhane_t2 import (
     TamhaneT2InputError,
@@ -233,8 +238,6 @@ def dunn_posthoc_analysis(
     "/api/tables/{table_id}/analyses/tukey-hsd",
     response_model=TukeyHsdResult,
 )
-
-
 @router.post(
     "/api/tables/{table_id}/analyses/tukey-hsd",
     response_model=TukeyHsdResult,
@@ -270,6 +273,26 @@ def two_way_anova_analysis(
     try:
         return analysis_service.two_way_anova_table(table, resolved)
     except TwoWayAnovaInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/repeated-measures-anova",
+    response_model=RepeatedMeasuresAnovaResult,
+)
+def repeated_measures_anova_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: RepeatedMeasuresAnovaParams | None = Body(default=None),
+) -> RepeatedMeasuresAnovaResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else RepeatedMeasuresAnovaParams()
+    try:
+        return analysis_service.repeated_measures_anova_table(table, resolved)
+    except RepeatedMeasuresAnovaInputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc

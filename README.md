@@ -11,8 +11,8 @@ t/Wilcoxon tests, ROUT outlier detection, two-group comparisons (Student/Welch/p
 Mann-Whitney U, paired Wilcoxon signed-rank, two-sample Kolmogorov-Smirnov), and
 multiple t tests with Benjamini-Hochberg, Benjamini-Krieger-Yekutieli, or Bonferroni
 adjustment, ordinary or Welch one-way ANOVA, Tukey HSD, Games-Howell, Tamhane T2,
-Dunnett, and Dunn post-hoc comparisons, Kruskal-Wallis, Friedman, Nemenyi, and two-way
-ANOVA on Grouped tables, plus backend-built
+Dunnett, and Dunn post-hoc comparisons, Kruskal-Wallis, Friedman, Nemenyi, one-way
+repeated-measures ANOVA, and two-way ANOVA on Grouped tables, plus backend-built
 Plotly graphs for Column
 (dot, bar with error bars, box-and-whisker, violin, QQ, frequency histogram), XY
 (scatter, line), Grouped (bar), and Volcano tables with a style inspector, per-table
@@ -119,6 +119,9 @@ Docker image includes it. See `docs/graphs/export.md`.
   and R validation.
 - [docs/stats/two-way-anova.md](docs/stats/two-way-anova.md) — two-way ANOVA for
   Grouped tables, Type I sums of squares, effect sizes, formulas, and R validation.
+- [docs/stats/repeated-measures-anova.md](docs/stats/repeated-measures-anova.md) —
+  one-way repeated-measures ANOVA for Grouped tables, Mauchly, Greenhouse-Geisser,
+  and Huynh-Feldt sphericity diagnostics, formulas, and R validation.
 - [docs/stats/dunn.md](docs/stats/dunn.md) — Dunn post-hoc comparisons, p-value
   adjustments, formulas, and R validation.
 - [docs/stats/tukey-hsd.md](docs/stats/tukey-hsd.md) — Tukey HSD post-hoc

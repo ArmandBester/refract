@@ -683,14 +683,42 @@ _Last updated: 2026-12-22_
   settings API tests. Documentation: `docs/graphs/column.md`,
   `docs/graphs/grouped.md`, and this log.
 
+- Slice 24: One-way repeated-measures ANOVA on Grouped tables. Backend adds
+  `app/stats/repeated_measures_anova.py`, `repeated_measures_anova_models.py`,
+  `repeated_measures_anova_checks.py`, and `repeated_measures_anova_summary.py`;
+  endpoint `POST /api/tables/{table_id}/analyses/repeated-measures-anova`;
+  services `table_to_repeated_measures_anova_input` and
+  `repeated_measures_anova_table`. Rows are subjects and each resolved group
+  must be one condition column; incomplete rows are excluded listwise and
+  counted. Reports the ANOVA table (`Conditions`, `Subjects`,
+  `Error (Subjects x Conditions)`, `Total`), F, df, p-value, partial eta
+  squared, residual Shapiro-Wilk, condition summaries, assumption checks, and a
+  plain-language summary. Sphericity diagnostics include Mauchly's W and
+  Box-corrected p-value (base R `stats::mauchly.test()`), Greenhouse-Geisser
+  epsilon and corrected p-value, and Huynh-Feldt epsilon and corrected p-value.
+  Two conditions reduce to paired t-test equivalence; zero error variance,
+  fewer than two complete subjects, insufficient subjects for sphericity, and
+  singular contrast covariance are reported explicitly. Golden fixture
+  `backend/tests/golden/repeated_measures_anova/` with R generator and 11 cases
+  (`aov` and `mauchly.test` references), unit/Hypothesis tests in
+  `tests/unit/test_repeated_measures_anova.py`, API tests in
+  `tests/api/test_analyses.py`. Frontend adds `RepeatedMeasuresAnovaPanel.tsx`,
+  `RepeatedMeasuresAnovaResultView.tsx`, client types and
+  `computeRepeatedMeasuresAnova`, rendered on Grouped table pages only.
+  Documentation: `docs/stats/repeated-measures-anova.md`, ADR 0004, `README.md`,
+  and this log. No mixed-model missing-data handling, repeated-measures two-way
+  ANOVA, between-subject factors, or corrected post-hoc comparisons yet.
+
 ## Next
 
-1. Slices 13 to 20 (ordinary/Welch one-way ANOVA, Kruskal-Wallis core, Dunn
-   post-hoc, Tukey HSD, Games-Howell, Dunnett, Tamhane T2, and Friedman) are
-   complete. Next Phase 2 slices: repeated-measures and Brown-Forsythe ANOVA,
-   other post-hoc comparisons (Dunnett T3 and others), two-way ANOVA, and graph
-   brackets/significance stars. Pick the next slice from
-   `docs/playbook/roadmap.md`.
+1. Phase 2 work is complete through slice 24: two-group tests, multiple t tests
+   and volcano plots, ordinary/Welch one-way ANOVA, Kruskal-Wallis, Dunn, Tukey
+   HSD, Games-Howell, Dunnett, Tamhane T2, Friedman, Nemenyi, two-way ANOVA,
+   one-way repeated-measures ANOVA, and significance brackets/stars on Column
+   and Grouped graphs. Next Phase 2 slices: Brown-Forsythe ANOVA, remaining
+   multiple comparisons (Dunnett T3, Fisher LSD, Holm-Sidak, Newman-Keuls, and
+   post-test for trend), and repeated-measures or mixed-model two-way ANOVA.
+   Pick the next slice from `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 
@@ -749,7 +777,12 @@ _Last updated: 2026-12-22_
   tolerance, two-sided only) are documented in `docs/stats/dunnett.md`. Tamhane
   T2 conventions (pairwise Welch df, signed t, Dunn-Sidak over all `k (k - 1) / 2`
   pairs including unavailable ones, pairwise Sidak-t intervals, no raw p-value)
-  are documented in `docs/stats/tamhane-t2.md`.
+  are documented in `docs/stats/tamhane-t2.md`. Repeated-measures ANOVA
+  conventions (Grouped tables only, one column per condition, listwise complete
+  subjects, Mauchly/Greenhouse-Geisser/Huynh-Feldt diagnostics, two-condition
+  paired-t equivalence, zero error variance and insufficient-sphericity
+  unavailability, no mixed-model missing-data handling) are documented in
+  `docs/stats/repeated-measures-anova.md`.
 - Column graph conventions and limitations (backend-computed violin KDE, fixed Scott
   bandwidth, no jitter, full Plotly.js bundle) are documented in `docs/graphs/column.md`.
 - `fitting`, `jobs`, and the remaining analyses/graphs are reserved or partial packages.

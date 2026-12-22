@@ -800,6 +800,109 @@ export function computeFriedman(
   );
 }
 
+export interface RepeatedMeasuresAnovaParams {
+  alpha: number;
+}
+
+export interface RepeatedMeasuresAnovaGroupOption {
+  group_index: number;
+  title: string;
+  column_index: number;
+}
+
+export interface RepeatedMeasuresAnovaRows {
+  total_rows: number;
+  subjects_used: number;
+  excluded_rows: number;
+  excluded_missing_cells: number;
+  excluded_non_numeric_cells: number;
+}
+
+export interface RepeatedMeasuresAnovaGroupSummary {
+  group_index: number;
+  title: string;
+  column_index: number;
+  n: number;
+  missing: number;
+  non_numeric: number;
+  mean: number | null;
+  sd: number | null;
+  median: number | null;
+  q1: number | null;
+  q3: number | null;
+  iqr: number | null;
+  normality: NormalityTest;
+  notes: string[];
+}
+
+export interface RepeatedMeasuresAnovaEffect {
+  source: string;
+  ss: number | null;
+  df: number | null;
+  ms: number | null;
+  statistic: number | null;
+  p_value: number | null;
+  partial_eta_squared: number | null;
+}
+
+export interface RepeatedMeasuresAnovaSphericity {
+  available: boolean;
+  mauchly_available: boolean;
+  mauchly_w: number | null;
+  mauchly_df: number | null;
+  mauchly_p_value: number | null;
+  greenhouse_geisser_epsilon: number | null;
+  greenhouse_geisser_df1: number | null;
+  greenhouse_geisser_df2: number | null;
+  greenhouse_geisser_p_value: number | null;
+  huynh_feldt_epsilon: number | null;
+  huynh_feldt_df1: number | null;
+  huynh_feldt_df2: number | null;
+  huynh_feldt_p_value: number | null;
+  note: string | null;
+}
+
+export interface RepeatedMeasuresAnovaOmnibus {
+  available: boolean;
+  statistic: number | null;
+  df1: number | null;
+  df2: number | null;
+  p_value: number | null;
+  partial_eta_squared: number | null;
+  subjects: number;
+  num_groups: number;
+  note: string | null;
+}
+
+export interface RepeatedMeasuresAnovaResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: RepeatedMeasuresAnovaParams;
+  groups: RepeatedMeasuresAnovaGroupOption[];
+  rows: RepeatedMeasuresAnovaRows;
+  group_summaries: RepeatedMeasuresAnovaGroupSummary[];
+  effects: RepeatedMeasuresAnovaEffect[];
+  residual_normality: NormalityTest;
+  sphericity: RepeatedMeasuresAnovaSphericity;
+  omnibus: RepeatedMeasuresAnovaOmnibus;
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeRepeatedMeasuresAnova(
+  tableId: number | string,
+  params: RepeatedMeasuresAnovaParams,
+): Promise<RepeatedMeasuresAnovaResult> {
+  return apiFetch<RepeatedMeasuresAnovaResult>(
+    `/api/tables/${tableId}/analyses/repeated-measures-anova`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
 export interface NemenyiParams {
   alpha: number;
 }
