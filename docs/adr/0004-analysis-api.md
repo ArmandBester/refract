@@ -1,15 +1,16 @@
 # ADR 0004: On-demand analysis endpoint convention
 
 - **Status:** Accepted
-- **Date:** 2026-12-20 (updated 2026-12-22 for Phase 2 one-way ANOVA)
+- **Date:** 2026-12-20 (updated 2026-12-22 for Phase 2 one-way ANOVA and Kruskal-Wallis)
 
 ## Context
 
 Phase 1 slice 2 adds descriptive statistics for Column tables; slice 3 adds one-sample
 t/Wilcoxon tests and ROUT outlier detection on the same pattern. Phase 2 slice 11 adds
 two-group comparisons, slice 12 adds multiple t tests with multiple-comparison
-adjustment on Column and Grouped tables, and slice 13 adds ordinary and Welch one-way
-ANOVA on Column and Grouped tables using the same endpoint convention. The table model and
+adjustment on Column and Grouped tables, slice 13 adds ordinary and Welch one-way
+ANOVA, and slice 14 adds the Kruskal-Wallis omnibus test on Column and Grouped tables
+using the same endpoint convention. The table model and
 grid are already in place; analysis persistence, content-hash caching, and background
 recomputation are planned for later slices. The API needs a stable way for the frontend
 to request computed results without moving any statistical logic into TypeScript.
@@ -17,8 +18,8 @@ to request computed results without moving any statistical logic into TypeScript
 ## Decision
 
 - **Route shape:** `POST /api/tables/{table_id}/analyses/<analysis_key>`, with current
-  keys `descriptive`, `one-sample`, `rout`, `two-group`, `multiple-t-tests`, and
-  `one-way-anova`. Each endpoint loads the owner-scoped
+  keys `descriptive`, `one-sample`, `rout`, `two-group`, `multiple-t-tests`,
+  `one-way-anova`, and `kruskal-wallis`. Each endpoint loads the owner-scoped
   table through its project, converts it to the analysis input snapshot, and calls the
   pure compute function. Missing or unowned tables return 404; analysis input errors
   return 422 with a plain-language detail.
@@ -28,18 +29,18 @@ to request computed results without moving any statistical logic into TypeScript
 - **Response:** the analysis's full result model, including `table_id`, `table_name`,
   `kind`, echoed `params`, per-column or per-group results, the assumptions checklist,
   and the plain-language summary. Each analysis has its own Pydantic params/result
-  models and documentation under `docs/stats/`. Two-group, multiple-t-test, and
-  one-way-ANOVA results additionally echo resolved `groups` (group index, title, column
-  indices) and group summaries; two-group paired results include paired-row alignment
-  details when applicable.
+  models and documentation under `docs/stats/`. Two-group, multiple-t-test,
+  one-way-ANOVA, and Kruskal-Wallis results additionally echo resolved `groups` (group
+  index, title, column indices) and group summaries; two-group paired results include
+  paired-row alignment details when applicable.
 - **Persistence:** none yet. Each request recomputes from the current saved table, so
   results immediately reflect edits. Later slices may store analyses, cache by table
   content hash, and push invalidation updates while keeping the same pure compute
   functions and result/params schemas.
 - **Frontend:** for Column tables the table page renders descriptive, one-sample,
-  two-group, multiple-t-test, one-way-ANOVA, volcano graph, and ROUT panels. Grouped
-  tables render a grouped graph panel, two-group, multiple-t-test, one-way-ANOVA, and
-  volcano graph panels. Each panel calls its endpoint through TanStack Query after
+  two-group, multiple-t-test, one-way-ANOVA, Kruskal-Wallis, volcano graph, and ROUT
+  panels. Grouped tables render a grouped graph panel, two-group, multiple-t-test,
+  one-way-ANOVA, Kruskal-Wallis, and volcano graph panels. Each panel calls its endpoint through TanStack Query after
   each successful save revision and when the user submits explicit analysis options.
   The frontend only renders returned values; it never computes statistics.
 

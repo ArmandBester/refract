@@ -405,12 +405,45 @@ _Last updated: 2026-12-22_
 - `ruff check`, `ruff format --check`, `mypy`, and `pytest` (211 tests) pass; frontend
   `lint` and `build` pass.
 
+### Phase 2 — Kruskal-Wallis core (slice 14)
+
+- Added pure Kruskal-Wallis analysis: `kruskal_wallis.py`,
+  `kruskal_wallis_models.py`, `kruskal_wallis_checks.py`, and
+  `kruskal_wallis_summary.py`. Supports Column and Grouped tables (shared
+  replicate-pooling rules from `grouping.py`) and explicit `alpha` echoed in results.
+  Results include resolved groups; group summaries (n, missing, non-numeric, mean, SD,
+  median, Q1/Q3/IQR at R type-7 quartiles, rank sum, mean rank, descriptive
+  Shapiro-Wilk normality, notes); the tie-corrected Kruskal-Wallis H statistic, df,
+  p-value, total N/group count, ties-present flag, tie correction, and rank epsilon
+  squared `clamp(H / (N - 1), 0, 1)`; assumption checklist; and plain-language
+  summary. Unavailable cases (empty groups, N < 2, all values tied, wrong table kinds,
+  too few groups) return explicit unavailable notes or HTTP 422; power-of-two scaling
+  preserves ranks/ties and keeps extreme finite data strict-JSON safe.
+- API: owner-scoped `POST /api/tables/{table_id}/analyses/kruskal-wallis` with
+  optional JSON body, 422 on invalid params/wrong kinds/too-few-groups, recomputation
+  after edits. Services expose `table_to_kruskal_wallis_input` and
+  `kruskal_wallis_table`.
+- Frontend: added Kruskal-Wallis client types/call and `KruskalWallisPanel.tsx` /
+  `KruskalWallisResultView.tsx` with alpha control, options echo, assumption
+  checklist, plain-language summary, omnibus panel, and group summaries. Rendered on
+  Column and Grouped table pages and refreshed after saves.
+- Golden fixture: `backend/tests/golden/kruskal_wallis/` (`input.csv`, base R 4.6.2
+  `generate.R` using `kruskal.test`, `shapiro.test`, and type-7 `quantile`,
+  committed 13-case `expected.json`) and `tests/golden/test_kruskal_wallis_golden.py`;
+  unit/Hypothesis tests in `tests/unit/test_kruskal_wallis.py`; API tests in
+  `tests/api/test_analyses.py`.
+- Documentation: added `docs/stats/kruskal-wallis.md`; updated ADR 0004, `README.md`,
+  and this log.
+- `ruff check`, `ruff format --check`, `mypy`, and `pytest` (225 tests) pass; frontend
+  `lint` and `build` pass.
+
 ## Next
 
-1. Slice 13 (ordinary/Welch one-way ANOVA core) is complete. Next Phase 2 slices:
-   repeated-measures and Brown-Forsythe ANOVA, Kruskal-Wallis and Friedman tests,
-   post-hoc comparisons, two-way ANOVA, graph brackets and significance stars. Pick the
-   next slice from `docs/playbook/roadmap.md`.
+1. Slices 13 and 14 (ordinary/Welch one-way ANOVA and Kruskal-Wallis core) are
+   complete. Next Phase 2 slices: repeated-measures and Brown-Forsythe ANOVA,
+   Kruskal-Wallis post-hoc (Dunn) and Tukey/post-hoc comparisons, Friedman's test,
+   two-way ANOVA, and graph brackets/significance stars. Pick the next slice from
+   `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 
@@ -423,8 +456,8 @@ _Last updated: 2026-12-22_
   path; a dedicated Postgres service-container pytest job is not set up yet.
 - Grid chosen (Glide Data Grid, ADR 0002). Table editing, Column descriptive
   statistics, one-sample t/Wilcoxon tests, two-group comparisons, multiple t tests with
-  FDR/Bonferroni adjustment, ordinary/Welch one-way ANOVA, ROUT outlier detection, and
-  graphs for Column
+  FDR/Bonferroni adjustment, ordinary/Welch one-way ANOVA, Kruskal-Wallis, ROUT
+  outlier detection, and graphs for Column
   (dot/bar/box/violin/QQ/histogram), XY (scatter/line), Grouped (bar), and Volcano
   tables with a style inspector, persisted graph settings, and PNG/SVG/PDF
   export work; other analyses do not exist yet. Graph core/style settings and export
@@ -447,7 +480,10 @@ _Last updated: 2026-12-22_
   threshold, and p = 0 floor conventions are documented in `docs/graphs/volcano.md`.
   One-way ANOVA conventions (minimum two values per group, Welch descriptive eta
   squared with omega squared null, Bartlett's test reference for Welch) are documented
-  in `docs/stats/one-way-anova.md`.
+  in `docs/stats/one-way-anova.md`. Kruskal-Wallis conventions (minimum one value per
+  group, all-tied unavailable, asymptotic chi-square p with small-group warning,
+  tie-corrected rank epsilon squared, descriptive Shapiro-Wilk field, deferred
+  Dunn/Friedman) are documented in `docs/stats/kruskal-wallis.md`.
 - Column graph conventions and limitations (backend-computed violin KDE, fixed Scott
   bandwidth, no jitter, full Plotly.js bundle) are documented in `docs/graphs/column.md`.
 - `fitting`, `jobs`, and the remaining analyses/graphs are reserved or partial packages.

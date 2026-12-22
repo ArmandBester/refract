@@ -12,6 +12,11 @@ from app.stats.descriptive import (
     DescriptiveParams,
     DescriptiveResult,
 )
+from app.stats.kruskal_wallis import (
+    KruskalWallisInputError,
+    KruskalWallisParams,
+    KruskalWallisResult,
+)
 from app.stats.multiple_t import (
     MultipleTInputError,
     MultipleTParams,
@@ -139,6 +144,26 @@ def one_way_anova_analysis(
     try:
         return analysis_service.one_way_anova_table(table, resolved)
     except OneWayAnovaInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/kruskal-wallis",
+    response_model=KruskalWallisResult,
+)
+def kruskal_wallis_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: KruskalWallisParams | None = Body(default=None),
+) -> KruskalWallisResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else KruskalWallisParams()
+    try:
+        return analysis_service.kruskal_wallis_table(table, resolved)
+    except KruskalWallisInputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc

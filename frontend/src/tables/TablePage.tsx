@@ -6,6 +6,7 @@ import { ApiError, getTable } from "../api/client";
 import DescriptivePanel from "./DescriptivePanel";
 import GraphPanel from "./GraphPanel";
 import GroupedGraphPanel from "./GroupedGraphPanel";
+import KruskalWallisPanel from "./KruskalWallisPanel";
 import MultipleTTestPanel from "./MultipleTTestPanel";
 import OneSamplePanel from "./OneSamplePanel";
 import OneWayAnovaPanel from "./OneWayAnovaPanel";
@@ -68,6 +69,7 @@ export default function TablePage() {
           <TwoGroupPanel tableId={table.id} revision={revision} />
           <MultipleTTestPanel tableId={table.id} revision={revision} />
           <OneWayAnovaPanel tableId={table.id} revision={revision} />
+          <KruskalWallisPanel tableId={table.id} revision={revision} />
           <VolcanoPanel tableId={table.id} revision={revision} />
           <RoutPanel tableId={table.id} revision={revision} />
         </>
@@ -79,6 +81,7 @@ export default function TablePage() {
           <TwoGroupPanel tableId={table.id} revision={revision} />
           <MultipleTTestPanel tableId={table.id} revision={revision} />
           <OneWayAnovaPanel tableId={table.id} revision={revision} />
+          <KruskalWallisPanel tableId={table.id} revision={revision} />
           <VolcanoPanel tableId={table.id} revision={revision} />
         </>
       )}

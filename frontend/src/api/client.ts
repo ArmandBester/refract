@@ -650,6 +650,73 @@ export function computeOneWayAnova(
   );
 }
 
+export interface KruskalWallisParams {
+  alpha: number;
+}
+
+export interface KruskalWallisGroupOption {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+}
+
+export interface KruskalWallisGroupSummary {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+  n: number;
+  missing: number;
+  non_numeric: number;
+  mean: number | null;
+  sd: number | null;
+  median: number | null;
+  q1: number | null;
+  q3: number | null;
+  iqr: number | null;
+  rank_sum: number | null;
+  mean_rank: number | null;
+  normality: NormalityTest;
+  notes: string[];
+}
+
+export interface KruskalWallisOmnibus {
+  available: boolean;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  total_n: number;
+  num_groups: number;
+  ties_present: boolean;
+  tie_correction: number | null;
+  epsilon_squared: number | null;
+  note: string | null;
+}
+
+export interface KruskalWallisResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: KruskalWallisParams;
+  groups: KruskalWallisGroupOption[];
+  group_summaries: KruskalWallisGroupSummary[];
+  omnibus: KruskalWallisOmnibus;
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeKruskalWallis(
+  tableId: number | string,
+  params: KruskalWallisParams,
+): Promise<KruskalWallisResult> {
+  return apiFetch<KruskalWallisResult>(
+    `/api/tables/${tableId}/analyses/kruskal-wallis`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
 export interface RoutParams {
   q: number;
 }

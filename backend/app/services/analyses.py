@@ -9,6 +9,13 @@ from app.stats.descriptive import (
     DescriptiveResult,
     compute_descriptive,
 )
+from app.stats.kruskal_wallis import (
+    KruskalWallisColumn,
+    KruskalWallisInput,
+    KruskalWallisParams,
+    KruskalWallisResult,
+    compute_kruskal_wallis,
+)
 from app.stats.multiple_t import (
     MultipleTInput,
     MultipleTParams,
@@ -151,6 +158,32 @@ def one_way_anova_table(table: DataTable, params: OneWayAnovaParams) -> OneWayAn
     return compute_one_way_anova(table_to_one_way_anova_input(table), params)
 
 
+def table_to_kruskal_wallis_input(table: DataTable) -> KruskalWallisInput:
+    columns: list[KruskalWallisColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            KruskalWallisColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return KruskalWallisInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def kruskal_wallis_table(table: DataTable, params: KruskalWallisParams) -> KruskalWallisResult:
+    """Run the Kruskal-Wallis test on a table snapshot."""
+    return compute_kruskal_wallis(table_to_kruskal_wallis_input(table), params)
+
+
 def table_to_rout_input(table: DataTable) -> RoutInput:
     return RoutInput(
         table_id=table.id,
@@ -169,11 +202,13 @@ def rout_table(table: DataTable, params: RoutParams) -> RoutResult:
 __all__ = [
     "ColumnStats",
     "describe_table",
+    "kruskal_wallis_table",
     "multiple_t_table",
     "one_sample_table",
     "one_way_anova_table",
     "rout_table",
     "table_to_descriptive_input",
+    "table_to_kruskal_wallis_input",
     "table_to_multiple_t_input",
     "table_to_one_sample_input",
     "table_to_one_way_anova_input",
