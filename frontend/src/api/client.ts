@@ -1275,6 +1275,85 @@ export function computeTamhaneT2(
   );
 }
 
+export interface HolmSidakParams {
+  alpha: number;
+  confidence_level: number;
+}
+
+export interface HolmSidakGroupOption {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+}
+
+export interface HolmSidakGroupSummary {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+  n: number;
+  missing: number;
+  non_numeric: number;
+  mean: number | null;
+  sd: number | null;
+  variance: number | null;
+  median: number | null;
+  normality: NormalityTest;
+  notes: string[];
+}
+
+export interface HolmSidakHomogeneity {
+  available: boolean;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  note: string | null;
+}
+
+export interface HolmSidakComparison {
+  comparison_index: number;
+  group_a_index: number;
+  group_b_index: number;
+  group_a_title: string;
+  group_b_title: string;
+  available: boolean;
+  mean_difference: number | null;
+  standard_error: number | null;
+  df: number | null;
+  t_statistic: number | null;
+  t_critical: number | null;
+  p_value: number | null;
+  rejected: boolean | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  note: string | null;
+}
+
+export interface HolmSidakResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: HolmSidakParams;
+  groups: HolmSidakGroupOption[];
+  group_summaries: HolmSidakGroupSummary[];
+  homogeneity: HolmSidakHomogeneity;
+  comparisons: HolmSidakComparison[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeHolmSidak(
+  tableId: number | string,
+  params: HolmSidakParams,
+): Promise<HolmSidakResult> {
+  return apiFetch<HolmSidakResult>(
+    `/api/tables/${tableId}/analyses/holm-sidak`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
 export interface FisherLSDParams {
   alpha: number;
   confidence_level: number;

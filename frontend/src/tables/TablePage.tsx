@@ -21,6 +21,7 @@ import TwoGroupPanel from "./TwoGroupPanel";
 import RoutPanel from "./RoutPanel";
 import TableEditor from "./TableEditor";
 import FisherLSDPanel from "./FisherLSDPanel";
+import HolmSidakPanel from "./HolmSidakPanel";
 import TamhaneT2Panel from "./TamhaneT2Panel";
 import TukeyHsdPanel from "./TukeyHsdPanel";
 import VolcanoPanel from "./VolcanoPanel";
@@ -83,6 +84,7 @@ export default function TablePage() {
           <GamesHowellPanel tableId={table.id} revision={revision} />
           <TamhaneT2Panel tableId={table.id} revision={revision} />
           <FisherLSDPanel tableId={table.id} revision={revision} />
+          <HolmSidakPanel tableId={table.id} revision={revision} />
           <DunnettPanel tableId={table.id} revision={revision} />
           <KruskalWallisPanel tableId={table.id} revision={revision} />
           <DunnPosthocPanel tableId={table.id} revision={revision} />
@@ -101,6 +103,7 @@ export default function TablePage() {
           <GamesHowellPanel tableId={table.id} revision={revision} />
           <TamhaneT2Panel tableId={table.id} revision={revision} />
           <FisherLSDPanel tableId={table.id} revision={revision} />
+          <HolmSidakPanel tableId={table.id} revision={revision} />
           <DunnettPanel tableId={table.id} revision={revision} />
           <KruskalWallisPanel tableId={table.id} revision={revision} />
           <FriedmanPanel tableId={table.id} revision={revision} />

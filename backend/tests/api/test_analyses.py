@@ -2870,3 +2870,128 @@ def test_fisher_lsd_endpoint_owner_scoping(app_factory) -> None:
         denied = client.post(f"/api/tables/{table['id']}/analyses/fisher-lsd")
         assert denied.status_code == 404
         assert client.post("/api/tables/9999/analyses/fisher-lsd").status_code == 404
+
+
+def test_holm_sidak_endpoint_defaults_grouped_validation_and_recompute(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Holm-Sidak groups",
+            rows=[
+                ["1", "5", "9"],
+                ["2", "6", "10"],
+                ["3", "7", "11"],
+                ["4", "8", "12"],
+            ],
+            columns=[
+                {"title": "Low", "role": "value", "group": None},
+                {"title": "Mid", "role": "value", "group": None},
+                {"title": "High", "role": "value", "group": None},
+            ],
+        )
+
+        no_body = client.post(f"/api/tables/{table['id']}/analyses/holm-sidak")
+        assert no_body.status_code == 200
+        default_result = no_body.json()
+        assert default_result["table_id"] == table["id"]
+        assert default_result["table_name"] == "Holm-Sidak groups"
+        assert default_result["kind"] == "column"
+        assert default_result["params"] == {"alpha": 0.05, "confidence_level": 0.95}
+        assert len(default_result["comparisons"]) == 3
+        first = default_result["comparisons"][0]
+        assert first["available"] is True
+        assert first["mean_difference"] == pytest.approx(-4.0)
+        assert first["df"] == pytest.approx(6.0)
+        assert first["t_critical"] > 2.0
+        assert 0.0 < first["p_value"] < 0.05
+        assert first["rejected"] is True
+        assert first["ci_lower"] < first["mean_difference"] < first["ci_upper"]
+        assert "Holm-Sidak" in default_result["summary"]
+
+        explicit = client.post(
+            f"/api/tables/{table['id']}/analyses/holm-sidak",
+            json={"alpha": 0.001, "confidence_level": 0.90},
+        )
+        assert explicit.status_code == 200
+        explicit_result = explicit.json()
+        assert explicit_result["params"] == {"alpha": 0.001, "confidence_level": 0.90}
+        explicit_first = explicit_result["comparisons"][0]
+        assert explicit_first["t_critical"] < first["t_critical"]
+        assert explicit_first["rejected"] is False
+
+        for payload in (
+            {"alpha": 0.0},
+            {"alpha": 1.0},
+            {"confidence_level": 0.0},
+            {"confidence_level": 1.0},
+        ):
+            invalid = client.post(f"/api/tables/{table['id']}/analyses/holm-sidak", json=payload)
+            assert invalid.status_code == 422, payload
+
+        grouped = _create_table(
+            client,
+            project_id,
+            name="Grouped Holm-Sidak",
+            kind="grouped",
+            rows=[["1", "2", "10"], ["3", "4", "11"], ["5", "6", "12"]],
+            columns=[
+                {"title": "A1", "role": "value", "group": "Set A"},
+                {"title": "A2", "role": "value", "group": "Set A"},
+                {"title": "B1", "role": "value", "group": "Set B"},
+            ],
+        )
+        pooled = client.post(f"/api/tables/{grouped['id']}/analyses/holm-sidak")
+        assert pooled.status_code == 200
+        pooled_result = pooled.json()
+        assert pooled_result["kind"] == "grouped"
+        assert len(pooled_result["comparisons"]) == 1
+        pooled_comp = pooled_result["comparisons"][0]
+        assert pooled_comp["available"] is True
+        assert pooled_comp["mean_difference"] == pytest.approx(-7.5)
+        assert pooled_comp["p_value"] < 0.05
+        assert pooled_comp["rejected"] is True
+
+        single = _create_table(
+            client,
+            project_id,
+            name="Single column",
+            rows=[["1"], ["2"], ["3"]],
+        )
+        too_few = client.post(f"/api/tables/{single['id']}/analyses/holm-sidak")
+        assert too_few.status_code == 422
+        assert "At least two groups" in too_few.json()["detail"]
+
+        xy = client.post(
+            f"/api/projects/{project_id}/tables", json={"name": "XY", "kind": "xy"}
+        ).json()
+        wrong_kind = client.post(f"/api/tables/{xy['id']}/analyses/holm-sidak")
+        assert wrong_kind.status_code == 422
+        assert "Column and Grouped" in wrong_kind.json()["detail"]
+
+
+def test_holm_sidak_endpoint_owner_scoping(app_factory) -> None:
+    with app_factory("multi_user") as client:
+        client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
+        client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
+        project_id = _create_project(client, "Alice")
+        table = _create_table(
+            client,
+            project_id,
+            rows=[["1", "2", "3"], ["2", "3", "4"], ["4", "5", "6"]],
+            columns=[
+                {"title": "A", "role": "value", "group": None},
+                {"title": "B", "role": "value", "group": None},
+                {"title": "C", "role": "value", "group": None},
+            ],
+        )
+        allowed = client.post(f"/api/tables/{table['id']}/analyses/holm-sidak")
+        assert allowed.status_code == 200
+        client.post("/api/auth/logout")
+
+        client.post("/api/auth/register", json={"username": "bob", "password": "password456"})
+        client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
+        denied = client.post(f"/api/tables/{table['id']}/analyses/holm-sidak")
+        assert denied.status_code == 404
+        assert client.post("/api/tables/9999/analyses/holm-sidak").status_code == 404

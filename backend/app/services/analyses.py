@@ -44,6 +44,13 @@ from app.stats.games_howell import (
     GamesHowellResult,
     compute_games_howell,
 )
+from app.stats.holm_sidak import (
+    HolmSidakColumn,
+    HolmSidakInput,
+    HolmSidakParams,
+    HolmSidakResult,
+    compute_holm_sidak,
+)
 from app.stats.kruskal_wallis import (
     KruskalWallisColumn,
     KruskalWallisInput,
@@ -384,6 +391,32 @@ def tamhane_t2_table(table: DataTable, params: TamhaneT2Params) -> TamhaneT2Resu
     return compute_tamhane_t2(table_to_tamhane_t2_input(table), params)
 
 
+def table_to_holm_sidak_input(table: DataTable) -> HolmSidakInput:
+    columns: list[HolmSidakColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            HolmSidakColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return HolmSidakInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def holm_sidak_table(table: DataTable, params: HolmSidakParams) -> HolmSidakResult:
+    """Run Holm-Sidak post-hoc comparisons on a table snapshot."""
+    return compute_holm_sidak(table_to_holm_sidak_input(table), params)
+
+
 def table_to_fisher_lsd_input(table: DataTable) -> FisherLSDInput:
     columns: list[FisherLSDColumn] = []
     for index, column in enumerate(table.columns):
@@ -550,6 +583,7 @@ __all__ = [
     "one_way_anova_table",
     "rout_table",
     "fisher_lsd_table",
+    "holm_sidak_table",
     "tamhane_t2_table",
     "table_to_descriptive_input",
     "table_to_dunn_posthoc_input",
@@ -562,6 +596,7 @@ __all__ = [
     "table_to_one_way_anova_input",
     "table_to_rout_input",
     "table_to_fisher_lsd_input",
+    "table_to_holm_sidak_input",
     "table_to_tamhane_t2_input",
     "table_to_tukey_hsd_input",
     "table_to_two_group_input",

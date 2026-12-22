@@ -37,6 +37,11 @@ from app.stats.games_howell import (
     GamesHowellParams,
     GamesHowellResult,
 )
+from app.stats.holm_sidak import (
+    HolmSidakInputError,
+    HolmSidakParams,
+    HolmSidakResult,
+)
 from app.stats.kruskal_wallis import (
     KruskalWallisInputError,
     KruskalWallisParams,
@@ -418,6 +423,26 @@ def fisher_lsd_analysis(
     try:
         return analysis_service.fisher_lsd_table(table, resolved)
     except FisherLSDInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/holm-sidak",
+    response_model=HolmSidakResult,
+)
+def holm_sidak_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: HolmSidakParams | None = Body(default=None),
+) -> HolmSidakResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else HolmSidakParams()
+    try:
+        return analysis_service.holm_sidak_table(table, resolved)
+    except HolmSidakInputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc

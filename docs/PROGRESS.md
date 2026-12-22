@@ -788,7 +788,10 @@ _Last updated: 2026-12-22_
   tolerance, two-sided only) are documented in `docs/stats/dunnett.md`. Tamhane
   T2 conventions (pairwise Welch df, signed t, Dunn-Sidak over all `k (k - 1) / 2`
   pairs including unavailable ones, pairwise Sidak-t intervals, no raw p-value)
-  are documented in `docs/stats/tamhane-t2.md`. Repeated-measures ANOVA
+  are documented in `docs/stats/tamhane-t2.md`. Holm-Sidak conventions (pairwise Welch df, signed t, Holm-Sidak
+  step-down p-values over all `k (k - 1) / 2` pairs including unavailable ones,
+  pairwise Sidak-t confidence intervals, Welch standard errors) are documented
+  in `docs/stats/holm-sidak.md`. Repeated-measures ANOVA
   conventions (Grouped tables only, one column per condition, listwise complete
   subjects, Mauchly/Greenhouse-Geisser/Huynh-Feldt diagnostics, two-condition
   paired-t equivalence, zero error variance and insufficient-sphericity
