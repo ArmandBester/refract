@@ -1275,6 +1275,85 @@ export function computeTamhaneT2(
   );
 }
 
+export interface FisherLSDParams {
+  alpha: number;
+  confidence_level: number;
+}
+
+export interface FisherLSDGroupOption {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+}
+
+export interface FisherLSDGroupSummary {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+  n: number;
+  missing: number;
+  non_numeric: number;
+  mean: number | null;
+  sd: number | null;
+  variance: number | null;
+  median: number | null;
+  normality: NormalityTest;
+  notes: string[];
+}
+
+export interface FisherLSDHomogeneity {
+  available: boolean;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  note: string | null;
+}
+
+export interface FisherLSDComparison {
+  comparison_index: number;
+  group_a_index: number;
+  group_b_index: number;
+  group_a_title: string;
+  group_b_title: string;
+  available: boolean;
+  mean_difference: number | null;
+  standard_error: number | null;
+  df: number | null;
+  t_statistic: number | null;
+  t_critical: number | null;
+  p_value: number | null;
+  rejected: boolean | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  note: string | null;
+}
+
+export interface FisherLSDResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: FisherLSDParams;
+  groups: FisherLSDGroupOption[];
+  group_summaries: FisherLSDGroupSummary[];
+  homogeneity: FisherLSDHomogeneity;
+  comparisons: FisherLSDComparison[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeFisherLSD(
+  tableId: number | string,
+  params: FisherLSDParams,
+): Promise<FisherLSDResult> {
+  return apiFetch<FisherLSDResult>(
+    `/api/tables/${tableId}/analyses/fisher-lsd`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
 export interface DunnettParams {
   alpha: number;
   confidence_level: number;

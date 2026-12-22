@@ -23,6 +23,13 @@ from app.stats.dunnett import (
     DunnettResult,
     compute_dunnett,
 )
+from app.stats.fisher_lsd import (
+    FisherLSDColumn,
+    FisherLSDInput,
+    FisherLSDParams,
+    FisherLSDResult,
+    compute_fisher_lsd,
+)
 from app.stats.friedman import (
     FriedmanColumn,
     FriedmanInput,
@@ -377,6 +384,32 @@ def tamhane_t2_table(table: DataTable, params: TamhaneT2Params) -> TamhaneT2Resu
     return compute_tamhane_t2(table_to_tamhane_t2_input(table), params)
 
 
+def table_to_fisher_lsd_input(table: DataTable) -> FisherLSDInput:
+    columns: list[FisherLSDColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            FisherLSDColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return FisherLSDInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def fisher_lsd_table(table: DataTable, params: FisherLSDParams) -> FisherLSDResult:
+    """Run Fisher LSD post-hoc comparisons on a table snapshot."""
+    return compute_fisher_lsd(table_to_fisher_lsd_input(table), params)
+
+
 def table_to_friedman_input(table: DataTable) -> FriedmanInput:
     columns: list[FriedmanColumn] = []
     for index, column in enumerate(table.columns):
@@ -516,6 +549,7 @@ __all__ = [
     "one_sample_table",
     "one_way_anova_table",
     "rout_table",
+    "fisher_lsd_table",
     "tamhane_t2_table",
     "table_to_descriptive_input",
     "table_to_dunn_posthoc_input",
@@ -527,6 +561,7 @@ __all__ = [
     "table_to_one_sample_input",
     "table_to_one_way_anova_input",
     "table_to_rout_input",
+    "table_to_fisher_lsd_input",
     "table_to_tamhane_t2_input",
     "table_to_tukey_hsd_input",
     "table_to_two_group_input",

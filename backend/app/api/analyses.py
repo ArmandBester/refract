@@ -22,6 +22,11 @@ from app.stats.dunnett import (
     DunnettParams,
     DunnettResult,
 )
+from app.stats.fisher_lsd import (
+    FisherLSDInputError,
+    FisherLSDParams,
+    FisherLSDResult,
+)
 from app.stats.friedman import (
     FriedmanInputError,
     FriedmanParams,
@@ -393,6 +398,26 @@ def tamhane_t2_analysis(
     try:
         return analysis_service.tamhane_t2_table(table, resolved)
     except TamhaneT2InputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/fisher-lsd",
+    response_model=FisherLSDResult,
+)
+def fisher_lsd_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: FisherLSDParams | None = Body(default=None),
+) -> FisherLSDResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else FisherLSDParams()
+    try:
+        return analysis_service.fisher_lsd_table(table, resolved)
+    except FisherLSDInputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc

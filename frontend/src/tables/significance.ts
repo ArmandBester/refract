@@ -21,6 +21,7 @@ export const ANALYSIS_LABELS: Record<string, string> = {
   "tukey-hsd": "Tukey HSD",
   "games-howell": "Games-Howell",
   "tamhane-t2": "Tamhane T2",
+  "fisher-lsd": "Fisher LSD",
   dunnett: "Dunnett",
   "dunn-posthoc": "Dunn post-hoc",
   nemenyi: "Nemenyi",

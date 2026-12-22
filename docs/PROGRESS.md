@@ -716,13 +716,18 @@ _Last updated: 2026-12-22_
   option/labels, and documentation. Base R has no direct Brown-Forsythe ANOVA
   function; the R generator computes the standard F* formula.
 
+- Slice 26: Fisher LSD post-hoc comparisons on Column and Grouped tables. Added
+  `fisher-lsd` analysis with pooled within-group variance, common `N - k`
+  degrees of freedom, unadjusted p-values and confidence intervals, R golden
+  cases, frontend panel/result view, API tests, and documentation.
+
 ## Next
 
 1. Phase 2 work is complete through slice 24: two-group tests, multiple t tests
    and volcano plots, ordinary/Welch one-way ANOVA, Kruskal-Wallis, Dunn, Tukey
    HSD, Games-Howell, Dunnett, Tamhane T2, Friedman, Nemenyi, two-way ANOVA,
    one-way repeated-measures ANOVA, and significance brackets/stars on Column
-   and Grouped graphs. Next Phase 2 slices: remaining multiple comparisons (Dunnett T3, Fisher LSD, Holm-Sidak, Newman-Keuls, and
+   and Grouped graphs. Next Phase 2 slices: remaining multiple comparisons (Dunnett T3, Holm-Sidak, Newman-Keuls, and
    post-test for trend), and repeated-measures or mixed-model two-way ANOVA.
    Pick the next slice from `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching

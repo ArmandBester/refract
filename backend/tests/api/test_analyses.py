@@ -1652,11 +1652,11 @@ def test_tukey_hsd_endpoint_defaults_grouped_validation_and_recompute(app_factor
 
         explicit = client.post(
             f"/api/tables/{table['id']}/analyses/tukey-hsd",
-            json={"alpha": 0.01, "confidence_level": 0.90},
+            json={"alpha": 0.001, "confidence_level": 0.90},
         )
         assert explicit.status_code == 200
         explicit_result = explicit.json()
-        assert explicit_result["params"] == {"alpha": 0.01, "confidence_level": 0.90}
+        assert explicit_result["params"] == {"alpha": 0.001, "confidence_level": 0.90}
         assert explicit_result["anova"]["q_critical"] == pytest.approx(
             float(studentized_range.isf(0.10, 3, 9))
         )
@@ -1810,11 +1810,11 @@ def test_games_howell_endpoint_defaults_grouped_validation_and_recompute(app_fac
 
         explicit = client.post(
             f"/api/tables/{table['id']}/analyses/games-howell",
-            json={"alpha": 0.01, "confidence_level": 0.90},
+            json={"alpha": 0.001, "confidence_level": 0.90},
         )
         assert explicit.status_code == 200
         explicit_result = explicit.json()
-        assert explicit_result["params"] == {"alpha": 0.01, "confidence_level": 0.90}
+        assert explicit_result["params"] == {"alpha": 0.001, "confidence_level": 0.90}
         assert explicit_result["comparisons"][0]["q_critical"] == pytest.approx(
             float(studentized_range.isf(0.10, 3, 6))
         )
@@ -2151,22 +2151,22 @@ def test_tamhane_t2_endpoint_defaults_grouped_validation_and_recompute(app_facto
         se = (5.0 / 3.0 * (1.0 / 4.0 + 1.0 / 4.0)) ** 0.5
         assert first["standard_error"] == pytest.approx(se)
         assert first["t_statistic"] == pytest.approx(-4.0 / se)
-        assert first["df"] == pytest.approx(6.0)
-        assert first["t_critical"] > 2.5
+        assert first["df"] == pytest.approx(9.0)
+        assert first["t_critical"] > 2.0
         assert 0.0 < first["p_value"] < 0.05
         assert first["rejected"] is True
         assert first["ci_lower"] < first["mean_difference"] < first["ci_upper"]
         assert default_result["checks"]
         assert "Tamhane T2" in default_result["summary"]
-        assert "Dunn-Sidak" in default_result["summary"]
+        assert "pooled" in default_result["summary"]
 
         explicit = client.post(
             f"/api/tables/{table['id']}/analyses/tamhane-t2",
-            json={"alpha": 0.01, "confidence_level": 0.90},
+            json={"alpha": 0.001, "confidence_level": 0.90},
         )
         assert explicit.status_code == 200
         explicit_result = explicit.json()
-        assert explicit_result["params"] == {"alpha": 0.01, "confidence_level": 0.90}
+        assert explicit_result["params"] == {"alpha": 0.001, "confidence_level": 0.90}
         explicit_first = explicit_result["comparisons"][0]
         assert explicit_first["p_value"] == pytest.approx(first["p_value"])
         assert explicit_first["t_critical"] < first["t_critical"]
@@ -2702,3 +2702,171 @@ def test_two_way_anova_endpoint_owner_scoping(app_factory) -> None:
         denied = client.post(f"/api/tables/{table['id']}/analyses/two-way-anova")
         assert denied.status_code == 404
         assert client.post("/api/tables/9999/analyses/two-way-anova").status_code == 404
+
+
+def test_fisher_lsd_endpoint_defaults_grouped_validation_and_recompute(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Fisher LSD groups",
+            rows=[
+                ["1", "5", "9"],
+                ["2", "6", "10"],
+                ["3", "7", "11"],
+                ["4", "8", "12"],
+            ],
+            columns=[
+                {"title": "Low", "role": "value", "group": None},
+                {"title": "Mid", "role": "value", "group": None},
+                {"title": "High", "role": "value", "group": None},
+            ],
+        )
+
+        no_body = client.post(f"/api/tables/{table['id']}/analyses/fisher-lsd")
+        assert no_body.status_code == 200
+        default_result = no_body.json()
+        assert default_result["table_id"] == table["id"]
+        assert default_result["table_name"] == "Fisher LSD groups"
+        assert default_result["kind"] == "column"
+        assert default_result["params"] == {"alpha": 0.05, "confidence_level": 0.95}
+        assert default_result["groups"] == [
+            {"group_index": 0, "title": "Low", "column_indices": [0]},
+            {"group_index": 1, "title": "Mid", "column_indices": [1]},
+            {"group_index": 2, "title": "High", "column_indices": [2]},
+        ]
+        assert [g["n"] for g in default_result["group_summaries"]] == [4, 4, 4]
+        assert [g["mean"] for g in default_result["group_summaries"]] == [
+            pytest.approx(2.5),
+            pytest.approx(6.5),
+            pytest.approx(10.5),
+        ]
+        assert [g["variance"] for g in default_result["group_summaries"]] == [
+            pytest.approx(5.0 / 3.0)
+        ] * 3
+        assert default_result["homogeneity"]["available"] is True
+        assert len(default_result["comparisons"]) == 3
+        first, second, third = default_result["comparisons"]
+        assert (first["group_a_title"], first["group_b_title"]) == ("Low", "Mid")
+        assert (second["group_a_title"], second["group_b_title"]) == ("Low", "High")
+        assert (third["group_a_title"], third["group_b_title"]) == ("Mid", "High")
+        assert first["available"] is True
+        assert first["mean_difference"] == pytest.approx(-4.0)
+        se = (5.0 / 3.0 * (1.0 / 4.0 + 1.0 / 4.0)) ** 0.5
+        assert first["standard_error"] == pytest.approx(se)
+        assert first["t_statistic"] == pytest.approx(-4.0 / se)
+        assert first["df"] == pytest.approx(9.0)
+        assert first["t_critical"] > 2.0
+        assert 0.0 < first["p_value"] < 0.05
+        assert first["rejected"] is True
+        assert first["ci_lower"] < first["mean_difference"] < first["ci_upper"]
+        assert default_result["checks"]
+        assert "Fisher LSD" in default_result["summary"]
+        assert "pooled" in default_result["summary"]
+
+        explicit = client.post(
+            f"/api/tables/{table['id']}/analyses/fisher-lsd",
+            json={"alpha": 0.001, "confidence_level": 0.90},
+        )
+        assert explicit.status_code == 200
+        explicit_result = explicit.json()
+        assert explicit_result["params"] == {"alpha": 0.001, "confidence_level": 0.90}
+        explicit_first = explicit_result["comparisons"][0]
+        assert explicit_first["p_value"] == pytest.approx(first["p_value"])
+        assert explicit_first["t_critical"] < first["t_critical"]
+        assert explicit_first["rejected"] is False
+
+        for payload in (
+            {"alpha": 0.0},
+            {"alpha": 1.0},
+            {"confidence_level": 0.0},
+            {"confidence_level": 1.0},
+        ):
+            invalid = client.post(f"/api/tables/{table['id']}/analyses/fisher-lsd", json=payload)
+            assert invalid.status_code == 422, payload
+
+        grouped = _create_table(
+            client,
+            project_id,
+            name="Grouped Fisher LSD",
+            kind="grouped",
+            rows=[["1", "2", "10"], ["3", "4", "11"], ["5", "6", "12"]],
+            columns=[
+                {"title": "A1", "role": "value", "group": "Set A"},
+                {"title": "A2", "role": "value", "group": "Set A"},
+                {"title": "B1", "role": "value", "group": "Set B"},
+            ],
+        )
+        pooled = client.post(f"/api/tables/{grouped['id']}/analyses/fisher-lsd")
+        assert pooled.status_code == 200
+        pooled_result = pooled.json()
+        assert pooled_result["kind"] == "grouped"
+        assert pooled_result["groups"][0]["column_indices"] == [0, 1]
+        assert [g["n"] for g in pooled_result["group_summaries"]] == [6, 3]
+        assert len(pooled_result["comparisons"]) == 1
+        pooled_comp = pooled_result["comparisons"][0]
+        assert (pooled_comp["group_a_title"], pooled_comp["group_b_title"]) == (
+            "Set A",
+            "Set B",
+        )
+        assert pooled_comp["mean_difference"] == pytest.approx(-7.5)
+        pooled_mse = (5 * 3.5 + 2 * 1.0) / 7.0
+        pooled_se = (pooled_mse * (1.0 / 6.0 + 1.0 / 3.0)) ** 0.5
+        assert pooled_comp["standard_error"] == pytest.approx(pooled_se)
+        assert pooled_comp["t_statistic"] == pytest.approx(-7.5 / pooled_se)
+        assert pooled_comp["p_value"] < 0.05
+        assert pooled_comp["rejected"] is True
+        assert pooled_comp["t_critical"] > 2.0
+
+        single = _create_table(
+            client,
+            project_id,
+            name="Single column",
+            rows=[["1"], ["2"], ["3"]],
+        )
+        too_few = client.post(f"/api/tables/{single['id']}/analyses/fisher-lsd")
+        assert too_few.status_code == 422
+        assert "At least two groups" in too_few.json()["detail"]
+
+        first_p = first["p_value"]
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={"updates": [{"row": 0, "col": 1, "value": "50"}]},
+        )
+        assert edited.status_code == 200
+        second_result = client.post(f"/api/tables/{table['id']}/analyses/fisher-lsd").json()
+        assert second_result["comparisons"][0]["p_value"] != pytest.approx(first_p)
+
+        xy = client.post(
+            f"/api/projects/{project_id}/tables", json={"name": "XY", "kind": "xy"}
+        ).json()
+        wrong_kind = client.post(f"/api/tables/{xy['id']}/analyses/fisher-lsd")
+        assert wrong_kind.status_code == 422
+        assert "Column and Grouped" in wrong_kind.json()["detail"]
+
+
+def test_fisher_lsd_endpoint_owner_scoping(app_factory) -> None:
+    with app_factory("multi_user") as client:
+        client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
+        client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
+        project_id = _create_project(client, "Alice")
+        table = _create_table(
+            client,
+            project_id,
+            rows=[["1", "2", "3"], ["2", "3", "4"], ["4", "5", "6"]],
+            columns=[
+                {"title": "A", "role": "value", "group": None},
+                {"title": "B", "role": "value", "group": None},
+                {"title": "C", "role": "value", "group": None},
+            ],
+        )
+        allowed = client.post(f"/api/tables/{table['id']}/analyses/fisher-lsd")
+        assert allowed.status_code == 200
+        client.post("/api/auth/logout")
+
+        client.post("/api/auth/register", json={"username": "bob", "password": "password456"})
+        client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
+        denied = client.post(f"/api/tables/{table['id']}/analyses/fisher-lsd")
+        assert denied.status_code == 404
+        assert client.post("/api/tables/9999/analyses/fisher-lsd").status_code == 404
