@@ -24,7 +24,7 @@ to request computed results without moving any statistical logic into TypeScript
 - **Route shape:** `POST /api/tables/{table_id}/analyses/<analysis_key>`, with current
   keys   `descriptive`, `one-sample`, `rout`, `two-group`, `multiple-t-tests`,
   `one-way-anova`, `tukey-hsd`, `games-howell`, `tamhane-t2`, `dunnett`,
-  `kruskal-wallis`, `friedman`, `nemenyi`, and `dunn-posthoc`. Each endpoint loads the owner-scoped
+  `kruskal-wallis`, `friedman`, `nemenyi`, `dunn-posthoc`, and `two-way-anova`. Each endpoint loads the owner-scoped
   table through its project, converts it to the analysis input snapshot, and calls the
   pure compute function. Missing or unowned tables return 404; analysis input errors
   return 422 with a plain-language detail.

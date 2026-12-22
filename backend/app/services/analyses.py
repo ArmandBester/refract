@@ -93,6 +93,13 @@ from app.stats.two_group import (
     compute_two_group,
 )
 from app.stats.two_group_models import TwoGroupColumn
+from app.stats.two_way_anova import (
+    TwoWayAnovaColumn,
+    TwoWayAnovaInput,
+    TwoWayAnovaParams,
+    TwoWayAnovaResult,
+    compute_two_way_anova,
+)
 
 
 def _column_titles(table: DataTable) -> list[str]:
@@ -415,6 +422,32 @@ def nemenyi_table(table: DataTable, params: NemenyiParams) -> NemenyiResult:
     return compute_nemenyi(table_to_nemenyi_input(table), params)
 
 
+def table_to_two_way_anova_input(table: DataTable) -> TwoWayAnovaInput:
+    columns: list[TwoWayAnovaColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            TwoWayAnovaColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return TwoWayAnovaInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def two_way_anova_table(table: DataTable, params: TwoWayAnovaParams) -> TwoWayAnovaResult:
+    """Run two-way ANOVA on a table snapshot."""
+    return compute_two_way_anova(table_to_two_way_anova_input(table), params)
+
+
 def table_to_rout_input(table: DataTable) -> RoutInput:
     return RoutInput(
         table_id=table.id,
@@ -460,4 +493,6 @@ __all__ = [
     "table_to_two_group_input",
     "tukey_hsd_table",
     "two_group_table",
+    "two_way_anova_table",
+    "table_to_two_way_anova_input",
 ]

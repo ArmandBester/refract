@@ -2431,3 +2431,120 @@ def test_nemenyi_endpoint_owner_scoping(app_factory) -> None:
         denied = client.post(f"/api/tables/{table['id']}/analyses/nemenyi")
         assert denied.status_code == 404
         assert client.post("/api/tables/9999/analyses/nemenyi").status_code == 404
+
+
+def test_two_way_anova_endpoint_defaults_grouped_validation_and_recompute(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Two-way groups",
+            kind="grouped",
+            rows=[["1", "2", "10", "12"], ["2", "3", "11", "13"]],
+            columns=[
+                {"title": "A1", "role": "value", "group": "G1"},
+                {"title": "A2", "role": "value", "group": "G1"},
+                {"title": "A1", "role": "value", "group": "G2"},
+                {"title": "A2", "role": "value", "group": "G2"},
+            ],
+        )
+
+        no_body = client.post(f"/api/tables/{table['id']}/analyses/two-way-anova")
+        assert no_body.status_code == 200
+        default_result = no_body.json()
+        assert default_result["table_id"] == table["id"]
+        assert default_result["table_name"] == "Two-way groups"
+        assert default_result["kind"] == "grouped"
+        assert default_result["params"] == {"alpha": 0.05}
+        assert default_result["factor_a_levels"] == ["G1", "G2"]
+        assert default_result["factor_b_levels"] == ["A1", "A2"]
+        assert len(default_result["effects"]) == 5
+        assert default_result["effects"][0]["source"] == "Factor A"
+        assert default_result["checks"]
+        assert "Two-way ANOVA" in default_result["summary"]
+
+        explicit = client.post(
+            f"/api/tables/{table['id']}/analyses/two-way-anova",
+            json={"alpha": 0.001},
+        )
+        assert explicit.status_code == 200
+        assert explicit.json()["params"] == {"alpha": 0.001}
+
+        for payload in ({"alpha": 0.0}, {"alpha": 1.0}, {"alpha": -0.1}):
+            invalid = client.post(
+                f"/api/tables/{table['id']}/analyses/two-way-anova", json=payload
+            )
+            assert invalid.status_code == 422, payload
+
+        pooled = _create_table(
+            client,
+            project_id,
+            name="Pooled two-way",
+            kind="grouped",
+            rows=[["1", "2", "10"], ["3", "4", "11"]],
+            columns=[
+                {"title": "A1", "role": "value", "group": "Set A"},
+                {"title": "A2", "role": "value", "group": "Set A"},
+                {"title": "B1", "role": "value", "group": "Set B"},
+            ],
+        )
+        pooled_response = client.post(f"/api/tables/{pooled['id']}/analyses/two-way-anova")
+        assert pooled_response.status_code == 422
+        assert "same Factor B levels" in pooled_response.json()["detail"]
+
+        single = _create_table(
+            client,
+            project_id,
+            name="Single group",
+            kind="grouped",
+            rows=[["1"], ["2"], ["3"]],
+            columns=[{"title": "Only", "role": "value", "group": "G"}],
+        )
+        too_few = client.post(f"/api/tables/{single['id']}/analyses/two-way-anova")
+        assert too_few.status_code == 422
+        assert "At least two Factor A levels" in too_few.json()["detail"]
+
+        xy = client.post(
+            f"/api/projects/{project_id}/tables", json={"name": "XY", "kind": "xy"}
+        ).json()
+        wrong_kind = client.post(f"/api/tables/{xy['id']}/analyses/two-way-anova")
+        assert wrong_kind.status_code == 422
+        assert "Grouped tables only" in wrong_kind.json()["detail"]
+
+        first_f = default_result["effects"][0]["statistic"]
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={"updates": [{"row": 0, "col": 1, "value": "0"}]},
+        )
+        assert edited.status_code == 200
+        second = client.post(f"/api/tables/{table['id']}/analyses/two-way-anova").json()
+        assert second["effects"][0]["statistic"] != pytest.approx(first_f)
+
+
+def test_two_way_anova_endpoint_owner_scoping(app_factory) -> None:
+    with app_factory("multi_user") as client:
+        client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
+        client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
+        project_id = _create_project(client, "Alice")
+        table = _create_table(
+            client,
+            project_id,
+            kind="grouped",
+            rows=[["1", "2", "10", "12"], ["2", "3", "11", "13"]],
+            columns=[
+                {"title": "A1", "role": "value", "group": "G1"},
+                {"title": "A2", "role": "value", "group": "G1"},
+                {"title": "A1", "role": "value", "group": "G2"},
+                {"title": "A2", "role": "value", "group": "G2"},
+            ],
+        )
+        allowed = client.post(f"/api/tables/{table['id']}/analyses/two-way-anova")
+        assert allowed.status_code == 200
+        client.post("/api/auth/logout")
+
+        client.post("/api/auth/register", json={"username": "bob", "password": "password456"})
+        client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
+        denied = client.post(f"/api/tables/{table['id']}/analyses/two-way-anova")
+        assert denied.status_code == 404
+        assert client.post("/api/tables/9999/analyses/two-way-anova").status_code == 404

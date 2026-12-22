@@ -873,6 +873,60 @@ export function computeNemenyi(
   });
 }
 
+export interface TwoWayAnovaParams {
+  alpha: number;
+}
+
+export interface TwoWayAnovaEffect {
+  source: string;
+  ss: number | null;
+  df: number | null;
+  ms: number | null;
+  statistic: number | null;
+  p_value: number | null;
+  partial_eta_squared: number | null;
+}
+
+export interface TwoWayAnovaCellSummary {
+  factor_a_index: number;
+  factor_a_level: string;
+  factor_b_index: number;
+  factor_b_level: string;
+  n: number;
+  missing: number;
+  non_numeric: number;
+  mean: number | null;
+  sd: number | null;
+  notes: string[];
+}
+
+export interface TwoWayAnovaResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: TwoWayAnovaParams;
+  factor_a_levels: string[];
+  factor_b_levels: string[];
+  cell_summaries: TwoWayAnovaCellSummary[];
+  factor_a_means: (number | null)[];
+  factor_b_means: (number | null)[];
+  effects: TwoWayAnovaEffect[];
+  residual_normality: NormalityTest;
+  homogeneity: OneWayAnovaHomogeneity;
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeTwoWayAnova(
+  tableId: number | string,
+  params: TwoWayAnovaParams,
+): Promise<TwoWayAnovaResult> {
+  return apiFetch<TwoWayAnovaResult>(`/api/tables/${tableId}/analyses/two-way-anova`, {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
+
 export interface TukeyHsdParams {
   alpha: number;
   confidence_level: number;

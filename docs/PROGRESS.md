@@ -652,6 +652,25 @@ _Last updated: 2026-12-22_
   assumption checks, and a plain-language summary. Uses the standard Nemenyi
   formula without a tie correction; ties are still reported.
 
+- Slice 22: Two-way ANOVA on Grouped tables. Backend adds
+  `app/stats/two_way_anova.py`, `two_way_anova_models.py`,
+  `two_way_anova_checks.py`, and `two_way_anova_summary.py`; input model
+  `TwoWayAnovaInput`, params `TwoWayAnovaParams` (alpha), result
+  `TwoWayAnovaResult`; endpoint `POST
+  /api/tables/{table_id}/analyses/two-way-anova`; services
+  `table_to_two_way_anova_input` and `two_way_anova_table`. Golden fixture
+  `backend/tests/golden/two_way_anova/`, API test in
+  `tests/api/test_analyses.py`. Frontend adds `TwoWayAnovaPanel.tsx` and
+  `TwoWayAnovaResultView.tsx`, client types and `computeTwoWayAnova`,
+  rendered on Grouped table pages only. Documentation: `docs/stats/two-way-anova.md`,
+  plus ADR 0004 and this log. Factor A comes from group headers and Factor B
+  from matching subcolumn titles; rows are replicates. Requires at least two
+  Factor A levels, two Factor B levels, and residual degrees of freedom. Reports
+  Type I sequential sums of squares, F statistics, p-values, partial eta
+  squared, cell summaries, marginal means, residual normality, homogeneity,
+  assumption checks, and a plain-language summary. Ordinary between-subjects
+  ANOVA only; repeated measures and missing values via a mixed model are deferred.
+
 ## Next
 
 1. Slices 13 to 20 (ordinary/Welch one-way ANOVA, Kruskal-Wallis core, Dunn

@@ -7,6 +7,7 @@ import DescriptivePanel from "./DescriptivePanel";
 import DunnPosthocPanel from "./DunnPosthocPanel";
 import FriedmanPanel from "./FriedmanPanel";
 import NemenyiPanel from "./NemenyiPanel";
+import TwoWayAnovaPanel from "./TwoWayAnovaPanel";
 import DunnettPanel from "./DunnettPanel";
 import GamesHowellPanel from "./GamesHowellPanel";
 import GraphPanel from "./GraphPanel";
@@ -100,6 +101,7 @@ export default function TablePage() {
           <KruskalWallisPanel tableId={table.id} revision={revision} />
           <FriedmanPanel tableId={table.id} revision={revision} />
           <NemenyiPanel tableId={table.id} revision={revision} />
+          <TwoWayAnovaPanel tableId={table.id} revision={revision} />
           <DunnPosthocPanel tableId={table.id} revision={revision} />
           <VolcanoPanel tableId={table.id} revision={revision} />
         </>

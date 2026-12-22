@@ -73,6 +73,11 @@ from app.stats.two_group import (
     TwoGroupParams,
     TwoGroupResult,
 )
+from app.stats.two_way_anova import (
+    TwoWayAnovaInputError,
+    TwoWayAnovaParams,
+    TwoWayAnovaResult,
+)
 
 router = APIRouter(tags=["analyses"])
 
@@ -228,6 +233,12 @@ def dunn_posthoc_analysis(
     "/api/tables/{table_id}/analyses/tukey-hsd",
     response_model=TukeyHsdResult,
 )
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/tukey-hsd",
+    response_model=TukeyHsdResult,
+)
 def tukey_hsd_analysis(
     table_id: int,
     current_user: CurrentUser,
@@ -239,6 +250,26 @@ def tukey_hsd_analysis(
     try:
         return analysis_service.tukey_hsd_table(table, resolved)
     except TukeyHsdInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/two-way-anova",
+    response_model=TwoWayAnovaResult,
+)
+def two_way_anova_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: TwoWayAnovaParams | None = Body(default=None),
+) -> TwoWayAnovaResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else TwoWayAnovaParams()
+    try:
+        return analysis_service.two_way_anova_table(table, resolved)
+    except TwoWayAnovaInputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
