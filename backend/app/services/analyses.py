@@ -22,6 +22,13 @@ from app.stats.one_sample import (
     OneSampleResult,
     compute_one_sample,
 )
+from app.stats.one_way_anova import (
+    OneWayAnovaColumn,
+    OneWayAnovaInput,
+    OneWayAnovaParams,
+    OneWayAnovaResult,
+    compute_one_way_anova,
+)
 from app.stats.rout import RoutInput, RoutParams, RoutResult, compute_rout
 from app.stats.two_group import (
     TwoGroupInput,
@@ -118,6 +125,32 @@ def multiple_t_table(table: DataTable, params: MultipleTParams) -> MultipleTResu
     return compute_multiple_t(table_to_multiple_t_input(table), params)
 
 
+def table_to_one_way_anova_input(table: DataTable) -> OneWayAnovaInput:
+    columns: list[OneWayAnovaColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            OneWayAnovaColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return OneWayAnovaInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def one_way_anova_table(table: DataTable, params: OneWayAnovaParams) -> OneWayAnovaResult:
+    """Run one-way ANOVA on a table snapshot."""
+    return compute_one_way_anova(table_to_one_way_anova_input(table), params)
+
+
 def table_to_rout_input(table: DataTable) -> RoutInput:
     return RoutInput(
         table_id=table.id,
@@ -138,10 +171,12 @@ __all__ = [
     "describe_table",
     "multiple_t_table",
     "one_sample_table",
+    "one_way_anova_table",
     "rout_table",
     "table_to_descriptive_input",
     "table_to_multiple_t_input",
     "table_to_one_sample_input",
+    "table_to_one_way_anova_input",
     "table_to_rout_input",
     "table_to_two_group_input",
     "two_group_table",

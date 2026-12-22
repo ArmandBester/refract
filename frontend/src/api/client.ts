@@ -572,6 +572,84 @@ export function computeMultipleT(
   );
 }
 
+export type OneWayAnovaTest = "ordinary" | "welch";
+
+export interface OneWayAnovaParams {
+  test: OneWayAnovaTest;
+  alpha: number;
+}
+
+export interface OneWayAnovaGroupOption {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+}
+
+export interface OneWayAnovaGroupSummary {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+  n: number;
+  missing: number;
+  non_numeric: number;
+  mean: number | null;
+  sd: number | null;
+  median: number | null;
+  normality: NormalityTest;
+  notes: string[];
+}
+
+export interface OneWayAnovaOmnibus {
+  available: boolean;
+  method: OneWayAnovaTest;
+  statistic: number | null;
+  df1: number | null;
+  df2: number | null;
+  p_value: number | null;
+  ss_between: number | null;
+  ss_within: number | null;
+  ss_total: number | null;
+  ms_between: number | null;
+  ms_within: number | null;
+  eta_squared: number | null;
+  omega_squared: number | null;
+  note: string | null;
+}
+
+export interface OneWayAnovaHomogeneity {
+  available: boolean;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  note: string | null;
+}
+
+export interface OneWayAnovaResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: OneWayAnovaParams;
+  groups: OneWayAnovaGroupOption[];
+  group_summaries: OneWayAnovaGroupSummary[];
+  omnibus: OneWayAnovaOmnibus;
+  homogeneity: OneWayAnovaHomogeneity;
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeOneWayAnova(
+  tableId: number | string,
+  params: OneWayAnovaParams,
+): Promise<OneWayAnovaResult> {
+  return apiFetch<OneWayAnovaResult>(
+    `/api/tables/${tableId}/analyses/one-way-anova`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
 export interface RoutParams {
   q: number;
 }

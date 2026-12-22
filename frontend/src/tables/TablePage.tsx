@@ -8,6 +8,7 @@ import GraphPanel from "./GraphPanel";
 import GroupedGraphPanel from "./GroupedGraphPanel";
 import MultipleTTestPanel from "./MultipleTTestPanel";
 import OneSamplePanel from "./OneSamplePanel";
+import OneWayAnovaPanel from "./OneWayAnovaPanel";
 import TwoGroupPanel from "./TwoGroupPanel";
 import RoutPanel from "./RoutPanel";
 import TableEditor from "./TableEditor";
@@ -66,6 +67,7 @@ export default function TablePage() {
           <OneSamplePanel tableId={table.id} revision={revision} />
           <TwoGroupPanel tableId={table.id} revision={revision} />
           <MultipleTTestPanel tableId={table.id} revision={revision} />
+          <OneWayAnovaPanel tableId={table.id} revision={revision} />
           <VolcanoPanel tableId={table.id} revision={revision} />
           <RoutPanel tableId={table.id} revision={revision} />
         </>
@@ -76,6 +78,7 @@ export default function TablePage() {
           <GroupedGraphPanel tableId={table.id} revision={revision} />
           <TwoGroupPanel tableId={table.id} revision={revision} />
           <MultipleTTestPanel tableId={table.id} revision={revision} />
+          <OneWayAnovaPanel tableId={table.id} revision={revision} />
           <VolcanoPanel tableId={table.id} revision={revision} />
         </>
       )}

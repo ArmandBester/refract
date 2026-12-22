@@ -373,12 +373,44 @@ _Last updated: 2026-12-22_
 - `ruff check`, `ruff format --check`, `mypy`, and `pytest` (198 tests) pass; frontend
   `lint` and `build` pass.
 
+### Phase 2 — One-way ANOVA core (slice 13)
+
+- Added pure one-way ANOVA analysis: `one_way_anova.py`, `one_way_anova_models.py`,
+  `one_way_anova_checks.py`, and `one_way_anova_summary.py`. Supports Column and
+  Grouped tables (shared replicate-pooling rules from `grouping.py`), ordinary
+  equal-variance ANOVA and Welch ANOVA (`test = "ordinary"`/`"welch"`), and explicit
+  `alpha`, all echoed in results. Results include resolved groups, group
+  summaries/normality, omnibus statistics (F, df1, df2, p, sums of squares/mean squares
+  for ordinary ANOVA), eta squared and omega squared (omega only for ordinary ANOVA;
+  eta descriptive for Welch), Bartlett's homogeneity test, assumption checklist, and
+  plain-language summary. Unavailable cases (fewer than two values in any group, zero
+  variance, wrong table kinds) return explicit unavailable notes or HTTP 422 rather
+  than non-finite values; power-of-two scaling keeps extreme finite data finite and
+  JSON strict.
+- API: owner-scoped `POST /api/tables/{table_id}/analyses/one-way-anova` with optional
+  JSON body, 422 on invalid params/wrong kinds/too-few-groups, recomputation after
+  edits. Services expose `table_to_one_way_anova_input` and `one_way_anova_table`.
+- Frontend: added one-way ANOVA client types/call and `OneWayAnovaPanel.tsx` /
+  `OneWayAnovaResultView.tsx` with test and alpha controls, options echo, assumption
+  checklist, plain-language summary, omnibus/effect-size panel, Bartlett's test, and
+  group summaries. Rendered on Column and Grouped table pages and refreshed after
+  saves.
+- Golden fixture: `backend/tests/golden/one_way_anova/` (`input.csv`, base R 4.6.2
+  `generate.R` using `aov`, `oneway.test`, `bartlett.test`, `shapiro.test`, committed
+  12-case `expected.json`) and `tests/golden/test_one_way_anova_golden.py`;
+  unit/Hypothesis tests in `tests/unit/test_one_way_anova.py`; API tests in
+  `tests/api/test_analyses.py`.
+- Documentation: added `docs/stats/one-way-anova.md`; updated ADR 0004, `README.md`,
+  and this log.
+- `ruff check`, `ruff format --check`, `mypy`, and `pytest` (211 tests) pass; frontend
+  `lint` and `build` pass.
+
 ## Next
 
-1. Slice 12 (multiple t tests with FDR/Bonferroni and volcano plots) is complete. Next
-   Phase 2 slices: one-way ANOVA, Kruskal-Wallis, and Friedman tests; post-hoc
-   comparisons; two-way ANOVA; graph brackets and significance stars. Pick the next
-   slice from `docs/playbook/roadmap.md`.
+1. Slice 13 (ordinary/Welch one-way ANOVA core) is complete. Next Phase 2 slices:
+   repeated-measures and Brown-Forsythe ANOVA, Kruskal-Wallis and Friedman tests,
+   post-hoc comparisons, two-way ANOVA, graph brackets and significance stars. Pick the
+   next slice from `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 
@@ -391,7 +423,8 @@ _Last updated: 2026-12-22_
   path; a dedicated Postgres service-container pytest job is not set up yet.
 - Grid chosen (Glide Data Grid, ADR 0002). Table editing, Column descriptive
   statistics, one-sample t/Wilcoxon tests, two-group comparisons, multiple t tests with
-  FDR/Bonferroni adjustment, ROUT outlier detection, and graphs for Column
+  FDR/Bonferroni adjustment, ordinary/Welch one-way ANOVA, ROUT outlier detection, and
+  graphs for Column
   (dot/bar/box/violin/QQ/histogram), XY (scatter/line), Grouped (bar), and Volcano
   tables with a style inspector, persisted graph settings, and PNG/SVG/PDF
   export work; other analyses do not exist yet. Graph core/style settings and export
@@ -412,6 +445,9 @@ _Last updated: 2026-12-22_
   excluded from the adjustment family, unadjusted CIs, BKY two-stage adaptive adjusted
   p-values) are documented in `docs/stats/multiple-t-tests.md`; volcano plot point,
   threshold, and p = 0 floor conventions are documented in `docs/graphs/volcano.md`.
+  One-way ANOVA conventions (minimum two values per group, Welch descriptive eta
+  squared with omega squared null, Bartlett's test reference for Welch) are documented
+  in `docs/stats/one-way-anova.md`.
 - Column graph conventions and limitations (backend-computed violin KDE, fixed Scott
   bandwidth, no jitter, full Plotly.js bundle) are documented in `docs/graphs/column.md`.
 - `fitting`, `jobs`, and the remaining analyses/graphs are reserved or partial packages.

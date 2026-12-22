@@ -22,6 +22,11 @@ from app.stats.one_sample import (
     OneSampleParams,
     OneSampleResult,
 )
+from app.stats.one_way_anova import (
+    OneWayAnovaInputError,
+    OneWayAnovaParams,
+    OneWayAnovaResult,
+)
 from app.stats.rout import RoutInputError, RoutParams, RoutResult
 from app.stats.two_group import (
     TwoGroupInputError,
@@ -114,6 +119,26 @@ def multiple_t_analysis(
     try:
         return analysis_service.multiple_t_table(table, resolved)
     except MultipleTInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/one-way-anova",
+    response_model=OneWayAnovaResult,
+)
+def one_way_anova_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: OneWayAnovaParams | None = Body(default=None),
+) -> OneWayAnovaResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else OneWayAnovaParams()
+    try:
+        return analysis_service.one_way_anova_table(table, resolved)
+    except OneWayAnovaInputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
