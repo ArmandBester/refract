@@ -671,6 +671,18 @@ _Last updated: 2026-12-22_
   assumption checks, and a plain-language summary. Ordinary between-subjects
   ANOVA only; repeated measures and missing values via a mixed model are deferred.
 
+- Slice 23: Significance brackets and stars on Column and Grouped graphs. Graph
+  params for both families accept explicit `significance_brackets` objects
+  (`group_a_index`, `group_b_index`, `label`, optional `p_value`). Backend
+  validation rejects out-of-range indices, duplicate pairs, and brackets on QQ
+  or histogram graphs. Brackets are drawn as Plotly shapes and annotations,
+  stack when they overlap, and adjust the y-axis range. The frontend reads
+  completed pairwise analysis results from the browser query cache and can add
+  all comparisons or only significant comparisons as bracket labels. Tests:
+  `backend/tests/unit/test_significance_brackets.py`, updated graph and graph
+  settings API tests. Documentation: `docs/graphs/column.md`,
+  `docs/graphs/grouped.md`, and this log.
+
 ## Next
 
 1. Slices 13 to 20 (ordinary/Welch one-way ANOVA, Kruskal-Wallis core, Dunn

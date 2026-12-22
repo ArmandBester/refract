@@ -110,6 +110,7 @@ def test_column_graph_defaults_and_explicit_echo(app_factory) -> None:
             "confidence_level": 0.95,
             "frequency_bins": 10,
             "show_labels": True,
+            "significance_brackets": [],
             "style": {
                 "color": "#2f6f9f",
                 "background_color": "#ffffff",

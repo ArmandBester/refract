@@ -89,6 +89,9 @@ def _custom_payloads() -> dict[str, dict]:
             "confidence_level": 0.9,
             "frequency_bins": 7,
             "show_labels": False,
+            "significance_brackets": [
+                {"group_a_index": 0, "group_b_index": 1, "label": "*", "p_value": 0.03}
+            ],
             "style": style,
         },
         "xy": {
@@ -101,6 +104,9 @@ def _custom_payloads() -> dict[str, dict]:
             "error_bar": "none",
             "confidence_level": 0.95,
             "show_labels": False,
+            "significance_brackets": [
+                {"group_a_index": 0, "group_b_index": 1, "label": "*", "p_value": 0.03}
+            ],
             "style": style,
         },
     }

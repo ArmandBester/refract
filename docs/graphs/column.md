@@ -29,6 +29,7 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `confidence_level` | `0.95` | `0 < x < 1` | Confidence level for `ci` error bars and graph descriptive summaries |
 | `frequency_bins` | `10` | integer `1..200` | Number of equal-width bins for frequency histograms |
 | `show_labels` | `true` | boolean | Show automatic bar labels (`mean`/`median = ..., n = ...`) |
+| `significance_brackets` | `[]` | list of up to 100 bracket objects | Brackets and labels drawn above categories |
 | `style` | see below | `GraphStyle` | Explicit display style |
 
 `GraphStyle` fields, all explicit and echoed:
@@ -154,6 +155,26 @@ Scott bandwidth on power-of-two-scaled values; no density is computed in the bro
   identical. Empty columns are unavailable with `"No numeric values"`.
 - Marker fills use the explicit style color at 55% alpha with a solid same-color edge.
 
+## Significance brackets
+
+`significance_brackets` adds comparison brackets above column categories. Each
+bracket object has:
+
+- `group_a_index` and `group_b_index`: zero-based category indices. They must be
+  different and inside the table's column range.
+- `label`: explicit text drawn above the bracket, for example `***` or `ns`.
+- `p_value`: optional p-value in `[0, 1]`, echoed for traceability.
+
+Brackets are available for dot, bar, box, and violin graphs. QQ and histogram
+graphs reject brackets with HTTP 422. Overlapping brackets are stacked at
+different heights. A bracket that refers to an unavailable column is skipped
+with a graph note. Duplicate category pairs are rejected.
+
+The frontend significance controls read completed pairwise analysis results for
+the current table from the browser query cache. The user can add all comparisons
+or only significant comparisons. Significance labels are presentation only:
+stars follow the analysis alpha and conventional p-value thresholds.
+
 ## Figure JSON and style
 
 The figure is built with `plotly.graph_objects` and serialized with
@@ -178,7 +199,9 @@ are computed in TypeScript or by Plotly.js.
   histogram bins/counts against R-validated expected values with tolerance
   `rel = 1e-8`, `abs = 1e-10`. No new R script is needed because every plotted
   statistic is the already-validated descriptive value.
-- **Unit/property tests:** `backend/tests/unit/test_column_graphs.py` covers dot/bar/
+- **Unit/property tests:** `backend/tests/unit/test_significance_brackets.py` covers
+  bracket geometry, stacking, validation, skipped categories, and grouped brackets.
+  `backend/tests/unit/test_column_graphs.py` covers dot/bar/
   box/violin/qq/histogram behavior, missing/non-numeric cells, empty/constant/
   single-value columns, median-with-error-bar validation, bar error fallback notes,
   Tukey whiskers and outliers, violin polygon bounds/determinism, QQ reference lines,
@@ -207,5 +230,7 @@ are computed in TypeScript or by Plotly.js.
   export controls and `/graphs/column/export`; see `docs/graphs/export.md`.
 - Dot plots have no jitter, and violin bandwidth is fixed to SciPy's default Scott
   rule (not yet an explicit option).
+- Significance brackets are display annotations only; they do not compute tests or
+  adjust p-values.
 - The full `plotly.js-dist-min` bundle is currently imported, which increases the
   production frontend bundle; code-splitting/optimization is a later polish item.

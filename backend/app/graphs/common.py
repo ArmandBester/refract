@@ -81,10 +81,13 @@ def category_layout(
     style: GraphStyle,
     titles: list[str],
     shapes: list[dict[str, Any]] | None = None,
+    annotations: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Layout for categorical x positions, one tick label per table column or group."""
     count = len(titles)
     layout = style_layout(style, showlegend=False, shapes=shapes)
+    if annotations:
+        layout["annotations"] = annotations
     layout["xaxis"] = {
         "automargin": True,
         "tickmode": "array",

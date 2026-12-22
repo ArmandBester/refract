@@ -28,6 +28,7 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `error_bar` | `"sd"` | `"none"`, `"sd"`, `"sem"`, `"ci"` | Error bar type |
 | `confidence_level` | `0.95` | `0 < x < 1` | Confidence level for `ci` error bars and descriptive summaries |
 | `show_labels` | `true` | boolean | Show automatic labels (`mean`/`median = ..., n = ...`) |
+| `significance_brackets` | `[]` | list of up to 100 bracket objects | Brackets and labels drawn above groups |
 | `style` | see below | `GroupedGraphStyle` | Explicit display style |
 
 `GroupedGraphStyle` has the shared `GraphStyle` fields, with the x-axis title default
@@ -98,6 +99,25 @@ same as documented in `docs/stats/descriptive.md`:
 - A group with numeric values but a summary that is not finite is unavailable with note
   `"Bar summary could not be computed for these data"`.
 
+## Significance brackets
+
+`significance_brackets` adds comparison brackets above grouped bars. Each bracket
+object has:
+
+- `group_a_index` and `group_b_index`: zero-based group indices. They must be
+  different and inside the table's group range.
+- `label`: explicit text drawn above the bracket, for example `***` or `ns`.
+- `p_value`: optional p-value in `[0, 1]`, echoed for traceability.
+
+Overlapping brackets are stacked at different heights. A bracket that refers to
+an unavailable group is skipped with a graph note. Duplicate category pairs are
+rejected.
+
+The frontend significance controls read completed pairwise analysis results for
+the current table from the browser query cache. The user can add all comparisons
+or only significant comparisons. Significance labels are presentation only:
+stars follow the analysis alpha and conventional p-value thresholds.
+
 ## Figure JSON and style
 
 The figure is built with `plotly.graph_objects` and serialized with
@@ -119,7 +139,9 @@ each save revision and form submit and renders the figure with `PlotlyChart.tsx`
   descriptive values with tolerance `rel = 1e-8`, `abs = 1e-10`. Pooled replicate
   grouping uses the same `compute_descriptive` path; unit tests compare pooled results
   to a direct descriptive computation on the same pooled values.
-- **Unit/property tests:** `backend/tests/unit/test_grouped_graphs.py` covers replicate
+- **Unit/property tests:** `backend/tests/unit/test_significance_brackets.py` covers
+  grouped bracket geometry, stacking, and validation.
+  `backend/tests/unit/test_grouped_graphs.py` covers replicate
   pooling and group ordering, mean/median/SD/SEM/CI values and labels,
   median-with-error validation, unavailable error bars, empty/mixed groups and notes,
   group-label trimming and blank-group titles, style application and HTML escaping,
@@ -136,6 +158,8 @@ each save revision and form submit and renders the figure with `PlotlyChart.tsx`
 - Grouping uses the `group` header for replicates; there is no separate row-group
   label model yet.
 - Bars share the single explicit style color; per-bar palettes are not supported yet.
+- Significance brackets are display annotations only; they do not compute tests or
+  adjust p-values.
 - Core/style settings persist per table on **Update graph** (ADR 0007).
 - PNG/SVG/PDF export and per-table saved export defaults are available via the export
   controls and `/graphs/grouped/export`; see `docs/graphs/export.md`.

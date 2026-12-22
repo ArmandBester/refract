@@ -1424,6 +1424,13 @@ export interface GraphStyle {
   point_size: number;
 }
 
+export interface SignificanceBracket {
+  group_a_index: number;
+  group_b_index: number;
+  label: string;
+  p_value: number | null;
+}
+
 export interface ColumnGraphParams {
   graph_type: ColumnGraphType;
   bar_statistic: BarStatistic;
@@ -1431,6 +1438,7 @@ export interface ColumnGraphParams {
   confidence_level: number;
   frequency_bins: number;
   show_labels: boolean;
+  significance_brackets: SignificanceBracket[];
   style: GraphStyle;
 }
 
@@ -1522,6 +1530,7 @@ export interface GroupedGraphParams {
   error_bar: ErrorBarType;
   confidence_level: number;
   show_labels: boolean;
+  significance_brackets: SignificanceBracket[];
   style: GraphStyle;
 }
 

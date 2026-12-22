@@ -9,6 +9,7 @@ import {
   type BarStatistic,
   type ErrorBarType,
   type GroupedGraphParams,
+  type SignificanceBracket,
 } from "../api/client";
 import {
   collectGraphNotes,
@@ -23,6 +24,7 @@ import {
 } from "./graphDefaults";
 import GraphExportControls from "./GraphExportControls";
 import GraphStyleControls from "./GraphStyleControls";
+import SignificanceBracketControls from "./SignificanceBracketControls";
 import PlotlyChart from "./PlotlyChart";
 
 const DEFAULT_PARAMS: GroupedGraphParams = {
@@ -31,6 +33,7 @@ const DEFAULT_PARAMS: GroupedGraphParams = {
   error_bar: "sd",
   confidence_level: 0.95,
   show_labels: true,
+  significance_brackets: [],
   style: DEFAULT_GROUPED_STYLE,
 };
 
@@ -42,6 +45,7 @@ interface DraftParams {
   errorBar: ErrorBarType;
   confidencePercent: string;
   showLabels: boolean;
+  brackets: SignificanceBracket[];
 }
 
 function draftFromParams(params: GroupedGraphParams): DraftParams {
@@ -50,6 +54,7 @@ function draftFromParams(params: GroupedGraphParams): DraftParams {
     errorBar: params.error_bar,
     confidencePercent: confidencePercentDraft(params.confidence_level),
     showLabels: params.show_labels,
+    brackets: params.significance_brackets ?? [],
   };
 }
 
@@ -143,6 +148,7 @@ function GroupedGraphPanelContent({
       error_bar: draft.errorBar,
       confidence_level: confidencePercent / 100,
       show_labels: draft.showLabels,
+      significance_brackets: draft.brackets,
       style: parsedStyle.style,
     };
     setFormError(null);
@@ -254,6 +260,13 @@ function GroupedGraphPanelContent({
           onReset={() => setStyleDraft(styleToDraft(DEFAULT_GROUPED_STYLE))}
           showPointControls={false}
         />
+        <SignificanceBracketControls
+          tableId={tableId}
+          revision={revision}
+          maxGroups={data?.groups.length ?? 0}
+          brackets={draft.brackets}
+          onChange={(brackets) => setDraft({ ...draft, brackets })}
+        />
         <div className="graph-form-actions">
           <button type="submit" disabled={savingSettings}>
             {savingSettings ? "Saving settings…" : "Update graph"}
@@ -272,7 +285,8 @@ function GroupedGraphPanelContent({
             Options used: grouped bar chart, bar statistic {data.params.bar_statistic},
             error bars {errorBarLabel(data.params.error_bar)}, confidence level{" "}
             {formatPercent(data.params.confidence_level)}, labels{" "}
-            {data.params.show_labels ? "on" : "off"}.
+            {data.params.show_labels ? "on" : "off"}, significance brackets{" "}
+            {data.params.significance_brackets?.length ?? 0}.
           </p>
           <PlotlyChart figure={data.figure} />
           <GraphExportControls

@@ -22,8 +22,14 @@ from app.graphs.common import (
     rgba,
     serialize_figure,
 )
-from app.graphs.models import ColumnGraphParams, GraphColumnResult
+from app.graphs.models import (
+    ColumnGraphParams,
+    FigurePayload,
+    GraphColumnResult,
+    GraphInputError,
+)
 from app.graphs.scene import ColumnScene
+from app.graphs.significance import render_significance_brackets
 from app.stats.column_data import power_of_two_scale
 
 __all__ = ["BuiltFigure", "build_column_figure"]
@@ -412,6 +418,73 @@ def _build_violin(scenes: list[ColumnScene], params: ColumnGraphParams) -> Built
     )
 
 
+def _bracket_tops(
+    scenes: list[ColumnScene], params: ColumnGraphParams
+) -> list[float | None]:
+    tops: list[float | None] = []
+    for scene in scenes:
+        values = scene.parsed.values
+        if not values:
+            tops.append(None)
+            continue
+        top = max(values)
+        if params.graph_type == "bar":
+            bar_value = (
+                scene.stats.mean if params.bar_statistic == "mean" else scene.stats.median
+            )
+            if bar_value is not None and math.isfinite(bar_value):
+                error = 0.0
+                if params.error_bar != "none":
+                    error_value, _ = bar_error(scene.stats, params.error_bar)
+                    if error_value is not None and math.isfinite(error_value):
+                        error = error_value
+                top = max(top, bar_value + error)
+        tops.append(top)
+    return tops
+
+
+def _with_brackets(
+    built: BuiltFigure,
+    scenes: list[ColumnScene],
+    params: ColumnGraphParams,
+) -> BuiltFigure:
+    assert params.significance_brackets
+    render = render_significance_brackets(
+        params.significance_brackets,
+        [scene.title for scene in scenes],
+        _bracket_tops(scenes, params),
+        params.style,
+        mins=[
+            min(scene.parsed.values) if scene.parsed.values else None
+            for scene in scenes
+        ],
+        include_zero=params.graph_type == "bar",
+        graph_label="graph",
+    )
+    notes = [*built.notes, *render.notes]
+    if not render.shapes and not render.annotations:
+        return BuiltFigure(figure=built.figure, columns=built.columns, notes=notes)
+
+    layout = dict(built.figure.layout)
+    shapes = list(layout.get("shapes") or [])
+    shapes.extend(render.shapes)
+    if shapes:
+        layout["shapes"] = shapes
+    annotations = list(layout.get("annotations") or [])
+    annotations.extend(render.annotations)
+    if annotations:
+        layout["annotations"] = annotations
+    if render.y_range is not None:
+        yaxis = dict(layout.get("yaxis") or {})
+        yaxis["range"] = list(render.y_range)
+        layout["yaxis"] = yaxis
+    return BuiltFigure(
+        figure=FigurePayload(data=built.figure.data, layout=layout),
+        columns=built.columns,
+        notes=notes,
+    )
+
+
 def build_column_figure(scenes: list[ColumnScene], params: ColumnGraphParams) -> BuiltFigure:
     """Dispatch to the pure figure builder for the requested column graph type."""
     if params.graph_type == "dot":
@@ -421,11 +494,21 @@ def build_column_figure(scenes: list[ColumnScene], params: ColumnGraphParams) ->
     elif params.graph_type == "box":
         built = _build_box(scenes, params)
     elif params.graph_type == "qq":
+        if params.significance_brackets:
+            raise GraphInputError(
+                "Significance brackets are only supported for dot, bar, box, and violin graphs."
+            )
         built = build_qq_figure(scenes, params)
     elif params.graph_type == "histogram":
+        if params.significance_brackets:
+            raise GraphInputError(
+                "Significance brackets are only supported for dot, bar, box, and violin graphs."
+            )
         built = build_histogram_figure(scenes, params)
     else:
         built = _build_violin(scenes, params)
+    if params.significance_brackets:
+        built = _with_brackets(built, scenes, params)
     if not any(column.available for column in built.columns):
         return BuiltFigure(
             figure=built.figure,

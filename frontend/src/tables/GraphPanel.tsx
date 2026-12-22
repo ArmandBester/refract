@@ -10,6 +10,7 @@ import {
   type ColumnGraphParams,
   type ColumnGraphType,
   type ErrorBarType,
+  type SignificanceBracket,
 } from "../api/client";
 import {
   collectGraphNotes,
@@ -24,6 +25,7 @@ import {
 } from "./graphDefaults";
 import GraphExportControls from "./GraphExportControls";
 import GraphStyleControls from "./GraphStyleControls";
+import SignificanceBracketControls from "./SignificanceBracketControls";
 import PlotlyChart from "./PlotlyChart";
 
 const DEFAULT_PARAMS: ColumnGraphParams = {
@@ -33,6 +35,7 @@ const DEFAULT_PARAMS: ColumnGraphParams = {
   confidence_level: 0.95,
   frequency_bins: 10,
   show_labels: true,
+  significance_brackets: [],
   style: DEFAULT_COLUMN_STYLE,
 };
 
@@ -46,6 +49,7 @@ interface DraftParams {
   confidencePercent: string;
   frequencyBins: string;
   showLabels: boolean;
+  brackets: SignificanceBracket[];
 }
 
 function draftFromParams(params: ColumnGraphParams): DraftParams {
@@ -56,6 +60,7 @@ function draftFromParams(params: ColumnGraphParams): DraftParams {
     confidencePercent: confidencePercentDraft(params.confidence_level),
     frequencyBins: String(params.frequency_bins),
     showLabels: params.show_labels,
+    brackets: params.significance_brackets ?? [],
   };
 }
 
@@ -164,6 +169,7 @@ function ColumnGraphPanelContent({
       confidence_level: confidencePercent / 100,
       frequency_bins: frequencyBins,
       show_labels: draft.showLabels,
+      significance_brackets: draft.brackets,
       style: parsedStyle.style,
     };
     setFormError(null);
@@ -207,12 +213,19 @@ function ColumnGraphPanelContent({
             <select
               id="graph-type"
               value={draft.graphType}
-              onChange={(event) =>
+              onChange={(event) => {
+                const graphType = event.target.value as ColumnGraphType;
+                const supportsBrackets =
+                  graphType === "dot" ||
+                  graphType === "bar" ||
+                  graphType === "box" ||
+                  graphType === "violin";
                 setDraft({
                   ...draft,
-                  graphType: event.target.value as ColumnGraphType,
-                })
-              }
+                  graphType,
+                  brackets: supportsBrackets ? draft.brackets : [],
+                });
+              }}
             >
               <option value="dot">Dot plot</option>
               <option value="bar">Bar chart with error bars</option>
@@ -312,6 +325,18 @@ function ColumnGraphPanelContent({
             draft.graphType === "qq"
           }
         />
+        {(draft.graphType === "dot" ||
+          draft.graphType === "bar" ||
+          draft.graphType === "box" ||
+          draft.graphType === "violin") && (
+          <SignificanceBracketControls
+            tableId={tableId}
+            revision={revision}
+            maxGroups={data?.columns.length ?? 0}
+            brackets={draft.brackets}
+            onChange={(brackets) => setDraft({ ...draft, brackets })}
+          />
+        )}
         <div className="graph-form-actions">
           <button type="submit" disabled={savingSettings}>
             {savingSettings ? "Saving settings…" : "Update graph"}
@@ -332,7 +357,8 @@ function ColumnGraphPanelContent({
             {errorBarLabel(data.params.error_bar)}, confidence level{" "}
             {formatPercent(data.params.confidence_level)}, frequency bins{" "}
             {data.params.frequency_bins}, labels{" "}
-            {data.params.show_labels ? "on" : "off"}.
+            {data.params.show_labels ? "on" : "off"}, significance brackets{" "}
+            {data.params.significance_brackets?.length ?? 0}.
           </p>
           <PlotlyChart figure={data.figure} />
           <GraphExportControls
