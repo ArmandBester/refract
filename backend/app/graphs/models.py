@@ -105,9 +105,7 @@ class ColumnGraphParams(BaseModel):
     confidence_level: float = Field(default=0.95, gt=0.0, lt=1.0)
     frequency_bins: int = Field(default=10, ge=1, le=200)
     show_labels: bool = True
-    significance_brackets: list[SignificanceBracket] = Field(
-        default_factory=list, max_length=100
-    )
+    significance_brackets: list[SignificanceBracket] = Field(default_factory=list, max_length=100)
     style: GraphStyle = Field(default_factory=GraphStyle)
 
     @model_validator(mode="after")
@@ -132,9 +130,7 @@ class GroupedGraphParams(BaseModel):
     error_bar: ErrorBarType = "sd"
     confidence_level: float = Field(default=0.95, gt=0.0, lt=1.0)
     show_labels: bool = True
-    significance_brackets: list[SignificanceBracket] = Field(
-        default_factory=list, max_length=100
-    )
+    significance_brackets: list[SignificanceBracket] = Field(default_factory=list, max_length=100)
     style: GroupedGraphStyle = Field(default_factory=GroupedGraphStyle)
 
     @model_validator(mode="after")

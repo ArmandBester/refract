@@ -83,17 +83,14 @@ def _resolve_factors(
     for ai, group in enumerate(groups):
         for bi, level in enumerate(factor_b):
             columns = [
-                index for index in group.column_indices
-                if data.columns[index].title == level
+                index for index in group.column_indices if data.columns[index].title == level
             ]
             parsed_columns = [parse_numeric_column(data.rows, index) for index in columns]
             cell_values[ai][bi].extend(
                 value for parsed in parsed_columns for value in parsed.values
             )
             cell_missing[ai][bi] += sum(parsed.missing for parsed in parsed_columns)
-            cell_non_numeric[ai][bi] += sum(
-                parsed.non_numeric for parsed in parsed_columns
-            )
+            cell_non_numeric[ai][bi] += sum(parsed.non_numeric for parsed in parsed_columns)
 
     return factor_a, factor_b, cell_values, cell_missing, cell_non_numeric
 
@@ -107,12 +104,8 @@ def _sse_for_design(y: np.ndarray, x: np.ndarray) -> tuple[float, int]:
     return float(np.dot(residual, residual)), rank
 
 
-def compute_two_way_anova(
-    data: TwoWayAnovaInput, params: TwoWayAnovaParams
-) -> TwoWayAnovaResult:
-    factor_a, factor_b, cell_values, cell_missing, cell_non_numeric = _resolve_factors(
-        data
-    )
+def compute_two_way_anova(data: TwoWayAnovaInput, params: TwoWayAnovaParams) -> TwoWayAnovaResult:
+    factor_a, factor_b, cell_values, cell_missing, cell_non_numeric = _resolve_factors(data)
     a_levels = len(factor_a)
     b_levels = len(factor_b)
 
@@ -120,9 +113,7 @@ def compute_two_way_anova(
     max_absolute = max([abs(value) for value in all_values] + [0.0])
     scale = power_of_two_scale(max_absolute)
 
-    scaled_cells = [
-        [[value / scale for value in cell] for cell in row] for row in cell_values
-    ]
+    scaled_cells = [[[value / scale for value in cell] for cell in row] for row in cell_values]
 
     y_values: list[float] = []
     a_indices: list[int] = []
@@ -270,11 +261,7 @@ def compute_two_way_anova(
                     missing=cell_missing[ai][bi],
                     non_numeric=cell_non_numeric[ai][bi],
                     mean=_finite_or_none(float(np.mean(values)) * scale) if n else None,
-                    sd=(
-                        _finite_or_none(float(np.std(values, ddof=1)) * scale)
-                        if n >= 2
-                        else None
-                    ),
+                    sd=(_finite_or_none(float(np.std(values, ddof=1)) * scale) if n >= 2 else None),
                     notes=(
                         [
                             (

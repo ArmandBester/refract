@@ -61,9 +61,7 @@ def render_significance_brackets(
     if not brackets:
         return BracketRender(shapes=[], annotations=[], y_range=None, notes=[])
 
-    available_tops = [
-        top for top in tops if top is not None and math.isfinite(top)
-    ]
+    available_tops = [top for top in tops if top is not None and math.isfinite(top)]
     if not available_tops:
         return BracketRender(
             shapes=[],

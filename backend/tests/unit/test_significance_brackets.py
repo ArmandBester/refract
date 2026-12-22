@@ -30,9 +30,7 @@ def _column_graph(
             table_name="Brackets",
             kind="column",
             column_titles=["A", "B", "C"],
-            rows=rows
-            if rows is not None
-            else [["1", "3", "5"], ["2", "4", "6"]],
+            rows=rows if rows is not None else [["1", "3", "5"], ["2", "4", "6"]],
         ),
         ColumnGraphParams(
             graph_type=graph_type,  # type: ignore[arg-type]

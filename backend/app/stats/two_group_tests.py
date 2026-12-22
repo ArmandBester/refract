@@ -75,8 +75,8 @@ def unpaired_t(x: np.ndarray, y: np.ndarray, params: TwoGroupParams) -> TwoGroup
     ny = int(y.size)
     if nx < 2 or ny < 2:
         return _unavailable("Requires at least 2 numeric values in each group")
-    mean_x = float(np.mean(x))
-    mean_y = float(np.mean(y))
+    mean_x = math.fsum(float(value) for value in x) / nx
+    mean_y = math.fsum(float(value) for value in y) / ny
     var_x = float(np.var(x, ddof=1))
     var_y = float(np.var(y, ddof=1))
     estimate = mean_x - mean_y

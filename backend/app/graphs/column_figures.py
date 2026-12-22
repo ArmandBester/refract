@@ -418,9 +418,7 @@ def _build_violin(scenes: list[ColumnScene], params: ColumnGraphParams) -> Built
     )
 
 
-def _bracket_tops(
-    scenes: list[ColumnScene], params: ColumnGraphParams
-) -> list[float | None]:
+def _bracket_tops(scenes: list[ColumnScene], params: ColumnGraphParams) -> list[float | None]:
     tops: list[float | None] = []
     for scene in scenes:
         values = scene.parsed.values
@@ -429,9 +427,7 @@ def _bracket_tops(
             continue
         top = max(values)
         if params.graph_type == "bar":
-            bar_value = (
-                scene.stats.mean if params.bar_statistic == "mean" else scene.stats.median
-            )
+            bar_value = scene.stats.mean if params.bar_statistic == "mean" else scene.stats.median
             if bar_value is not None and math.isfinite(bar_value):
                 error = 0.0
                 if params.error_bar != "none":
@@ -454,10 +450,7 @@ def _with_brackets(
         [scene.title for scene in scenes],
         _bracket_tops(scenes, params),
         params.style,
-        mins=[
-            min(scene.parsed.values) if scene.parsed.values else None
-            for scene in scenes
-        ],
+        mins=[min(scene.parsed.values) if scene.parsed.values else None for scene in scenes],
         include_zero=params.graph_type == "bar",
         graph_label="graph",
     )

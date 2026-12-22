@@ -136,9 +136,7 @@ def build_grouped_figure(
             tops.append(max(scene.values))
             bottoms.append(min(scene.values))
             top = max(scene.values)
-            bar_value = (
-                scene.stats.mean if params.bar_statistic == "mean" else scene.stats.median
-            )
+            bar_value = scene.stats.mean if params.bar_statistic == "mean" else scene.stats.median
             if bar_value is not None and math.isfinite(bar_value):
                 error = 0.0
                 if params.error_bar != "none":
@@ -177,6 +175,4 @@ def build_grouped_figure(
         if any(group.available for group in results)
         else ["No groups could be plotted for this graph."]
     )
-    return BuiltGroupedFigure(
-        figure=payload, groups=results, notes=[*source_notes, *bracket_notes]
-    )
+    return BuiltGroupedFigure(figure=payload, groups=results, notes=[*source_notes, *bracket_notes])
