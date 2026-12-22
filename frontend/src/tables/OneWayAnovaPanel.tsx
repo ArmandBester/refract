@@ -54,9 +54,9 @@ export default function OneWayAnovaPanel({
           <h2>One-way ANOVA</h2>
           <p className="muted">
             Compares group means across Column and Grouped tables using the shared
-            replicate-pooling group rules. Reports ordinary or Welch ANOVA, effect
-            sizes, Bartlett&apos;s homogeneity test, assumption checks, and a
-            plain-language summary.
+            replicate-pooling group rules. Reports ordinary, Welch, or
+            Brown-Forsythe ANOVA, effect sizes, Bartlett&apos;s homogeneity test,
+            assumption checks, and a plain-language summary.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Recalculating…</span>}
@@ -74,6 +74,7 @@ export default function OneWayAnovaPanel({
           >
             <option value="ordinary">Ordinary one-way ANOVA</option>
             <option value="welch">Welch one-way ANOVA</option>
+            <option value="brown_forsythe">Brown-Forsythe one-way ANOVA</option>
           </select>
         </div>
         <div>

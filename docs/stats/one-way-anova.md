@@ -11,7 +11,7 @@ Analysis key: `one-way-anova`
   body of explicit options; returns the full result, including echoed `params`. See
   ADR 0004.
 - Scope: Column tables and Grouped tables. XY and other kinds return HTTP 422.
-  Repeated-measures ANOVA and Brown-Forsythe ANOVA are not part of this analysis yet;
+  Repeated-measures ANOVA is not part of this analysis yet;
   Tukey HSD post-hoc comparisons are documented in `docs/stats/tukey-hsd.md` and
   Games-Howell post-hoc comparisons in `docs/stats/games-howell.md`, Tamhane T2
   post-hoc comparisons in `docs/stats/tamhane-t2.md`, and Dunnett comparisons
@@ -25,7 +25,7 @@ Every option is an explicit Pydantic field, validated by the API and echoed in
 
 | Parameter | Default | Constraints / choices | Meaning |
 | --- | --- | --- | --- |
-| `test` | `"ordinary"` | `"ordinary"`, `"welch"` | Equal-variance (ordinary) or Welch one-way ANOVA |
+| `test` | `"ordinary"` | `"ordinary"`, `"welch"`, `"brown_forsythe"` | Equal-variance (ordinary), Welch, or Brown-Forsythe one-way ANOVA |
 | `alpha` | `0.05` | `0 < x < 1` | Rejection threshold for the omnibus test and Shapiro-Wilk/Bartlett warnings |
 
 ## Groups and data preparation
@@ -98,6 +98,28 @@ they are not part of the Welch statistic. `eta_squared` is reported descriptivel
 the ordinary sums-of-squares decomposition, while `omega_squared` is `null` with a
 note because that omega-squared estimator is tied to the equal-variance F test.
 
+## Brown-Forsythe one-way ANOVA
+
+Brown-Forsythe F* (Brown and Forsythe, 1974) is another heteroscedastic
+one-way test. It keeps the ordinary between-group sum of squares in the
+numerator but rescales the denominator using group variances weighted by
+`1 - n_i / N`:
+
+- `N = sum_i n_i`, grand mean `m = sum_i n_i m_i / N`
+- `F* = sum_i n_i (m_i - m)^2 / sum_i (1 - n_i / N) s_i^2`
+- `df1 = k - 1`
+- `c_i = (1 - n_i / N) s_i^2 / sum_j (1 - n_j / N) s_j^2`
+- `df2 = 1 / sum_i c_i^2 / (n_i - 1)`
+- `p = P(F_{df1, df2} >= F*)`
+
+This matches the standard Brown-Forsythe F* formula and the `bf.test`
+implementation in R's `onewaytests` package. Like Welch ANOVA, Brown-Forsythe
+ANOVA requires at least two numeric values in every group; if any variance is
+non-finite or the denominator or degrees of freedom are not positive, the result
+is `available = false` with a note. Sparse sums-of-squares fields are `null`.
+`eta_squared` is reported descriptively from the ordinary sums-of-squares
+decomposition, while `omega_squared` is `null` with a note.
+
 ## Homogeneity of variance (Bartlett's test)
 
 Bartlett's test is always computed when every group has at least two values and
@@ -112,8 +134,9 @@ pooled variance `s_p^2 = sum_i (n_i - 1) s_i^2 / (N - k)`:
 This matches base R `bartlett.test`. The `homogeneity` object reports `available`,
 `statistic`, `df`, `p_value`, and a `note` when unavailable. For ordinary ANOVA the
 checklist warns when Bartlett rejects at `alpha` and suggests Welch ANOVA; for Welch
-ANOVA the test is reported for reference and the homogeneity assumption is marked
-`not_applicable` because Welch ANOVA does not assume equal variances.
+and Brown-Forsythe ANOVA the test is reported for reference and the homogeneity
+assumption is marked `not_applicable` because those tests do not assume equal
+variances.
 
 ## Assumption checklist
 
@@ -145,6 +168,9 @@ cell counts.
 - Fisher, R. A. (1925). *Statistical Methods for Research Workers*. Oliver and Boyd.
 - Welch, B. L. (1951). "On the comparison of several mean values: an alternative
   approach." *Biometrika* 38(3/4), 330–336.
+- Brown, M. B., & Forsythe, A. B. (1974). "The small sample behavior of some
+  statistics which test the equality of several means." *Technometrics* 16(1),
+  129–132.
 - Bartlett, M. S. (1937). "Properties of sufficiency and statistical tests."
   *Proceedings of the Royal Society A* 160(901), 268–282.
 - Hays, W. L. (1963). *Statistics for Psychologists*. Holt, Rinehart and Winston.
@@ -157,12 +183,13 @@ Golden data lives in `backend/tests/golden/one_way_anova/`: `input.csv` has 12 c
 covering separated means, wide-variance data, mixed/missing/non-numeric cells, a
 single-value column, and constant columns. `generate.R` uses base R 4.6.2 (`aov`,
 `oneway.test`, `bartlett.test`, `shapiro.test`) and computes eta/omega squared from the
-sums-of-squares decomposition. Committed `expected.json` has 12 cases spanning:
+sums-of-squares decomposition. Committed `expected.json` has 16 cases spanning:
 
-- ordinary and Welch ANOVA on Column and Grouped tables (replicate pooling);
+- ordinary, Welch, and Brown-Forsythe ANOVA on Column and Grouped tables
+  (replicate pooling);
 - two, three, and four groups, `alpha` values 0.01 and 0.05;
 - mixed/missing/non-numeric cells and single-value/constant unavailable cases;
-- both test methods' unavailable branches (single-value groups, zero variance).
+- unavailable branches for single-value groups and zero variance.
 
 Regenerate with:
 
@@ -195,8 +222,8 @@ kinds, too-few-groups, grouped flows, recomputation after edits, and owner scopi
 - **Extreme values:** power-of-two scaling keeps computations finite; a true sums-of-
   squares or measure outside double-precision range becomes `null` rather than
   non-finite JSON, and F/p-values remain dimensionless finite or `null`.
-- **Deferred:** repeated-measures ANOVA, Brown-Forsythe ANOVA, and interaction
-  designs are separate slices and not included here. Tukey HSD post-hoc comparisons
+- **Deferred:** repeated-measures ANOVA and interaction designs are separate slices
+  and not included here. Tukey HSD post-hoc comparisons
   are in `docs/stats/tukey-hsd.md`, Games-Howell post-hoc comparisons in
   `docs/stats/games-howell.md`, Tamhane T2 in `docs/stats/tamhane-t2.md`, and
   Dunnett comparisons against a control group in `docs/stats/dunnett.md`; other

@@ -7,6 +7,7 @@ import type {
 const TEST_LABELS: Record<OneWayAnovaTest, string> = {
   ordinary: "Ordinary one-way ANOVA",
   welch: "Welch one-way ANOVA",
+  brown_forsythe: "Brown-Forsythe one-way ANOVA",
 };
 
 function formatNumber(value: number | null | undefined, digits = 6): string {

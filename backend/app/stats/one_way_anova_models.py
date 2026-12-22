@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from app.stats.common import AssumptionCheck, BartlettResult, NormalityTest
 
-OneWayAnovaTest = Literal["ordinary", "welch"]
+OneWayAnovaTest = Literal["ordinary", "welch", "brown_forsythe"]
 OneWayAnovaHomogeneity = BartlettResult
 
 

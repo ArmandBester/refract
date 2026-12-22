@@ -572,7 +572,7 @@ export function computeMultipleT(
   );
 }
 
-export type OneWayAnovaTest = "ordinary" | "welch";
+export type OneWayAnovaTest = "ordinary" | "welch" | "brown_forsythe";
 
 export interface OneWayAnovaParams {
   test: OneWayAnovaTest;

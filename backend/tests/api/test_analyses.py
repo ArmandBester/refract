@@ -897,8 +897,17 @@ def test_one_way_anova_endpoint_defaults_grouped_validation_and_recompute(
         assert welch["eta_squared"] == pytest.approx(128.0 / 143.0)
         assert "Welch one-way ANOVA" in explicit_result["summary"]
 
+        brown = client.post(
+            f"/api/tables/{table['id']}/analyses/one-way-anova",
+            json={"test": "brown_forsythe", "alpha": 0.05},
+        )
+        assert brown.status_code == 200
+        brown_result = brown.json()
+        assert brown_result["params"] == {"test": "brown_forsythe", "alpha": 0.05}
+        assert brown_result["omnibus"]["method"] == "brown_forsythe"
+        assert "Brown-Forsythe" in brown_result["summary"]
+
         for payload in (
-            {"test": "brown_forsythe"},
             {"alpha": 0.0},
             {"alpha": 1.0},
         ):

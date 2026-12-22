@@ -221,6 +221,66 @@ def _welch_anova(values: list[np.ndarray]) -> OneWayAnovaOmnibus:
     )
 
 
+def _brown_forsythe_anova(values: list[np.ndarray]) -> OneWayAnovaOmnibus:
+    """Brown-Forsythe F* test for equal means under unequal variances."""
+    if any(value.size < 2 for value in values):
+        return _unavailable_omnibus(
+            "brown_forsythe", "Requires at least 2 numeric values in every group"
+        )
+    counts = [int(value.size) for value in values]
+    means = [float(np.mean(value)) for value in values]
+    variances = [float(np.var(value, ddof=1)) for value in values]
+    if any(not math.isfinite(value) for value in variances):
+        return _unavailable_omnibus(
+            "brown_forsythe", "Brown-Forsythe ANOVA requires finite variance in every group"
+        )
+    total_n = sum(counts)
+    denominator_terms = [
+        (1.0 - count / total_n) * variance
+        for count, variance in zip(counts, variances, strict=True)
+    ]
+    denominator = sum(denominator_terms)
+    if not math.isfinite(denominator) or denominator <= 0.0:
+        return _unavailable_omnibus("brown_forsythe", "Brown-Forsythe denominator is not positive")
+    grand_mean = sum(count * mean for count, mean in zip(counts, means, strict=True)) / total_n
+    numerator = sum(
+        count * (mean - grand_mean) ** 2 for count, mean in zip(counts, means, strict=True)
+    )
+    statistic = numerator / denominator
+    k = len(values)
+    df1 = float(k - 1)
+    df2_denominator = sum(
+        (term / denominator) ** 2 / (count - 1)
+        for term, count in zip(denominator_terms, counts, strict=True)
+    )
+    if not math.isfinite(df2_denominator) or df2_denominator <= 0.0:
+        return _unavailable_omnibus(
+            "brown_forsythe", "Brown-Forsythe degrees of freedom are not computable"
+        )
+    df2 = 1.0 / df2_denominator
+    if not math.isfinite(statistic) or not math.isfinite(df2) or df2 <= 0.0:
+        return _unavailable_omnibus(
+            "brown_forsythe", "Brown-Forsythe statistic is not computable for these data"
+        )
+    p_value = float(stats.f.sf(statistic, df1, df2))
+    _, _, _, ss_between, ss_within = _sums_of_squares(values)
+    ss_total = ss_between + ss_within
+    eta_squared = ss_between / ss_total if ss_total > 0.0 else None
+    return OneWayAnovaOmnibus(
+        available=True,
+        method="brown_forsythe",
+        statistic=_finite_or_none(statistic),
+        df1=df1,
+        df2=_finite_or_none(df2),
+        p_value=_finite_or_none(p_value),
+        eta_squared=_finite_or_none(eta_squared),
+        note=(
+            "Omega squared is not defined for Brown-Forsythe ANOVA; "
+            "eta squared is reported descriptively."
+        ),
+    )
+
+
 def compute_one_way_anova(data: OneWayAnovaInput, params: OneWayAnovaParams) -> OneWayAnovaResult:
     """Run ordinary or Welch one-way ANOVA for the resolved groups."""
     groups = _resolve_groups(data)
@@ -235,11 +295,12 @@ def compute_one_way_anova(data: OneWayAnovaInput, params: OneWayAnovaParams) -> 
         _group_summary(group, parsed_group, scaled, scale)
         for group, parsed_group, scaled in zip(groups, parsed, scaled_values, strict=True)
     ]
-    omnibus = (
-        _ordinary_anova(scaled_values, scale)
-        if params.test == "ordinary"
-        else _welch_anova(scaled_values)
-    )
+    if params.test == "ordinary":
+        omnibus = _ordinary_anova(scaled_values, scale)
+    elif params.test == "welch":
+        omnibus = _welch_anova(scaled_values)
+    else:
+        omnibus = _brown_forsythe_anova(scaled_values)
     homogeneity = bartlett_homogeneity(scaled_values)
     result = OneWayAnovaResult(
         table_id=data.table_id,

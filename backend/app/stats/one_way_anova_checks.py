@@ -53,14 +53,16 @@ def _sample_size_check(result: OneWayAnovaResult) -> AssumptionCheck:
 
 def _variability_check(result: OneWayAnovaResult) -> AssumptionCheck:
     if result.omnibus.available:
+        if result.params.test == "welch":
+            detail = "Every group has nonzero variance and the ANOVA denominator is positive."
+        elif result.params.test == "brown_forsythe":
+            detail = "The Brown-Forsythe denominator is positive."
+        else:
+            detail = "The within-group mean square is positive."
         return AssumptionCheck(
             name="Nonzero variability",
             status="passed",
-            detail=(
-                "Every group has nonzero variance and the ANOVA denominator is positive."
-                if result.params.test == "welch"
-                else "The within-group mean square is positive."
-            ),
+            detail=detail,
         )
     note = result.omnibus.note or "The ANOVA statistic is not computable."
     return AssumptionCheck(
@@ -106,16 +108,17 @@ def _distribution_check(result: OneWayAnovaResult) -> AssumptionCheck:
 
 def _homogeneity_check(result: OneWayAnovaResult) -> AssumptionCheck:
     homogeneity = result.homogeneity
-    if result.params.test == "welch":
+    if result.params.test in {"welch", "brown_forsythe"}:
         reference = (
             f" Bartlett's test p = {homogeneity.p_value:.6g} is reported for reference."
             if homogeneity.available and homogeneity.p_value is not None
             else ""
         )
+        label = "Welch ANOVA" if result.params.test == "welch" else "Brown-Forsythe ANOVA"
         return AssumptionCheck(
             name="Homogeneity of variance",
             status="not_applicable",
-            detail=("Welch ANOVA does not assume equal variances." + reference),
+            detail=(f"{label} does not assume equal variances." + reference),
         )
     if not homogeneity.available:
         return AssumptionCheck(

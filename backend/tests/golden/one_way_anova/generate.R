@@ -201,6 +201,56 @@ welch_anova <- function(values) {
   )
 }
 
+brown_forsythe_anova <- function(values) {
+  ns <- vapply(values, length, integer(1))
+  if (any(ns < 2)) {
+    return(empty_omnibus("brown_forsythe", "Requires at least 2 numeric values in every group"))
+  }
+  means <- vapply(values, mean, numeric(1))
+  variances <- vapply(values, var, numeric(1))
+  if (any(!is.finite(variances))) {
+    return(empty_omnibus("brown_forsythe", "Brown-Forsythe ANOVA requires finite variance in every group"))
+  }
+  N <- sum(ns)
+  k <- length(values)
+  denominator_terms <- (1 - ns / N) * variances
+  denominator <- sum(denominator_terms)
+  if (!is.finite(denominator) || denominator <= 0) {
+    return(empty_omnibus("brown_forsythe", "Brown-Forsythe denominator is not positive"))
+  }
+  grand_mean <- sum(ns * means) / N
+  numerator <- sum(ns * (means - grand_mean)^2)
+  statistic <- numerator / denominator
+  weights <- denominator_terms / denominator
+  df2_denominator <- sum(weights^2 / (ns - 1))
+  if (!is.finite(df2_denominator) || df2_denominator <= 0) {
+    return(empty_omnibus("brown_forsythe", "Brown-Forsythe degrees of freedom are not computable"))
+  }
+  df2 <- 1 / df2_denominator
+  if (!is.finite(statistic) || !is.finite(df2) || df2 <= 0) {
+    return(empty_omnibus("brown_forsythe", "Brown-Forsythe statistic is not computable for these data"))
+  }
+  p_value <- pf(statistic, k - 1, df2, lower.tail = FALSE)
+  ss <- sums_of_squares(values)
+  eta_squared <- if (ss$sst > 0) ss$ssb / ss$sst else NULL
+  list(
+    available = TRUE,
+    method = "brown_forsythe",
+    statistic = finite_or_null(statistic),
+    df1 = as.numeric(k - 1),
+    df2 = finite_or_null(df2),
+    p_value = finite_or_null(p_value),
+    ss_between = NULL,
+    ss_within = NULL,
+    ss_total = NULL,
+    ms_between = NULL,
+    ms_within = NULL,
+    eta_squared = finite_or_null(eta_squared),
+    omega_squared = NULL,
+    note = "Omega squared is not defined for Brown-Forsythe ANOVA; eta squared is reported descriptively."
+  )
+}
+
 bartlett_homogeneity <- function(values) {
   ns <- vapply(values, length, integer(1))
   if (any(ns < 2)) {
@@ -265,7 +315,13 @@ anova_case <- function(name, kind, source_groups, params) {
     )
   }
 
-  omnibus <- if (params$test == "ordinary") ordinary_anova(values) else welch_anova(values)
+  omnibus <- if (params$test == "ordinary") {
+    ordinary_anova(values)
+  } else if (params$test == "welch") {
+    welch_anova(values)
+  } else {
+    brown_forsythe_anova(values)
+  }
   list(
     name = name,
     expected_kind = kind,
@@ -337,6 +393,29 @@ cases <- list(
       list(title = "Set C", columns = c("C"))
     ),
     base_params(test = "ordinary")
+  ),
+  anova_case(
+    "brown_forsythe_three_groups", "column",
+    column_groups(c("Wide1", "Wide2", "Wide3")),
+    base_params(test = "brown_forsythe")
+  ),
+  anova_case(
+    "brown_forsythe_two_groups", "column",
+    column_groups(c("A", "B")),
+    base_params(test = "brown_forsythe", alpha = 0.01)
+  ),
+  anova_case(
+    "grouped_brown_forsythe", "grouped",
+    list(
+      list(title = "Low variance", columns = c("Wide1")),
+      list(title = "High variance", columns = c("Wide2", "Wide3"))
+    ),
+    base_params(test = "brown_forsythe")
+  ),
+  anova_case(
+    "brown_forsythe_constant_unavailable", "column",
+    column_groups(c("Wide1", "Constant1")),
+    base_params(test = "brown_forsythe")
   )
 )
 

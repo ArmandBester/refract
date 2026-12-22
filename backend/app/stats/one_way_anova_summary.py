@@ -10,7 +10,11 @@ def _fmt(value: float | None) -> str:
 
 
 def _test_label(test: str) -> str:
-    return "Ordinary one-way ANOVA" if test == "ordinary" else "Welch one-way ANOVA"
+    if test == "ordinary":
+        return "Ordinary one-way ANOVA"
+    if test == "welch":
+        return "Welch one-way ANOVA"
+    return "Brown-Forsythe one-way ANOVA"
 
 
 def summarize_one_way_anova(result: OneWayAnovaResult) -> str:
@@ -60,10 +64,11 @@ def summarize_one_way_anova(result: OneWayAnovaResult) -> str:
                     f"{_fmt(result.homogeneity.p_value)})."
                 )
         else:
+            label = "Welch ANOVA" if result.params.test == "welch" else "Brown-Forsythe ANOVA"
             sentences.append(
                 "Bartlett's test p = "
                 f"{_fmt(result.homogeneity.p_value)} is reported for reference; "
-                "Welch ANOVA does not assume equal variances."
+                f"{label} does not assume equal variances."
             )
     rejected_normality = [
         group.title
