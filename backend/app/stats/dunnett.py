@@ -42,6 +42,7 @@ from app.stats.dunnett_summary import summarize_dunnett
 from app.stats.posthoc import (
     build_group_summaries,
     finite_or_none,
+    hedges_g_effect,
     parse_groups,
     resolve_groups,
     scale_groups,
@@ -182,10 +183,12 @@ def compute_dunnett(data: DunnettInput, params: DunnettParams) -> DunnettResult:
     mse: float | None = None
     d_critical: float | None = None
     means: list[float] = []
+    variances: list[float] = []
     if any(size < 2 for size in sizes):
         note = _MISSING_SIZE_NOTE
     else:
         means = [float(np.mean(values)) for values in scaled_values]
+        variances = [float(np.var(values, ddof=1)) for values in scaled_values]
         ss_within = sum(
             float(np.sum((values - mean) ** 2))
             for values, mean in zip(scaled_values, means, strict=True)
@@ -215,6 +218,14 @@ def compute_dunnett(data: DunnettInput, params: DunnettParams) -> DunnettResult:
         t_statistic = mean_difference / standard_error
         p_value = _dunnett_tail(abs(t_statistic), treatment_sizes, control_size, df)
         half_width = d_critical * standard_error
+        g, g_lower, g_upper = hedges_g_effect(
+            mean_difference,
+            sizes[group_index],
+            sizes[control_index],
+            variances[group_index],
+            variances[control_index],
+            params.confidence_level,
+        )
         comparisons.append(
             DunnettComparison(
                 comparison_index=comparison_index,
@@ -230,6 +241,9 @@ def compute_dunnett(data: DunnettInput, params: DunnettParams) -> DunnettResult:
                 rejected=p_value <= params.alpha,
                 ci_lower=finite_or_none((mean_difference - half_width) * scale),
                 ci_upper=finite_or_none((mean_difference + half_width) * scale),
+                effect_size=g,
+                effect_size_ci_lower=g_lower,
+                effect_size_ci_upper=g_upper,
             )
         )
     anova = DunnettAnova(

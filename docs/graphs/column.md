@@ -23,14 +23,14 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 
 | Parameter | Default | Constraints / choices | Meaning |
 | --- | --- | --- | --- |
-| `graph_type` | `"dot"` | `"dot"`, `"bar"`, `"box"`, `"violin"`, `"qq"`, `"histogram"` | Which column graph to build |
+| `graph_type` | `"dot"` | `"dot"`, `"bar"`, `"box"`, `"violin"`, `"qq"`, `"histogram"`, `"effect-size"` | Which column graph to build |
 | `bar_statistic` | `"mean"` | `"mean"`, `"median"` | Bar height and label statistic (bar graphs) |
 | `error_bar` | `"sd"` | `"none"`, `"sd"`, `"sem"`, `"ci"` | Error bar type (bar graphs) |
 | `confidence_level` | `0.95` | `0 < x < 1` | Confidence level for `ci` error bars and graph descriptive summaries |
 | `frequency_bins` | `10` | integer `1..200` | Number of equal-width bins for frequency histograms |
 | `show_labels` | `true` | boolean | Show automatic bar labels (`mean`/`median = ..., n = ...`) |
 | `significance_brackets` | `[]` | list of up to 100 bracket objects | Explicit brackets drawn above categories |
-| `bracket_source` | `null` | post-hoc source object or `null` | Generate brackets and stars from a post-hoc result |
+| `bracket_source` | `null` | post-hoc source object or `null` | Generate brackets/stars or the effect-size interval plot from a post-hoc result |
 | `style` | see below | `GraphStyle` | Explicit display style |
 
 `GraphStyle` fields, all explicit and echoed:
@@ -155,6 +155,18 @@ Scott bandwidth on power-of-two-scaled values; no density is computed in the bro
   fixed display width of 1.0 around the constant value) with a note that all values are
   identical. Empty columns are unavailable with `"No numeric values"`.
 - Marker fills use the explicit style color at 55% alpha with a solid same-color edge.
+
+### Effect-size intervals (`effect-size`)
+
+Requires `bracket_source` with a mean-comparison post-hoc method (not Dunn or
+Nemenyi). Draws one horizontal marker per available pairwise comparison at Hedges'
+g, with noncentral-t confidence-interval error bars and a zero reference line.
+Returned figure axis titles are fixed to `Hedges' g` (x-axis) and `Comparison`
+(y-axis); other style fields apply.
+Manual `significance_brackets` are rejected. The figure uses the same
+R-validated effect sizes as the analysis result. `only_significant` is ignored;
+every available comparison is plotted, and the returned `brackets` list is
+empty.
 
 ## Significance brackets
 

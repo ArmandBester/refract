@@ -9,9 +9,9 @@ from pydantic import BaseModel, Field, model_validator
 from app.graphs.bracket_models import PosthocBracketSource
 from app.stats.multiple_t_models import MultipleTGroupOption, MultipleTParams
 
-ColumnGraphType = Literal["dot", "bar", "box", "violin", "qq", "histogram"]
+ColumnGraphType = Literal["dot", "bar", "box", "violin", "qq", "histogram", "effect-size"]
 XyGraphType = Literal["scatter", "line"]
-GroupedGraphType = Literal["bar"]
+GroupedGraphType = Literal["bar", "effect-size"]
 VolcanoEffectMetric = Literal["mean_difference", "cohens_d"]
 VolcanoPValueType = Literal["raw", "adjusted"]
 VolcanoDirection = Literal["up", "down", "none"]

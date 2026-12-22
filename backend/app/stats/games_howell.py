@@ -33,6 +33,7 @@ from app.stats.games_howell_summary import summarize_games_howell
 from app.stats.posthoc import (
     build_group_summaries,
     finite_or_none,
+    hedges_g_effect,
     parse_groups,
     resolve_groups,
     scale_groups,
@@ -111,6 +112,14 @@ def _pairwise_comparison(
         return _unavailable_comparison(comparison_index, group_a, group_b, _NOT_COMPUTABLE_NOTE)
 
     p_value = min(1.0, max(0.0, float(stats.studentized_range.sf(q_statistic, k, df))))
+    g, g_lower, g_upper = hedges_g_effect(
+        mean_difference,
+        sizes[index_a],
+        sizes[index_b],
+        variances[index_a],
+        variances[index_b],
+        params.confidence_level,
+    )
     half_width = q_critical * standard_error / math.sqrt(2.0)
     return GamesHowellComparison(
         comparison_index=comparison_index,
@@ -128,6 +137,9 @@ def _pairwise_comparison(
         rejected=p_value <= params.alpha,
         ci_lower=finite_or_none((mean_difference - half_width) * scale),
         ci_upper=finite_or_none((mean_difference + half_width) * scale),
+        effect_size=g,
+        effect_size_ci_lower=g_lower,
+        effect_size_ci_upper=g_upper,
     )
 
 

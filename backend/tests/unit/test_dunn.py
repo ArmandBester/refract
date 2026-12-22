@@ -220,6 +220,43 @@ def test_ties_and_grouped_pooling() -> None:
     assert [g.title for g in blank.groups] == ["Column 1", "Column 2"]
 
 
+def test_confidence_interval_is_pointwise() -> None:
+    columns = [
+        [1.0, 2.0, 3.0, 4.0, 5.0],
+        [6.0, 7.0, 8.0, 9.0, 10.0],
+        [11.0, 12.0, 13.0, 14.0, 15.0],
+    ]
+    holm = run_dunn(columns, adjustment="holm")
+    bonferroni = run_dunn(columns, adjustment="bonferroni")
+    low_alpha = run_dunn(columns, alpha=0.001)
+    for left, right, alpha_variant in zip(
+        holm.comparisons, bonferroni.comparisons, low_alpha.comparisons, strict=True
+    ):
+        # The interval does not change with p-value adjustment or alpha.
+        _close(left.ci_lower, right.ci_lower)
+        _close(left.ci_upper, right.ci_upper)
+        _close(left.ci_lower, alpha_variant.ci_lower)
+        _close(left.ci_upper, alpha_variant.ci_upper)
+        assert left.mean_rank_difference is not None
+        assert left.ci_lower is not None and left.ci_upper is not None
+        assert left.ci_lower <= left.mean_rank_difference <= left.ci_upper
+
+    rank_variance = 15 * 16 / 12.0
+    se = math.sqrt(rank_variance * (1 / 5 + 1 / 5))
+    z_pointwise = float(stats.norm.isf(0.025))
+    z_bonferroni = float(stats.norm.isf(0.025 / 3))
+    for comparison in holm.comparisons:
+        assert comparison.ci_lower == pytest.approx(
+            comparison.mean_rank_difference - z_pointwise * se
+        )
+        assert comparison.ci_upper == pytest.approx(
+            comparison.mean_rank_difference + z_pointwise * se
+        )
+        assert (comparison.ci_upper - comparison.ci_lower) == pytest.approx(2 * z_pointwise * se)
+        # It is narrower than a Bonferroni-adjusted family-wise interval.
+        assert (comparison.ci_upper - comparison.ci_lower) < 2 * z_bonferroni * se
+
+
 def test_wrong_kinds_and_too_few_groups_are_input_errors() -> None:
     with pytest.raises(DunnPosthocInputError, match="Column and Grouped"):
         run_dunn([[1.0, 2.0], [3.0, 4.0]], kind="xy")

@@ -28,7 +28,10 @@ export default function NemenyiResultView({
 }) {
   return (
     <div className="descriptive-results">
-      <p className="muted">Options used: alpha {result.params.alpha}.</p>
+      <p className="muted">
+        Options used: alpha {result.params.alpha}, confidence level{" "}
+        {result.params.confidence_level * 100}%.
+      </p>
 
       <div>
         <h3>Assumption checks</h3>
@@ -82,6 +85,8 @@ export default function NemenyiResultView({
                 <th>Group A</th>
                 <th>Group B</th>
                 <th>Mean rank difference</th>
+                <th>{result.params.confidence_level * 100}% CI lower</th>
+                <th>{result.params.confidence_level * 100}% CI upper</th>
                 <th>q</th>
                 <th>p-value</th>
                 <th>Rejected</th>
@@ -93,6 +98,8 @@ export default function NemenyiResultView({
                   <td>{comparison.group_a_title}</td>
                   <td>{comparison.group_b_title}</td>
                   <td>{formatNumber(comparison.mean_rank_difference)}</td>
+                  <td>{formatNumber(comparison.ci_lower)}</td>
+                  <td>{formatNumber(comparison.ci_upper)}</td>
                   <td>{formatNumber(comparison.q_statistic)}</td>
                   <td>{formatP(comparison.p_value)}</td>
                   <td>{decisionLabel(comparison.rejected)}</td>

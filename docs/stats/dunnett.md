@@ -172,6 +172,16 @@ Every result includes `checks` with statuses `passed`, `warning`, `failed`, or
 - **Independent observations** — always `not_applicable`: cannot be tested
   automatically; verify it matches the experimental design.
 
+## Effect size
+
+Each available comparison reports Hedges' g = J * d, where d is the mean difference
+divided by the two-group pooled SD, `df = n_a + n_b - 2`, and
+`J = 1 - 3 / (4 * df - 1)`. Its confidence interval uses the noncentral t
+distribution on the corresponding t statistic and is converted to g by the same
+factor J. Fields are `effect_size`, `effect_size_ci_lower`, and
+`effect_size_ci_upper`. Unavailable pairs leave them null. Reference: Hedges
+(1981), *Journal of Educational Statistics* 6(2), 107-128.
+
 ## References and validation
 
 - Dunnett, C. W. (1955). "A multiple comparison procedure for comparing
@@ -259,6 +269,8 @@ pooling, recomputation after edits, and owner scoping.
   otherwise all comparisons return `available = false` with a note.
 - **No raw p-values:** Dunnett p-values are already family-wise adjusted; there
   is no unadjusted p-value or adjustment-method parameter.
-- **Deferred:** Tamhane T2 comparisons are documented in
-  `docs/stats/tamhane-t2.md`; one-sided Dunnett alternatives and confidence
-  interval plots remain separate work.
+- **Related methods:** Tamhane T2 comparisons are documented in
+  `docs/stats/tamhane-t2.md`.
+- **Effect-size graphs:** Hedges' g interval plots are available as the
+  `effect-size` graph type for Column and Grouped tables.
+- **Deferred:** One-sided Dunnett alternatives remain separate work.

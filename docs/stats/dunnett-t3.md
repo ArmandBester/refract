@@ -150,6 +150,16 @@ Every result includes `checks` with statuses `passed`, `warning`, `failed`, or
 - **Independent observations** — always `not_applicable`: cannot be tested
   automatically; verify it matches the experimental design.
 
+## Effect size
+
+Each available comparison reports Hedges' g = J * d, where d is the mean difference
+divided by the two-group pooled SD, `df = n_a + n_b - 2`, and
+`J = 1 - 3 / (4 * df - 1)`. Its confidence interval uses the noncentral t
+distribution on the corresponding t statistic and is converted to g by the same
+factor J. Fields are `effect_size`, `effect_size_ci_lower`, and
+`effect_size_ci_upper`. Unavailable pairs leave them null. Reference: Hedges
+(1981), *Journal of Educational Statistics* 6(2), 107-128.
+
 ## References and validation
 
 - Holm, S. (1979). "A simple sequentially rejective multiple test procedure."
@@ -217,7 +227,8 @@ after edits, and owner scoping.
   variance handling follow the shared Refract post-hoc conventions.
 - **No raw p-values:** `p_value` is already Dunnett T3 adjusted; there is no
   unadjusted p-value or adjustment-method parameter.
-- **Deferred:** Confidence interval plots remain separate work. Games-Howell
-  is documented in `docs/stats/games-howell.md`, Dunnett in
-  `docs/stats/dunnett.md`, Tukey HSD in `docs/stats/tukey-hsd.md`, and Dunn in
-  `docs/stats/dunn.md`.
+- **Related methods:** Games-Howell is documented in
+  `docs/stats/games-howell.md`, Dunnett in `docs/stats/dunnett.md`, Tukey HSD
+  in `docs/stats/tukey-hsd.md`, and Dunn in `docs/stats/dunn.md`.
+- **Effect-size graphs:** Hedges' g interval plots are available as the
+  `effect-size` graph type for Column and Grouped tables.

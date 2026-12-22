@@ -36,6 +36,7 @@ from app.stats.dunnett_t3_summary import summarize_dunnett_t3
 from app.stats.posthoc import (
     build_group_summaries,
     finite_or_none,
+    hedges_g_effect,
     parse_groups,
     resolve_groups,
     scale_groups,
@@ -160,6 +161,14 @@ def _pairwise_comparison(
         return _unavailable_comparison(comparison_index, group_a, group_b, _NOT_COMPUTABLE_NOTE)
 
     p_value = _studentized_maximum_modulus_p(t_statistic, df_rounded, family_size)
+    g, g_lower, g_upper = hedges_g_effect(
+        mean_difference,
+        sizes[index_a],
+        sizes[index_b],
+        variances[index_a],
+        variances[index_b],
+        params.confidence_level,
+    )
     half_width = t_critical * standard_error
     return DunnettT3Comparison(
         comparison_index=comparison_index,
@@ -177,6 +186,9 @@ def _pairwise_comparison(
         rejected=p_value <= params.alpha,
         ci_lower=finite_or_none((mean_difference - half_width) * scale),
         ci_upper=finite_or_none((mean_difference + half_width) * scale),
+        effect_size=g,
+        effect_size_ci_lower=g_lower,
+        effect_size_ci_upper=g_upper,
     )
 
 

@@ -40,14 +40,31 @@ from app.stats.tamhane_t2_models import TamhaneT2Input
 from app.stats.tukey_hsd import compute_tukey_hsd
 from app.stats.tukey_hsd_models import TukeyHsdInput
 
-__all__ = ["ResolvedBrackets", "resolve_posthoc_brackets", "stars_for_p_value"]
+__all__ = [
+    "EffectSizeInterval",
+    "ResolvedBrackets",
+    "resolve_posthoc_brackets",
+    "stars_for_p_value",
+]
 
 _MAX_BRACKETS = 100
 
 
 @dataclass(frozen=True)
+class EffectSizeInterval:
+    group_a_index: int
+    group_b_index: int
+    group_a_title: str
+    group_b_title: str
+    effect_size: float
+    ci_lower: float
+    ci_upper: float
+
+
+@dataclass(frozen=True)
 class ResolvedBrackets:
     brackets: list[SignificanceBracket]
+    effect_sizes: list[EffectSizeInterval]
     notes: list[str]
 
 
@@ -125,6 +142,7 @@ def resolve_posthoc_brackets(
     kind: str,
     columns: list[dict[str, Any]],
     rows: list[list[str | None]],
+    include_effect_sizes: bool = False,
 ) -> ResolvedBrackets:
     """Compute a post-hoc analysis and build brackets and stars from its comparisons."""
     try:
@@ -141,20 +159,43 @@ def resolve_posthoc_brackets(
 
     alpha = float(source.params.alpha)
     brackets: list[SignificanceBracket] = []
+    effect_sizes: list[EffectSizeInterval] = []
     seen: set[tuple[int, int]] = set()
     unavailable = 0
     for comparison in result.comparisons:
         if not comparison.available:
             unavailable += 1
             continue
+        group_a_index, group_b_index = _comparison_indices(comparison)
+        pair = (min(group_a_index, group_b_index), max(group_a_index, group_b_index))
+        if include_effect_sizes:
+            effect_size = getattr(comparison, "effect_size", None)
+            effect_lower = getattr(comparison, "effect_size_ci_lower", None)
+            effect_upper = getattr(comparison, "effect_size_ci_upper", None)
+            if effect_size is not None and effect_lower is not None and effect_upper is not None:
+                if hasattr(comparison, "group_index"):
+                    title_a = comparison.control_group_title
+                    title_b = comparison.group_title
+                else:
+                    title_a = comparison.group_a_title
+                    title_b = comparison.group_b_title
+                effect_sizes.append(
+                    EffectSizeInterval(
+                        group_a_index=group_a_index,
+                        group_b_index=group_b_index,
+                        group_a_title=title_a,
+                        group_b_title=title_b,
+                        effect_size=float(effect_size),
+                        ci_lower=float(effect_lower),
+                        ci_upper=float(effect_upper),
+                    )
+                )
         p_value = _comparison_p_value(comparison)
         if p_value is None:
             unavailable += 1
             continue
         if source.only_significant and p_value >= alpha:
             continue
-        group_a_index, group_b_index = _comparison_indices(comparison)
-        pair = (min(group_a_index, group_b_index), max(group_a_index, group_b_index))
         if pair in seen:
             continue
         seen.add(pair)
@@ -172,8 +213,8 @@ def resolve_posthoc_brackets(
         )
     notes: list[str] = []
     if unavailable:
+        purpose = "effect-size intervals" if include_effect_sizes else "significance brackets"
         notes.append(
-            f"{unavailable} unavailable post-hoc comparison(s) were skipped "
-            "for significance brackets."
+            f"{unavailable} unavailable post-hoc comparison(s) were skipped for {purpose}."
         )
-    return ResolvedBrackets(brackets=brackets, notes=notes)
+    return ResolvedBrackets(brackets=brackets, effect_sizes=effect_sizes, notes=notes)

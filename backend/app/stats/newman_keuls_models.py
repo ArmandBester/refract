@@ -74,6 +74,9 @@ class NewmanKeulsComparison(BaseModel):
     rejected: bool | None = None
     ci_lower: float | None = None
     ci_upper: float | None = None
+    effect_size: float | None = None
+    effect_size_ci_lower: float | None = None
+    effect_size_ci_upper: float | None = None
     note: str | None = None
 
 

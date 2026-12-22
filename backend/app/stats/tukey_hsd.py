@@ -21,6 +21,7 @@ from app.stats.common import bartlett_homogeneity
 from app.stats.posthoc import (
     build_group_summaries,
     finite_or_none,
+    hedges_g_effect,
     parse_groups,
     resolve_groups,
     scale_groups,
@@ -86,10 +87,12 @@ def compute_tukey_hsd(data: TukeyHsdInput, params: TukeyHsdParams) -> TukeyHsdRe
     mse: float | None = None
     q_critical: float | None = None
     means: list[float] = []
+    variances: list[float] = []
     if any(size < 2 for size in sizes):
         note = "Every group requires at least 2 numeric values"
     else:
         means = [float(np.mean(values)) for values in scaled_values]
+        variances = [float(np.var(values, ddof=1)) for values in scaled_values]
         ss_within = sum(
             float(np.sum((values - mean) ** 2))
             for values, mean in zip(scaled_values, means, strict=True)
@@ -118,6 +121,14 @@ def compute_tukey_hsd(data: TukeyHsdInput, params: TukeyHsdParams) -> TukeyHsdRe
         q_statistic = abs(mean_difference) / standard_error
         p_value = min(1.0, max(0.0, float(stats.studentized_range.sf(q_statistic, k, df))))
         half_width = q_critical * standard_error
+        g, g_lower, g_upper = hedges_g_effect(
+            mean_difference,
+            sizes[index_a],
+            sizes[index_b],
+            variances[index_a],
+            variances[index_b],
+            params.confidence_level,
+        )
         comparisons.append(
             TukeyHsdComparison(
                 comparison_index=comparison_index,
@@ -133,6 +144,9 @@ def compute_tukey_hsd(data: TukeyHsdInput, params: TukeyHsdParams) -> TukeyHsdRe
                 rejected=p_value <= params.alpha,
                 ci_lower=finite_or_none((mean_difference - half_width) * scale),
                 ci_upper=finite_or_none((mean_difference + half_width) * scale),
+                effect_size=g,
+                effect_size_ci_lower=g_lower,
+                effect_size_ci_upper=g_upper,
             )
         )
     anova = TukeyHsdAnova(

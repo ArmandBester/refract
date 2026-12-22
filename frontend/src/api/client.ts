@@ -905,6 +905,7 @@ export function computeRepeatedMeasuresAnova(
 
 export interface NemenyiParams {
   alpha: number;
+  confidence_level: number;
 }
 
 export interface NemenyiGroupOption {
@@ -946,6 +947,8 @@ export interface NemenyiComparison {
   q_statistic: number | null;
   p_value: number | null;
   mean_rank_difference: number | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
   rejected: boolean | null;
   note: string | null;
 }
@@ -1087,6 +1090,9 @@ export interface NewmanKeulsComparison {
   rejected: boolean | null;
   ci_lower: number | null;
   ci_upper: number | null;
+  effect_size: number | null;
+  effect_size_ci_lower: number | null;
+  effect_size_ci_upper: number | null;
   note: string | null;
 }
 
@@ -1269,6 +1275,9 @@ export interface TukeyHsdComparison {
   rejected: boolean | null;
   ci_lower: number | null;
   ci_upper: number | null;
+  effect_size: number | null;
+  effect_size_ci_lower: number | null;
+  effect_size_ci_upper: number | null;
   note: string | null;
 }
 
@@ -1349,6 +1358,9 @@ export interface GamesHowellComparison {
   rejected: boolean | null;
   ci_lower: number | null;
   ci_upper: number | null;
+  effect_size: number | null;
+  effect_size_ci_lower: number | null;
+  effect_size_ci_upper: number | null;
   note: string | null;
 }
 
@@ -1428,6 +1440,9 @@ export interface TamhaneT2Comparison {
   rejected: boolean | null;
   ci_lower: number | null;
   ci_upper: number | null;
+  effect_size: number | null;
+  effect_size_ci_lower: number | null;
+  effect_size_ci_upper: number | null;
   note: string | null;
 }
 
@@ -1507,6 +1522,9 @@ export interface HolmSidakComparison {
   rejected: boolean | null;
   ci_lower: number | null;
   ci_upper: number | null;
+  effect_size: number | null;
+  effect_size_ci_lower: number | null;
+  effect_size_ci_upper: number | null;
   note: string | null;
 }
 
@@ -1586,6 +1604,9 @@ export interface FisherLSDComparison {
   rejected: boolean | null;
   ci_lower: number | null;
   ci_upper: number | null;
+  effect_size: number | null;
+  effect_size_ci_lower: number | null;
+  effect_size_ci_upper: number | null;
   note: string | null;
 }
 
@@ -1665,6 +1686,9 @@ export interface DunnettT3Comparison {
   rejected: boolean | null;
   ci_lower: number | null;
   ci_upper: number | null;
+  effect_size: number | null;
+  effect_size_ci_lower: number | null;
+  effect_size_ci_upper: number | null;
   note: string | null;
 }
 
@@ -1752,6 +1776,9 @@ export interface DunnettComparison {
   rejected: boolean | null;
   ci_lower: number | null;
   ci_upper: number | null;
+  effect_size: number | null;
+  effect_size_ci_lower: number | null;
+  effect_size_ci_upper: number | null;
   note: string | null;
 }
 
@@ -1790,6 +1817,7 @@ export type DunnPosthocAdjustment =
 
 export interface DunnPosthocParams {
   alpha: number;
+  confidence_level: number;
   adjustment: DunnPosthocAdjustment;
 }
 
@@ -1825,6 +1853,8 @@ export interface DunnPosthocComparison {
   p_value: number | null;
   adjusted_p_value: number | null;
   mean_rank_difference: number | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
   raw_rejected: boolean | null;
   rejected: boolean | null;
   note: string | null;
@@ -1924,7 +1954,7 @@ export function computeRout(
   });
 }
 
-export type ColumnGraphType = "dot" | "bar" | "box" | "violin" | "qq" | "histogram";
+export type ColumnGraphType = "dot" | "bar" | "box" | "violin" | "qq" | "histogram" | "effect-size";
 export type BarStatistic = "mean" | "median";
 export type ErrorBarType = "none" | "sd" | "sem" | "ci";
 export type GraphPointShape =
@@ -2069,7 +2099,7 @@ export function computeXyGraph(
   });
 }
 
-export type GroupedGraphType = "bar";
+export type GroupedGraphType = "bar" | "effect-size";
 
 export interface GroupedGraphParams {
   graph_type: GroupedGraphType;

@@ -23,6 +23,13 @@ class AssumptionCheck(BaseModel):
     detail: str
 
 
+class RankDifferenceCI(BaseModel):
+    """Returned confidence interval for a rank mean difference."""
+
+    ci_lower: float | None = None
+    ci_upper: float | None = None
+
+
 class NormalityTest(BaseModel):
     available: bool
     statistic: float | None = None

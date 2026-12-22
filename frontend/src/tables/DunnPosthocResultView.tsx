@@ -43,7 +43,8 @@ export default function DunnPosthocResultView({
   return (
     <div className="descriptive-results">
       <p className="muted">
-        Options used: alpha {params.alpha}, adjustment{" "}
+        Options used: alpha {params.alpha}, confidence level{" "}
+        {params.confidence_level * 100}%, adjustment{" "}
         {ADJUSTMENT_LABELS[params.adjustment]}.
       </p>
 
@@ -115,6 +116,8 @@ export default function DunnPosthocResultView({
                 <th>Group A</th>
                 <th>Group B</th>
                 <th>Mean rank difference</th>
+                <th>{params.confidence_level * 100}% CI lower</th>
+                <th>{params.confidence_level * 100}% CI upper</th>
                 <th>z</th>
                 <th>Raw p</th>
                 <th>Adjusted p</th>
@@ -128,6 +131,8 @@ export default function DunnPosthocResultView({
                   <td>{comparison.group_a_title}</td>
                   <td>{comparison.group_b_title}</td>
                   <td>{formatNumber(comparison.mean_rank_difference)}</td>
+                  <td>{formatNumber(comparison.ci_lower)}</td>
+                  <td>{formatNumber(comparison.ci_upper)}</td>
                   <td>{formatNumber(comparison.z_value)}</td>
                   <td>{formatP(comparison.p_value)}</td>
                   <td>{formatP(comparison.adjusted_p_value)}</td>

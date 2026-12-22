@@ -231,6 +231,12 @@ def compute_nemenyi(data: NemenyiInput, params: NemenyiParams) -> NemenyiResult:
                 )
             )
             continue
+        mean_rank_difference = mean_rank_a - mean_rank_b
+        q_critical = float(
+            stats.studentized_range.isf(1.0 - params.confidence_level, num_groups, float("inf"))
+        )
+        mean_rank_se = math.sqrt(num_groups * (num_groups + 1) / (12.0 * blocks_used))
+        half_width = q_critical * mean_rank_se
         comparisons.append(
             NemenyiComparison(
                 comparison_index=comparison_index,
@@ -241,7 +247,9 @@ def compute_nemenyi(data: NemenyiInput, params: NemenyiParams) -> NemenyiResult:
                 available=True,
                 q_statistic=_finite_or_none(q_statistic),
                 p_value=_finite_or_none(p_value),
-                mean_rank_difference=_finite_or_none(mean_rank_a - mean_rank_b),
+                mean_rank_difference=_finite_or_none(mean_rank_difference),
+                ci_lower=_finite_or_none(mean_rank_difference - half_width),
+                ci_upper=_finite_or_none(mean_rank_difference + half_width),
                 rejected=p_value <= params.alpha,
             )
         )

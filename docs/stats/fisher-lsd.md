@@ -51,6 +51,16 @@ intervals for multiple comparisons.
 - Multiple-comparison control (reports that no adjustment is applied)
 - Independent observations
 
+## Effect size
+
+Each available comparison reports Hedges' g = J * d, where d is the mean difference
+divided by the two-group pooled SD, `df = n_a + n_b - 2`, and
+`J = 1 - 3 / (4 * df - 1)`. Its confidence interval uses the noncentral t
+distribution on the corresponding t statistic and is converted to g by the same
+factor J. Fields are `effect_size`, `effect_size_ci_lower`, and
+`effect_size_ci_upper`. Unavailable pairs leave them null. Reference: Hedges
+(1981), *Journal of Educational Statistics* 6(2), 107-128.
+
 ## References and validation
 
 - Fisher, R. A. (1935). *The Design of Experiments*. Oliver and Boyd.

@@ -10,6 +10,7 @@ import NemenyiResultView from "./NemenyiResultView";
 
 const DEFAULT_PARAMS: NemenyiParams = {
   alpha: 0.05,
+  confidence_level: 0.95,
 };
 
 function errorMessage(error: unknown): string {
@@ -25,6 +26,7 @@ export default function NemenyiPanel({
   revision: number;
 }) {
   const [draftAlpha, setDraftAlpha] = useState("0.05");
+  const [draftConfidence, setDraftConfidence] = useState("95");
   const [applied, setApplied] = useState<NemenyiParams>(DEFAULT_PARAMS);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -40,8 +42,17 @@ export default function NemenyiPanel({
       setFormError("Alpha must be between 0 and 1 (exclusive).");
       return;
     }
+    const confidencePercent = Number(draftConfidence);
+    if (
+      !Number.isFinite(confidencePercent) ||
+      confidencePercent <= 0 ||
+      confidencePercent >= 100
+    ) {
+      setFormError("Confidence level must be between 0 and 100 (exclusive).");
+      return;
+    }
     setFormError(null);
-    setApplied({ alpha });
+    setApplied({ alpha, confidence_level: confidencePercent / 100 });
   };
 
   return (
@@ -69,6 +80,18 @@ export default function NemenyiPanel({
             step="any"
             value={draftAlpha}
             onChange={(event) => setDraftAlpha(event.target.value)}
+          />
+        </div>
+        <div>
+          <label htmlFor="nemenyi-confidence">Confidence level (%)</label>
+          <input
+            id="nemenyi-confidence"
+            type="number"
+            min="0.01"
+            max="99.99"
+            step="any"
+            value={draftConfidence}
+            onChange={(event) => setDraftConfidence(event.target.value)}
           />
         </div>
         <button type="submit">Recalculate</button>

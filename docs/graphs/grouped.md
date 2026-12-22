@@ -23,13 +23,13 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 
 | Parameter | Default | Constraints / choices | Meaning |
 | --- | --- | --- | --- |
-| `graph_type` | `"bar"` | `"bar"` | Grouped bar chart (only graph type in this slice) |
+| `graph_type` | `"bar"` | `"bar"`, `"effect-size"` | Grouped bar chart or post-hoc effect-size intervals |
 | `bar_statistic` | `"mean"` | `"mean"`, `"median"` | Bar height and label statistic |
 | `error_bar` | `"sd"` | `"none"`, `"sd"`, `"sem"`, `"ci"` | Error bar type |
 | `confidence_level` | `0.95` | `0 < x < 1` | Confidence level for `ci` error bars and descriptive summaries |
 | `show_labels` | `true` | boolean | Show automatic labels (`mean`/`median = ..., n = ...`) |
 | `significance_brackets` | `[]` | list of up to 100 bracket objects | Explicit brackets drawn above groups |
-| `bracket_source` | `null` | post-hoc source object or `null` | Generate brackets and stars from a post-hoc result |
+| `bracket_source` | `null` | post-hoc source object or `null` | Generate brackets/stars or the effect-size interval plot from a post-hoc result |
 | `style` | see below | `GroupedGraphStyle` | Explicit display style |
 
 `GroupedGraphStyle` has the shared `GraphStyle` fields, with the x-axis title default
@@ -99,6 +99,18 @@ same as documented in `docs/stats/descriptive.md`:
   `median = <value>, n = <n>` with six significant digits.
 - A group with numeric values but a summary that is not finite is unavailable with note
   `"Bar summary could not be computed for these data"`.
+
+### Effect-size intervals (`effect-size`)
+
+Requires `bracket_source` with a mean-comparison post-hoc method (not Dunn or
+Nemenyi). Draws one horizontal marker per available pairwise comparison at Hedges'
+g, with noncentral-t confidence-interval error bars and a zero reference line.
+Returned figure axis titles are fixed to `Hedges' g` (x-axis) and `Comparison`
+(y-axis); other style fields apply.
+Manual `significance_brackets` are rejected. The figure uses the same
+R-validated effect sizes as the analysis result. `only_significant` is ignored;
+every available comparison is plotted, and the returned `brackets` list is
+empty.
 
 ## Significance brackets
 

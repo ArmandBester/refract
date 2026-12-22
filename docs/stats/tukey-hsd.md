@@ -122,6 +122,16 @@ Every result includes `checks` with statuses `passed`, `warning`, `failed`, or
 - **Independent observations** — always `not_applicable`: cannot be tested
   automatically; verify it matches the experimental design.
 
+## Effect size
+
+Each available comparison reports Hedges' g = J * d, where d is the mean difference
+divided by the two-group pooled SD, `df = n_a + n_b - 2`, and
+`J = 1 - 3 / (4 * df - 1)`. Its confidence interval uses the noncentral t
+distribution on the corresponding t statistic and is converted to g by the same
+factor J. Fields are `effect_size`, `effect_size_ci_lower`, and
+`effect_size_ci_upper`. Unavailable pairs leave them null. Reference: Hedges
+(1981), *Journal of Educational Statistics* 6(2), 107-128.
+
 ## References and validation
 
 - Tukey, J. W. (1949). "Comparing individual means in the analysis of
@@ -184,7 +194,8 @@ owner scoping.
   a note.
 - **No raw p-values:** Tukey HSD p-values are already family-wise adjusted;
   there is no unadjusted p-value or adjustment-method parameter.
-- **Deferred:** Games-Howell post-hoc comparisons are documented in
+- **Related methods:** Games-Howell post-hoc comparisons are documented in
   `docs/stats/games-howell.md`, Tamhane T2 in `docs/stats/tamhane-t2.md`, and
-  Dunnett comparisons against a control group in `docs/stats/dunnett.md`;
-  confidence interval plots are separate work.
+  Dunnett comparisons against a control group in `docs/stats/dunnett.md`.
+- **Effect-size graphs:** Hedges' g interval plots are available as the
+  `effect-size` graph type for Column and Grouped tables.

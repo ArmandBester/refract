@@ -234,6 +234,17 @@ def test_column_graph_builds_brackets_from_posthoc_source(app_factory) -> None:
             bracket["label"] for bracket in result["brackets"]
         ]
 
+        effect = client.post(
+            f"/api/tables/{table['id']}/graphs/column",
+            json={"graph_type": "effect-size", "bracket_source": source},
+        )
+        assert effect.status_code == 200
+        effect_result = effect.json()
+        assert effect_result["figure"]["data"][0]["error_x"]["array"]
+        assert effect_result["figure"]["layout"]["xaxis"]["title"]["text"] == "Hedges' g"
+        assert effect_result["figure"]["layout"]["yaxis"]["title"]["text"] == "Comparison"
+        assert effect_result["brackets"] == []
+
         both = client.post(
             f"/api/tables/{table['id']}/graphs/column",
             json={

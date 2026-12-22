@@ -750,9 +750,17 @@ _Last updated: 2026-12-22_
   and frontend controls that send explicit source params instead of computing stars
   in TypeScript. Updated graph docs and ADR 0005.
 
+- Slice 31: Post-hoc effect sizes and confidence intervals. Mean-comparison
+  post-hoc methods now report Hedges' g and noncentral-t confidence intervals;
+  Dunn and Nemenyi report confidence intervals for mean rank differences with
+  explicit `confidence_level`. Added Column/Grouped `effect-size` interval graphs
+  from `bracket_source` with returned figure axis titles `Hedges' g` and
+  `Comparison`, result-table columns and controls, base R golden tests, and
+  documentation updates.
+
 ## Next
 
-1. Phase 2 work is complete through slice 30: two-group tests, multiple t tests
+1. Phase 2 work is complete through slice 31: two-group tests, multiple t tests
    and volcano plots, ordinary/Welch one-way ANOVA, Kruskal-Wallis, Dunn, Tukey
    HSD, Games-Howell, Dunnett, Tamhane T2, Friedman, Nemenyi, two-way ANOVA,
    one-way repeated-measures ANOVA, the Fisher LSD, Holm-Sidak, Dunnett T3, and

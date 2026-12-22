@@ -161,6 +161,7 @@ def _run_comparison(
     mean_ranks: list[float | None],
     *,
     rank_variance: float,
+    confidence_level: float,
 ) -> DunnPosthocComparison:
     index_a, index_b = pair
     group_a = groups[index_a]
@@ -183,6 +184,8 @@ def _run_comparison(
     if not math.isfinite(z_value):
         return unavailable("Dunn comparison statistic is not computable")
     p_value = min(1.0, max(0.0, float(2.0 * stats.norm.sf(abs(z_value)))))
+    z_critical = float(stats.norm.isf((1.0 - confidence_level) / 2.0))
+    half_width = z_critical * standard_error
     return DunnPosthocComparison(
         comparison_index=comparison_index,
         group_a_index=group_a.group_index,
@@ -193,6 +196,8 @@ def _run_comparison(
         z_value=z_value,
         p_value=p_value,
         mean_rank_difference=mean_rank_difference,
+        ci_lower=float(mean_rank_difference - half_width),
+        ci_upper=float(mean_rank_difference + half_width),
     )
 
 
@@ -287,6 +292,7 @@ def compute_dunn_posthoc(data: DunnPosthocInput, params: DunnPosthocParams) -> D
             sizes,
             mean_ranks,
             rank_variance=rank_variance,
+            confidence_level=params.confidence_level,
         )
         for comparison_index, pair in enumerate(pairs)
     ]

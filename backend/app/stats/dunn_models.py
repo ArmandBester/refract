@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from app.stats.common import AssumptionCheck
+from app.stats.common import AssumptionCheck, RankDifferenceCI
 from app.stats.p_adjust import AdjustmentMethod
 
 DunnPosthocAdjustment = AdjustmentMethod
@@ -22,6 +22,7 @@ class DunnPosthocColumn(BaseModel):
 
 class DunnPosthocParams(BaseModel):
     alpha: float = Field(default=0.05, gt=0.0, lt=1.0)
+    confidence_level: float = Field(default=0.95, gt=0.0, lt=1.0)
     adjustment: DunnPosthocAdjustment = "holm"
 
 
@@ -54,7 +55,7 @@ class DunnPosthocGroupSummary(BaseModel):
     notes: list[str] = Field(default_factory=list)
 
 
-class DunnPosthocComparison(BaseModel):
+class DunnPosthocComparison(RankDifferenceCI):
     comparison_index: int
     group_a_index: int
     group_b_index: int

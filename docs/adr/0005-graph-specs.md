@@ -61,6 +61,11 @@ and Grouped table graphs.
   column title. Group order follows first appearance in column order. Pooled bar
   statistics reuse `compute_descriptive` (validated descriptive implementation), so
   mean/median, SD/SEM/CI, and labels match the documented descriptive definitions.
+- **Effect-size graphs:** Column and Grouped `effect-size` graphs reuse a
+  `bracket_source` mean-comparison post-hoc result and plot Hedges' g with
+  noncentral-t confidence intervals. Dunn and Nemenyi sources are rejected because
+  they have rank-based comparisons without Hedges' g. Returned figure axis titles
+  are fixed to `Hedges' g` and `Comparison`.
 - **Significance brackets:** Column and Grouped graph params accept explicit manual
   `significance_brackets` or a `bracket_source` discriminated by post-hoc analysis
   key. A source runs the existing validated post-hoc compute function in Python and

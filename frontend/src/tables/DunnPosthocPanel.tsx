@@ -11,6 +11,7 @@ import DunnPosthocResultView from "./DunnPosthocResultView";
 
 const DEFAULT_PARAMS: DunnPosthocParams = {
   alpha: 0.05,
+  confidence_level: 0.95,
   adjustment: "holm",
 };
 
@@ -34,6 +35,7 @@ export default function DunnPosthocPanel({
   revision: number;
 }) {
   const [draftAlpha, setDraftAlpha] = useState("0.05");
+  const [draftConfidence, setDraftConfidence] = useState("95");
   const [draftAdjustment, setDraftAdjustment] =
     useState<DunnPosthocAdjustment>("holm");
   const [applied, setApplied] = useState<DunnPosthocParams>(DEFAULT_PARAMS);
@@ -51,8 +53,21 @@ export default function DunnPosthocPanel({
       setFormError("Alpha must be between 0 and 1 (exclusive).");
       return;
     }
+    const confidencePercent = Number(draftConfidence);
+    if (
+      !Number.isFinite(confidencePercent) ||
+      confidencePercent <= 0 ||
+      confidencePercent >= 100
+    ) {
+      setFormError("Confidence level must be between 0 and 100 (exclusive).");
+      return;
+    }
     setFormError(null);
-    setApplied({ alpha, adjustment: draftAdjustment });
+    setApplied({
+      alpha,
+      confidence_level: confidencePercent / 100,
+      adjustment: draftAdjustment,
+    });
   };
 
   return (
@@ -81,6 +96,18 @@ export default function DunnPosthocPanel({
             step="any"
             value={draftAlpha}
             onChange={(event) => setDraftAlpha(event.target.value)}
+          />
+        </div>
+        <div>
+          <label htmlFor="dunn-posthoc-confidence">Confidence level (%)</label>
+          <input
+            id="dunn-posthoc-confidence"
+            type="number"
+            min="0.01"
+            max="99.99"
+            step="any"
+            value={draftConfidence}
+            onChange={(event) => setDraftConfidence(event.target.value)}
           />
         </div>
         <div>

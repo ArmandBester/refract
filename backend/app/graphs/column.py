@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.graphs.brackets import resolve_posthoc_brackets
+from app.graphs.brackets import EffectSizeInterval, resolve_posthoc_brackets
 from app.graphs.column_figures import build_column_figure
 from app.graphs.models import (
     ColumnGraphInput,
@@ -58,6 +58,7 @@ def compute_column_graph(data: ColumnGraphInput, params: ColumnGraphParams) -> C
         for index, title in enumerate(data.column_titles)
     ]
     bracket_notes: list[str] = []
+    effect_sizes: list[EffectSizeInterval] = []
     if params.bracket_source is not None:
         resolved_brackets = resolve_posthoc_brackets(
             params.bracket_source,
@@ -68,12 +69,14 @@ def compute_column_graph(data: ColumnGraphInput, params: ColumnGraphParams) -> C
                 {"title": title, "role": "value", "group": None} for title in data.column_titles
             ],
             rows=data.rows,
+            include_effect_sizes=params.graph_type == "effect-size",
         )
-        brackets = resolved_brackets.brackets
+        brackets = [] if params.graph_type == "effect-size" else resolved_brackets.brackets
+        effect_sizes = resolved_brackets.effect_sizes
         bracket_notes = resolved_brackets.notes
     else:
         brackets = params.significance_brackets
-    built = build_column_figure(scenes, params, brackets)
+    built = build_column_figure(scenes, params, brackets, effect_sizes)
     return ColumnGraphResult(
         table_id=data.table_id,
         table_name=data.table_name,

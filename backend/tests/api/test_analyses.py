@@ -1452,7 +1452,11 @@ def test_dunn_posthoc_endpoint_defaults_grouped_validation_and_recompute(
         assert default_result["table_id"] == table["id"]
         assert default_result["table_name"] == "Dunn groups"
         assert default_result["kind"] == "column"
-        assert default_result["params"] == {"alpha": 0.05, "adjustment": "holm"}
+        assert default_result["params"] == {
+            "alpha": 0.05,
+            "confidence_level": 0.95,
+            "adjustment": "holm",
+        }
         assert default_result["groups"] == [
             {"group_index": 0, "title": "Low", "column_indices": [0]},
             {"group_index": 1, "title": "Mid", "column_indices": [1]},
@@ -1494,7 +1498,11 @@ def test_dunn_posthoc_endpoint_defaults_grouped_validation_and_recompute(
         )
         assert explicit.status_code == 200
         explicit_result = explicit.json()
-        assert explicit_result["params"] == {"alpha": 0.01, "adjustment": "bonferroni"}
+        assert explicit_result["params"] == {
+            "alpha": 0.01,
+            "confidence_level": 0.95,
+            "adjustment": "bonferroni",
+        }
         assert explicit_result["adjustment"]["method"] == "bonferroni"
         assert explicit_result["adjustment"]["adjusted_rejections"] == 1
         assert explicit_result["comparisons"][0]["rejected"] is False
@@ -1825,9 +1833,7 @@ def test_newman_keuls_endpoint_defaults_grouped_validation_and_recompute(app_fac
             {"confidence_level": 1.0},
             {"confidence_level": -0.5},
         ):
-            invalid = client.post(
-                f"/api/tables/{table['id']}/analyses/newman-keuls", json=payload
-            )
+            invalid = client.post(f"/api/tables/{table['id']}/analyses/newman-keuls", json=payload)
             assert invalid.status_code == 422, payload
 
         grouped = _create_table(
@@ -1993,9 +1999,7 @@ def test_trend_test_endpoint_defaults_grouped_validation_and_recompute(app_facto
             {"confidence_level": 1.0},
             {"confidence_level": -0.5},
         ):
-            invalid = client.post(
-                f"/api/tables/{table['id']}/analyses/trend-test", json=payload
-            )
+            invalid = client.post(f"/api/tables/{table['id']}/analyses/trend-test", json=payload)
             assert invalid.status_code == 422, payload
 
         grouped = _create_table(
@@ -2481,14 +2485,14 @@ def test_tamhane_t2_endpoint_defaults_grouped_validation_and_recompute(app_facto
         se = (5.0 / 3.0 * (1.0 / 4.0 + 1.0 / 4.0)) ** 0.5
         assert first["standard_error"] == pytest.approx(se)
         assert first["t_statistic"] == pytest.approx(-4.0 / se)
-        assert first["df"] == pytest.approx(9.0)
+        assert first["df"] == pytest.approx(6.0)
         assert first["t_critical"] > 2.0
         assert 0.0 < first["p_value"] < 0.05
         assert first["rejected"] is True
         assert first["ci_lower"] < first["mean_difference"] < first["ci_upper"]
         assert default_result["checks"]
         assert "Tamhane T2" in default_result["summary"]
-        assert "pooled" in default_result["summary"]
+        assert "variance" in default_result["summary"]
 
         explicit = client.post(
             f"/api/tables/{table['id']}/analyses/tamhane-t2",
@@ -2621,7 +2625,7 @@ def test_dunn_posthoc_endpoint_grouped_table_pools_replicate_columns(app_factory
         assert response.status_code == 200
         result = response.json()
         assert result["kind"] == "grouped"
-        assert result["params"] == {"alpha": 0.05, "adjustment": "holm"}
+        assert result["params"] == {"alpha": 0.05, "confidence_level": 0.95, "adjustment": "holm"}
         assert result["groups"] == [
             {"group_index": 0, "title": "Set A", "column_indices": [0, 1]},
             {"group_index": 1, "title": "Set B", "column_indices": [2]},
@@ -2820,7 +2824,7 @@ def test_nemenyi_endpoint_defaults_grouped_validation_and_recompute(app_factory)
         assert default_result["table_id"] == table["id"]
         assert default_result["table_name"] == "Nemenyi groups"
         assert default_result["kind"] == "grouped"
-        assert default_result["params"] == {"alpha": 0.05}
+        assert default_result["params"] == {"alpha": 0.05, "confidence_level": 0.95}
         assert default_result["groups"] == [
             {"group_index": 0, "title": "Block A", "column_index": 0},
             {"group_index": 1, "title": "Block B", "column_index": 1},
@@ -2838,7 +2842,7 @@ def test_nemenyi_endpoint_defaults_grouped_validation_and_recompute(app_factory)
             json={"alpha": 0.001},
         )
         assert explicit.status_code == 200
-        assert explicit.json()["params"] == {"alpha": 0.001}
+        assert explicit.json()["params"] == {"alpha": 0.001, "confidence_level": 0.95}
         assert explicit.json()["comparisons"][0]["p_value"] == pytest.approx(
             default_result["comparisons"][0]["p_value"]
         )

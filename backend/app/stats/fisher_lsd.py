@@ -32,6 +32,7 @@ from app.stats.fisher_lsd_summary import summarize_fisher_lsd
 from app.stats.posthoc import (
     build_group_summaries,
     finite_or_none,
+    hedges_g_effect,
     parse_groups,
     resolve_groups,
     scale_groups,
@@ -77,6 +78,7 @@ def _pairwise_comparison(
     index_b: int,
     groups: list[FisherLSDGroupOption],
     means: list[float],
+    variances: list[float],
     sizes: list[int],
     scale: float,
     mse: float,
@@ -101,6 +103,14 @@ def _pairwise_comparison(
     if not math.isfinite(t_statistic) or not math.isfinite(t_critical) or t_critical <= 0.0:
         return _unavailable_comparison(comparison_index, group_a, group_b, _NOT_COMPUTABLE_NOTE)
 
+    g, g_lower, g_upper = hedges_g_effect(
+        mean_difference,
+        sizes[index_a],
+        sizes[index_b],
+        variances[index_a],
+        variances[index_b],
+        params.confidence_level,
+    )
     half_width = t_critical * standard_error
     return FisherLSDComparison(
         comparison_index=comparison_index,
@@ -118,6 +128,9 @@ def _pairwise_comparison(
         rejected=raw_p <= params.alpha,
         ci_lower=finite_or_none((mean_difference - half_width) * scale),
         ci_upper=finite_or_none((mean_difference + half_width) * scale),
+        effect_size=g,
+        effect_size_ci_lower=g_lower,
+        effect_size_ci_upper=g_upper,
     )
 
 
@@ -163,6 +176,7 @@ def compute_fisher_lsd(data: FisherLSDInput, params: FisherLSDParams) -> FisherL
             index_b,
             groups,
             means,
+            variances,
             sizes,
             scale,
             mse,

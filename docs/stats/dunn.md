@@ -3,8 +3,9 @@
 All-pairs rank-based comparisons after a Kruskal-Wallis test for Column and
 Grouped tables. Refract reports pooled average ranks, tie-corrected z
 statistics, two-sided normal raw p-values, adjusted p-values for an explicit
-multiple-comparison method (default Holm), group summaries, an assumption
-checklist, and a plain-language summary.
+multiple-comparison method (default Holm), pointwise confidence intervals for
+mean rank differences, group summaries, an assumption checklist, and a
+plain-language summary.
 
 Reference implementations: CRAN `dunn.test` 1.4.3 (`dunn.test()` with
 `method = "none"`, `altp = TRUE`) for the pairwise z statistics and raw
@@ -21,6 +22,7 @@ Every option is an explicit Pydantic field, validated by the API and echoed in
 | Parameter | Default | Constraints / choices | Meaning |
 | --- | --- | --- | --- |
 | `alpha` | `0.05` | `0 < x < 1` | Rejection threshold for raw and adjusted decisions |
+| `confidence_level` | `0.95` | `0 < x < 1` | Pointwise confidence level for mean rank-difference intervals |
 | `adjustment` | `"holm"` | `"holm"`, `"bonferroni"`, `"benjamini_hochberg"`, `"benjamini_krieger_yekutieli"` | Multiple-comparison p-value adjustment |
 
 `dunn.test`-style "none" adjustment is intentionally not offered; the analysis
@@ -137,11 +139,18 @@ Every result includes `checks` with statuses `passed`, `warning`, `failed`, or
   available or any group has fewer than 5 values, passed otherwise. Dunn's
   p-values always use the normal approximation.
 - **Multiple-comparison control** — always `not_applicable`: records the
-  adjustment method and family size, and notes that no confidence intervals
-  are reported.
+  adjustment method and family size, and notes that confidence intervals are
+  pointwise and do not apply the adjustment.
 - **Independent observations** — always `not_applicable`: cannot be tested
   automatically; repeated-measures designs require Friedman's test and paired
   follow-up comparisons.
+
+## Confidence intervals
+
+The `confidence_level` parameter (default 0.95) controls a two-sided interval for the
+mean rank difference: `mean_rank_difference ± z(1 - (1 - confidence_level)/2) *
+sqrt(rank_variance * (1/n_a + 1/n_b))`. This interval is pointwise (comparison-wise) and does not apply the chosen
+p-value adjustment. Fields are `ci_lower` and `ci_upper` on each comparison.
 
 ## Validation and known differences
 
@@ -153,12 +162,15 @@ Every result includes `checks` with statuses `passed`, `warning`, `failed`, or
 - **Unit tests:** `backend/tests/unit/test_dunn.py` covers known values,
   `p_adjust` values from R, adjustment methods, ties, grouped pooling, input
   errors, unavailable cases and family exclusion, mixed cells, alpha
-  decisions, scale/translation/permutation invariance, extreme and tiny values,
+  decisions, pointwise confidence intervals independent of adjustment and
+  alpha, scale/translation/permutation invariance, extreme and tiny values,
   and Hypothesis property tests for finite bounds and strict JSON.
+  `backend/tests/golden/test_effect_sizes_golden.py` checks Dunn mean-rank
+  confidence intervals against base R.
 - **Known differences:** Dunn's test has no exact small-sample distribution; it
   always uses the asymptotic normal approximation (matching `dunn.test`).
-  Confidence intervals for rank differences are not reported. Ordering of
-  comparisons is group A from an earlier resolved group against a later group
+  Confidence intervals are pointwise normal intervals, not adjusted intervals.
+  Ordering of comparisons is group A from an earlier resolved group against a later group
   in all-pairs order `(0,1), (0,2), ..., (k-2, k-1)`. `dunn.test` orders
   comparisons by output label (for example "A - B"); Refract orders by
   resolved group index, so labels differ only when group titles sort

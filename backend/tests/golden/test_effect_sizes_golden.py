@@ -1,0 +1,142 @@
+from __future__ import annotations
+
+import csv
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from app.graphs.column import compute_column_graph
+from app.graphs.models import ColumnGraphInput, ColumnGraphParams
+from app.stats.dunn import compute_dunn_posthoc
+from app.stats.dunn_models import (
+    DunnPosthocColumn,
+    DunnPosthocInput,
+    DunnPosthocParams,
+)
+from app.stats.nemenyi import compute_nemenyi
+from app.stats.nemenyi_models import NemenyiColumn, NemenyiInput, NemenyiParams
+from app.stats.tukey_hsd import (
+    TukeyHsdColumn,
+    TukeyHsdInput,
+    TukeyHsdParams,
+    compute_tukey_hsd,
+)
+
+GOLDEN_DIR = Path(__file__).parent / "effect_sizes"
+
+
+def _load_input() -> tuple[list[str], list[list[str | None]]]:
+    with (GOLDEN_DIR / "input.csv").open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.reader(handle))
+    titles = rows[0]
+    data: list[list[str | None]] = [
+        [cell if cell != "" else None for cell in row] for row in rows[1:]
+    ]
+    return titles, data
+
+
+def _close(actual: float | None, expected: float, *, label: str) -> None:
+    assert actual is not None, label
+    assert actual == pytest.approx(expected, rel=1e-7, abs=1e-9), label
+
+
+def _load_expected() -> dict[str, Any]:
+    return json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+
+
+def test_hedges_g_matches_noncentral_t_reference() -> None:
+    titles, rows = _load_input()
+    expected = _load_expected()
+    result = compute_tukey_hsd(
+        TukeyHsdInput(
+            table_id=20,
+            table_name="Effect Size golden",
+            kind="column",
+            columns=[TukeyHsdColumn(title=title) for title in titles],
+            rows=rows,
+        ),
+        TukeyHsdParams(),
+    )
+    assert len(result.comparisons) == len(expected["hedges_g"])
+    for actual, want in zip(result.comparisons, expected["hedges_g"], strict=True):
+        assert actual.group_a_index == want["group_a_index"]
+        assert actual.group_b_index == want["group_b_index"]
+        _close(actual.effect_size, want["effect_size"], label="effect_size")
+        _close(actual.effect_size_ci_lower, want["effect_size_ci_lower"], label="lower")
+        _close(actual.effect_size_ci_upper, want["effect_size_ci_upper"], label="upper")
+
+
+def test_dunn_and_nemenyi_rank_interval_reference() -> None:
+    titles, rows = _load_input()
+    expected = _load_expected()
+    dunn = compute_dunn_posthoc(
+        DunnPosthocInput(
+            table_id=20,
+            table_name="Effect Size golden",
+            kind="column",
+            columns=[DunnPosthocColumn(title=title) for title in titles],
+            rows=rows,
+        ),
+        DunnPosthocParams(),
+    )
+    for actual, want in zip(dunn.comparisons, expected["dunn"], strict=True):
+        assert actual.group_a_index == want["group_a_index"]
+        assert actual.group_b_index == want["group_b_index"]
+        _close(actual.mean_rank_difference, want["mean_rank_difference"], label="dunn diff")
+        _close(actual.ci_lower, want["ci_lower"], label="dunn lower")
+        _close(actual.ci_upper, want["ci_upper"], label="dunn upper")
+
+    nemenyi = compute_nemenyi(
+        NemenyiInput(
+            table_id=20,
+            table_name="Effect Size golden",
+            kind="grouped",
+            columns=[NemenyiColumn(title=title) for title in titles],
+            rows=rows,
+        ),
+        NemenyiParams(),
+    )
+    for actual, want in zip(nemenyi.comparisons, expected["nemenyi"], strict=True):
+        assert actual.group_a_index == want["group_a_index"]
+        assert actual.group_b_index == want["group_b_index"]
+        _close(actual.mean_rank_difference, want["mean_rank_difference"], label="nemenyi diff")
+        _close(actual.ci_lower, want["ci_lower"], label="nemenyi lower")
+        _close(actual.ci_upper, want["ci_upper"], label="nemenyi upper")
+
+
+def test_effect_size_graph_matches_golden_hedges_g() -> None:
+    titles, rows = _load_input()
+    expected = _load_expected()
+    result = compute_column_graph(
+        ColumnGraphInput(
+            table_id=20,
+            table_name="Effect Size golden",
+            kind="column",
+            column_titles=titles,
+            rows=rows,
+        ),
+        ColumnGraphParams(
+            graph_type="effect-size",
+            bracket_source={
+                "analysis": "tukey-hsd",
+                "params": {"alpha": 0.05, "confidence_level": 0.95},
+                "only_significant": False,
+            },
+        ),
+    )
+    trace = result.figure.data[0]
+    assert trace["x"] == pytest.approx(
+        [item["effect_size"] for item in expected["hedges_g"]], rel=1e-7, abs=1e-9
+    )
+    assert trace["error_x"]["array"] == pytest.approx(
+        [item["effect_size_ci_upper"] - item["effect_size"] for item in expected["hedges_g"]],
+        rel=1e-7,
+        abs=1e-9,
+    )
+    assert trace["error_x"]["arrayminus"] == pytest.approx(
+        [item["effect_size"] - item["effect_size_ci_lower"] for item in expected["hedges_g"]],
+        rel=1e-7,
+        abs=1e-9,
+    )

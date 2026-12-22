@@ -71,6 +71,7 @@ function graphTypeLabel(graphType: ColumnGraphType): string {
   if (graphType === "box") return "box-and-whisker plot";
   if (graphType === "violin") return "violin plot";
   if (graphType === "qq") return "QQ plot";
+  if (graphType === "effect-size") return "effect-size interval plot";
   return "frequency histogram";
 }
 
@@ -217,15 +218,23 @@ function ColumnGraphPanelContent({
               value={draft.graphType}
               onChange={(event) => {
                 const graphType = event.target.value as ColumnGraphType;
+                const rankBasedSource =
+                  draft.bracketSource?.analysis === "dunn-posthoc" ||
+                  draft.bracketSource?.analysis === "nemenyi";
                 const supportsBrackets =
                   graphType === "dot" ||
                   graphType === "bar" ||
                   graphType === "box" ||
-                  graphType === "violin";
+                  graphType === "violin" ||
+                  graphType === "effect-size";
                 setDraft({
                   ...draft,
                   graphType,
-                  bracketSource: supportsBrackets ? draft.bracketSource : null,
+                  bracketSource:
+                    supportsBrackets &&
+                    !(graphType === "effect-size" && rankBasedSource)
+                      ? draft.bracketSource
+                      : null,
                 });
               }}
             >
@@ -235,8 +244,11 @@ function ColumnGraphPanelContent({
               <option value="violin">Violin</option>
               <option value="qq">QQ plot</option>
               <option value="histogram">Frequency histogram</option>
+              <option value="effect-size">Effect-size intervals (Hedges&apos; g)</option>
             </select>
           </div>
+          {draft.graphType !== "effect-size" && (
+            <>
           <div>
             <label htmlFor="graph-bar-statistic">Bar statistic</label>
             <select
@@ -315,6 +327,8 @@ function ColumnGraphPanelContent({
               Show bar labels
             </label>
           </div>
+            </>
+          )}
         </div>
         <GraphStyleControls
           idPrefix="column-graph"
@@ -324,18 +338,21 @@ function ColumnGraphPanelContent({
           showPointControls={
             draft.graphType === "dot" ||
             draft.graphType === "box" ||
-            draft.graphType === "qq"
+            draft.graphType === "qq" ||
+            draft.graphType === "effect-size"
           }
         />
         {(draft.graphType === "dot" ||
           draft.graphType === "bar" ||
           draft.graphType === "box" ||
-          draft.graphType === "violin") && (
+          draft.graphType === "violin" ||
+          draft.graphType === "effect-size") && (
           <SignificanceBracketControls
             idPrefix="column-graph"
             source={draft.bracketSource}
             brackets={data?.brackets ?? []}
             supportsNemenyi={false}
+            forEffectSize={draft.graphType === "effect-size"}
             onChange={(bracketSource) => setDraft({ ...draft, bracketSource })}
           />
         )}
@@ -354,13 +371,9 @@ function ColumnGraphPanelContent({
       {data && (
         <div className="graph-results">
           <p className="muted">
-            Options used: {graphTypeLabel(data.params.graph_type)}, bar statistic{" "}
-            {data.params.bar_statistic}, error bars{" "}
-            {errorBarLabel(data.params.error_bar)}, confidence level{" "}
-            {formatPercent(data.params.confidence_level)}, frequency bins{" "}
-            {data.params.frequency_bins}, labels{" "}
-            {data.params.show_labels ? "on" : "off"}, significance brackets{" "}
-            {data.brackets.length}.
+            {data.params.graph_type === "effect-size"
+              ? "Options used: effect-size interval plot (Hedges' g)."
+              : `Options used: ${graphTypeLabel(data.params.graph_type)}, bar statistic ${data.params.bar_statistic}, error bars ${errorBarLabel(data.params.error_bar)}, confidence level ${formatPercent(data.params.confidence_level)}, frequency bins ${data.params.frequency_bins}, labels ${data.params.show_labels ? "on" : "off"}, significance brackets ${data.brackets.length}.`}
           </p>
           <PlotlyChart figure={data.figure} />
           <GraphExportControls

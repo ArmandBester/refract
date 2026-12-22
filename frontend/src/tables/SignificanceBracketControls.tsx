@@ -14,17 +14,20 @@ export default function SignificanceBracketControls({
   source,
   brackets,
   supportsNemenyi,
+  forEffectSize = false,
   onChange,
 }: {
   idPrefix: string;
   source: PosthocBracketSource | null;
   brackets: SignificanceBracket[];
   supportsNemenyi: boolean;
+  forEffectSize?: boolean;
   onChange: (source: PosthocBracketSource | null) => void;
 }) {
-  const analyses = supportsNemenyi
-    ? POSTHOC_ANALYSES
-    : POSTHOC_ANALYSES.filter((analysis) => analysis !== "nemenyi");
+  const analyses = POSTHOC_ANALYSES.filter((analysis) => {
+    if (forEffectSize) return analysis !== "dunn-posthoc" && analysis !== "nemenyi";
+    return supportsNemenyi || analysis !== "nemenyi";
+  });
 
   const handleAnalysisChange = (analysis: PosthocAnalysis) => {
     onChange(bracketSourceFor(analysis));
@@ -77,23 +80,25 @@ export default function SignificanceBracketControls({
                 }}
               />
             </div>
-            <div>
-              <label htmlFor={`${idPrefix}-significance-only`} className="inline-check">
-                <input
-                  id={`${idPrefix}-significance-only`}
-                  type="checkbox"
-                  checked={source.only_significant}
-                  onChange={(event) =>
-                    onChange({ ...source, only_significant: event.target.checked })
-                  }
-                />
-                Only significant comparisons
-              </label>
-            </div>
+            {!forEffectSize && (
+              <div>
+                <label htmlFor={`${idPrefix}-significance-only`} className="inline-check">
+                  <input
+                    id={`${idPrefix}-significance-only`}
+                    type="checkbox"
+                    checked={source.only_significant}
+                    onChange={(event) =>
+                      onChange({ ...source, only_significant: event.target.checked })
+                    }
+                  />
+                  Only significant comparisons
+                </label>
+              </div>
+            )}
           </>
         )}
       </div>
-      {brackets.length > 0 && (
+      {!forEffectSize && brackets.length > 0 && (
         <ul className="descriptive-notes">
           {brackets.map((bracket) => (
             <li key={`${bracket.group_a_index}:${bracket.group_b_index}`}>

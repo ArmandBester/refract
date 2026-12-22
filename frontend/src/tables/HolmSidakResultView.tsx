@@ -98,6 +98,9 @@ export default function HolmSidakResultView({ result }: { result: HolmSidakResul
                 <th>p-value (Dunn-Sidak)</th>
                 <th>{confidencePercent}% CI lower</th>
                 <th>{confidencePercent}% CI upper</th>
+                <th>Hedges&apos; g</th>
+                <th>g CI lower</th>
+                <th>g CI upper</th>
                 <th>Rejected at alpha</th>
               </tr>
             </thead>
@@ -114,6 +117,9 @@ export default function HolmSidakResultView({ result }: { result: HolmSidakResul
                   <td>{formatP(comparison.p_value)}</td>
                   <td>{formatNumber(comparison.ci_lower)}</td>
                   <td>{formatNumber(comparison.ci_upper)}</td>
+                  <td>{formatNumber(comparison.effect_size)}</td>
+                  <td>{formatNumber(comparison.effect_size_ci_lower)}</td>
+                  <td>{formatNumber(comparison.effect_size_ci_upper)}</td>
                   <td>{decisionLabel(comparison.rejected)}</td>
                 </tr>
               ))}

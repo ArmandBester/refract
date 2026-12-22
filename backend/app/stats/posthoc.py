@@ -8,6 +8,7 @@ from typing import Protocol
 
 import numpy as np
 from pydantic import BaseModel
+from scipy import optimize, stats
 
 from app.stats.column_data import ParsedColumn, parse_numeric_column, power_of_two_scale
 from app.stats.common import AssumptionCheck, CheckStatus, NormalityTest, shapiro_wilk
@@ -22,6 +23,7 @@ __all__ = [
     "GroupSummaryLike",
     "build_group_summaries",
     "finite_or_none",
+    "hedges_g_effect",
     "independent_observations_check",
     "normality_check",
     "numeric_data_check",
@@ -139,6 +141,56 @@ def build_group_summaries[ModelT: BaseModel](
             )
         )
     return summaries
+
+
+def _solve_ncp(t_statistic: float, df: float, target: float) -> float | None:
+    def objective(ncp: float) -> float:
+        return float(stats.nct.cdf(t_statistic, df, ncp)) - target
+
+    low, high = -1.0, 1.0
+    try:
+        while objective(low) <= 0.0 and low > -1e4:
+            low *= 2.0
+        while objective(high) >= 0.0 and high < 1e4:
+            high *= 2.0
+        if objective(low) <= 0.0 or objective(high) >= 0.0:
+            return None
+        value = float(optimize.brentq(objective, low, high, xtol=1e-12, rtol=1e-12))
+    except (ValueError, RuntimeError):
+        return None
+    return value if math.isfinite(value) else None
+
+
+def hedges_g_effect(
+    mean_difference: float,
+    n_a: int,
+    n_b: int,
+    variance_a: float,
+    variance_b: float,
+    confidence_level: float,
+) -> tuple[float | None, float | None, float | None]:
+    """Return Hedges' g and its noncentral-t confidence interval for one pair."""
+    if n_a < 2 or n_b < 2:
+        return None, None, None
+    df = n_a + n_b - 2
+    pooled_variance = ((n_a - 1) * variance_a + (n_b - 1) * variance_b) / df
+    if not math.isfinite(pooled_variance) or pooled_variance <= 0.0:
+        return None, None, None
+    d = mean_difference / math.sqrt(pooled_variance)
+    correction = 1.0 - 3.0 / (4.0 * df - 1.0)
+    g = d * correction
+    n_effective = n_a * n_b / (n_a + n_b)
+    t_statistic = d * math.sqrt(n_effective)
+    alpha = 1.0 - confidence_level
+    delta_lower = _solve_ncp(t_statistic, df, 1.0 - alpha / 2.0)
+    delta_upper = _solve_ncp(t_statistic, df, alpha / 2.0)
+    if delta_lower is None or delta_upper is None:
+        return finite_or_none(g), None, None
+    return (
+        finite_or_none(g),
+        finite_or_none(delta_lower / math.sqrt(n_effective) * correction),
+        finite_or_none(delta_upper / math.sqrt(n_effective) * correction),
+    )
 
 
 def numeric_data_check(groups: Sequence[GroupSummaryLike]) -> AssumptionCheck:

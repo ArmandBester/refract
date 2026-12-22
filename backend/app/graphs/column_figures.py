@@ -9,6 +9,7 @@ import numpy as np
 import plotly.graph_objects as go
 from scipy import stats as scipy_stats
 
+from app.graphs.brackets import EffectSizeInterval
 from app.graphs.column_distribution_figures import build_histogram_figure, build_qq_figure
 from app.graphs.common import (
     BuiltFigure,
@@ -22,6 +23,7 @@ from app.graphs.common import (
     rgba,
     serialize_figure,
 )
+from app.graphs.effect_size_figures import build_effect_size_figure
 from app.graphs.models import (
     ColumnGraphParams,
     FigurePayload,
@@ -484,6 +486,7 @@ def build_column_figure(
     scenes: list[ColumnScene],
     params: ColumnGraphParams,
     brackets: list[SignificanceBracket],
+    effect_sizes: list[EffectSizeInterval],
 ) -> BuiltFigure:
     """Dispatch to the pure figure builder for the requested column graph type."""
     if params.graph_type == "dot":
@@ -492,6 +495,25 @@ def build_column_figure(
         built = _build_bar(scenes, params)
     elif params.graph_type == "box":
         built = _build_box(scenes, params)
+    elif params.graph_type == "effect-size":
+        payload, notes = build_effect_size_figure(
+            effect_sizes,
+            params.style,
+            significance_brackets=params.significance_brackets,
+            bracket_source=params.bracket_source,
+        )
+        built = BuiltFigure(
+            figure=payload,
+            columns=[
+                column_result(
+                    scene,
+                    available=bool(scene.parsed.values),
+                    note=None if scene.parsed.values else "No numeric values",
+                )
+                for scene in scenes
+            ],
+            notes=notes,
+        )
     elif params.graph_type == "qq":
         if brackets or params.bracket_source is not None:
             raise GraphInputError(
@@ -506,7 +528,7 @@ def build_column_figure(
         built = build_histogram_figure(scenes, params)
     else:
         built = _build_violin(scenes, params)
-    if brackets:
+    if brackets and params.graph_type != "effect-size":
         built = _with_brackets(built, scenes, params, brackets)
     if not any(column.available for column in built.columns):
         return BuiltFigure(

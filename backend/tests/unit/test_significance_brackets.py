@@ -314,3 +314,48 @@ def test_bracket_source_validation_and_incompatible_cases() -> None:
                 bracket_source={"analysis": "tukey-hsd"},
             ),
         )
+
+
+def test_effect_size_graph_requires_mean_posthoc_source() -> None:
+    input_data = ColumnGraphInput(
+        table_id=1,
+        table_name="Effect Size",
+        kind="column",
+        column_titles=["A", "B", "C"],
+        rows=[["1", "5", "9"], ["2", "6", "10"], ["3", "7", "11"], ["4", "8", "12"]],
+    )
+    result = compute_column_graph(
+        input_data,
+        ColumnGraphParams(
+            graph_type="effect-size",
+            bracket_source={
+                "analysis": "tukey-hsd",
+                "params": {},
+                "only_significant": False,
+            },
+        ),
+    )
+    assert result.figure.data[0]["x"]
+    assert result.figure.data[0]["error_x"]["array"]
+    assert result.figure.layout["xaxis"]["title"]["text"] == "Hedges' g"
+    assert result.figure.layout["yaxis"]["title"]["text"] == "Comparison"
+    assert result.brackets == []
+
+    with pytest.raises(GraphInputError, match="require bracket_source"):
+        compute_column_graph(input_data, ColumnGraphParams(graph_type="effect-size"))
+    with pytest.raises(GraphInputError, match="mean-comparison"):
+        compute_column_graph(
+            input_data,
+            ColumnGraphParams(
+                graph_type="effect-size",
+                bracket_source={"analysis": "dunn-posthoc"},
+            ),
+        )
+    with pytest.raises(GraphInputError, match="Manual significance brackets"):
+        compute_column_graph(
+            input_data,
+            ColumnGraphParams(
+                graph_type="effect-size",
+                significance_brackets=[{"group_a_index": 0, "group_b_index": 1, "label": "*"}],
+            ),
+        )
