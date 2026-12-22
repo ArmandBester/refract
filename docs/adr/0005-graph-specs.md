@@ -61,6 +61,12 @@ and Grouped table graphs.
   column title. Group order follows first appearance in column order. Pooled bar
   statistics reuse `compute_descriptive` (validated descriptive implementation), so
   mean/median, SD/SEM/CI, and labels match the documented descriptive definitions.
+- **Significance brackets:** Column and Grouped graph params accept explicit manual
+  `significance_brackets` or a `bracket_source` discriminated by post-hoc analysis
+  key. A source runs the existing validated post-hoc compute function in Python and
+  returns brackets and stars in `result.brackets`; manual and source brackets cannot
+  be combined. QQ and histogram graphs reject brackets. The frontend sends explicit
+  source params and never computes stars or filters p-values.
 - **Figure JSON safety:** figures use `plotly.graph_objects` and
   `plotly.io.to_json(validate=True)` in Python via shared `common.serialize_figure`,
   parsed back to strict JSON with no `NaN`/`Infinity`. Layout comes from explicit style

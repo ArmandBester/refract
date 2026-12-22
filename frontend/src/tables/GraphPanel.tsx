@@ -10,7 +10,7 @@ import {
   type ColumnGraphParams,
   type ColumnGraphType,
   type ErrorBarType,
-  type SignificanceBracket,
+  type PosthocBracketSource,
 } from "../api/client";
 import {
   collectGraphNotes,
@@ -36,6 +36,7 @@ const DEFAULT_PARAMS: ColumnGraphParams = {
   frequency_bins: 10,
   show_labels: true,
   significance_brackets: [],
+  bracket_source: null,
   style: DEFAULT_COLUMN_STYLE,
 };
 
@@ -49,7 +50,7 @@ interface DraftParams {
   confidencePercent: string;
   frequencyBins: string;
   showLabels: boolean;
-  brackets: SignificanceBracket[];
+  bracketSource: PosthocBracketSource | null;
 }
 
 function draftFromParams(params: ColumnGraphParams): DraftParams {
@@ -60,7 +61,7 @@ function draftFromParams(params: ColumnGraphParams): DraftParams {
     confidencePercent: confidencePercentDraft(params.confidence_level),
     frequencyBins: String(params.frequency_bins),
     showLabels: params.show_labels,
-    brackets: params.significance_brackets ?? [],
+    bracketSource: params.bracket_source ?? null,
   };
 }
 
@@ -169,7 +170,8 @@ function ColumnGraphPanelContent({
       confidence_level: confidencePercent / 100,
       frequency_bins: frequencyBins,
       show_labels: draft.showLabels,
-      significance_brackets: draft.brackets,
+      significance_brackets: [],
+      bracket_source: draft.bracketSource,
       style: parsedStyle.style,
     };
     setFormError(null);
@@ -223,7 +225,7 @@ function ColumnGraphPanelContent({
                 setDraft({
                   ...draft,
                   graphType,
-                  brackets: supportsBrackets ? draft.brackets : [],
+                  bracketSource: supportsBrackets ? draft.bracketSource : null,
                 });
               }}
             >
@@ -330,11 +332,11 @@ function ColumnGraphPanelContent({
           draft.graphType === "box" ||
           draft.graphType === "violin") && (
           <SignificanceBracketControls
-            tableId={tableId}
-            revision={revision}
-            maxGroups={data?.columns.length ?? 0}
-            brackets={draft.brackets}
-            onChange={(brackets) => setDraft({ ...draft, brackets })}
+            idPrefix="column-graph"
+            source={draft.bracketSource}
+            brackets={data?.brackets ?? []}
+            supportsNemenyi={false}
+            onChange={(bracketSource) => setDraft({ ...draft, bracketSource })}
           />
         )}
         <div className="graph-form-actions">
@@ -358,7 +360,7 @@ function ColumnGraphPanelContent({
             {formatPercent(data.params.confidence_level)}, frequency bins{" "}
             {data.params.frequency_bins}, labels{" "}
             {data.params.show_labels ? "on" : "off"}, significance brackets{" "}
-            {data.params.significance_brackets?.length ?? 0}.
+            {data.brackets.length}.
           </p>
           <PlotlyChart figure={data.figure} />
           <GraphExportControls

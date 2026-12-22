@@ -28,7 +28,8 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `error_bar` | `"sd"` | `"none"`, `"sd"`, `"sem"`, `"ci"` | Error bar type |
 | `confidence_level` | `0.95` | `0 < x < 1` | Confidence level for `ci` error bars and descriptive summaries |
 | `show_labels` | `true` | boolean | Show automatic labels (`mean`/`median = ..., n = ...`) |
-| `significance_brackets` | `[]` | list of up to 100 bracket objects | Brackets and labels drawn above groups |
+| `significance_brackets` | `[]` | list of up to 100 bracket objects | Explicit brackets drawn above groups |
+| `bracket_source` | `null` | post-hoc source object or `null` | Generate brackets and stars from a post-hoc result |
 | `style` | see below | `GroupedGraphStyle` | Explicit display style |
 
 `GroupedGraphStyle` has the shared `GraphStyle` fields, with the x-axis title default
@@ -101,8 +102,27 @@ same as documented in `docs/stats/descriptive.md`:
 
 ## Significance brackets
 
-`significance_brackets` adds comparison brackets above grouped bars. Each bracket
+There are two alternative bracket inputs. Use only one: sending both
+`bracket_source` and a non-empty `significance_brackets` list returns HTTP 422.
+
+`bracket_source` computes the selected post-hoc analysis on the saved table in
+Python and turns its available comparisons into brackets. Supported `analysis` keys:
+`tukey-hsd`, `games-howell`, `tamhane-t2`, `fisher-lsd`, `holm-sidak`,
+`dunnett-t3`, `newman-keuls`, `dunnett`, `dunn-posthoc`, and `nemenyi`. Nemenyi
+requires each group to be one column; pooled groups return HTTP 422. Each source
 object has:
+
+- `analysis`: the method key above.
+- `params`: the explicit params model for that method, with its normal defaults.
+- `only_significant`: when true, omit comparisons with p-value at or above alpha.
+
+Stars follow the same conventional thresholds as Column graphs. Dunnett uses the
+control group for each pair; Dunn uses adjusted p-values. Unavailable comparisons
+are skipped with a graph note. The resolved brackets are returned in
+`result.brackets` with their labels and p-values.
+
+`significance_brackets` adds manual comparison brackets above grouped bars. Each
+bracket object has:
 
 - `group_a_index` and `group_b_index`: zero-based group indices. They must be
   different and inside the table's group range.
@@ -113,10 +133,9 @@ Overlapping brackets are stacked at different heights. A bracket that refers to
 an unavailable group is skipped with a graph note. Duplicate category pairs are
 rejected.
 
-The frontend significance controls read completed pairwise analysis results for
-the current table from the browser query cache. The user can add all comparisons
-or only significant comparisons. Significance labels are presentation only:
-stars follow the analysis alpha and conventional p-value thresholds.
+The frontend significance controls select a post-hoc analysis and send explicit
+`bracket_source` params. The backend computes p-values, filtering, brackets, and
+stars; the frontend only displays the returned `result.brackets`.
 
 ## Figure JSON and style
 
@@ -139,8 +158,11 @@ each save revision and form submit and renders the figure with `PlotlyChart.tsx`
   descriptive values with tolerance `rel = 1e-8`, `abs = 1e-10`. Pooled replicate
   grouping uses the same `compute_descriptive` path; unit tests compare pooled results
   to a direct descriptive computation on the same pooled values.
+- **Bracket golden values:** `backend/tests/golden/test_bracket_stars_golden.py` uses
+  the base R 4.6.2 fixture in `backend/tests/golden/brackets/` for Tukey p-values,
+  filtering, stars, and annotations.
 - **Unit/property tests:** `backend/tests/unit/test_significance_brackets.py` covers
-  grouped bracket geometry, stacking, and validation.
+  grouped bracket geometry, stacking, validation, and all post-hoc bracket sources.
   `backend/tests/unit/test_grouped_graphs.py` covers replicate
   pooling and group ordering, mean/median/SD/SEM/CI values and labels,
   median-with-error validation, unavailable error bars, empty/mixed groups and notes,
@@ -158,8 +180,8 @@ each save revision and form submit and renders the figure with `PlotlyChart.tsx`
 - Grouping uses the `group` header for replicates; there is no separate row-group
   label model yet.
 - Bars share the single explicit style color; per-bar palettes are not supported yet.
-- Significance brackets are display annotations only; they do not compute tests or
-  adjust p-values.
+- Significance brackets are display annotations only. `bracket_source` reuses the
+  validated post-hoc analysis; it does not run a new or adjusted test.
 - Core/style settings persist per table on **Update graph** (ADR 0007).
 - PNG/SVG/PDF export and per-table saved export defaults are available via the export
   controls and `/graphs/grouped/export`; see `docs/graphs/export.md`.

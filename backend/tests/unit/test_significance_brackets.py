@@ -5,6 +5,7 @@ import json
 import pytest
 from pydantic import ValidationError
 
+from app.graphs.brackets import stars_for_p_value
 from app.graphs.column import compute_column_graph
 from app.graphs.grouped import compute_grouped_graph
 from app.graphs.models import (
@@ -134,3 +135,182 @@ def test_bracket_is_skipped_when_a_category_has_no_data() -> None:
     assert len(layout["shapes"]) == 3
     assert len(layout["annotations"]) == 1
     assert any("skipped" in note for note in result.notes)
+
+
+def test_stars_follow_alpha_and_conventional_thresholds() -> None:
+    assert stars_for_p_value(0.2, 0.05) == "ns"
+    assert stars_for_p_value(0.04, 0.05) == "*"
+    assert stars_for_p_value(0.005, 0.05) == "**"
+    assert stars_for_p_value(0.005, 0.005) == "ns"
+    assert stars_for_p_value(0.0005, 0.05) == "***"
+    assert stars_for_p_value(0.00005, 0.05) == "****"
+    assert stars_for_p_value(0.00005, 0.00001) == "ns"
+
+
+def test_bracket_source_covers_all_posthoc_methods() -> None:
+    method_expected = {
+        "tukey-hsd": 3,
+        "games-howell": 3,
+        "tamhane-t2": 3,
+        "fisher-lsd": 3,
+        "holm-sidak": 3,
+        "dunnett-t3": 3,
+        "newman-keuls": 3,
+        "dunnett": 2,
+        "dunn-posthoc": 3,
+        "nemenyi": 3,
+    }
+    rows = [
+        ["1", "5", "9"],
+        ["2", "6", "10"],
+        ["3", "7", "11"],
+        ["4", "8", "12"],
+    ]
+    columns = [
+        GraphColumnSpec(title="A", role="value", group=None),
+        GraphColumnSpec(title="B", role="value", group=None),
+        GraphColumnSpec(title="C", role="value", group=None),
+    ]
+    for analysis, expected_count in method_expected.items():
+        source = {"analysis": analysis, "params": {}, "only_significant": False}
+        if analysis == "nemenyi":
+            result = compute_grouped_graph(
+                GroupedGraphInput(
+                    table_id=1,
+                    table_name="Methods",
+                    kind="grouped",
+                    columns=columns,
+                    rows=rows,
+                ),
+                GroupedGraphParams(
+                    significance_brackets=[],
+                    bracket_source=source,  # type: ignore[arg-type]
+                ),
+            )
+            annotations = result.figure.layout.get("annotations", [])
+        else:
+            result = compute_column_graph(
+                ColumnGraphInput(
+                    table_id=1,
+                    table_name="Methods",
+                    kind="column",
+                    column_titles=["A", "B", "C"],
+                    rows=rows,
+                ),
+                ColumnGraphParams(
+                    significance_brackets=[],
+                    bracket_source=source,  # type: ignore[arg-type]
+                ),
+            )
+            annotations = result.figure.layout.get("annotations", [])
+        assert len(result.brackets) == expected_count, analysis
+        assert [annotation["text"] for annotation in annotations] == [
+            bracket.label for bracket in result.brackets
+        ], analysis
+        assert all(
+            bracket.label in {"*", "**", "***", "****", "ns"} for bracket in result.brackets
+        ), analysis
+        json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_bracket_source_filters_ns_and_skips_unavailable_comparisons() -> None:
+    result = _column_graph(
+        [
+            {
+                "group_a_index": 0,
+                "group_b_index": 1,
+                "label": "manual",
+            }
+        ]
+    )
+    assert result.brackets == result.params.significance_brackets
+
+    filtered = compute_column_graph(
+        ColumnGraphInput(
+            table_id=1,
+            table_name="Methods",
+            kind="column",
+            column_titles=["A", "B", "C"],
+            rows=[["1", "5", "9"], ["2", "6", "10"], ["3", "7", "11"], ["4", "8", "12"]],
+        ),
+        ColumnGraphParams(
+            bracket_source={
+                "analysis": "tukey-hsd",
+                "params": {"alpha": 0.0000001},
+                "only_significant": True,
+            }
+        ),
+    )
+    assert filtered.brackets == []
+    assert filtered.figure.layout.get("annotations", []) == []
+
+    unavailable = compute_column_graph(
+        ColumnGraphInput(
+            table_id=1,
+            table_name="Methods",
+            kind="column",
+            column_titles=["A", "B", "C"],
+            rows=[["1", "5", None], ["2", "6", None], ["3", "7", None]],
+        ),
+        ColumnGraphParams(
+            bracket_source={
+                "analysis": "tukey-hsd",
+                "params": {},
+                "only_significant": False,
+            }
+        ),
+    )
+    assert unavailable.brackets == []
+    assert any("unavailable" in note for note in unavailable.notes)
+
+
+def test_bracket_source_validation_and_incompatible_cases() -> None:
+    with pytest.raises(ValidationError, match="either bracket_source"):
+        ColumnGraphParams(
+            bracket_source={"analysis": "tukey-hsd"},
+            significance_brackets=[{"group_a_index": 0, "group_b_index": 1, "label": "*"}],
+        )
+    with pytest.raises(ValidationError):
+        ColumnGraphParams(bracket_source={"analysis": "not-a-method"})
+
+    with pytest.raises(GraphInputError, match="Grouped tables only"):
+        compute_column_graph(
+            ColumnGraphInput(
+                table_id=1,
+                table_name="Methods",
+                kind="column",
+                column_titles=["A", "B"],
+                rows=[["1", "2"], ["2", "3"], ["3", "4"]],
+            ),
+            ColumnGraphParams(bracket_source={"analysis": "nemenyi"}),
+        )
+    with pytest.raises(GraphInputError, match="out of range"):
+        compute_column_graph(
+            ColumnGraphInput(
+                table_id=1,
+                table_name="Methods",
+                kind="column",
+                column_titles=["A", "B"],
+                rows=[["1", "2"], ["2", "3"], ["3", "4"]],
+            ),
+            ColumnGraphParams(
+                bracket_source={
+                    "analysis": "dunnett",
+                    "params": {"control_group_index": 5},
+                }
+            ),
+        )
+    with pytest.raises(GraphInputError, match="only supported"):
+        compute_column_graph(
+            ColumnGraphInput(
+                table_id=1,
+                table_name="Methods",
+                kind="column",
+                column_titles=["A", "B"],
+                rows=[["1", "2"], ["2", "3"], ["3", "4"]],
+            ),
+            ColumnGraphParams(
+                graph_type="qq",
+                bracket_source={"analysis": "tukey-hsd"},
+            ),
+        )

@@ -92,6 +92,7 @@ def _custom_payloads() -> dict[str, dict]:
             "significance_brackets": [
                 {"group_a_index": 0, "group_b_index": 1, "label": "*", "p_value": 0.03}
             ],
+            "bracket_source": None,
             "style": style,
         },
         "xy": {
@@ -107,6 +108,7 @@ def _custom_payloads() -> dict[str, dict]:
             "significance_brackets": [
                 {"group_a_index": 0, "group_b_index": 1, "label": "*", "p_value": 0.03}
             ],
+            "bracket_source": None,
             "style": style,
         },
     }

@@ -111,6 +111,7 @@ def test_column_graph_defaults_and_explicit_echo(app_factory) -> None:
             "frequency_bins": 10,
             "show_labels": True,
             "significance_brackets": [],
+            "bracket_source": None,
             "style": {
                 "color": "#2f6f9f",
                 "background_color": "#ffffff",
@@ -191,6 +192,62 @@ def test_column_graph_rejects_invalid_params_and_non_column_tables(app_factory) 
         ).json()
         response = client.post(f"/api/tables/{grouped['id']}/graphs/column")
         assert response.status_code == 422
+
+
+def test_column_graph_builds_brackets_from_posthoc_source(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            rows=[
+                ["1", "5", "9"],
+                ["2", "6", "10"],
+                ["3", "7", "11"],
+                ["4", "8", "12"],
+            ],
+            columns=[
+                {"title": "A", "role": "value", "group": None},
+                {"title": "B", "role": "value", "group": None},
+                {"title": "C", "role": "value", "group": None},
+            ],
+        )
+        source = {
+            "analysis": "tukey-hsd",
+            "params": {"alpha": 0.05, "confidence_level": 0.95},
+            "only_significant": True,
+        }
+        response = client.post(
+            f"/api/tables/{table['id']}/graphs/column",
+            json={
+                "graph_type": "bar",
+                "significance_brackets": [],
+                "bracket_source": source,
+            },
+        )
+        assert response.status_code == 200
+        result = response.json()
+        assert result["params"]["bracket_source"] == source
+        assert result["params"]["significance_brackets"] == []
+        assert len(result["brackets"]) >= 1
+        assert [a["text"] for a in result["figure"]["layout"]["annotations"]] == [
+            bracket["label"] for bracket in result["brackets"]
+        ]
+
+        both = client.post(
+            f"/api/tables/{table['id']}/graphs/column",
+            json={
+                "bracket_source": source,
+                "significance_brackets": [{"group_a_index": 0, "group_b_index": 1, "label": "*"}],
+            },
+        )
+        assert both.status_code == 422
+
+        invalid = client.post(
+            f"/api/tables/{table['id']}/graphs/column",
+            json={"bracket_source": {"analysis": "nemenyi"}},
+        )
+        assert invalid.status_code == 422
 
 
 def test_column_graph_recomputes_after_edits_and_is_owner_scoped(app_factory) -> None:

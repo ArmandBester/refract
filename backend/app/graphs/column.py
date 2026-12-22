@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.graphs.brackets import resolve_posthoc_brackets
 from app.graphs.column_figures import build_column_figure
 from app.graphs.models import (
     ColumnGraphInput,
@@ -56,7 +57,23 @@ def compute_column_graph(data: ColumnGraphInput, params: ColumnGraphParams) -> C
         )
         for index, title in enumerate(data.column_titles)
     ]
-    built = build_column_figure(scenes, params)
+    bracket_notes: list[str] = []
+    if params.bracket_source is not None:
+        resolved_brackets = resolve_posthoc_brackets(
+            params.bracket_source,
+            table_id=data.table_id,
+            table_name=data.table_name,
+            kind=data.kind,
+            columns=[
+                {"title": title, "role": "value", "group": None} for title in data.column_titles
+            ],
+            rows=data.rows,
+        )
+        brackets = resolved_brackets.brackets
+        bracket_notes = resolved_brackets.notes
+    else:
+        brackets = params.significance_brackets
+    built = build_column_figure(scenes, params, brackets)
     return ColumnGraphResult(
         table_id=data.table_id,
         table_name=data.table_name,
@@ -64,5 +81,6 @@ def compute_column_graph(data: ColumnGraphInput, params: ColumnGraphParams) -> C
         params=params,
         figure=built.figure,
         columns=built.columns,
-        notes=built.notes,
+        brackets=brackets,
+        notes=[*built.notes, *bracket_notes],
     )

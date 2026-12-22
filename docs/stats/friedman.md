@@ -218,7 +218,6 @@ wrong kinds, pooled groups, recomputation after edits, and owner scoping.
 - **Two-group equivalence:** with two treatments, Friedman's test is equivalent
   to a sign test on the paired differences. No separate sign-test panel is
   provided.
-- **Deferred:** Brown-Forsythe ANOVA, Dunnett T3 and other post-hoc
-  comparisons, two-way ANOVA, and joint significance brackets on graphs are
-  separate slices. Nemenyi all-pairs post-hoc comparisons are available in
+- **Deferred:** Brown-Forsythe ANOVA and two-way ANOVA remain separate work.
+  Nemenyi all-pairs post-hoc comparisons are available in
   `docs/stats/nemenyi.md`.

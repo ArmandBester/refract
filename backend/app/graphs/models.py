@@ -6,6 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.graphs.bracket_models import PosthocBracketSource
 from app.stats.multiple_t_models import MultipleTGroupOption, MultipleTParams
 
 ColumnGraphType = Literal["dot", "bar", "box", "violin", "qq", "histogram"]
@@ -106,12 +107,15 @@ class ColumnGraphParams(BaseModel):
     frequency_bins: int = Field(default=10, ge=1, le=200)
     show_labels: bool = True
     significance_brackets: list[SignificanceBracket] = Field(default_factory=list, max_length=100)
+    bracket_source: PosthocBracketSource | None = None
     style: GraphStyle = Field(default_factory=GraphStyle)
 
     @model_validator(mode="after")
-    def _validate_error_bar(self) -> ColumnGraphParams:
+    def _validate_options(self) -> ColumnGraphParams:
         if self.error_bar != "none" and self.bar_statistic != "mean":
             raise ValueError("Error bars are only available when bar_statistic is 'mean'.")
+        if self.bracket_source is not None and self.significance_brackets:
+            raise ValueError("Use either bracket_source or significance_brackets, not both.")
         return self
 
 
@@ -131,12 +135,15 @@ class GroupedGraphParams(BaseModel):
     confidence_level: float = Field(default=0.95, gt=0.0, lt=1.0)
     show_labels: bool = True
     significance_brackets: list[SignificanceBracket] = Field(default_factory=list, max_length=100)
+    bracket_source: PosthocBracketSource | None = None
     style: GroupedGraphStyle = Field(default_factory=GroupedGraphStyle)
 
     @model_validator(mode="after")
-    def _validate_error_bar(self) -> GroupedGraphParams:
+    def _validate_options(self) -> GroupedGraphParams:
         if self.error_bar != "none" and self.bar_statistic != "mean":
             raise ValueError("Error bars are only available when bar_statistic is 'mean'.")
+        if self.bracket_source is not None and self.significance_brackets:
+            raise ValueError("Use either bracket_source or significance_brackets, not both.")
         return self
 
 
@@ -289,6 +296,7 @@ class ColumnGraphResult(BaseModel):
     params: ColumnGraphParams
     figure: FigurePayload
     columns: list[GraphColumnResult]
+    brackets: list[SignificanceBracket] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
 
 
@@ -311,6 +319,7 @@ class GroupedGraphResult(BaseModel):
     params: GroupedGraphParams
     figure: FigurePayload
     groups: list[GraphGroupResult]
+    brackets: list[SignificanceBracket] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
 
 
@@ -342,6 +351,7 @@ class VolcanoGraphResult(BaseModel):
 
 __all__ = [
     "BarStatistic",
+    "PosthocBracketSource",
     "ColumnGraphExportRequest",
     "ColumnGraphInput",
     "ColumnGraphParams",

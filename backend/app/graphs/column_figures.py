@@ -27,6 +27,7 @@ from app.graphs.models import (
     FigurePayload,
     GraphColumnResult,
     GraphInputError,
+    SignificanceBracket,
 )
 from app.graphs.scene import ColumnScene
 from app.graphs.significance import render_significance_brackets
@@ -443,10 +444,11 @@ def _with_brackets(
     built: BuiltFigure,
     scenes: list[ColumnScene],
     params: ColumnGraphParams,
+    brackets: list[SignificanceBracket],
 ) -> BuiltFigure:
-    assert params.significance_brackets
+    assert brackets
     render = render_significance_brackets(
-        params.significance_brackets,
+        brackets,
         [scene.title for scene in scenes],
         _bracket_tops(scenes, params),
         params.style,
@@ -478,7 +480,11 @@ def _with_brackets(
     )
 
 
-def build_column_figure(scenes: list[ColumnScene], params: ColumnGraphParams) -> BuiltFigure:
+def build_column_figure(
+    scenes: list[ColumnScene],
+    params: ColumnGraphParams,
+    brackets: list[SignificanceBracket],
+) -> BuiltFigure:
     """Dispatch to the pure figure builder for the requested column graph type."""
     if params.graph_type == "dot":
         built = _build_dot(scenes, params)
@@ -487,21 +493,21 @@ def build_column_figure(scenes: list[ColumnScene], params: ColumnGraphParams) ->
     elif params.graph_type == "box":
         built = _build_box(scenes, params)
     elif params.graph_type == "qq":
-        if params.significance_brackets:
+        if brackets or params.bracket_source is not None:
             raise GraphInputError(
                 "Significance brackets are only supported for dot, bar, box, and violin graphs."
             )
         built = build_qq_figure(scenes, params)
     elif params.graph_type == "histogram":
-        if params.significance_brackets:
+        if brackets or params.bracket_source is not None:
             raise GraphInputError(
                 "Significance brackets are only supported for dot, bar, box, and violin graphs."
             )
         built = build_histogram_figure(scenes, params)
     else:
         built = _build_violin(scenes, params)
-    if params.significance_brackets:
-        built = _with_brackets(built, scenes, params)
+    if brackets:
+        built = _with_brackets(built, scenes, params, brackets)
     if not any(column.available for column in built.columns):
         return BuiltFigure(
             figure=built.figure,

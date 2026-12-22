@@ -15,7 +15,12 @@ from app.graphs.common import (
     format_number,
     serialize_figure,
 )
-from app.graphs.models import FigurePayload, GraphGroupResult, GroupedGraphParams
+from app.graphs.models import (
+    FigurePayload,
+    GraphGroupResult,
+    GroupedGraphParams,
+    SignificanceBracket,
+)
 from app.graphs.scene import GroupedGroupScene
 from app.graphs.significance import render_significance_brackets
 
@@ -56,7 +61,9 @@ def _group_result(
 
 
 def build_grouped_figure(
-    scenes: list[GroupedGroupScene], params: GroupedGraphParams
+    scenes: list[GroupedGroupScene],
+    params: GroupedGraphParams,
+    brackets: list[SignificanceBracket],
 ) -> BuiltGroupedFigure:
     """Build a grouped bar figure from pooled replicate group scenes."""
     style = params.style
@@ -125,7 +132,7 @@ def build_grouped_figure(
 
     payload = serialize_figure(figure, category_layout(style, titles))
     bracket_notes: list[str] = []
-    if params.significance_brackets:
+    if brackets:
         tops: list[float | None] = []
         bottoms: list[float | None] = []
         for scene in scenes:
@@ -133,7 +140,6 @@ def build_grouped_figure(
                 tops.append(None)
                 bottoms.append(None)
                 continue
-            tops.append(max(scene.values))
             bottoms.append(min(scene.values))
             top = max(scene.values)
             bar_value = scene.stats.mean if params.bar_statistic == "mean" else scene.stats.median
@@ -146,7 +152,7 @@ def build_grouped_figure(
                 top = max(top, bar_value + error)
             tops.append(top)
         render = render_significance_brackets(
-            params.significance_brackets,
+            brackets,
             titles,
             tops,
             style,

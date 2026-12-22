@@ -739,9 +739,20 @@ _Last updated: 2026-12-22_
   least three groups exist, R golden cases, API tests, frontend panel/result
   view, and documentation.
 
+- Slice 30: Backend significance brackets and stars from post-hoc results. Column
+  and Grouped graph params accept explicit `bracket_source` objects discriminated by
+  post-hoc analysis key (`tukey-hsd`, `games-howell`, `tamhane-t2`, `fisher-lsd`,
+  `holm-sidak`, `dunnett-t3`, `newman-keuls`, `dunnett`, `dunn-posthoc`, and
+  Grouped-only `nemenyi`), with explicit nested params and `only_significant`.
+  Backend computes brackets and star labels, returns them in `result.brackets`,
+  rejects mixing with manual brackets, and skips unavailable comparisons with notes.
+  Added base R golden bracket fixture and test, all-method unit coverage, API tests,
+  and frontend controls that send explicit source params instead of computing stars
+  in TypeScript. Updated graph docs and ADR 0005.
+
 ## Next
 
-1. Phase 2 work is complete through slice 29: two-group tests, multiple t tests
+1. Phase 2 work is complete through slice 30: two-group tests, multiple t tests
    and volcano plots, ordinary/Welch one-way ANOVA, Kruskal-Wallis, Dunn, Tukey
    HSD, Games-Howell, Dunnett, Tamhane T2, Friedman, Nemenyi, two-way ANOVA,
    one-way repeated-measures ANOVA, the Fisher LSD, Holm-Sidak, Dunnett T3, and

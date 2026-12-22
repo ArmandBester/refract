@@ -1953,6 +1953,29 @@ export interface SignificanceBracket {
   p_value: number | null;
 }
 
+export type PosthocAnalysis =
+  | "tukey-hsd"
+  | "games-howell"
+  | "tamhane-t2"
+  | "fisher-lsd"
+  | "holm-sidak"
+  | "dunnett-t3"
+  | "newman-keuls"
+  | "dunnett"
+  | "dunn-posthoc"
+  | "nemenyi";
+
+export interface PosthocBracketSource {
+  analysis: PosthocAnalysis;
+  only_significant: boolean;
+  params: {
+    alpha: number;
+    confidence_level?: number;
+    control_group_index?: number;
+    adjustment?: string;
+  };
+}
+
 export interface ColumnGraphParams {
   graph_type: ColumnGraphType;
   bar_statistic: BarStatistic;
@@ -1961,6 +1984,7 @@ export interface ColumnGraphParams {
   frequency_bins: number;
   show_labels: boolean;
   significance_brackets: SignificanceBracket[];
+  bracket_source: PosthocBracketSource | null;
   style: GraphStyle;
 }
 
@@ -1987,6 +2011,7 @@ export interface ColumnGraphResult {
   params: ColumnGraphParams;
   figure: FigurePayload;
   columns: GraphColumnResult[];
+  brackets: SignificanceBracket[];
   notes: string[];
 }
 
@@ -2053,6 +2078,7 @@ export interface GroupedGraphParams {
   confidence_level: number;
   show_labels: boolean;
   significance_brackets: SignificanceBracket[];
+  bracket_source: PosthocBracketSource | null;
   style: GraphStyle;
 }
 
@@ -2075,6 +2101,7 @@ export interface GroupedGraphResult {
   params: GroupedGraphParams;
   figure: FigurePayload;
   groups: GraphGroupResult[];
+  brackets: SignificanceBracket[];
   notes: string[];
 }
 

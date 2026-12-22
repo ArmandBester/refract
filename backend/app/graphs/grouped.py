@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.graphs.brackets import resolve_posthoc_brackets
 from app.graphs.grouped_figures import build_grouped_figure
 from app.graphs.models import (
     GraphInputError,
@@ -65,7 +66,21 @@ def compute_grouped_graph(
             )
         )
 
-    built = build_grouped_figure(scenes, params)
+    bracket_notes: list[str] = []
+    if params.bracket_source is not None:
+        resolved_brackets = resolve_posthoc_brackets(
+            params.bracket_source,
+            table_id=data.table_id,
+            table_name=data.table_name,
+            kind=data.kind,
+            columns=[column.model_dump() for column in data.columns],
+            rows=data.rows,
+        )
+        brackets = resolved_brackets.brackets
+        bracket_notes = resolved_brackets.notes
+    else:
+        brackets = params.significance_brackets
+    built = build_grouped_figure(scenes, params, brackets)
     return GroupedGraphResult(
         table_id=data.table_id,
         table_name=data.table_name,
@@ -73,5 +88,6 @@ def compute_grouped_graph(
         params=params,
         figure=built.figure,
         groups=built.groups,
-        notes=built.notes,
+        brackets=brackets,
+        notes=[*built.notes, *bracket_notes],
     )

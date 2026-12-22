@@ -61,6 +61,7 @@ def test_grouped_graph_defaults_echo_and_pooled_groups(app_factory) -> None:
             "confidence_level": 0.95,
             "show_labels": True,
             "significance_brackets": [],
+            "bracket_source": None,
             "style": {
                 "color": "#2f6f9f",
                 "background_color": "#ffffff",

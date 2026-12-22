@@ -186,6 +186,5 @@ owner scoping.
   there is no unadjusted p-value or adjustment-method parameter.
 - **Deferred:** Games-Howell post-hoc comparisons are documented in
   `docs/stats/games-howell.md`, Tamhane T2 in `docs/stats/tamhane-t2.md`, and
-  Dunnett comparisons against a control group in `docs/stats/dunnett.md`; other
-  post-hoc methods, confidence interval plots, and significance brackets on
-  graphs are separate slices.
+  Dunnett comparisons against a control group in `docs/stats/dunnett.md`;
+  confidence interval plots are separate work.

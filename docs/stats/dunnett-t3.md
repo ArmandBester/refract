@@ -217,8 +217,7 @@ after edits, and owner scoping.
   variance handling follow the shared Refract post-hoc conventions.
 - **No raw p-values:** `p_value` is already Dunnett T3 adjusted; there is no
   unadjusted p-value or adjustment-method parameter.
-- **Deferred:** Dunnett T3 and other post-hoc methods, confidence interval
-  plots, and significance brackets on graphs are separate slices. Games-Howell
+- **Deferred:** Confidence interval plots remain separate work. Games-Howell
   is documented in `docs/stats/games-howell.md`, Dunnett in
   `docs/stats/dunnett.md`, Tukey HSD in `docs/stats/tukey-hsd.md`, and Dunn in
   `docs/stats/dunn.md`.

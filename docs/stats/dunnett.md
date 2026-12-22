@@ -260,6 +260,5 @@ pooling, recomputation after edits, and owner scoping.
 - **No raw p-values:** Dunnett p-values are already family-wise adjusted; there
   is no unadjusted p-value or adjustment-method parameter.
 - **Deferred:** Tamhane T2 comparisons are documented in
-  `docs/stats/tamhane-t2.md`; one-sided Dunnett alternatives, Dunnett T3, and
-  other post-hoc methods, confidence interval plots, and significance brackets
-  on graphs are separate slices.
+  `docs/stats/tamhane-t2.md`; one-sided Dunnett alternatives and confidence
+  interval plots remain separate work.

@@ -208,5 +208,4 @@ owner scoping.
   there is no unadjusted p-value or adjustment-method parameter.
 - **Deferred:** Dunnett comparisons against a control group are documented in
   `docs/stats/dunnett.md`; Tamhane T2 comparisons are documented in
-  `docs/stats/tamhane-t2.md`; Dunnett T3 and other post-hoc methods, confidence
-  interval plots, and significance brackets on graphs are separate slices.
+  `docs/stats/tamhane-t2.md`; confidence interval plots are separate work.

@@ -182,5 +182,5 @@ pooling, recomputation after edits, and owner scoping.
 - **No raw p-values:** Newman-Keuls p-values are already span-adjusted; there is
   no unadjusted p-value or adjustment-method parameter.
 - **Other methods:** Games-Howell, Tamhane T2, Dunnett, Dunnett T3, Holm-Sidak,
-  and Fisher LSD have separate documents. Confidence interval plots and
-  significance brackets on graphs are separate slices.
+  and Fisher LSD have separate documents. Confidence interval plots remain
+  separate work.

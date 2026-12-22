@@ -29,7 +29,8 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `confidence_level` | `0.95` | `0 < x < 1` | Confidence level for `ci` error bars and graph descriptive summaries |
 | `frequency_bins` | `10` | integer `1..200` | Number of equal-width bins for frequency histograms |
 | `show_labels` | `true` | boolean | Show automatic bar labels (`mean`/`median = ..., n = ...`) |
-| `significance_brackets` | `[]` | list of up to 100 bracket objects | Brackets and labels drawn above categories |
+| `significance_brackets` | `[]` | list of up to 100 bracket objects | Explicit brackets drawn above categories |
+| `bracket_source` | `null` | post-hoc source object or `null` | Generate brackets and stars from a post-hoc result |
 | `style` | see below | `GraphStyle` | Explicit display style |
 
 `GraphStyle` fields, all explicit and echoed:
@@ -157,8 +158,28 @@ Scott bandwidth on power-of-two-scaled values; no density is computed in the bro
 
 ## Significance brackets
 
-`significance_brackets` adds comparison brackets above column categories. Each
-bracket object has:
+There are two alternative bracket inputs. Use only one: sending both
+`bracket_source` and a non-empty `significance_brackets` list returns HTTP 422.
+
+`bracket_source` computes the selected post-hoc analysis on the saved table in
+Python and turns its available comparisons into brackets. Supported `analysis` keys:
+`tukey-hsd`, `games-howell`, `tamhane-t2`, `fisher-lsd`, `holm-sidak`,
+`dunnett-t3`, `newman-keuls`, `dunnett`, and `dunn-posthoc`. Nemenyi is Grouped-only
+and returns HTTP 422 on Column graphs. Each source object has:
+
+- `analysis`: the method key above.
+- `params`: the explicit params model for that method, with its normal defaults.
+- `only_significant`: when true, omit comparisons with p-value at or above alpha.
+
+Stars use the analysis alpha and conventional thresholds: `p < 0.0001` gives
+`****`, `p < 0.001` gives `***`, `p < 0.01` gives `**`, `p < alpha` gives `*`,
+and otherwise `ns`. Dunnett uses the control group for each pair; Dunn uses
+adjusted p-values. Unavailable comparisons are skipped with a graph note. The
+resolved brackets are returned in `result.brackets` with their labels and p-values.
+Graph types QQ and histogram reject any bracket input with HTTP 422.
+
+`significance_brackets` adds manual comparison brackets above column categories.
+Each bracket object has:
 
 - `group_a_index` and `group_b_index`: zero-based category indices. They must be
   different and inside the table's column range.
@@ -170,10 +191,9 @@ graphs reject brackets with HTTP 422. Overlapping brackets are stacked at
 different heights. A bracket that refers to an unavailable column is skipped
 with a graph note. Duplicate category pairs are rejected.
 
-The frontend significance controls read completed pairwise analysis results for
-the current table from the browser query cache. The user can add all comparisons
-or only significant comparisons. Significance labels are presentation only:
-stars follow the analysis alpha and conventional p-value thresholds.
+The frontend significance controls select a post-hoc analysis and send explicit
+`bracket_source` params. The backend computes p-values, filtering, brackets, and
+stars; the frontend only displays the returned `result.brackets`.
 
 ## Figure JSON and style
 
@@ -199,6 +219,10 @@ are computed in TypeScript or by Plotly.js.
   histogram bins/counts against R-validated expected values with tolerance
   `rel = 1e-8`, `abs = 1e-10`. No new R script is needed because every plotted
   statistic is the already-validated descriptive value.
+- **Bracket golden values:** `backend/tests/golden/test_bracket_stars_golden.py` uses
+  `backend/tests/golden/brackets/` (`input.csv`, base R 4.6.2 `generate.R` using
+  `TukeyHSD` p adj values and star thresholds, committed `expected.json`) to check
+  generated bracket p-values, filtering, labels, and figure annotations.
 - **Unit/property tests:** `backend/tests/unit/test_significance_brackets.py` covers
   bracket geometry, stacking, validation, skipped categories, and grouped brackets.
   `backend/tests/unit/test_column_graphs.py` covers dot/bar/
@@ -230,7 +254,7 @@ are computed in TypeScript or by Plotly.js.
   export controls and `/graphs/column/export`; see `docs/graphs/export.md`.
 - Dot plots have no jitter, and violin bandwidth is fixed to SciPy's default Scott
   rule (not yet an explicit option).
-- Significance brackets are display annotations only; they do not compute tests or
-  adjust p-values.
+- Significance brackets are display annotations only. `bracket_source` reuses the
+  validated post-hoc analysis; it does not run a new or adjusted test.
 - The full `plotly.js-dist-min` bundle is currently imported, which increases the
   production frontend bundle; code-splitting/optimization is a later polish item.
