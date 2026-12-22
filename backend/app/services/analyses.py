@@ -79,6 +79,13 @@ from app.stats.nemenyi import (
     NemenyiResult,
     compute_nemenyi,
 )
+from app.stats.newman_keuls import (
+    NewmanKeulsColumn,
+    NewmanKeulsInput,
+    NewmanKeulsParams,
+    NewmanKeulsResult,
+    compute_newman_keuls,
+)
 from app.stats.one_sample import (
     OneSampleInput,
     OneSampleParams,
@@ -292,6 +299,32 @@ def table_to_dunn_posthoc_input(table: DataTable) -> DunnPosthocInput:
 def dunn_posthoc_table(table: DataTable, params: DunnPosthocParams) -> DunnPosthocResult:
     """Run Dunn post-hoc comparisons on a table snapshot."""
     return compute_dunn_posthoc(table_to_dunn_posthoc_input(table), params)
+
+
+def table_to_newman_keuls_input(table: DataTable) -> NewmanKeulsInput:
+    columns: list[NewmanKeulsColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            NewmanKeulsColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return NewmanKeulsInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def newman_keuls_table(table: DataTable, params: NewmanKeulsParams) -> NewmanKeulsResult:
+    """Run Newman-Keuls post-hoc comparisons on a table snapshot."""
+    return compute_newman_keuls(table_to_newman_keuls_input(table), params)
 
 
 def table_to_tukey_hsd_input(table: DataTable) -> TukeyHsdInput:
@@ -633,8 +666,10 @@ __all__ = [
     "table_to_fisher_lsd_input",
     "table_to_holm_sidak_input",
     "table_to_tamhane_t2_input",
+    "table_to_newman_keuls_input",
     "table_to_tukey_hsd_input",
     "table_to_two_group_input",
+    "newman_keuls_table",
     "tukey_hsd_table",
     "two_group_table",
     "two_way_anova_table",

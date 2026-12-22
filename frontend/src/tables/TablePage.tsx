@@ -25,6 +25,7 @@ import HolmSidakPanel from "./HolmSidakPanel";
 import DunnettT3Panel from "./DunnettT3Panel";
 import TamhaneT2Panel from "./TamhaneT2Panel";
 import TukeyHsdPanel from "./TukeyHsdPanel";
+import NewmanKeulsPanel from "./NewmanKeulsPanel";
 import VolcanoPanel from "./VolcanoPanel";
 import XyGraphPanel from "./XyGraphPanel";
 
@@ -82,6 +83,7 @@ export default function TablePage() {
           <MultipleTTestPanel tableId={table.id} revision={revision} />
           <OneWayAnovaPanel tableId={table.id} revision={revision} />
           <TukeyHsdPanel tableId={table.id} revision={revision} />
+          <NewmanKeulsPanel tableId={table.id} revision={revision} />
           <GamesHowellPanel tableId={table.id} revision={revision} />
           <TamhaneT2Panel tableId={table.id} revision={revision} />
           <FisherLSDPanel tableId={table.id} revision={revision} />
@@ -102,6 +104,7 @@ export default function TablePage() {
           <MultipleTTestPanel tableId={table.id} revision={revision} />
           <OneWayAnovaPanel tableId={table.id} revision={revision} />
           <TukeyHsdPanel tableId={table.id} revision={revision} />
+          <NewmanKeulsPanel tableId={table.id} revision={revision} />
           <GamesHowellPanel tableId={table.id} revision={revision} />
           <TamhaneT2Panel tableId={table.id} revision={revision} />
           <FisherLSDPanel tableId={table.id} revision={revision} />

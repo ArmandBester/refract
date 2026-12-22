@@ -62,6 +62,11 @@ from app.stats.nemenyi import (
     NemenyiParams,
     NemenyiResult,
 )
+from app.stats.newman_keuls import (
+    NewmanKeulsInputError,
+    NewmanKeulsParams,
+    NewmanKeulsResult,
+)
 from app.stats.one_sample import (
     OneSampleInputError,
     OneSampleParams,
@@ -268,6 +273,26 @@ def tukey_hsd_analysis(
     try:
         return analysis_service.tukey_hsd_table(table, resolved)
     except TukeyHsdInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/newman-keuls",
+    response_model=NewmanKeulsResult,
+)
+def newman_keuls_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: NewmanKeulsParams | None = Body(default=None),
+) -> NewmanKeulsResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else NewmanKeulsParams()
+    try:
+        return analysis_service.newman_keuls_table(table, resolved)
+    except NewmanKeulsInputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc

@@ -1030,6 +1030,93 @@ export function computeTwoWayAnova(
   });
 }
 
+export interface NewmanKeulsParams {
+  alpha: number;
+  confidence_level: number;
+}
+
+export interface NewmanKeulsGroupOption {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+}
+
+export interface NewmanKeulsGroupSummary {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+  n: number;
+  missing: number;
+  non_numeric: number;
+  mean: number | null;
+  sd: number | null;
+  median: number | null;
+  normality: NormalityTest;
+  notes: string[];
+}
+
+export interface NewmanKeulsAnova {
+  available: boolean;
+  mse: number | null;
+  df: number | null;
+  q_critical: number | null;
+  total_n: number;
+  num_groups: number;
+  note: string | null;
+}
+
+export interface NewmanKeulsHomogeneity {
+  available: boolean;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  note: string | null;
+}
+
+export interface NewmanKeulsComparison {
+  comparison_index: number;
+  group_a_index: number;
+  group_b_index: number;
+  group_a_title: string;
+  group_b_title: string;
+  available: boolean;
+  mean_difference: number | null;
+  standard_error: number | null;
+  q_statistic: number | null;
+  p_value: number | null;
+  rejected: boolean | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  note: string | null;
+}
+
+export interface NewmanKeulsResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: NewmanKeulsParams;
+  groups: NewmanKeulsGroupOption[];
+  group_summaries: NewmanKeulsGroupSummary[];
+  anova: NewmanKeulsAnova;
+  homogeneity: NewmanKeulsHomogeneity;
+  comparisons: NewmanKeulsComparison[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeNewmanKeuls(
+  tableId: number | string,
+  params: NewmanKeulsParams,
+): Promise<NewmanKeulsResult> {
+  return apiFetch<NewmanKeulsResult>(
+    `/api/tables/${tableId}/analyses/newman-keuls`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
 export interface TukeyHsdParams {
   alpha: number;
   confidence_level: number;
