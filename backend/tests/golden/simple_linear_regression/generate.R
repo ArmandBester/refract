@@ -83,15 +83,14 @@ lof <- anova(fit, saturated)
 distinct_x <- length(unique(x))
 pure_error_ss <- deviance(saturated)
 pure_error_df <- df.residual(saturated)
-if (distinct_x > 2 && anyDuplicated(x) != 0 && pure_error_ss > 0) {
-  lack_of_fit_ss <- unname(lof[["Sum of Sq"]][2])
-  lack_of_fit_df <- unname(lof$Df[2])
-  pure_error_ms <- pure_error_ss / pure_error_df
-  lack_of_fit_ms <- lack_of_fit_ss / lack_of_fit_df
-  lof_f <- unname(lof$F[2])
-  lof_p <- unname(lof[["Pr(>F)"]][2])
-  lack_of_fit_json <- sprintf(
-    '{
+lack_of_fit_ss <- unname(lof[["Sum of Sq"]][2])
+lack_of_fit_df <- unname(lof$Df[2])
+pure_error_ms <- pure_error_ss / pure_error_df
+lack_of_fit_ms <- lack_of_fit_ss / lack_of_fit_df
+lof_f <- unname(lof$F[2])
+lof_p <- unname(lof[["Pr(>F)"]][2])
+lack_of_fit_json <- sprintf(
+  '{
           "available": true,
           "distinct_x": %d,
           "pure_error_ss": %.17g,
@@ -103,18 +102,9 @@ if (distinct_x > 2 && anyDuplicated(x) != 0 && pure_error_ss > 0) {
           "f_statistic": %.17g,
           "p_value": %.17g
         }',
-    distinct_x, pure_error_ss, as.integer(pure_error_df), pure_error_ms,
-    lack_of_fit_ss, as.integer(lack_of_fit_df), lack_of_fit_ms, lof_f, lof_p
-  )
-} else {
-  lack_of_fit_json <- sprintf(
-    '{
-          "available": false,
-          "distinct_x": %d
-        }',
-    distinct_x
-  )
-}
+  distinct_x, pure_error_ss, as.integer(pure_error_df), pure_error_ms,
+  lack_of_fit_ss, as.integer(lack_of_fit_df), lack_of_fit_ms, lof_f, lof_p
+)
 
 # Prediction at one chosen X.
 pred_x <- 2.5
