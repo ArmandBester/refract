@@ -2945,6 +2945,7 @@ export function clearVolcanoGraphSettings(
 
 export interface SimpleLinearRegressionParams {
   confidence_level: number;
+  alpha: number;
 }
 
 export interface SimpleLinearRegressionResult {

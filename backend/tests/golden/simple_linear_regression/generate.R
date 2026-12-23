@@ -43,14 +43,24 @@ spearman <- cor.test(x, y, method = "spearman")
 # Shapiro-Wilk on residuals.
 sh <- shapiro.test(residuals(fit))
 
-# Runs test (simple sign-based) not in base R; skip p? Compute basic.
-# Python computes; R not needed for golden? Include null.
+# Sign-based runs test (Wald-Wolfowitz) computed in base R.
+res <- residuals(fit)
+res_signs <- sign(res)
+res_signs <- res_signs[res_signs != 0]
+runs <- 1 + sum(diff(res_signs) != 0)
+n_pos <- sum(res_signs > 0)
+n_neg <- length(res_signs) - n_pos
+expected_runs <- (2 * n_pos * n_neg) / (n_pos + n_neg) + 1
+var_runs <- (2 * n_pos * n_neg * (2 * n_pos * n_neg - n_pos - n_neg)) /
+  ((n_pos + n_neg)^2 * (n_pos + n_neg - 1))
+runs_z <- (runs - expected_runs) / sqrt(var_runs)
+runs_p <- 2 * pnorm(-abs(runs_z))
 
 residuals_json <- paste(sprintf("%.17g", residuals(fit)), collapse = ", ")
 
 case_json <- sprintf(
   '{
-    "params": {"confidence_level": 0.95},
+    "params": {"confidence_level": 0.95, "alpha": 0.05},
     "x_column_index": 0,
     "x_column_title": "X",
     "y_results": [
@@ -95,6 +105,10 @@ case_json <- sprintf(
         "diagnostics": {
           "shapiro_wilk_statistic": %.17g,
           "shapiro_wilk_p_value": %.17g,
+          "runs": %d,
+          "expected_runs": %.17g,
+          "runs_z": %.17g,
+          "runs_p_value": %.17g,
           "residuals": [%s]
         }
       }
@@ -109,7 +123,7 @@ case_json <- sprintf(
   as.numeric(intercept_ci[1]), as.numeric(intercept_ci[2]),
   r2, adj_r2, rse, f_stat, f_p, as.integer(f_df2),
   as.numeric(sh$statistic), as.numeric(sh$p.value),
-  residuals_json
+  as.integer(runs), expected_runs, runs_z, runs_p, residuals_json
 )
 
 expected <- sprintf('{\n  "cases": [\n    %s\n  ]\n}\n', case_json)

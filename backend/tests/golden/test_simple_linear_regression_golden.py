@@ -143,6 +143,18 @@ def test_simple_linear_regression_golden() -> None:
                 want["diagnostics"]["shapiro_wilk_p_value"],
                 label="shapiro_p",
             )
+            assert diag.runs == want["diagnostics"]["runs"]
+            _assert_close(
+                diag.expected_runs,
+                want["diagnostics"]["expected_runs"],
+                label="expected_runs",
+            )
+            _assert_close(diag.runs_z, want["diagnostics"]["runs_z"], label="runs_z")
+            _assert_close(
+                diag.runs_p_value,
+                want["diagnostics"]["runs_p_value"],
+                label="runs_p",
+            )
             assert len(diag.residuals) == len(want["diagnostics"]["residuals"])
             for a, e in zip(diag.residuals, want["diagnostics"]["residuals"], strict=False):
                 _assert_close(a, e, label="residual")

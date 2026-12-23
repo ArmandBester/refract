@@ -14,6 +14,7 @@ def build_checks(
     params: SimpleLinearRegressionParams,
 ) -> list[AssumptionCheck]:
     checks: list[AssumptionCheck] = []
+    alpha = params.alpha
     for yr in y_results:
         # Residual normality.
         p = yr.diagnostics.shapiro_wilk_p_value
@@ -25,12 +26,15 @@ def build_checks(
                     detail="Shapiro-Wilk is not available.",
                 )
             )
-        elif p < 0.05:
+        elif p < alpha:
             checks.append(
                 AssumptionCheck(
                     name=f"{yr.title}: residual normality",
                     status="warning",
-                    detail=f"Residuals deviate from normality (Shapiro-Wilk p = {p:.4g}).",
+                    detail=(
+                        f"Residuals deviate from normality at alpha = {alpha:g} "
+                        f"(Shapiro-Wilk p = {p:.4g})."
+                    ),
                 )
             )
         else:
@@ -38,7 +42,10 @@ def build_checks(
                 AssumptionCheck(
                     name=f"{yr.title}: residual normality",
                     status="passed",
-                    detail=f"No evidence of non-normal residuals (Shapiro-Wilk p = {p:.4g}).",
+                    detail=(
+                        f"No evidence of non-normal residuals at alpha = {alpha:g} "
+                        f"(Shapiro-Wilk p = {p:.4g})."
+                    ),
                 )
             )
         # Runs test.
@@ -51,12 +58,15 @@ def build_checks(
                     detail="The runs test is not available.",
                 )
             )
-        elif rp < 0.05:
+        elif rp < alpha:
             checks.append(
                 AssumptionCheck(
                     name=f"{yr.title}: residual independence",
                     status="warning",
-                    detail=f"Residuals may not be independent (runs test p = {rp:.4g}).",
+                    detail=(
+                        f"Residuals may not be independent at alpha = {alpha:g} "
+                        f"(runs test p = {rp:.4g})."
+                    ),
                 )
             )
         else:
@@ -64,7 +74,10 @@ def build_checks(
                 AssumptionCheck(
                     name=f"{yr.title}: residual independence",
                     status="passed",
-                    detail=f"No evidence of dependent residuals (runs test p = {rp:.4g}).",
+                    detail=(
+                        f"No evidence of dependent residuals at alpha = {alpha:g} "
+                        f"(runs test p = {rp:.4g})."
+                    ),
                 )
             )
     return checks

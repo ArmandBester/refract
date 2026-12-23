@@ -2,13 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Literal
-
 from pydantic import BaseModel, Field
 
 from app.stats.common import AssumptionCheck
-
-Alternative = Literal["two-sided"]
 
 
 class SimpleLinearRegressionInputError(ValueError):
@@ -17,6 +13,7 @@ class SimpleLinearRegressionInputError(ValueError):
 
 class SimpleLinearRegressionParams(BaseModel):
     confidence_level: float = Field(default=0.95, gt=0.0, lt=1.0)
+    alpha: float = Field(default=0.05, gt=0.0, lt=1.0)
 
 
 class SimpleLinearRegressionColumn(BaseModel):
@@ -103,7 +100,6 @@ class SimpleLinearRegressionResult(BaseModel):
 
 
 __all__ = [
-    "Alternative",
     "CorrelationResult",
     "RegressionResult",
     "ResidualDiagnostics",

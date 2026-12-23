@@ -10,6 +10,7 @@ import {
 
 const DEFAULT_PARAMS: SimpleLinearRegressionParams = {
   confidence_level: 0.95,
+  alpha: 0.05,
 };
 
 function errorMessage(error: unknown): string {
@@ -40,8 +41,9 @@ export default function SimpleLinearRegressionPanel({
   tableId: number;
   revision: number;
 }) {
-  const [draft, setDraft] = useState<{ confidencePercent: string }>({
+  const [draft, setDraft] = useState<{ confidencePercent: string; alpha: string }>({
     confidencePercent: "95",
+    alpha: "0.05",
   });
   const [applied, setApplied] = useState<SimpleLinearRegressionParams>(DEFAULT_PARAMS);
   const [formError, setFormError] = useState<string | null>(null);
@@ -58,8 +60,13 @@ export default function SimpleLinearRegressionPanel({
       setFormError("Confidence level must be between 0 and 100 (exclusive).");
       return;
     }
+    const alpha = Number(draft.alpha);
+    if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) {
+      setFormError("Alpha must be between 0 and 1 (exclusive).");
+      return;
+    }
     setFormError(null);
-    setApplied({ confidence_level: confidencePercent / 100 });
+    setApplied({ confidence_level: confidencePercent / 100, alpha });
   };
 
   return (
@@ -87,6 +94,18 @@ export default function SimpleLinearRegressionPanel({
             onChange={(event) =>
               setDraft({ ...draft, confidencePercent: event.target.value })
             }
+          />
+        </div>
+        <div>
+          <label htmlFor="slr-alpha">Alpha</label>
+          <input
+            id="slr-alpha"
+            type="number"
+            min="0.001"
+            max="0.999"
+            step="any"
+            value={draft.alpha}
+            onChange={(event) => setDraft({ ...draft, alpha: event.target.value })}
           />
         </div>
         <button type="submit">Recalculate</button>

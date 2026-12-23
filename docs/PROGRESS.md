@@ -874,7 +874,8 @@ _Last updated: 2026-12-24_
   /api/tables/{table_id}/analyses/simple-linear-regression`; frontend adds
   `SimpleLinearRegressionPanel.tsx` on XY table pages. Golden fixture
   `backend/tests/golden/simple_linear_regression/` with base R generator and one
-  case. Documentation: `docs/stats/simple-linear-regression.md`.
+  case, including runs-test values. Assumption checks use explicit `alpha`.
+  Documentation: `docs/stats/simple-linear-regression.md`.
 
 ## Next
 

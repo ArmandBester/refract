@@ -228,9 +228,6 @@ def compute_simple_linear_regression(
                     runs_z = (runs - expected_runs) / math.sqrt(var_runs)
                     runs_p = float(2.0 * stats.norm.sf(abs(runs_z)))
 
-        if corr_note and not reg_note:
-            reg_note = None
-
         corr = CorrelationResult(
             n=n,
             pearson_r=pearson_r,

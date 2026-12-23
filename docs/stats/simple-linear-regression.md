@@ -11,6 +11,8 @@ This analysis is available for XY tables. It pairs one X column with every Y col
 - Ordinary least-squares slope and intercept, standard errors, t statistics, p-values, and confidence intervals.
 - R squared, adjusted R squared, residual standard error, F statistic, and F p-value.
 - Residual diagnostics: Shapiro-Wilk normality and a sign-based runs test.
+- Assumption checks use the explicit `alpha` option (default 0.05), which is echoed in results.
+- Runs test values are checked against the same sign-based formula computed in base R.
 
 ## Reference
 

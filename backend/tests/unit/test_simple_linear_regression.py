@@ -67,6 +67,21 @@ def test_missing_and_non_numeric_pairs() -> None:
     assert y.non_numeric_pairs == 1
 
 
+def test_alpha_is_echoed_and_used_by_checks() -> None:
+    pairs = [(1.0, 2.0), (2.0, 4.0), (3.0, 5.0), (4.0, 7.0), (5.0, 8.0)]
+    low = result(pairs, alpha=0.05)
+    high = result(pairs, alpha=0.5)
+    assert low.params.alpha == 0.05
+    assert high.params.alpha == 0.5
+    low_checks = {c.name: c for c in low.checks}
+    high_checks = {c.name: c for c in high.checks}
+    assert low_checks["Y: residual normality"].status == "warning"
+    assert "alpha = 0.05" in low_checks["Y: residual normality"].detail
+    assert low_checks["Y: residual independence"].status == "passed"
+    assert high_checks["Y: residual independence"].status == "warning"
+    assert "alpha = 0.5" in high_checks["Y: residual independence"].detail
+
+
 def test_too_few_pairs() -> None:
     r = yr([(1.0, 2.0), (2.0, 3.0)])
     assert not r.regression.available
@@ -129,7 +144,11 @@ def test_permutation_invariance(values: list[float]) -> None:
 def test_p_values_bounded(values: list[float]) -> None:
     pairs = list(enumerate(values))
     r = yr(pairs)
-    for p in (r.correlation.pearson_p_value, r.correlation.spearman_p_value, r.regression.slope_p_value):
+    for p in (
+        r.correlation.pearson_p_value,
+        r.correlation.spearman_p_value,
+        r.regression.slope_p_value,
+    ):
         if p is not None:
             assert 0.0 <= p <= 1.0
     if r.regression.r_squared is not None:
