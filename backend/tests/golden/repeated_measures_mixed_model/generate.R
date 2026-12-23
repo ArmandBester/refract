@@ -180,19 +180,6 @@ missingness_patterns_json <- paste(vapply(ord, function(i) {
   )
 }, character(1)), collapse = ", ")
 
-observed_by_condition <- as.integer(nrow(rows)) - missing_by_condition
-if (length(conditions) >= 2 && sum(missing_by_condition) > 0 && sum(observed_by_condition) > 0 &&
-    sum(missing_by_condition) / length(conditions) >= 5 &&
-    sum(observed_by_condition) / length(conditions) >= 5) {
-  ct <- suppressWarnings(chisq.test(rbind(missing_by_condition, observed_by_condition), correct = FALSE))
-  missingness_rate_json <- sprintf(
-    '{"available": true, "statistic": %.17g, "df": %d, "p_value": %.17g}',
-    as.numeric(ct$statistic), as.integer(ct$parameter), as.numeric(ct$p.value)
-  )
-} else {
-  missingness_rate_json <- '{"available": false, "note": "Expected counts are too small for the chi-square approximation."}'
-}
-
 json <- sprintf(
 '{
       "name": "%s",
@@ -227,8 +214,7 @@ json <- sprintf(
       "residual_homogeneity": {"available": true, "statistic": %.17g, "df": %d, "p_value": %.17g},
       "missingness_by_subject": [%s],
       "missingness_by_condition": [%s],
-      "missingness_patterns": [%s],
-      "missingness_rate_test": %s
+      "missingness_patterns": [%s]
     }',
   case_name,
   input_file,
@@ -244,8 +230,7 @@ json <- sprintf(
   residual_homogeneity_stat, residual_homogeneity_df, residual_homogeneity_p,
   paste(missing_by_subject, collapse = ", "),
   paste(missing_by_condition, collapse = ", "),
-  missingness_patterns_json,
-  missingness_rate_json
+  missingness_patterns_json
 )
 }
 
@@ -255,11 +240,6 @@ cases <- c(
     "backend/tests/golden/repeated_measures_mixed_model/input.csv",
     "all_conditions",
     "input.csv"
-  ),
-  make_case(
-    "backend/tests/golden/repeated_measures_mixed_model/input_missing_rate.csv",
-    "missing_rate_available",
-    "input_missing_rate.csv"
   )
 )
 

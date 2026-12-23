@@ -16,8 +16,8 @@ from app.stats.repeated_measures_mixed_model import (
 GOLDEN_DIR = Path(__file__).parent / "repeated_measures_mixed_model"
 
 
-def _load_input(filename: str = "input.csv") -> list[list[str | None]]:
-    with (GOLDEN_DIR / filename).open(newline="", encoding="utf-8") as handle:
+def _load_input() -> list[list[str | None]]:
+    with (GOLDEN_DIR / "input.csv").open(newline="", encoding="utf-8") as handle:
         rows = list(csv.reader(handle))
     return [[cell if cell != "" else None for cell in row] for row in rows[1:]]
 
@@ -56,8 +56,8 @@ def test_repeated_measures_mixed_model_golden_against_r() -> None:
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
     assert len(expected["cases"]) >= 1
 
+    rows = _load_input()
     for case in expected["cases"]:
-        rows = _load_input(str(case.get("input_file", "input.csv")))
         params = RepeatedMeasuresMixedModelParams(**case["params"])
         result = compute_repeated_measures_mixed_model(_build_input(case, rows), params)
         label = case["name"]
@@ -212,21 +212,6 @@ def test_repeated_measures_mixed_model_golden_against_r() -> None:
             result.residual_homogeneity.p_value,
             want_homogeneity["p_value"],
             label=f"{label}.residual_homogeneity.p_value",
-        )
-
-        want_rate_test = case["missingness_rate_test"]
-        assert result.missingness_rate_test.available == want_rate_test["available"]
-        _assert_close(
-            result.missingness_rate_test.statistic,
-            want_rate_test.get("statistic"),
-            label=f"{label}.missingness_rate_test.statistic",
-        )
-        if want_rate_test.get("df") is not None:
-            assert result.missingness_rate_test.df == want_rate_test["df"]
-        _assert_close(
-            result.missingness_rate_test.p_value,
-            want_rate_test.get("p_value"),
-            label=f"{label}.missingness_rate_test.p_value",
         )
 
         assert result.missingness_by_subject == case["missingness_by_subject"]

@@ -64,9 +64,6 @@ export default function RepeatedMeasuresMixedModelResultView({
           Missing by subject: {result.missingness_by_subject.join(", ")}; missing by
           condition: {result.missingness_by_condition.join(", ")}
         </p>
-        <p>
-          Missing-cell rate test: {result.missingness_rate_test.p_value?.toFixed(4) ?? "NA"}
-        </p>
         <table>
           <thead>
             <tr>

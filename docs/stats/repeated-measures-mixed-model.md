@@ -51,7 +51,6 @@ All options are echoed in the result.
 - Residual variance by condition is checked with Bartlett's test.
 - Missing data patterns are reported by subject and by condition, including the
   number of subjects with each pattern of missing conditions.
-- Missing-cell rates are compared across conditions with a chi-square test.
 - Influence checks report Cook's distance and the largest standardized residual
   for each subject. A subject is flagged when Cook's distance exceeds
   `4 / subjects` or the largest standardized residual exceeds `2`.

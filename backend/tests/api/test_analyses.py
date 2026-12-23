@@ -3943,7 +3943,6 @@ def test_repeated_measures_mixed_model_endpoint_defaults_validation_and_recomput
         assert len(default_result["missingness_by_subject"]) == default_result["rows"]["subjects"]
         assert len(default_result["missingness_by_condition"]) == len(default_result["groups"])
         assert default_result["missingness_patterns"]
-        assert default_result["missingness_rate_test"]["available"] is False
         assert default_result["influence"]
         assert default_result["residual_plot"]["data"]
         assert default_result["checks"]
