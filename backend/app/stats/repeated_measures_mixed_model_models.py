@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from app.stats.common import AssumptionCheck, NormalityTest
+from app.stats.common import AssumptionCheck, BartlettResult, NormalityTest
 
 
 class RepeatedMeasuresMixedModelInputError(ValueError):
@@ -160,6 +160,8 @@ class RepeatedMeasuresMixedModelResult(BaseModel):
     subject_random_effects: list[RepeatedMeasuresMixedModelSubjectEffect] = Field(
         default_factory=list
     )
+    residual_normality: NormalityTest
+    residual_homogeneity: BartlettResult
     residual_plot: dict[str, Any] | None = None
     checks: list[AssumptionCheck]
     summary: str

@@ -17,7 +17,7 @@ import numpy as np
 from scipy import optimize, stats
 
 from app.stats.column_data import parse_numeric_column, power_of_two_scale
-from app.stats.common import shapiro_wilk
+from app.stats.common import bartlett_homogeneity, shapiro_wilk
 from app.stats.grouping import resolve_grouped_columns
 from app.stats.repeated_measures_mixed_model_checks import build_checks
 from app.stats.repeated_measures_mixed_model_models import (
@@ -449,6 +449,12 @@ def compute_repeated_measures_mixed_model(
     residuals: list[RepeatedMeasuresMixedModelResidual] = []
     influence: list[RepeatedMeasuresMixedModelInfluence] = []
     subject_random_effects: list[RepeatedMeasuresMixedModelSubjectEffect] = []
+    marginal_residuals_scaled: list[float] = []
+    residuals_by_condition_scaled: list[list[float]] = [
+        [] for _ in range(num_conditions)
+    ]
+    residual_normality = shapiro_wilk(np.asarray([], dtype=float))
+    residual_homogeneity = bartlett_homogeneity([])
     if full_success:
         design_transform = _fixed_effect_transform(num_conditions)
         flag_threshold = 4.0 / max(num_subjects, 1)
@@ -464,6 +470,11 @@ def compute_repeated_measures_mixed_model(
             design = design_transform[subject_conditions]
             fitted = design @ full_beta
             scaled_residuals = subject_values - fitted
+            marginal_residuals_scaled.extend(float(value) for value in scaled_residuals)
+            for index, condition in enumerate(subject_conditions):
+                residuals_by_condition_scaled[int(condition)].append(
+                    float(scaled_residuals[index])
+                )
             denominator = full_sigma2 + count * full_tau2
             random_effect_scaled = (
                 full_tau2 * float(np.sum(scaled_residuals)) / denominator
@@ -529,6 +540,14 @@ def compute_repeated_measures_mixed_model(
                 )
             )
 
+    if full_success:
+        residual_normality = shapiro_wilk(
+            np.asarray(marginal_residuals_scaled, dtype=float)
+        )
+        residual_homogeneity = bartlett_homogeneity(
+            [np.asarray(group, dtype=float) for group in residuals_by_condition_scaled]
+        )
+
     # Likelihood-ratio test.
     lrt_available = bool(
         full_success and null_success and math.isfinite(full_loglik) and math.isfinite(null_loglik)
@@ -575,6 +594,8 @@ def compute_repeated_measures_mixed_model(
         residuals=residuals,
         influence=influence,
         subject_random_effects=subject_random_effects,
+        residual_normality=residual_normality,
+        residual_homogeneity=residual_homogeneity,
         variance_components=variance_components,
         residual_variance=residual_variance,
         residual_sd=residual_sd,

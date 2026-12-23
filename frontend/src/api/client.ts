@@ -1050,6 +1050,19 @@ export interface RepeatedMeasuresMixedModelResult {
     subject: number;
     random_effect: number | null;
   }[];
+  residual_normality: {
+    available: boolean;
+    statistic: number | null;
+    p_value: number | null;
+    note?: string | null;
+  };
+  residual_homogeneity: {
+    available: boolean;
+    statistic: number | null;
+    df: number | null;
+    p_value: number | null;
+    note?: string | null;
+  };
   influence: {
     subject: number;
     cook_distance: number | null;

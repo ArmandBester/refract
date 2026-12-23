@@ -52,6 +52,13 @@ export default function RepeatedMeasuresMixedModelResultView({
         </section>
       )}
       <section>
+        <h4>Residual checks</h4>
+        <p>
+          Normality: {result.residual_normality.p_value?.toFixed(4) ?? "NA"}; variance by
+          condition: {result.residual_homogeneity.p_value?.toFixed(4) ?? "NA"}
+        </p>
+      </section>
+      <section>
         <h4>Subject random effects (BLUPs)</h4>
         <table>
           <thead>

@@ -47,6 +47,8 @@ All options are echoed in the result.
   a standardized value, `residual / residual_sd`.
 - Conditional residuals remove the subject random effect (BLUP) from each
   residual. Subject random effects are reported per subject.
+- Residual normality is checked with Shapiro-Wilk.
+- Residual variance by condition is checked with Bartlett's test.
 - Influence checks report Cook's distance and the largest standardized residual
   for each subject. A subject is flagged when Cook's distance exceeds
   `4 / subjects` or the largest standardized residual exceeds `2`.

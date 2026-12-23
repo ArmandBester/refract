@@ -188,6 +188,33 @@ def test_repeated_measures_mixed_model_golden_against_r() -> None:
                 label=f"{label}.subject_random_effect.{want_effect['subject']}.random_effect",
             )
 
+        want_normality = case["residual_normality"]
+        assert result.residual_normality.available == want_normality["available"]
+        _assert_close(
+            result.residual_normality.statistic,
+            want_normality["statistic"],
+            label=f"{label}.residual_normality.statistic",
+        )
+        _assert_close(
+            result.residual_normality.p_value,
+            want_normality["p_value"],
+            label=f"{label}.residual_normality.p_value",
+        )
+
+        want_homogeneity = case["residual_homogeneity"]
+        assert result.residual_homogeneity.available == want_homogeneity["available"]
+        _assert_close(
+            result.residual_homogeneity.statistic,
+            want_homogeneity["statistic"],
+            label=f"{label}.residual_homogeneity.statistic",
+        )
+        assert result.residual_homogeneity.df == want_homogeneity["df"]
+        _assert_close(
+            result.residual_homogeneity.p_value,
+            want_homogeneity["p_value"],
+            label=f"{label}.residual_homogeneity.p_value",
+        )
+
         assert result.checks
         assert result.summary
         import json as _json

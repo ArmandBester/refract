@@ -83,6 +83,60 @@ def _random_effect_check(result: RepeatedMeasuresMixedModelResult) -> Assumption
     )
 
 
+def _residual_normality_check(result: RepeatedMeasuresMixedModelResult) -> AssumptionCheck:
+    normality = result.residual_normality
+    if not normality.available or normality.p_value is None:
+        return AssumptionCheck(
+            name="Residual normality",
+            status="not_applicable",
+            detail=normality.note or "Shapiro-Wilk is not available for these residuals.",
+        )
+    if normality.p_value < result.params.alpha:
+        return AssumptionCheck(
+            name="Residual normality",
+            status="warning",
+            detail=(
+                f"Shapiro-Wilk rejected normal residuals at alpha = "
+                f"{result.params.alpha} (p = {normality.p_value:.6g})."
+            ),
+        )
+    return AssumptionCheck(
+        name="Residual normality",
+        status="passed",
+        detail=(
+            f"Shapiro-Wilk did not reject normal residuals at alpha = "
+            f"{result.params.alpha} (p = {normality.p_value:.6g})."
+        ),
+    )
+
+
+def _residual_homogeneity_check(result: RepeatedMeasuresMixedModelResult) -> AssumptionCheck:
+    homogeneity = result.residual_homogeneity
+    if not homogeneity.available or homogeneity.p_value is None:
+        return AssumptionCheck(
+            name="Residual variance by condition",
+            status="not_applicable",
+            detail=homogeneity.note or "Bartlett's test is not available for these residuals.",
+        )
+    if homogeneity.p_value < result.params.alpha:
+        return AssumptionCheck(
+            name="Residual variance by condition",
+            status="warning",
+            detail=(
+                f"Bartlett's test rejected equal residual variances at alpha = "
+                f"{result.params.alpha} (p = {homogeneity.p_value:.6g})."
+            ),
+        )
+    return AssumptionCheck(
+        name="Residual variance by condition",
+        status="passed",
+        detail=(
+            f"Bartlett's test did not reject equal residual variances at alpha = "
+            f"{result.params.alpha} (p = {homogeneity.p_value:.6g})."
+        ),
+    )
+
+
 def _diagnostics_check(result: RepeatedMeasuresMixedModelResult) -> AssumptionCheck:
     flagged = [item.subject for item in result.influence if item.flagged]
     if flagged:
@@ -119,6 +173,8 @@ def build_checks(result: RepeatedMeasuresMixedModelResult) -> list[AssumptionChe
         _observations_check(result),
         _convergence_check(result),
         _random_effect_check(result),
+        _residual_normality_check(result),
+        _residual_homogeneity_check(result),
         _diagnostics_check(result),
         _design_check(result),
     ]

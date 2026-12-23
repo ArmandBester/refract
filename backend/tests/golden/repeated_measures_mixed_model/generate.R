@@ -79,6 +79,8 @@ residual_var_original <- residual_var
 residual_sd_original <- sqrt(residual_var_original)
 residuals_json <- character()
 re_values <- ranef(m1)
+residual_values <- numeric()
+condition_values <- character()
 for (subj in seq_len(nrow(rows))) {
   vals <- as.numeric(rows[subj, ])
   obs_cond <- which(!is.na(vals))
@@ -87,6 +89,8 @@ for (subj in seq_len(nrow(rows))) {
   for (ci in obs_cond) {
     fitted_val <- emm[ci]
     resid_val <- vals[ci] - fitted_val
+    residual_values <- c(residual_values, resid_val)
+    condition_values <- c(condition_values, conditions[ci])
     std_resid <- resid_val / residual_sd_original
     cond_resid <- resid_val - re_val
     std_cond_resid <- cond_resid / residual_sd_original
@@ -142,6 +146,14 @@ for (subj in rownames(re_values)) {
 }
 subject_random_effects_json <- paste(subject_random_effects_json, collapse = ", ")
 
+sw <- shapiro.test(residual_values)
+bt <- bartlett.test(residual_values ~ factor(condition_values))
+residual_normality_stat <- as.numeric(sw$statistic)
+residual_normality_p <- as.numeric(sw$p.value)
+residual_homogeneity_stat <- as.numeric(bt$statistic)
+residual_homogeneity_df <- as.numeric(bt$parameter)
+residual_homogeneity_p <- as.numeric(bt$p.value)
+
 json <- sprintf(
 '{
   "cases": [
@@ -172,7 +184,9 @@ json <- sprintf(
       "contrasts": [%s],
       "residuals": [%s],
       "influence": [%s],
-      "subject_random_effects": [%s]
+      "subject_random_effects": [%s],
+      "residual_normality": {"available": true, "statistic": %.17g, "p_value": %.17g},
+      "residual_homogeneity": {"available": true, "statistic": %.17g, "df": %d, "p_value": %.17g}
     }
   ]
 }',
@@ -183,7 +197,9 @@ json <- sprintf(
     sprintf('{"group_index": %d, "title": "%s", "column_index": %d}', i - 1L, conditions[i], i - 1L)
   }, character(1)), collapse = ", "),
   nrow(rows), subj_obs, k, obs, miss, subject_var, residual_var, lrt, k - 1L, pval,
-  emm_json, contrasts_json, residuals_json, influence_json, subject_random_effects_json
+  emm_json, contrasts_json, residuals_json, influence_json, subject_random_effects_json,
+  residual_normality_stat, residual_normality_p,
+  residual_homogeneity_stat, residual_homogeneity_df, residual_homogeneity_p
 )
 
 writeLines(json, "backend/tests/golden/repeated_measures_mixed_model/expected.json")
