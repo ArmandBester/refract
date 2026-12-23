@@ -8,6 +8,7 @@ import numpy as np
 from scipy import stats
 
 from app.stats.simple_linear_regression_checks import build_checks
+from app.stats.simple_linear_regression_fit import fit_linear
 from app.stats.simple_linear_regression_models import (
     CorrelationResult,
     RegressionResult,
@@ -145,55 +146,40 @@ def compute_simple_linear_regression(
         rdf = None
         reg_note = None
         residuals_list: list[float] = []
-        if n >= 3 and (xs.std(ddof=0) > 0):
-            xbar = float(xs.mean())
-            ybar = float(ys.mean())
-            sxx = float(np.sum((xs - xbar) ** 2))
-            sxy = float(np.sum((xs - xbar) * (ys - ybar)))
-            syy = float(np.sum((ys - ybar) ** 2))
-            if sxx > 0:
-                slope = sxy / sxx
-                intercept = ybar - slope * xbar
-                residuals = ys - (intercept + slope * xs)
-                residuals_list = [float(v) for v in residuals]
-                rss = float(np.sum(residuals**2))
-                rdf = n - 2
-                residual_var = rss / rdf if rdf > 0 else float("nan")
-                residual_se = math.sqrt(residual_var) if residual_var >= 0 else None
-                slope_se = math.sqrt(residual_var / sxx) if residual_var >= 0 else None
-                intercept_se = (
-                    math.sqrt(residual_var * (1.0 / n + xbar * xbar / sxx))
-                    if residual_var >= 0
-                    else None
-                )
-                if slope_se and slope_se > 0:
-                    slope_t = slope / slope_se
-                    slope_p = float(2.0 * stats.t.sf(abs(slope_t), rdf))
-                if intercept_se and intercept_se > 0:
-                    intercept_t = intercept / intercept_se
-                    intercept_p = float(2.0 * stats.t.sf(abs(intercept_t), rdf))
-                tc = t_crit(rdf)
-                if slope_se is not None:
-                    slope_lo = slope - tc * slope_se
-                    slope_hi = slope + tc * slope_se
-                if intercept_se is not None:
-                    intercept_lo = intercept - tc * intercept_se
-                    intercept_hi = intercept + tc * intercept_se
-                tss = syy
-                r_squared = 1.0 - rss / tss if tss > 0 else None
-                if r_squared is not None:
-                    adj_r_squared = 1.0 - (1.0 - r_squared) * (n - 1) / (n - 2) if n > 2 else None
-                if residual_var > 0 and sxx > 0:
-                    f_stat = (slope * slope * sxx) / residual_var
-                    f_p = float(stats.f.sf(f_stat, 1, rdf))
-                reg_available = True
-            else:
-                reg_note = "X has zero variance; regression is undefined."
+        if n >= 3 and xs.std(ddof=0) > 0:
+            fit = fit_linear(xs, ys)
+            slope = fit.slope
+            intercept = fit.intercept
+            residuals_list = fit.residuals
+            rdf = fit.df
+            residual_var = fit.residual_var
+            residual_se = fit.residual_se
+            slope_se = math.sqrt(residual_var / fit.sxx)
+            intercept_se = math.sqrt(
+                residual_var * (1.0 / n + fit.x_mean * fit.x_mean / fit.sxx)
+            )
+            if slope_se > 0:
+                slope_t = slope / slope_se
+                slope_p = float(2.0 * stats.t.sf(abs(slope_t), rdf))
+            if intercept_se > 0:
+                intercept_t = intercept / intercept_se
+                intercept_p = float(2.0 * stats.t.sf(abs(intercept_t), rdf))
+            tc = t_crit(rdf)
+            slope_lo = slope - tc * slope_se
+            slope_hi = slope + tc * slope_se
+            intercept_lo = intercept - tc * intercept_se
+            intercept_hi = intercept + tc * intercept_se
+            r_squared = 1.0 - fit.rss / fit.syy if fit.syy > 0 else None
+            if r_squared is not None:
+                adj_r_squared = 1.0 - (1.0 - r_squared) * (n - 1) / (n - 2)
+            if residual_var > 0:
+                f_stat = (slope * slope * fit.sxx) / residual_var
+                f_p = float(stats.f.sf(f_stat, 1, rdf))
+            reg_available = True
+        elif n < 3:
+            reg_note = "At least three paired observations are required."
         else:
-            if n < 3:
-                reg_note = "At least three paired observations are required."
-            else:
-                reg_note = "X has zero variance; regression is undefined."
+            reg_note = "X has zero variance; regression is undefined."
 
         # Diagnostics.
         shapiro_stat = None

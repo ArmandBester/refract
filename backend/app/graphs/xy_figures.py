@@ -131,28 +131,21 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
     style = params.style
     notes = _row_notes(scene)
     points = scene.points
-    if not points:
+
+    def unavailable(note: str) -> BuiltXyFigure:
         return BuiltXyFigure(
             figure=serialize_figure(go.Figure(), continuous_layout(style)),
-            series=[
-                _series_result(
-                    scene,
-                    available=False,
-                    note="No numeric X-Y pairs",
-                    notes=notes,
-                )
-            ],
+            series=[_series_result(scene, available=False, note=note, notes=notes)],
             notes=["No series could be plotted for this graph."],
         )
+
+    if not points:
+        return unavailable("No numeric X-Y pairs")
     bands = compute_regression_bands(
         points, params.confidence_level, REGRESSION_BAND_GRID_POINTS
     )
     if not bands.available or bands.slope is None or bands.intercept is None:
-        return BuiltXyFigure(
-            figure=serialize_figure(go.Figure(), continuous_layout(style)),
-            series=[_series_result(scene, available=False, note=bands.note, notes=notes)],
-            notes=["No series could be plotted for this graph."],
-        )
+        return unavailable(bands.note or "Regression is not available.")
 
     grid_x = [point.x for point in bands.points]
     figure = make_subplots(
@@ -194,17 +187,18 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
         col=1,
     )
     observed_x = [point[0] for point in points]
+    marker = {
+        "color": style.color,
+        "size": style.point_size,
+        "symbol": style.point_shape,
+    }
     figure.add_trace(
         go.Scatter(
             x=observed_x,
             y=[point[1] for point in points],
             mode="markers",
             name=scene.title,
-            marker={
-                "color": style.color,
-                "size": style.point_size,
-                "symbol": style.point_shape,
-            },
+            marker=marker,
             hovertemplate=(
                 f"{escape_text(scene.title)}<br>X: %{{x}}<br>Y: %{{y}}<extra></extra>"
             ),
@@ -212,20 +206,14 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
         row=1,
         col=1,
     )
-    residual_y = [
-        y - (bands.intercept + bands.slope * x) for x, y in points
-    ]
+    residual_y = [y - (bands.intercept + bands.slope * x) for x, y in points]
     figure.add_trace(
         go.Scatter(
             x=observed_x,
             y=residual_y,
             mode="markers",
             name="Residuals",
-            marker={
-                "color": style.color,
-                "size": style.point_size,
-                "symbol": style.point_shape,
-            },
+            marker=marker,
             hovertemplate="Residual<br>X: %{x}<br>Residual: %{y}<extra></extra>",
         ),
         row=2,
@@ -248,7 +236,6 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
         ],
     )
     layout["margin"] = {"l": 70, "r": 30, "t": 80 if style.title else 60, "b": 75}
-    layout["xaxis"] = {"automargin": True, "title": {"text": ""}}
     layout["xaxis2"] = {
         "automargin": True,
         "title": {"text": escape_text(style.x_axis_title)},
