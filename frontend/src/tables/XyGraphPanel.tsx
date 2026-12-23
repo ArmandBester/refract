@@ -260,11 +260,15 @@ function XyGraphPanelContent({
                 data.params.equation ?? "linear",
               )}; confidence level ${formatPercent(data.params.confidence_level)}.`}
           </p>
-          <PlotlyChart figure={data.figure} />
-          <GraphExportControls
-            tableId={tableId}
-            onExport={(params) => exportXyGraph(tableId, data.params, params)}
-          />
+          {data.figure.data.length > 0 && (
+            <>
+              <PlotlyChart figure={data.figure} />
+              <GraphExportControls
+                tableId={tableId}
+                onExport={(params) => exportXyGraph(tableId, data.params, params)}
+              />
+            </>
+          )}
           {notes.length > 0 && (
             <ul className="descriptive-notes">
               {notes.map((note, index) => (

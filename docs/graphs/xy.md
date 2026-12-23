@@ -143,7 +143,8 @@ HTML-escaped. No statistics are computed in TypeScript or by Plotly.js.
 
 The frontend `XyGraphPanel.tsx` posts the explicit params through TanStack Query on
 each save revision and form submit and renders the returned figure with
-`PlotlyChart.tsx`.
+`PlotlyChart.tsx`. When the figure has no traces, the chart and export controls are
+hidden and only the notes are shown.
 
 ## Validation
 
