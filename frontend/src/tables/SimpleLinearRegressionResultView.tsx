@@ -1,0 +1,209 @@
+import type { ReactNode } from "react";
+
+import type {
+  AssumptionCheck,
+  SimpleLinearRegressionResult,
+} from "../api/client";
+
+function formatNumber(value: number | null | undefined, digits = 6): string {
+  if (value === null || value === undefined) return "—";
+  if (!Number.isFinite(value)) return String(value);
+  return Number(value.toPrecision(digits)).toString();
+}
+
+function formatP(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "—";
+  if (value !== 0 && Math.abs(value) < 0.0001) return value.toExponential(3);
+  return formatNumber(value, 4);
+}
+
+function formatInterval(lower: number | null, upper: number | null): string {
+  if (lower === null || upper === null) return "—";
+  return `[${formatNumber(lower)}, ${formatNumber(upper)}]`;
+}
+
+function checkStatusLabel(status: AssumptionCheck["status"]): string {
+  return status === "not_applicable" ? "not applicable" : status;
+}
+
+function Stat({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+}
+
+export default function SimpleLinearRegressionResultView({
+  result,
+}: {
+  result: SimpleLinearRegressionResult;
+}) {
+  const params = result.params;
+  const confidencePercent = Number((params.confidence_level * 100).toPrecision(12));
+
+  return (
+    <div className="descriptive-results">
+      <p className="muted">
+        Options used: alpha {params.alpha}, confidence level {confidencePercent}%.
+      </p>
+
+      <div>
+        <h3>Plain-language summary</h3>
+        <div className="plain-summary">
+          <p>{result.summary}</p>
+        </div>
+      </div>
+
+      <div>
+        <h3>Assumption checks</h3>
+        <ul className="check-list">
+          {result.checks.map((check) => (
+            <li key={check.name} className={`check-item check-${check.status}`}>
+              <span className="check-badge">{checkStatusLabel(check.status)}</span>
+              <span>
+                <strong>{check.name}:</strong> {check.detail}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {result.y_results.map((yr) => {
+        const corr = yr.correlation;
+        const reg = yr.regression;
+        const diag = yr.diagnostics;
+        return (
+          <section key={yr.column_index} className="descriptive-column">
+            <h3>
+              {yr.title} (X: {yr.x_title})
+            </h3>
+
+            <dl className="stat-grid">
+              <Stat label="n pairs" value={yr.n_pairs} />
+              <Stat label="Missing pairs" value={yr.missing_pairs} />
+              <Stat label="Non-numeric pairs" value={yr.non_numeric_pairs} />
+            </dl>
+
+            <h4>Correlation</h4>
+            {corr.note && <p className="muted">{corr.note}</p>}
+            <dl className="stat-grid">
+              <Stat label="Pearson r" value={formatNumber(corr.pearson_r)} />
+              <Stat label="Pearson p-value" value={formatP(corr.pearson_p_value)} />
+              <Stat
+                label={`${confidencePercent}% CI for r`}
+                value={formatInterval(corr.pearson_ci_lower, corr.pearson_ci_upper)}
+              />
+              <Stat label="Spearman rho" value={formatNumber(corr.spearman_rho)} />
+              <Stat
+                label="Spearman p-value"
+                value={formatP(corr.spearman_p_value)}
+              />
+            </dl>
+
+            <h4>Fit</h4>
+            {reg.available ? (
+              <dl className="stat-grid">
+                <Stat label="Slope" value={formatNumber(reg.slope)} />
+                <Stat
+                  label="Slope SE"
+                  value={formatNumber(reg.slope_standard_error)}
+                />
+                <Stat label="Slope t" value={formatNumber(reg.slope_t)} />
+                <Stat label="Slope p-value" value={formatP(reg.slope_p_value)} />
+                <Stat
+                  label={`Slope ${confidencePercent}% CI`}
+                  value={formatInterval(reg.slope_ci_lower, reg.slope_ci_upper)}
+                />
+                <Stat label="Intercept" value={formatNumber(reg.intercept)} />
+                <Stat
+                  label="Intercept SE"
+                  value={formatNumber(reg.intercept_standard_error)}
+                />
+                <Stat label="Intercept t" value={formatNumber(reg.intercept_t)} />
+                <Stat
+                  label="Intercept p-value"
+                  value={formatP(reg.intercept_p_value)}
+                />
+                <Stat
+                  label={`Intercept ${confidencePercent}% CI`}
+                  value={formatInterval(reg.intercept_ci_lower, reg.intercept_ci_upper)}
+                />
+                <Stat label="R squared" value={formatNumber(reg.r_squared)} />
+                <Stat
+                  label="Adjusted R squared"
+                  value={formatNumber(reg.adjusted_r_squared)}
+                />
+                <Stat
+                  label="Residual SE"
+                  value={formatNumber(reg.residual_standard_error)}
+                />
+                <Stat
+                  label="Residual df"
+                  value={formatNumber(reg.residual_degrees_of_freedom)}
+                />
+                <Stat label="F" value={formatNumber(reg.f_statistic)} />
+                <Stat label="F p-value" value={formatP(reg.f_p_value)} />
+              </dl>
+            ) : (
+              <p className="muted">
+                Not available{reg.note ? `: ${reg.note}` : "."}
+              </p>
+            )}
+
+            <h4>Residual diagnostics</h4>
+            <dl className="stat-grid">
+              <Stat
+                label="Shapiro-Wilk statistic"
+                value={formatNumber(diag.shapiro_wilk_statistic)}
+              />
+              <Stat
+                label="Shapiro-Wilk p-value"
+                value={formatP(diag.shapiro_wilk_p_value)}
+              />
+              <Stat label="Runs" value={formatNumber(diag.runs)} />
+              <Stat label="Expected runs" value={formatNumber(diag.expected_runs)} />
+              <Stat label="Runs z" value={formatNumber(diag.runs_z)} />
+              <Stat label="Runs p-value" value={formatP(diag.runs_p_value)} />
+            </dl>
+
+            <div>
+              <h4>Residuals</h4>
+              {diag.residuals.length > 0 ? (
+                <div className="table-scroll">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Pair</th>
+                        <th>Residual</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {diag.residuals.map((residual, index) => (
+                        <tr key={index}>
+                          <td>{index + 1}</td>
+                          <td>{formatNumber(residual)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="muted">No residuals computed.</p>
+              )}
+            </div>
+
+            {yr.notes.length > 0 && (
+              <ul className="descriptive-notes">
+                {yr.notes.map((note, index) => (
+                  <li key={index}>{note}</li>
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
