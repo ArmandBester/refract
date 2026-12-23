@@ -1,7 +1,7 @@
 # ADR 0004: On-demand analysis endpoint convention
 
 - **Status:** Accepted
-- **Date:** 2026-12-20 (updated 2026-12-23 for Phase 2 one-way ANOVA, Tukey HSD, Games-Howell, Tamhane T2, Dunnett, Kruskal-Wallis, Dunn post-hoc, Friedman, Nemenyi, two-way ANOVA, one-way repeated-measures ANOVA, and repeated-measures two-way ANOVA)
+- **Date:** 2026-12-20 (updated 2026-12-23 for Phase 2 one-way ANOVA, Tukey HSD, Games-Howell, Tamhane T2, Dunnett, Kruskal-Wallis, Dunn post-hoc, Friedman, Nemenyi, two-way ANOVA, one-way repeated-measures ANOVA, repeated-measures two-way ANOVA, and repeated-measures simple effects)
 
 ## Context
 
@@ -16,10 +16,11 @@ Dunnett post-hoc comparisons against a control group, and slice 19 adds
 Tamhane T2 post-hoc comparisons for unequal variances on Column and Grouped
 tables using the same endpoint convention. Slice 22 adds two-way ANOVA, and
 slice 24 adds one-way repeated-measures ANOVA with Mauchly, Greenhouse-Geisser,
-and Huynh-Feldt sphericity diagnostics, and slice 33 adds repeated-measures
+and Huynh-Feldt sphericity diagnostics, slice 33 adds repeated-measures
 two-way ANOVA (one between-subjects factor and one within-subjects factor) with
-sphericity diagnostics on the pooled within-group covariance, using the same
-endpoint convention. The table model and
+sphericity diagnostics on the pooled within-group covariance, and slice 34 adds
+repeated-measures simple-effects post-hoc tests (simple main effects and pairwise
+comparisons with per-family adjustment), using the same endpoint convention. The table model and
 grid are already in place; analysis persistence, content-hash caching, and background
 recomputation are planned for later slices. The API needs a stable way for the frontend
 to request computed results without moving any statistical logic into TypeScript.
@@ -30,7 +31,8 @@ to request computed results without moving any statistical logic into TypeScript
   keys   `descriptive`, `one-sample`, `rout`, `two-group`, `multiple-t-tests`,
   `one-way-anova`, `tukey-hsd`, `games-howell`, `tamhane-t2`, `dunnett`,
   `kruskal-wallis`, `friedman`, `nemenyi`, `dunn-posthoc`, `two-way-anova`,
-  `repeated-measures-anova`, and `repeated-measures-two-way-anova`. Each endpoint
+  `repeated-measures-anova`, `repeated-measures-two-way-anova`, and
+  `repeated-measures-simple-effects`. Each endpoint
   loads the owner-scoped
   table through its project, converts it to the analysis input snapshot, and calls the
   pure compute function. Missing or unowned tables return 404; analysis input errors
@@ -56,7 +58,12 @@ to request computed results without moving any statistical logic into TypeScript
   diagnostics; repeated-measures two-way ANOVA echoes per-group subject counts,
   the between/within ANOVA effects table, cell summaries and marginal means,
   residual normality, and its pooled-covariance sphericity diagnostics with
-  corrected p-values for Factor B and the A x B interaction.
+  corrected p-values for Factor B and the A x B interaction; repeated-measures
+  simple effects echo per-group subject counts, Factor B simple effects within
+  each Factor A group, Factor A simple effects at each Factor B level, paired
+  within-group and unpaired between-group comparisons with raw and adjusted
+  p-values, confidence intervals, effect sizes and intervals, and `rejected`
+  flags.
 - **Persistence:** none yet. Each request recomputes from the current saved table, so
   results immediately reflect edits. Later slices may store analyses, cache by table
   content hash, and push invalidation updates while keeping the same pure compute
@@ -66,7 +73,8 @@ to request computed results without moving any statistical logic into TypeScript
   volcano graph, and ROUT panels. Grouped tables render a grouped graph panel,
   two-group, multiple-t-test, one-way-ANOVA, Tukey HSD, Games-Howell, Tamhane T2,
   Dunnett, Kruskal-Wallis, Friedman, Nemenyi, repeated-measures ANOVA,
-  repeated-measures two-way ANOVA, Dunn post-hoc, and volcano graph panels. Each panel calls its endpoint through TanStack Query after
+  repeated-measures two-way ANOVA, repeated-measures simple effects, Dunn post-hoc,
+  and volcano graph panels. Each panel calls its endpoint through TanStack Query after
   each successful save revision and when the user submits explicit analysis options.
   The frontend only renders returned values; it never computes statistics.
 

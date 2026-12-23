@@ -145,6 +145,10 @@ independent subjects and each subject is measured at every Factor B level.
 
 ## API and frontend
 
+Simple main effects and pairwise post-hoc tests for this design are a separate
+endpoint; see
+[repeated-measures-simple-effects.md](repeated-measures-simple-effects.md).
+
 - Endpoint: `POST /api/tables/{table_id}/analyses/repeated-measures-two-way-anova`
   with an optional JSON body containing `alpha`.
 - Backend modules: `app/stats/repeated_measures_two_way_anova.py`,

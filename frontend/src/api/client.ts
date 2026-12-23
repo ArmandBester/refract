@@ -1009,6 +1009,151 @@ export function computeRepeatedMeasuresTwoWayAnova(
   );
 }
 
+export type SimpleEffectAdjustment =
+  | "holm"
+  | "bonferroni"
+  | "benjamini_hochberg"
+  | "benjamini_krieger_yekutieli"
+  | "none";
+
+export interface RepeatedMeasuresSimpleEffectsParams {
+  adjustment: SimpleEffectAdjustment;
+  alpha: number;
+  confidence_level: number;
+}
+
+export interface RepeatedMeasuresSimpleEffectsGroupOption {
+  factor_a_index: number;
+  title: string;
+  column_indices: number[];
+}
+
+export interface RepeatedMeasuresSimpleEffectsRowsGroup {
+  factor_a_index: number;
+  title: string;
+  total_rows: number;
+  subjects_used: number;
+  excluded_rows: number;
+  excluded_missing_cells: number;
+  excluded_non_numeric_cells: number;
+}
+
+export interface RepeatedMeasuresSimpleEffectsRows {
+  total_rows: number;
+  subjects_used: number;
+  excluded_rows: number;
+  excluded_missing_cells: number;
+  excluded_non_numeric_cells: number;
+  groups: RepeatedMeasuresSimpleEffectsRowsGroup[];
+}
+
+export interface SimpleEffectWithin {
+  factor_a_index: number;
+  factor_a_level: string;
+  available: boolean;
+  n: number;
+  ss_between: number | null;
+  ss_error: number | null;
+  df1: number | null;
+  df2: number | null;
+  statistic: number | null;
+  p_value: number | null;
+  partial_eta_squared: number | null;
+  note: string | null;
+}
+
+export interface SimpleEffectBetween {
+  factor_b_index: number;
+  factor_b_level: string;
+  available: boolean;
+  n_total: number;
+  ss_between: number | null;
+  ss_error: number | null;
+  df1: number | null;
+  df2: number | null;
+  statistic: number | null;
+  p_value: number | null;
+  partial_eta_squared: number | null;
+  note: string | null;
+}
+
+export interface WithinComparison {
+  factor_a_index: number;
+  factor_a_level: string;
+  factor_b_a_index: number;
+  factor_b_b_index: number;
+  factor_b_a_level: string;
+  factor_b_b_level: string;
+  available: boolean;
+  n_pairs: number;
+  mean_difference: number | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  p_adjusted: number | null;
+  rejected: boolean | null;
+  effect_size: number | null;
+  effect_size_ci_lower: number | null;
+  effect_size_ci_upper: number | null;
+  note: string | null;
+}
+
+export interface BetweenComparison {
+  factor_b_index: number;
+  factor_b_level: string;
+  factor_a_a_index: number;
+  factor_a_b_index: number;
+  factor_a_a_level: string;
+  factor_a_b_level: string;
+  available: boolean;
+  n_a: number;
+  n_b: number;
+  mean_difference: number | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  p_adjusted: number | null;
+  rejected: boolean | null;
+  effect_size: number | null;
+  effect_size_ci_lower: number | null;
+  effect_size_ci_upper: number | null;
+  note: string | null;
+}
+
+export interface RepeatedMeasuresSimpleEffectsResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: RepeatedMeasuresSimpleEffectsParams;
+  factor_a_levels: string[];
+  factor_b_levels: string[];
+  groups: RepeatedMeasuresSimpleEffectsGroupOption[];
+  rows: RepeatedMeasuresSimpleEffectsRows;
+  simple_effects_b: SimpleEffectWithin[];
+  simple_effects_a: SimpleEffectBetween[];
+  within_comparisons: WithinComparison[];
+  between_comparisons: BetweenComparison[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeRepeatedMeasuresSimpleEffects(
+  tableId: number | string,
+  params: RepeatedMeasuresSimpleEffectsParams,
+): Promise<RepeatedMeasuresSimpleEffectsResult> {
+  return apiFetch<RepeatedMeasuresSimpleEffectsResult>(
+    `/api/tables/${tableId}/analyses/repeated-measures-simple-effects`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
 export interface NemenyiParams {
   alpha: number;
   confidence_level: number;

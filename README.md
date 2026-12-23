@@ -12,8 +12,9 @@ Mann-Whitney U, paired Wilcoxon signed-rank, two-sample Kolmogorov-Smirnov), and
 multiple t tests with Benjamini-Hochberg, Benjamini-Krieger-Yekutieli, or Bonferroni
 adjustment, ordinary or Welch one-way ANOVA, Tukey HSD, Games-Howell, Tamhane T2,
 Dunnett, and Dunn post-hoc comparisons, Kruskal-Wallis, Friedman, Nemenyi, one-way
-repeated-measures ANOVA, two-way ANOVA, and repeated-measures two-way ANOVA (mixed
-design) on Grouped tables, plus backend-built
+repeated-measures ANOVA, two-way ANOVA, repeated-measures two-way ANOVA (mixed
+design), and repeated-measures simple-effects post-hoc tests on Grouped tables,
+plus backend-built
 Plotly graphs for Column
 (dot, bar with error bars, box-and-whisker, violin, QQ, frequency histogram), XY
 (scatter, line), Grouped (bar), and Volcano tables with a style inspector, per-table
@@ -126,6 +127,9 @@ Docker image includes it. See `docs/graphs/export.md`.
 - [docs/stats/repeated-measures-two-way-anova.md](docs/stats/repeated-measures-two-way-anova.md) —
   mixed-design repeated-measures two-way ANOVA (between-subjects Factor A,
   within-subjects Factor B), sphericity diagnostics, formulas, and R validation.
+- [docs/stats/repeated-measures-simple-effects.md](docs/stats/repeated-measures-simple-effects.md) —
+  repeated-measures simple-effects post-hoc tests (simple main effects and
+  pairwise comparisons), adjustment families, formulas, and R validation.
 - [docs/stats/dunn.md](docs/stats/dunn.md) — Dunn post-hoc comparisons, p-value
   adjustments, formulas, and R validation.
 - [docs/stats/tukey-hsd.md](docs/stats/tukey-hsd.md) — Tukey HSD post-hoc

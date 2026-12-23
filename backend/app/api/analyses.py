@@ -82,6 +82,11 @@ from app.stats.repeated_measures_anova import (
     RepeatedMeasuresAnovaParams,
     RepeatedMeasuresAnovaResult,
 )
+from app.stats.repeated_measures_simple_effects import (
+    RepeatedMeasuresSimpleEffectsInputError,
+    RepeatedMeasuresSimpleEffectsParams,
+    RepeatedMeasuresSimpleEffectsResult,
+)
 from app.stats.repeated_measures_two_way_anova import (
     RepeatedMeasuresTwoWayAnovaInputError,
     RepeatedMeasuresTwoWayAnovaParams,
@@ -383,6 +388,26 @@ def repeated_measures_two_way_anova_analysis(
     try:
         return analysis_service.repeated_measures_two_way_anova_table(table, resolved)
     except RepeatedMeasuresTwoWayAnovaInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/repeated-measures-simple-effects",
+    response_model=RepeatedMeasuresSimpleEffectsResult,
+)
+def repeated_measures_simple_effects_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: RepeatedMeasuresSimpleEffectsParams | None = Body(default=None),
+) -> RepeatedMeasuresSimpleEffectsResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else RepeatedMeasuresSimpleEffectsParams()
+    try:
+        return analysis_service.repeated_measures_simple_effects_table(table, resolved)
+    except RepeatedMeasuresSimpleEffectsInputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc

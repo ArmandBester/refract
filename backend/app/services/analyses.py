@@ -106,6 +106,13 @@ from app.stats.repeated_measures_anova import (
     RepeatedMeasuresAnovaResult,
     compute_repeated_measures_anova,
 )
+from app.stats.repeated_measures_simple_effects import (
+    RepeatedMeasuresSimpleEffectsColumn,
+    RepeatedMeasuresSimpleEffectsInput,
+    RepeatedMeasuresSimpleEffectsParams,
+    RepeatedMeasuresSimpleEffectsResult,
+    compute_repeated_measures_simple_effects,
+)
 from app.stats.repeated_measures_two_way_anova import (
     RepeatedMeasuresTwoWayAnovaColumn,
     RepeatedMeasuresTwoWayAnovaInput,
@@ -657,6 +664,38 @@ def repeated_measures_anova_table(
     return compute_repeated_measures_anova(table_to_repeated_measures_anova_input(table), params)
 
 
+def table_to_repeated_measures_simple_effects_input(
+    table: DataTable,
+) -> RepeatedMeasuresSimpleEffectsInput:
+    columns: list[RepeatedMeasuresSimpleEffectsColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            RepeatedMeasuresSimpleEffectsColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return RepeatedMeasuresSimpleEffectsInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def repeated_measures_simple_effects_table(
+    table: DataTable, params: RepeatedMeasuresSimpleEffectsParams
+) -> RepeatedMeasuresSimpleEffectsResult:
+    """Run repeated-measures simple-effects post-hoc tests on a table snapshot."""
+    return compute_repeated_measures_simple_effects(
+        table_to_repeated_measures_simple_effects_input(table), params
+    )
+
+
 def table_to_repeated_measures_two_way_anova_input(
     table: DataTable,
 ) -> RepeatedMeasuresTwoWayAnovaInput:
@@ -712,9 +751,11 @@ __all__ = [
     "friedman_table",
     "nemenyi_table",
     "repeated_measures_anova_table",
+    "repeated_measures_simple_effects_table",
     "repeated_measures_two_way_anova_table",
     "table_to_nemenyi_input",
     "table_to_repeated_measures_anova_input",
+    "table_to_repeated_measures_simple_effects_input",
     "table_to_repeated_measures_two_way_anova_input",
     "games_howell_table",
     "kruskal_wallis_table",

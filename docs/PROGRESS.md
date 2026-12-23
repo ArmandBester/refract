@@ -1,6 +1,6 @@
 # Refract progress
 
-_Last updated: 2026-12-22_
+_Last updated: 2026-12-23_
 
 ## Done
 
@@ -798,17 +798,52 @@ _Last updated: 2026-12-22_
   `docs/stats/repeated-measures-anova.md`, `docs/stats/two-way-anova.md`,
   `README.md`, and this log.
 
+- Slice 34: Repeated-measures simple effects (post-hoc tests) on Grouped tables.
+  Added `app/stats/repeated_measures_simple_effects.py`,
+  `repeated_measures_simple_effects_models.py`,
+  `repeated_measures_simple_effects_comparisons.py`,
+  `repeated_measures_simple_effects_checks.py`, and
+  `repeated_measures_simple_effects_summary.py`; endpoint `POST
+  /api/tables/{table_id}/analyses/repeated-measures-simple-effects`; services
+  `table_to_repeated_measures_simple_effects_input` and
+  `repeated_measures_simple_effects_table`; shared `noncentral_t_interval`
+  factored out of `app/stats/posthoc.py`. Uses the same mixed-design layout as
+  slice 33 (Factor A group headers between subjects, Factor B subcolumn titles
+  within subjects, complete subjects per group, listwise row exclusion). Reports
+  Factor B simple main effects within each Factor A group (one-way
+  repeated-measures ANOVA matching base R `aov(y ~ condition + Error(subject))`),
+  Factor A simple main effects at each Factor B level (between-subjects ANOVA
+  matching `aov(y ~ A)`), paired t comparisons of Factor B levels within each
+  group (paired Cohen's d_z with noncentral-t CI), and equal-variance t
+  comparisons of Factor A groups at each Factor B level (Hedges' g with
+  noncentral-t CI). P-values are adjusted within each simple-effect family
+  (per Factor A group for paired tests, per Factor B level for unpaired tests)
+  with Holm (default), Bonferroni, Benjamini-Hochberg, Benjamini-Krieger-Yekutieli,
+  or none; unavailable comparisons are excluded from their family. Params
+  `adjustment`, `alpha`, and `confidence_level` are echoed. Golden fixture
+  `backend/tests/golden/repeated_measures_simple_effects/` with base R generator
+  and 11 cases (balanced 2x3, unbalanced, 3x3 BH, 3x2 Bonferroni, BKY, none,
+  alpha/confidence change, missing/mixed rows, negative values, zero within error
+  in one group, single subject in one group); unit and Hypothesis tests in
+  `tests/unit/test_repeated_measures_simple_effects.py`; API tests in
+  `tests/api/test_analyses.py`. Frontend adds
+  `RepeatedMeasuresSimpleEffectsPanel.tsx` (adjustment, alpha, confidence-level
+  controls) and `RepeatedMeasuresSimpleEffectsResultView.tsx`, client types and
+  `computeRepeatedMeasuresSimpleEffects`, rendered on Grouped table pages only.
+  Documentation: `docs/stats/repeated-measures-simple-effects.md`, plus ADR 0004,
+  `docs/stats/repeated-measures-two-way-anova.md`, `README.md`, and this log.
+
 ## Next
 
-1. Phase 2 work is complete through slice 33: two-group tests, multiple t tests
+1. Phase 2 work is complete through slice 34: two-group tests, multiple t tests
    and volcano plots, ordinary/Welch/Brown-Forsythe one-way ANOVA,
    Kruskal-Wallis, Dunn, Tukey HSD, Games-Howell, Dunnett, Tamhane T2, Friedman,
    Nemenyi, two-way ANOVA, one-way repeated-measures ANOVA, repeated-measures
-   two-way ANOVA (mixed design), the Fisher LSD, Holm-Sidak, Dunnett T3, and
-   Newman-Keuls post-hoc comparisons, and the post-test for trend, plus
-   significance brackets/stars on Column and Grouped graphs. Next Phase 2 slice:
-   mixed-model handling of missing repeated measures (or pick from
-   `docs/playbook/roadmap.md`).
+   two-way ANOVA (mixed design), repeated-measures simple-effects post-hoc
+   tests, the Fisher LSD, Holm-Sidak, Dunnett T3, and Newman-Keuls post-hoc
+   comparisons, and the post-test for trend, plus significance brackets/stars on
+   Column and Grouped graphs. Next Phase 2 slice: mixed-model handling of missing
+   repeated measures (or pick from `docs/playbook/roadmap.md`).
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 
@@ -890,7 +925,11 @@ _Last updated: 2026-12-22_
   base R `aov(y ~ A * B + Error(subject))`, pooled within-group covariance
   sphericity diagnostics with mixed-design Huynh-Feldt, zero error variance
   unavailability, no mixed-model missing-data handling) are documented in
-  `docs/stats/repeated-measures-two-way-anova.md`.
+  `docs/stats/repeated-measures-two-way-anova.md`. Repeated-measures simple-effects
+  conventions (per-family Holm/Bonferroni/BH/BKY/none adjustment excluding
+  unavailable comparisons, paired d_z and Hedges' g with noncentral-t intervals,
+  sphericity assumed without recomputation, equal variances assumed) are documented
+  in `docs/stats/repeated-measures-simple-effects.md`.
 - Column graph conventions and limitations (backend-computed violin KDE, fixed Scott
   bandwidth, no jitter, full Plotly.js bundle) are documented in `docs/graphs/column.md`.
 - `fitting`, `jobs`, and the remaining analyses/graphs are reserved or partial packages.

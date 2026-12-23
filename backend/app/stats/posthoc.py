@@ -25,6 +25,7 @@ __all__ = [
     "finite_or_none",
     "hedges_g_effect",
     "independent_observations_check",
+    "noncentral_t_interval",
     "normality_check",
     "numeric_data_check",
     "parse_groups",
@@ -161,6 +162,16 @@ def _solve_ncp(t_statistic: float, df: float, target: float) -> float | None:
     return value if math.isfinite(value) else None
 
 
+def noncentral_t_interval(
+    t_statistic: float, df: float, confidence_level: float
+) -> tuple[float | None, float | None]:
+    """Return noncentral-t bounds for the standardized effect parameter."""
+    alpha = 1.0 - confidence_level
+    delta_lower = _solve_ncp(t_statistic, df, 1.0 - alpha / 2.0)
+    delta_upper = _solve_ncp(t_statistic, df, alpha / 2.0)
+    return finite_or_none(delta_lower), finite_or_none(delta_upper)
+
+
 def hedges_g_effect(
     mean_difference: float,
     n_a: int,
@@ -181,9 +192,7 @@ def hedges_g_effect(
     g = d * correction
     n_effective = n_a * n_b / (n_a + n_b)
     t_statistic = d * math.sqrt(n_effective)
-    alpha = 1.0 - confidence_level
-    delta_lower = _solve_ncp(t_statistic, df, 1.0 - alpha / 2.0)
-    delta_upper = _solve_ncp(t_statistic, df, alpha / 2.0)
+    delta_lower, delta_upper = noncentral_t_interval(t_statistic, df, confidence_level)
     if delta_lower is None or delta_upper is None:
         return finite_or_none(g), None, None
     return (
