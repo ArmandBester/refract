@@ -77,9 +77,28 @@ band_json <- sprintf(
 
 residuals_json <- paste(sprintf("%.17g", residuals(fit)), collapse = ", ")
 
+# Prediction at one chosen X.
+pred_x <- 2.5
+pred_ci <- predict(fit, newdata = data.frame(x = pred_x), interval = "confidence", level = 0.95)
+pred_pi <- predict(fit, newdata = data.frame(x = pred_x), interval = "prediction", level = 0.95)
+prediction_json <- sprintf(
+  '{
+          "available": true,
+          "x": %.17g,
+          "fitted": %.17g,
+          "confidence_lower": %.17g,
+          "confidence_upper": %.17g,
+          "prediction_lower": %.17g,
+          "prediction_upper": %.17g
+        }',
+  pred_x, as.numeric(pred_ci[, "fit"]),
+  as.numeric(pred_ci[, "lwr"]), as.numeric(pred_ci[, "upr"]),
+  as.numeric(pred_pi[, "lwr"]), as.numeric(pred_pi[, "upr"])
+)
+
 case_json <- sprintf(
   '{
-    "params": {"confidence_level": 0.95, "alpha": 0.05},
+    "params": {"confidence_level": 0.95, "alpha": 0.05, "predict_x": %.17g},
     "x_column_index": 0,
     "x_column_title": "X",
     "y_results": [
@@ -121,6 +140,7 @@ case_json <- sprintf(
           "f_p_value": %.17g,
           "residual_degrees_of_freedom": %d
         },
+        "prediction": %s,
         "diagnostics": {
           "shapiro_wilk_statistic": %.17g,
           "shapiro_wilk_p_value": %.17g,
@@ -134,6 +154,7 @@ case_json <- sprintf(
     ],
     "bands": %s
   }',
+  pred_x,
   n, 0, 0,
   n, as.numeric(pearson$estimate), as.numeric(pearson$p.value),
   as.numeric(pearson$conf.int[1]), as.numeric(pearson$conf.int[2]),
@@ -142,6 +163,7 @@ case_json <- sprintf(
   as.numeric(slope_ci[1]), as.numeric(slope_ci[2]),
   as.numeric(intercept_ci[1]), as.numeric(intercept_ci[2]),
   r2, adj_r2, rse, f_stat, f_p, as.integer(f_df2),
+  prediction_json,
   as.numeric(sh$statistic), as.numeric(sh$p.value),
   as.integer(runs), expected_runs, runs_z, runs_p, residuals_json,
   band_json

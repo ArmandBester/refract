@@ -878,6 +878,8 @@ _Last updated: 2026-12-24_
   XY graphs add `graph_type = "regression"` with explicit `confidence_level`,
   fitted line, confidence and prediction bands (golden-tested against base R
   `predict`), and a residual subplot; frontend XY graph panel exposes the option.
+  Optional explicit `predict_x` adds fitted Y, confidence interval, and prediction
+  interval checked against base R `predict`; the panel and result view show them.
   Documentation: `docs/stats/simple-linear-regression.md`, `docs/graphs/xy.md`.
 
 ## Next

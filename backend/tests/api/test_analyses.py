@@ -4055,13 +4055,24 @@ def test_simple_linear_regression_endpoint(app_factory) -> None:
         )
         response = client.post(
             f"/api/tables/{table['id']}/analyses/simple-linear-regression",
-            json={"confidence_level": 0.95},
+            json={"confidence_level": 0.95, "predict_x": 2.5},
         )
         assert response.status_code == 200
         data = response.json()
         assert data["x_column_index"] == 0
         assert data["y_results"][0]["n_pairs"] == 5
         assert data["y_results"][0]["regression"]["available"] is True
+        assert data["params"]["predict_x"] == 2.5
+        prediction = data["y_results"][0]["prediction"]
+        assert prediction["available"] is True
+        assert prediction["x"] == 2.5
+        assert (
+            prediction["confidence_lower"]
+            < prediction["fitted"]
+            < prediction["confidence_upper"]
+        )
+        assert prediction["prediction_lower"] < prediction["confidence_lower"]
+        assert prediction["prediction_upper"] > prediction["confidence_upper"]
 
         wrong = client.post(
             f"/api/tables/{table['id']}/analyses/simple-linear-regression",

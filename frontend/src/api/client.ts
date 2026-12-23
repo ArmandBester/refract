@@ -2947,6 +2947,7 @@ export function clearVolcanoGraphSettings(
 export interface SimpleLinearRegressionParams {
   confidence_level: number;
   alpha: number;
+  predict_x?: number | null;
 }
 
 export interface SimpleLinearRegressionResult {
@@ -2996,6 +2997,16 @@ export interface SimpleLinearRegressionResult {
       residual_degrees_of_freedom: number | null;
       note?: string | null;
     };
+    prediction: {
+      available: boolean;
+      x: number;
+      fitted: number | null;
+      confidence_lower: number | null;
+      confidence_upper: number | null;
+      prediction_lower: number | null;
+      prediction_upper: number | null;
+      note?: string | null;
+    } | null;
     diagnostics: {
       shapiro_wilk_statistic: number | null;
       shapiro_wilk_p_value: number | null;

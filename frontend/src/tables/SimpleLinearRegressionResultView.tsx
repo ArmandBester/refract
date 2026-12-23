@@ -46,7 +46,11 @@ export default function SimpleLinearRegressionResultView({
   return (
     <div className="descriptive-results">
       <p className="muted">
-        Options used: alpha {params.alpha}, confidence level {confidencePercent}%.
+        Options used: alpha {params.alpha}, confidence level {confidencePercent}%
+        {params.predict_x != null
+          ? `, prediction at X = ${formatNumber(params.predict_x)}`
+          : ""}
+        .
       </p>
 
       <div>
@@ -150,6 +154,38 @@ export default function SimpleLinearRegressionResultView({
               <p className="muted">
                 Not available{reg.note ? `: ${reg.note}` : "."}
               </p>
+            )}
+
+            {yr.prediction && (
+              <>
+                <h4>Prediction at X = {formatNumber(yr.prediction.x)}</h4>
+                {yr.prediction.available ? (
+                  <dl className="stat-grid">
+                    <Stat
+                      label="Predicted Y"
+                      value={formatNumber(yr.prediction.fitted)}
+                    />
+                    <Stat
+                      label={`${confidencePercent}% CI for mean Y`}
+                      value={formatInterval(
+                        yr.prediction.confidence_lower,
+                        yr.prediction.confidence_upper,
+                      )}
+                    />
+                    <Stat
+                      label={`${confidencePercent}% prediction interval for Y`}
+                      value={formatInterval(
+                        yr.prediction.prediction_lower,
+                        yr.prediction.prediction_upper,
+                      )}
+                    />
+                  </dl>
+                ) : (
+                  <p className="muted">
+                    Not available{yr.prediction.note ? `: ${yr.prediction.note}` : "."}
+                  </p>
+                )}
+              </>
             )}
 
             <h4>Residual diagnostics</h4>

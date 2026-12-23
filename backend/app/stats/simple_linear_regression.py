@@ -8,9 +8,10 @@ import numpy as np
 from scipy import stats
 
 from app.stats.simple_linear_regression_checks import build_checks
-from app.stats.simple_linear_regression_fit import fit_linear
+from app.stats.simple_linear_regression_fit import LinearFit, fit_linear
 from app.stats.simple_linear_regression_models import (
     CorrelationResult,
+    PredictionResult,
     RegressionResult,
     ResidualDiagnostics,
     SimpleLinearRegressionInput,
@@ -146,6 +147,7 @@ def compute_simple_linear_regression(
         rdf = None
         reg_note = None
         residuals_list: list[float] = []
+        fit: LinearFit | None = None
         if n >= 3 and xs.std(ddof=0) > 0:
             fit = fit_linear(xs, ys)
             slope = fit.slope
@@ -180,6 +182,11 @@ def compute_simple_linear_regression(
             reg_note = "At least three paired observations are required."
         else:
             reg_note = "X has zero variance; regression is undefined."
+
+        # Prediction at a user-chosen X.
+        prediction = None
+        if params.predict_x is not None:
+            prediction = _predict_at_x(fit, reg_note, params.predict_x, confidence)
 
         # Diagnostics.
         shapiro_stat = None
@@ -268,6 +275,7 @@ def compute_simple_linear_regression(
                 x_title=x_title,
                 correlation=corr,
                 regression=reg,
+                prediction=prediction,
                 diagnostics=diag,
                 notes=notes,
             )
@@ -287,6 +295,34 @@ def compute_simple_linear_regression(
         y_results=y_results,
         checks=checks,
         summary=summary,
+    )
+
+
+def _predict_at_x(
+    fit: LinearFit | None,
+    reg_note: str | None,
+    x: float,
+    confidence_level: float,
+) -> PredictionResult:
+    if fit is None:
+        return PredictionResult(
+            available=False,
+            x=x,
+            note=reg_note or "Regression is not available.",
+        )
+    leverage = 1.0 / len(fit.residuals) + (x - fit.x_mean) ** 2 / fit.sxx
+    fitted = fit.intercept + fit.slope * x
+    t_crit = float(stats.t.ppf((1.0 + confidence_level) / 2.0, fit.df))
+    mean_half_width = t_crit * math.sqrt(fit.residual_var * leverage)
+    prediction_half_width = t_crit * math.sqrt(fit.residual_var * (1.0 + leverage))
+    return PredictionResult(
+        available=True,
+        x=x,
+        fitted=fitted,
+        confidence_lower=fitted - mean_half_width,
+        confidence_upper=fitted + mean_half_width,
+        prediction_lower=fitted - prediction_half_width,
+        prediction_upper=fitted + prediction_half_width,
     )
 
 

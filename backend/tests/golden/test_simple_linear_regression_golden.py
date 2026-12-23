@@ -137,6 +137,32 @@ def test_simple_linear_regression_golden() -> None:
             assert (
                 reg.residual_degrees_of_freedom == want["regression"]["residual_degrees_of_freedom"]
             )
+            prediction = got.prediction
+            assert prediction is not None
+            want_prediction = want["prediction"]
+            assert prediction.available is True
+            _assert_close(prediction.x, want_prediction["x"], label="prediction_x")
+            _assert_close(prediction.fitted, want_prediction["fitted"], label="prediction_fit")
+            _assert_close(
+                prediction.confidence_lower,
+                want_prediction["confidence_lower"],
+                label="prediction_ci_lo",
+            )
+            _assert_close(
+                prediction.confidence_upper,
+                want_prediction["confidence_upper"],
+                label="prediction_ci_hi",
+            )
+            _assert_close(
+                prediction.prediction_lower,
+                want_prediction["prediction_lower"],
+                label="prediction_pi_lo",
+            )
+            _assert_close(
+                prediction.prediction_upper,
+                want_prediction["prediction_upper"],
+                label="prediction_pi_hi",
+            )
             diag = got.diagnostics
             _assert_close(
                 diag.shapiro_wilk_statistic,

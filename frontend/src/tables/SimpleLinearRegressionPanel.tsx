@@ -25,9 +25,14 @@ export default function SimpleLinearRegressionPanel({
   tableId: number;
   revision: number;
 }) {
-  const [draft, setDraft] = useState<{ confidencePercent: string; alpha: string }>({
+  const [draft, setDraft] = useState<{
+    confidencePercent: string;
+    alpha: string;
+    predictX: string;
+  }>({
     confidencePercent: "95",
     alpha: "0.05",
+    predictX: "",
   });
   const [applied, setApplied] = useState<SimpleLinearRegressionParams>(DEFAULT_PARAMS);
   const [formError, setFormError] = useState<string | null>(null);
@@ -49,8 +54,20 @@ export default function SimpleLinearRegressionPanel({
       setFormError("Alpha must be between 0 and 1 (exclusive).");
       return;
     }
+    let predictX: number | undefined;
+    if (draft.predictX.trim() !== "") {
+      predictX = Number(draft.predictX);
+      if (!Number.isFinite(predictX)) {
+        setFormError("X for prediction must be a finite number.");
+        return;
+      }
+    }
     setFormError(null);
-    setApplied({ confidence_level: confidencePercent / 100, alpha });
+    setApplied({
+      confidence_level: confidencePercent / 100,
+      alpha,
+      ...(predictX !== undefined ? { predict_x: predictX } : {}),
+    });
   };
 
   return (
@@ -90,6 +107,19 @@ export default function SimpleLinearRegressionPanel({
             step="any"
             value={draft.alpha}
             onChange={(event) => setDraft({ ...draft, alpha: event.target.value })}
+          />
+        </div>
+        <div>
+          <label htmlFor="slr-predict-x">Predict Y at X (optional)</label>
+          <input
+            id="slr-predict-x"
+            type="number"
+            step="any"
+            placeholder="e.g. 6.5"
+            value={draft.predictX}
+            onChange={(event) =>
+              setDraft({ ...draft, predictX: event.target.value })
+            }
           />
         </div>
         <button type="submit">Recalculate</button>

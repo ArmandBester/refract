@@ -81,6 +81,34 @@ def test_alpha_is_echoed_and_used_by_checks() -> None:
     assert "alpha = 0.5" in high_checks["Y: residual independence"].detail
 
 
+def test_prediction_at_x_with_intervals() -> None:
+    pairs = [(1.0, 2.0), (2.0, 4.0), (3.0, 5.0), (4.0, 7.0), (5.0, 8.0)]
+    no_prediction = yr(pairs)
+    assert no_prediction.prediction is None
+
+    r = result(pairs, predict_x=2.5, confidence_level=0.9)
+    assert r.params.predict_x == 2.5
+    pred = r.y_results[0].prediction
+    assert pred is not None and pred.available
+    reg = r.y_results[0].regression
+    assert pred.fitted == pytest.approx(
+        reg.intercept + reg.slope * 2.5, rel=1e-12
+    )
+    assert pred.confidence_lower is not None and pred.confidence_upper is not None
+    assert pred.prediction_lower is not None and pred.prediction_upper is not None
+    assert pred.confidence_lower < pred.fitted < pred.confidence_upper
+    assert pred.prediction_lower < pred.confidence_lower
+    assert pred.prediction_upper > pred.confidence_upper
+
+
+def test_prediction_unavailable() -> None:
+    r = yr([(1.0, 2.0), (2.0, 3.0)], predict_x=1.5)
+    pred = r.prediction
+    assert pred is not None and not pred.available
+    assert pred.fitted is None
+    assert pred.note is not None
+
+
 def test_too_few_pairs() -> None:
     r = yr([(1.0, 2.0), (2.0, 3.0)])
     assert not r.regression.available

@@ -14,6 +14,7 @@ class SimpleLinearRegressionInputError(ValueError):
 class SimpleLinearRegressionParams(BaseModel):
     confidence_level: float = Field(default=0.95, gt=0.0, lt=1.0)
     alpha: float = Field(default=0.05, gt=0.0, lt=1.0)
+    predict_x: float | None = Field(default=None, allow_inf_nan=False)
 
 
 class SimpleLinearRegressionColumn(BaseModel):
@@ -74,6 +75,17 @@ class ResidualDiagnostics(BaseModel):
     residuals: list[float] = Field(default_factory=list)
 
 
+class PredictionResult(BaseModel):
+    available: bool
+    x: float
+    fitted: float | None = None
+    confidence_lower: float | None = None
+    confidence_upper: float | None = None
+    prediction_lower: float | None = None
+    prediction_upper: float | None = None
+    note: str | None = None
+
+
 class SimpleLinearRegressionYResult(BaseModel):
     column_index: int
     title: str
@@ -83,6 +95,7 @@ class SimpleLinearRegressionYResult(BaseModel):
     x_title: str
     correlation: CorrelationResult
     regression: RegressionResult
+    prediction: PredictionResult | None = None
     diagnostics: ResidualDiagnostics
     notes: list[str] = Field(default_factory=list)
 
@@ -101,6 +114,7 @@ class SimpleLinearRegressionResult(BaseModel):
 
 __all__ = [
     "CorrelationResult",
+    "PredictionResult",
     "RegressionResult",
     "ResidualDiagnostics",
     "SimpleLinearRegressionColumn",

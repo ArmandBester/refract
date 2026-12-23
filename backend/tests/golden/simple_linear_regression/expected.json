@@ -1,7 +1,7 @@
 {
   "cases": [
     {
-    "params": {"confidence_level": 0.95, "alpha": 0.05},
+    "params": {"confidence_level": 0.95, "alpha": 0.05, "predict_x": 2.5},
     "x_column_index": 0,
     "x_column_title": "X",
     "y_results": [
@@ -42,6 +42,15 @@
           "f_statistic": 2130.6129032258032,
           "f_p_value": 5.3621648372255793e-11,
           "residual_degrees_of_freedom": 8
+        },
+        "prediction": {
+          "available": true,
+          "x": 2.5,
+          "fitted": 4.4272727272727295,
+          "confidence_lower": 4.1040874753608838,
+          "confidence_upper": 4.7504579791845751,
+          "prediction_lower": 3.6501073641381048,
+          "prediction_upper": 5.2044380904073542
         },
         "diagnostics": {
           "shapiro_wilk_statistic": 0.97491447002534759,

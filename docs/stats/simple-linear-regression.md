@@ -13,6 +13,10 @@ This analysis is available for XY tables. It pairs one X column with every Y col
 - Residual diagnostics: Shapiro-Wilk normality and a sign-based runs test.
 - Assumption checks use the explicit `alpha` option (default 0.05), which is echoed in results.
 - Runs test values are checked against the same sign-based formula computed in base R.
+- Prediction at a chosen X uses the explicit optional `predict_x` parameter. It
+  reports the fitted Y and both the confidence interval for the mean Y and the
+  prediction interval for a new observation at that X. The values are checked
+  against base R `predict` with `interval = "confidence"` and `interval = "prediction"`.
 
 ## Graph
 
@@ -24,4 +28,5 @@ confidence band, prediction band, and a residual plot. The bands use the explici
 ## Reference
 
 Values are checked against base R 4.6.2 `lm`, `cor.test(method = "pearson")`,
-`cor.test(method = "spearman")`, and `predict` for regression graph bands.
+`cor.test(method = "spearman")`, and `predict` for regression graph bands and
+point predictions.
