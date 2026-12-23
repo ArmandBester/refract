@@ -122,6 +122,45 @@ def test_lack_of_fit_unavailable() -> None:
     assert "Pure error is zero" in (zero_pure_error.lack_of_fit.note or "")
 
 
+def test_influence_diagnostics_known_values() -> None:
+    pairs = [(1.0, 2.0), (2.0, 4.0), (3.0, 5.0), (4.0, 7.0), (5.0, 8.0)]
+    influence = yr(pairs).influence
+    assert influence.available
+    assert influence.note is None
+    assert len(influence.points) == 5
+    assert sum(point.leverage or 0.0 for point in influence.points) == pytest.approx(2.0)
+    for point in influence.points:
+        assert point.leverage is not None and 0.0 < point.leverage < 1.0
+        assert point.standardized_residual is not None and math.isfinite(
+            point.standardized_residual
+        )
+        assert point.cooks_distance is not None and point.cooks_distance >= 0.0
+
+
+def test_influence_diagnostics_edge_cases() -> None:
+    unavailable = yr([(1.0, 2.0), (2.0, 3.0)]).influence
+    assert not unavailable.available
+    assert unavailable.points == []
+    assert unavailable.note is not None
+
+    perfect = result([(1.0, 2.0), (2.0, 4.0), (3.0, 6.0)]).y_results[0].influence
+    assert perfect.available
+    assert perfect.note is not None and "Residual standard error is zero" in perfect.note
+    assert all(point.leverage is not None for point in perfect.points)
+    assert all(point.standardized_residual is None for point in perfect.points)
+    assert all(point.cooks_distance is None for point in perfect.points)
+    json.dumps(perfect.model_dump(), allow_nan=False)
+
+    high_leverage = result([(1.0, 2.0), (1.0, 3.0), (1.0, 4.0), (2.0, 5.0)]).y_results[0]
+    edge = high_leverage.influence
+    assert edge.available
+    assert edge.points[3].leverage == pytest.approx(1.0)
+    assert edge.points[3].standardized_residual is None
+    assert edge.points[3].cooks_distance is None
+    assert edge.note is not None and "leverage 1" in edge.note
+    json.dumps(high_leverage.model_dump(), allow_nan=False)
+
+
 def test_prediction_at_x_with_intervals() -> None:
     pairs = [(1.0, 2.0), (2.0, 4.0), (3.0, 5.0), (4.0, 7.0), (5.0, 8.0)]
     no_prediction = yr(pairs)

@@ -884,6 +884,10 @@ _Last updated: 2026-12-24_
   values, checked against base R `anova(lm(y ~ x), lm(y ~ factor(x)))`, and the
   result view shows its sums of squares, degrees of freedom, mean squares, F, and
   p-value. The golden fixture includes replicated X values.
+  Outlier and influence diagnostics report standardized residuals, leverage, and
+  Cook's distance per valid pair, checked against base R `rstandard`,
+  `hatvalues`, and `cooks.distance`, and shown in the result view. Undefined
+  values (zero residual standard error or leverage 1) return `null` with a note.
   Documentation: `docs/stats/simple-linear-regression.md`, `docs/graphs/xy.md`.
 
 ## Next

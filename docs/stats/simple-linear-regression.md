@@ -11,6 +11,10 @@ This analysis is available for XY tables. It pairs one X column with every Y col
 - Ordinary least-squares slope and intercept, standard errors, t statistics, p-values, and confidence intervals.
 - R squared, adjusted R squared, residual standard error, F statistic, and F p-value.
 - Residual diagnostics: Shapiro-Wilk normality and a sign-based runs test.
+- Outlier and influence diagnostics per valid pair: standardized residual
+  (`rstandard`), leverage (`hatvalues`), and Cook's distance (`cooks.distance`).
+  Standardized residuals and Cook's distance are undefined when residual standard
+  error is zero or leverage is 1; the result gives a note in those cases.
 - Assumption checks use the explicit `alpha` option (default 0.05), which is echoed in results.
 - Runs test values are checked against the same sign-based formula computed in base R.
 - Prediction at a chosen X uses the explicit optional `predict_x` parameter. It
@@ -34,4 +38,5 @@ confidence band, prediction band, and a residual plot. The bands use the explici
 
 Values are checked against base R 4.6.2 `lm`, `cor.test(method = "pearson")`,
 `cor.test(method = "spearman")`, `predict` for regression graph bands and
-point predictions, and `anova` for the lack-of-fit test.
+point predictions, `anova` for the lack-of-fit test, and `rstandard`,
+`hatvalues`, and `cooks.distance` for the influence diagnostics.

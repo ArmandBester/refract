@@ -4064,6 +4064,14 @@ def test_simple_linear_regression_endpoint(app_factory) -> None:
         assert data["y_results"][0]["regression"]["available"] is True
         assert data["params"]["predict_x"] == 2.5
         assert data["y_results"][0]["lack_of_fit"]["available"] is False
+        influence = data["y_results"][0]["influence"]
+        assert influence["available"] is True
+        assert len(influence["points"]) == 5
+        assert all(point["leverage"] is not None for point in influence["points"])
+        assert all(
+            point["standardized_residual"] is not None for point in influence["points"]
+        )
+        assert all(point["cooks_distance"] is not None for point in influence["points"])
         prediction = data["y_results"][0]["prediction"]
         assert prediction["available"] is True
         assert prediction["x"] == 2.5

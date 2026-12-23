@@ -15,6 +15,8 @@ from app.stats.simple_linear_regression_fit import (
 )
 from app.stats.simple_linear_regression_models import (
     CorrelationResult,
+    InfluenceDiagnostics,
+    InfluencePoint,
     LackOfFitResult,
     PredictionResult,
     RegressionResult,
@@ -193,6 +195,7 @@ def compute_simple_linear_regression(
             reg_note = "X has zero variance; regression is undefined."
 
         lack_of_fit = _lack_of_fit(fit, xs, ys, reg_note)
+        influence = _influence_diagnostics(fit, xs, reg_note)
 
         # Prediction at a user-chosen X.
         prediction = None
@@ -289,6 +292,7 @@ def compute_simple_linear_regression(
                 lack_of_fit=lack_of_fit,
                 prediction=prediction,
                 diagnostics=diag,
+                influence=influence,
                 notes=notes,
             )
         )
@@ -367,6 +371,49 @@ def _lack_of_fit(
         f_statistic=f_stat,
         p_value=float(stats.f.sf(f_stat, lack_of_fit_df, pure_error_df)),
     )
+
+
+def _influence_diagnostics(
+    fit: LinearFit | None,
+    xs: np.ndarray,
+    reg_note: str | None,
+) -> InfluenceDiagnostics:
+    if fit is None:
+        return InfluenceDiagnostics(
+            available=False,
+            note=reg_note or "Regression is not available.",
+        )
+    points: list[InfluencePoint] = []
+    undefined_influence = False
+    for x, residual in zip(xs, fit.residuals, strict=True):
+        leverage = 1.0 / fit.n + (float(x) - fit.x_mean) ** 2 / fit.sxx
+        standardized = None
+        cooks = None
+        if fit.residual_var > 0 and leverage < 1.0:
+            standardized = residual / math.sqrt(fit.residual_var * (1.0 - leverage))
+            cooks = standardized * standardized * leverage / (2.0 * (1.0 - leverage))
+        else:
+            undefined_influence = True
+        points.append(
+            InfluencePoint(
+                standardized_residual=standardized,
+                leverage=leverage,
+                cooks_distance=cooks,
+            )
+        )
+    note = None
+    if undefined_influence:
+        if fit.residual_var <= 0:
+            note = (
+                "Residual standard error is zero; standardized residuals and "
+                "Cook's distance are undefined."
+            )
+        else:
+            note = (
+                "A point has leverage 1; its standardized residual and Cook's "
+                "distance are undefined."
+            )
+    return InfluenceDiagnostics(available=True, points=points, note=note)
 
 
 def _predict_at_x(

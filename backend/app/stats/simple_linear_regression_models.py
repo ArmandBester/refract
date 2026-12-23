@@ -75,6 +75,18 @@ class ResidualDiagnostics(BaseModel):
     residuals: list[float] = Field(default_factory=list)
 
 
+class InfluencePoint(BaseModel):
+    standardized_residual: float | None = None
+    leverage: float | None = None
+    cooks_distance: float | None = None
+
+
+class InfluenceDiagnostics(BaseModel):
+    available: bool
+    points: list[InfluencePoint] = Field(default_factory=list)
+    note: str | None = None
+
+
 class LackOfFitResult(BaseModel):
     available: bool
     distinct_x: int | None = None
@@ -112,6 +124,7 @@ class SimpleLinearRegressionYResult(BaseModel):
     lack_of_fit: LackOfFitResult
     prediction: PredictionResult | None = None
     diagnostics: ResidualDiagnostics
+    influence: InfluenceDiagnostics
     notes: list[str] = Field(default_factory=list)
 
 
@@ -129,6 +142,8 @@ class SimpleLinearRegressionResult(BaseModel):
 
 __all__ = [
     "CorrelationResult",
+    "InfluenceDiagnostics",
+    "InfluencePoint",
     "LackOfFitResult",
     "PredictionResult",
     "RegressionResult",

@@ -3029,6 +3029,15 @@ export interface SimpleLinearRegressionResult {
       runs_p_value: number | null;
       residuals: number[];
     };
+    influence: {
+      available: boolean;
+      points: {
+        standardized_residual: number | null;
+        leverage: number | null;
+        cooks_distance: number | null;
+      }[];
+      note?: string | null;
+    };
     notes: string[];
   }[];
   checks: AssumptionCheck[];

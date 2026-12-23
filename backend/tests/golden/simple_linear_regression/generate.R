@@ -77,6 +77,21 @@ band_json <- sprintf(
 
 residuals_json <- paste(sprintf("%.17g", residuals(fit)), collapse = ", ")
 
+# Outlier and influence diagnostics.
+influence_json <- sprintf(
+  '{
+          "available": true,
+          "points": [%s]
+        }',
+  paste(
+    sprintf(
+      '{"standardized_residual": %.17g, "leverage": %.17g, "cooks_distance": %.17g}',
+      rstandard(fit), hatvalues(fit), cooks.distance(fit)
+    ),
+    collapse = ", "
+  )
+)
+
 # Lack-of-fit F test against the saturated model with one level per distinct X.
 saturated <- lm(y ~ factor(x))
 lof <- anova(fit, saturated)
@@ -179,7 +194,8 @@ case_json <- sprintf(
           "runs_z": %.17g,
           "runs_p_value": %.17g,
           "residuals": [%s]
-        }
+        },
+        "influence": %s
       }
     ],
     "bands": %s
@@ -197,6 +213,7 @@ case_json <- sprintf(
   prediction_json,
   as.numeric(sh$statistic), as.numeric(sh$p.value),
   as.integer(runs), expected_runs, runs_z, runs_p, residuals_json,
+  influence_json,
   band_json
 )
 

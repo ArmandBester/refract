@@ -272,6 +272,41 @@ export default function SimpleLinearRegressionResultView({
               )}
             </div>
 
+            <h4>Outlier and influence diagnostics</h4>
+            {yr.influence.available ? (
+              <>
+                <div className="table-scroll">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Pair</th>
+                        <th>Standardized residual</th>
+                        <th>Leverage</th>
+                        <th>Cook's distance</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {yr.influence.points.map((point, index) => (
+                        <tr key={index}>
+                          <td>{index + 1}</td>
+                          <td>{formatNumber(point.standardized_residual)}</td>
+                          <td>{formatNumber(point.leverage)}</td>
+                          <td>{formatNumber(point.cooks_distance)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {yr.influence.note && (
+                  <p className="muted">{yr.influence.note}</p>
+                )}
+              </>
+            ) : (
+              <p className="muted">
+                Not available{yr.influence.note ? `: ${yr.influence.note}` : "."}
+              </p>
+            )}
+
             {yr.notes.length > 0 && (
               <ul className="descriptive-notes">
                 {yr.notes.map((note, index) => (

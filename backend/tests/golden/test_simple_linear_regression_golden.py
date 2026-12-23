@@ -209,6 +209,26 @@ def test_simple_linear_regression_golden() -> None:
             assert len(diag.residuals) == len(want["diagnostics"]["residuals"])
             for a, e in zip(diag.residuals, want["diagnostics"]["residuals"], strict=False):
                 _assert_close(a, e, label="residual")
+            influence = got.influence
+            want_influence = want["influence"]
+            assert influence.available is want_influence["available"]
+            assert len(influence.points) == len(want_influence["points"])
+            for point, want_point in zip(
+                influence.points, want_influence["points"], strict=False
+            ):
+                _assert_close(
+                    point.standardized_residual,
+                    want_point["standardized_residual"],
+                    label="standardized_residual",
+                )
+                _assert_close(
+                    point.leverage, want_point["leverage"], label="leverage"
+                )
+                _assert_close(
+                    point.cooks_distance,
+                    want_point["cooks_distance"],
+                    label="cooks_distance",
+                )
 
 
 def test_simple_linear_regression_bands_and_graph_golden() -> None:
