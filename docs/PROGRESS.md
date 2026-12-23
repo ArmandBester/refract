@@ -854,6 +854,21 @@ _Last updated: 2026-12-23_
   Documentation: `docs/stats/repeated-measures-simple-effects.md`, ADR 0004,
   `README.md`, and this log.
 
+- Slice 36 (repeated-measures post-hoc pairwise tests): Added a separate
+  on-demand analysis comparing every pair of conditions in a one-way
+  repeated-measures design with paired t tests, p-value adjustment (Holm,
+  Bonferroni, Benjamini-Hochberg, Benjamini-Krieger-Yekutieli), per-comparison
+  confidence intervals, Cohen's d, group summaries, assumption checklist, and
+  plain-language summary. Endpoint `POST /api/tables/{table_id}/analyses/repeated-measures-posthoc`;
+  backend modules `app/stats/repeated_measures_posthoc.py`,
+  `repeated_measures_posthoc_models.py`, `repeated_measures_posthoc_checks.py`,
+  and `repeated_measures_posthoc_summary.py`; frontend adds
+  `RepeatedMeasuresPosthocPanel.tsx` and `RepeatedMeasuresPosthocResultView.tsx`
+  on Grouped table pages. Golden fixture
+  `backend/tests/golden/repeated_measures_posthoc/` with base R `generate.R`,
+  committed `expected.json`, and golden test. Documentation:
+  `docs/stats/repeated-measures-posthoc.md`, ADR 0004, `README.md`, and this log.
+
 ## Next
 
 1. Phase 2 work is complete through slice 35: two-group tests, multiple t tests
@@ -861,9 +876,10 @@ _Last updated: 2026-12-23_
    Kruskal-Wallis, Dunn, Tukey HSD, Games-Howell, Dunnett, Tamhane T2, Friedman,
    Nemenyi, two-way ANOVA, one-way repeated-measures ANOVA, repeated-measures
    two-way ANOVA (mixed design), repeated-measures simple-effects post-hoc
-   tests, the Fisher LSD, Holm-Sidak, Dunnett T3, and Newman-Keuls post-hoc
-   comparisons, and the post-test for trend, plus significance brackets/stars on
-   Column and Grouped graphs. Next Phase 2 slice: mixed-model handling of missing
+   tests, repeated-measures post-hoc pairwise tests, the Fisher LSD,
+   Holm-Sidak, Dunnett T3, and Newman-Keuls post-hoc comparisons, and the
+   post-test for trend, plus significance brackets/stars on Column and Grouped
+   graphs. Next Phase 2 slice: mixed-model handling of missing
    repeated measures (or pick from `docs/playbook/roadmap.md`).
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
@@ -951,7 +967,11 @@ _Last updated: 2026-12-23_
   unavailable comparisons, separate or pooled mixed-ANOVA error terms, paired
   d_z / pooled d and Hedges' g with noncentral-t intervals, sphericity assumed
   without recomputation, equal variances assumed) are documented in
-  `docs/stats/repeated-measures-simple-effects.md`.
+  `docs/stats/repeated-measures-simple-effects.md`. Repeated-measures post-hoc
+  conventions (Grouped tables only, one column per condition, pairwise deletion
+  per comparison, paired t tests, Holm/Bonferroni/BH/BKY adjustment excluding
+  unavailable comparisons, per-comparison unadjusted confidence intervals,
+  Cohen's d) are documented in `docs/stats/repeated-measures-posthoc.md`.
 - Column graph conventions and limitations (backend-computed violin KDE, fixed Scott
   bandwidth, no jitter, full Plotly.js bundle) are documented in `docs/graphs/column.md`.
 - `fitting`, `jobs`, and the remaining analyses/graphs are reserved or partial packages.

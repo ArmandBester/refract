@@ -903,6 +903,94 @@ export function computeRepeatedMeasuresAnova(
   );
 }
 
+export type RepeatedMeasuresPosthocAdjustment =
+  | "benjamini_hochberg"
+  | "benjamini_krieger_yekutieli"
+  | "bonferroni"
+  | "holm";
+
+export interface RepeatedMeasuresPosthocParams {
+  alternative: Alternative;
+  confidence_level: number;
+  alpha: number;
+  adjustment: RepeatedMeasuresPosthocAdjustment;
+}
+
+export interface RepeatedMeasuresPosthocGroupOption {
+  group_index: number;
+  title: string;
+  column_index: number;
+}
+
+export interface RepeatedMeasuresPosthocGroupSummary {
+  group_index: number;
+  title: string;
+  column_index: number;
+  n: number;
+  missing: number;
+  non_numeric: number;
+  mean: number | null;
+  sd: number | null;
+  median: number | null;
+  normality: NormalityTest;
+  notes: string[];
+}
+
+export interface RepeatedMeasuresPosthocComparison {
+  comparison_index: number;
+  group_a_index: number;
+  group_b_index: number;
+  group_a_title: string;
+  group_b_title: string;
+  available: boolean;
+  n_pairs: number;
+  mean_difference: number | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  p_adjusted: number | null;
+  raw_rejected: boolean | null;
+  rejected: boolean | null;
+  effect_size: number | null;
+  note: string | null;
+}
+
+export interface RepeatedMeasuresPosthocAdjustmentResult {
+  method: RepeatedMeasuresPosthocAdjustment;
+  total_comparisons: number;
+  family_size: number;
+  raw_rejections: number;
+  adjusted_rejections: number;
+}
+
+export interface RepeatedMeasuresPosthocResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: RepeatedMeasuresPosthocParams;
+  groups: RepeatedMeasuresPosthocGroupOption[];
+  group_summaries: RepeatedMeasuresPosthocGroupSummary[];
+  comparisons: RepeatedMeasuresPosthocComparison[];
+  adjustment: RepeatedMeasuresPosthocAdjustmentResult;
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeRepeatedMeasuresPosthoc(
+  tableId: number | string,
+  params: RepeatedMeasuresPosthocParams,
+): Promise<RepeatedMeasuresPosthocResult> {
+  return apiFetch<RepeatedMeasuresPosthocResult>(
+    `/api/tables/${tableId}/analyses/repeated-measures-posthoc`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
 export interface RepeatedMeasuresTwoWayAnovaParams {
   alpha: number;
 }

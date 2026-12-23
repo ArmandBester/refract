@@ -13,7 +13,8 @@ multiple t tests with Benjamini-Hochberg, Benjamini-Krieger-Yekutieli, or Bonfer
 adjustment, ordinary or Welch one-way ANOVA, Tukey HSD, Games-Howell, Tamhane T2,
 Dunnett, and Dunn post-hoc comparisons, Kruskal-Wallis, Friedman, Nemenyi, one-way
 repeated-measures ANOVA, two-way ANOVA, repeated-measures two-way ANOVA (mixed
-design), and repeated-measures simple-effects post-hoc tests on Grouped tables,
+design), repeated-measures simple-effects post-hoc tests, and repeated-measures
+post-hoc pairwise tests on Grouped tables,
 plus backend-built
 Plotly graphs for Column
 (dot, bar with error bars, box-and-whisker, violin, QQ, frequency histogram), XY
@@ -131,6 +132,9 @@ Docker image includes it. See `docs/graphs/export.md`.
   repeated-measures simple-effects post-hoc tests (simple main effects and
   pairwise comparisons), separate or pooled mixed-ANOVA error terms, adjustment
   families, formulas, and R/emmeans validation.
+- [docs/stats/repeated-measures-posthoc.md](docs/stats/repeated-measures-posthoc.md) —
+  repeated-measures pairwise post-hoc t tests, p-value adjustments, confidence
+  intervals, Cohen's d, formulas, and R validation.
 - [docs/stats/dunn.md](docs/stats/dunn.md) — Dunn post-hoc comparisons, p-value
   adjustments, formulas, and R validation.
 - [docs/stats/tukey-hsd.md](docs/stats/tukey-hsd.md) — Tukey HSD post-hoc

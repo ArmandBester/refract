@@ -1424,6 +1424,158 @@ def test_repeated_measures_anova_endpoint_owner_scoping(app_factory) -> None:
         assert client.post("/api/tables/9999/analyses/repeated-measures-anova").status_code == 404
 
 
+def test_repeated_measures_posthoc_endpoint_defaults_validation_and_recompute(
+    app_factory,
+) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Repeated measures post-hoc",
+            kind="grouped",
+            rows=[
+                ["1", "2", "4"],
+                ["2", "4", "5"],
+                ["3", "5", "8"],
+                ["4", "8", "9"],
+            ],
+            columns=[
+                {"title": "Low", "role": "value", "group": "Condition A"},
+                {"title": "Mid", "role": "value", "group": "Condition B"},
+                {"title": "High", "role": "value", "group": "Condition C"},
+            ],
+        )
+
+        no_body = client.post(f"/api/tables/{table['id']}/analyses/repeated-measures-posthoc")
+        assert no_body.status_code == 200
+        default_result = no_body.json()
+        assert default_result["table_id"] == table["id"]
+        assert default_result["table_name"] == "Repeated measures post-hoc"
+        assert default_result["kind"] == "grouped"
+        assert default_result["params"] == {
+            "alternative": "two-sided",
+            "confidence_level": 0.95,
+            "alpha": 0.05,
+            "adjustment": "holm",
+        }
+        assert default_result["groups"] == [
+            {"group_index": 0, "title": "Condition A", "column_index": 0},
+            {"group_index": 1, "title": "Condition B", "column_index": 1},
+            {"group_index": 2, "title": "Condition C", "column_index": 2},
+        ]
+        assert len(default_result["comparisons"]) == 3
+        assert default_result["adjustment"]["method"] == "holm"
+        assert default_result["adjustment"]["total_comparisons"] == 3
+        assert default_result["adjustment"]["family_size"] == 3
+        assert default_result["checks"]
+        assert "Repeated-measures post-hoc" in default_result["summary"]
+
+        explicit = client.post(
+            f"/api/tables/{table['id']}/analyses/repeated-measures-posthoc",
+            json={
+                "alternative": "greater",
+                "confidence_level": 0.9,
+                "alpha": 0.01,
+                "adjustment": "bonferroni",
+            },
+        )
+        assert explicit.status_code == 200
+        explicit_result = explicit.json()
+        assert explicit_result["params"] == {
+            "alternative": "greater",
+            "confidence_level": 0.9,
+            "alpha": 0.01,
+            "adjustment": "bonferroni",
+        }
+        assert explicit_result["adjustment"]["method"] == "bonferroni"
+
+        for payload in (
+            {"confidence_level": 0.0},
+            {"confidence_level": 1.0},
+            {"alpha": 0.0},
+            {"alpha": 1.0},
+            {"adjustment": "nope"},
+            {"alternative": "sideways"},
+        ):
+            invalid = client.post(
+                f"/api/tables/{table['id']}/analyses/repeated-measures-posthoc",
+                json=payload,
+            )
+            assert invalid.status_code == 422, payload
+
+        pooled = _create_table(
+            client,
+            project_id,
+            name="Pooled repeated measures",
+            kind="grouped",
+            rows=[["1", "2", "10"], ["3", "4", "11"], ["5", "6", "12"], ["7", "8", "13"]],
+            columns=[
+                {"title": "A1", "role": "value", "group": "Set A"},
+                {"title": "A2", "role": "value", "group": "Set A"},
+                {"title": "B1", "role": "value", "group": "Set B"},
+            ],
+        )
+        pooled_response = client.post(
+            f"/api/tables/{pooled['id']}/analyses/repeated-measures-posthoc"
+        )
+        assert pooled_response.status_code == 422
+        assert "one column" in pooled_response.json()["detail"]
+
+        single = _create_table(
+            client,
+            project_id,
+            name="Single column",
+            rows=[["1"], ["2"], ["3"]],
+        )
+        wrong_kind = client.post(f"/api/tables/{single['id']}/analyses/repeated-measures-posthoc")
+        assert wrong_kind.status_code == 422
+        assert "Grouped tables only" in wrong_kind.json()["detail"]
+
+        first_adjusted = default_result["comparisons"][0]["p_adjusted"]
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={"updates": [{"row": 0, "col": 1, "value": "0"}]},
+        )
+        assert edited.status_code == 200
+        second = client.post(f"/api/tables/{table['id']}/analyses/repeated-measures-posthoc").json()
+        assert second["comparisons"][0]["p_adjusted"] != pytest.approx(first_adjusted)
+
+        xy = client.post(
+            f"/api/projects/{project_id}/tables", json={"name": "XY", "kind": "xy"}
+        ).json()
+        xy_response = client.post(f"/api/tables/{xy['id']}/analyses/repeated-measures-posthoc")
+        assert xy_response.status_code == 422
+        assert "Grouped tables only" in xy_response.json()["detail"]
+
+
+def test_repeated_measures_posthoc_endpoint_owner_scoping(app_factory) -> None:
+    with app_factory("multi_user") as client:
+        client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
+        client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
+        project_id = _create_project(client, "Alice")
+        table = _create_table(
+            client,
+            project_id,
+            kind="grouped",
+            rows=[["1", "2", "4"], ["2", "4", "5"], ["3", "5", "8"], ["4", "8", "9"]],
+            columns=[
+                {"title": "A", "role": "value", "group": "G1"},
+                {"title": "B", "role": "value", "group": "G2"},
+                {"title": "C", "role": "value", "group": "G3"},
+            ],
+        )
+        allowed = client.post(f"/api/tables/{table['id']}/analyses/repeated-measures-posthoc")
+        assert allowed.status_code == 200
+        client.post("/api/auth/logout")
+
+        client.post("/api/auth/register", json={"username": "bob", "password": "password456"})
+        client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
+        denied = client.post(f"/api/tables/{table['id']}/analyses/repeated-measures-posthoc")
+        assert denied.status_code == 404
+        assert client.post("/api/tables/9999/analyses/repeated-measures-posthoc").status_code == 404
+
+
 def test_repeated_measures_two_way_anova_endpoint_defaults_validation_and_recompute(
     app_factory,
 ) -> None:

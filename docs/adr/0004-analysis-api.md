@@ -1,7 +1,7 @@
 # ADR 0004: On-demand analysis endpoint convention
 
 - **Status:** Accepted
-- **Date:** 2026-12-20 (updated 2026-12-23 for Phase 2 one-way ANOVA, Tukey HSD, Games-Howell, Tamhane T2, Dunnett, Kruskal-Wallis, Dunn post-hoc, Friedman, Nemenyi, two-way ANOVA, one-way repeated-measures ANOVA, repeated-measures two-way ANOVA, and repeated-measures simple effects)
+- **Date:** 2026-12-20 (updated 2026-12-23 for Phase 2 one-way ANOVA, Tukey HSD, Games-Howell, Tamhane T2, Dunnett, Kruskal-Wallis, Dunn post-hoc, Friedman, Nemenyi, two-way ANOVA, one-way repeated-measures ANOVA, repeated-measures two-way ANOVA, repeated-measures simple effects, and repeated-measures post-hoc pairwise tests)
 
 ## Context
 
@@ -31,8 +31,8 @@ to request computed results without moving any statistical logic into TypeScript
   keys   `descriptive`, `one-sample`, `rout`, `two-group`, `multiple-t-tests`,
   `one-way-anova`, `tukey-hsd`, `games-howell`, `tamhane-t2`, `dunnett`,
   `kruskal-wallis`, `friedman`, `nemenyi`, `dunn-posthoc`, `two-way-anova`,
-  `repeated-measures-anova`, `repeated-measures-two-way-anova`, and
-  `repeated-measures-simple-effects`. Each endpoint
+  `repeated-measures-anova`, `repeated-measures-two-way-anova`,
+  `repeated-measures-simple-effects`, and `repeated-measures-posthoc`. Each endpoint
   loads the owner-scoped
   table through its project, converts it to the analysis input snapshot, and calls the
   pure compute function. Missing or unowned tables return 404; analysis input errors
@@ -73,7 +73,8 @@ to request computed results without moving any statistical logic into TypeScript
   volcano graph, and ROUT panels. Grouped tables render a grouped graph panel,
   two-group, multiple-t-test, one-way-ANOVA, Tukey HSD, Games-Howell, Tamhane T2,
   Dunnett, Kruskal-Wallis, Friedman, Nemenyi, repeated-measures ANOVA,
-  repeated-measures two-way ANOVA, repeated-measures simple effects, Dunn post-hoc,
+  repeated-measures two-way ANOVA, repeated-measures simple effects,
+  repeated-measures post-hoc, Dunn post-hoc,
   and volcano graph panels. Each panel calls its endpoint through TanStack Query after
   each successful save revision and when the user submits explicit analysis options.
   The frontend only renders returned values; it never computes statistics.

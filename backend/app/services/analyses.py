@@ -106,6 +106,13 @@ from app.stats.repeated_measures_anova import (
     RepeatedMeasuresAnovaResult,
     compute_repeated_measures_anova,
 )
+from app.stats.repeated_measures_posthoc import (
+    RepeatedMeasuresPosthocColumn,
+    RepeatedMeasuresPosthocInput,
+    RepeatedMeasuresPosthocParams,
+    RepeatedMeasuresPosthocResult,
+    compute_repeated_measures_posthoc,
+)
 from app.stats.repeated_measures_simple_effects import (
     RepeatedMeasuresSimpleEffectsColumn,
     RepeatedMeasuresSimpleEffectsInput,
@@ -662,6 +669,38 @@ def repeated_measures_anova_table(
 ) -> RepeatedMeasuresAnovaResult:
     """Run one-way repeated-measures ANOVA on a table snapshot."""
     return compute_repeated_measures_anova(table_to_repeated_measures_anova_input(table), params)
+
+
+def table_to_repeated_measures_posthoc_input(
+    table: DataTable,
+) -> RepeatedMeasuresPosthocInput:
+    columns: list[RepeatedMeasuresPosthocColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            RepeatedMeasuresPosthocColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return RepeatedMeasuresPosthocInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def repeated_measures_posthoc_table(
+    table: DataTable, params: RepeatedMeasuresPosthocParams
+) -> RepeatedMeasuresPosthocResult:
+    """Run repeated-measures pairwise post-hoc tests on a table snapshot."""
+    return compute_repeated_measures_posthoc(
+        table_to_repeated_measures_posthoc_input(table), params
+    )
 
 
 def table_to_repeated_measures_simple_effects_input(

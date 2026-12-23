@@ -82,6 +82,11 @@ from app.stats.repeated_measures_anova import (
     RepeatedMeasuresAnovaParams,
     RepeatedMeasuresAnovaResult,
 )
+from app.stats.repeated_measures_posthoc import (
+    RepeatedMeasuresPosthocInputError,
+    RepeatedMeasuresPosthocParams,
+    RepeatedMeasuresPosthocResult,
+)
 from app.stats.repeated_measures_simple_effects import (
     RepeatedMeasuresSimpleEffectsInputError,
     RepeatedMeasuresSimpleEffectsParams,
@@ -368,6 +373,26 @@ def repeated_measures_anova_analysis(
     try:
         return analysis_service.repeated_measures_anova_table(table, resolved)
     except RepeatedMeasuresAnovaInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/repeated-measures-posthoc",
+    response_model=RepeatedMeasuresPosthocResult,
+)
+def repeated_measures_posthoc_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: RepeatedMeasuresPosthocParams | None = Body(default=None),
+) -> RepeatedMeasuresPosthocResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else RepeatedMeasuresPosthocParams()
+    try:
+        return analysis_service.repeated_measures_posthoc_table(table, resolved)
+    except RepeatedMeasuresPosthocInputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc

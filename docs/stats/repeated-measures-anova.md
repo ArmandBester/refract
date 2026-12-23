@@ -157,5 +157,6 @@ must be one column.
   common software for designs without between-subject factors.
 - Mauchly's p-value follows R's `stats::mauchly.test()` Box second-order
   approximation rather than the simpler first-order chi-square approximation.
-- No corrected confidence intervals or repeated-measures post-hoc comparisons
-  are included in this slice.
+- No corrected confidence intervals are included in this slice. Pairwise
+  repeated-measures post-hoc comparisons are provided by the separate
+  [repeated-measures-posthoc.md](repeated-measures-posthoc.md) analysis.
