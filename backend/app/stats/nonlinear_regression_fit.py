@@ -263,11 +263,10 @@ def fit_nonlinear(
         1.0 - (1.0 - r_squared) * (n - 1) / df if r_squared is not None else None
     )
 
-    standard_errors: list[float] | None = []
+    standard_errors: list[float] | None = None
     if fitted_count > 0:
         assert result is not None
         jacobian = np.asarray(result.jac, dtype=float)
-        standard_errors = None
         try:
             covariance = np.linalg.inv(jacobian.T @ jacobian) * sigma2
             diagonal = np.diag(covariance)

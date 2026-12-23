@@ -1,13 +1,10 @@
 import type { NonlinearEquation } from "../api/client";
 import {
+  emptyNonlinearConstraintDraft,
   nonlinearParameterNames,
   type NonlinearConstraintDraft,
   type NonlinearConstraintDrafts,
 } from "./nonlinearEquations";
-
-function emptyDraft(): NonlinearConstraintDraft {
-  return { fixed: false, fixedValue: "", lower: "", upper: "" };
-}
 
 export default function NonlinearConstraintControls({
   idPrefix,
@@ -23,7 +20,7 @@ export default function NonlinearConstraintControls({
   const names = nonlinearParameterNames(equation);
 
   const update = (name: string, patch: Partial<NonlinearConstraintDraft>) => {
-    const current = drafts[name] ?? emptyDraft();
+    const current = drafts[name] ?? emptyNonlinearConstraintDraft();
     onChange({ ...drafts, [name]: { ...current, ...patch } });
   };
 
@@ -45,7 +42,7 @@ export default function NonlinearConstraintControls({
           </thead>
           <tbody>
             {names.map((name) => {
-              const row = drafts[name] ?? emptyDraft();
+              const row = drafts[name] ?? emptyNonlinearConstraintDraft();
               return (
                 <tr key={name}>
                   <td>{name}</td>

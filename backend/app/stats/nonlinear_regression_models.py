@@ -22,13 +22,25 @@ class NonlinearParameterBounds(BaseModel):
 
     @model_validator(mode="after")
     def _validate_order(self) -> NonlinearParameterBounds:
-        if (
-            self.lower is not None
-            and self.upper is not None
-            and self.lower >= self.upper
-        ):
+        if self.lower is not None and self.upper is not None and self.lower >= self.upper:
             raise ValueError("The lower bound must be less than the upper bound.")
         return self
+
+
+def _require_known_parameters(
+    kind: str,
+    names: set[str],
+    parameters: tuple[str, ...],
+) -> None:
+    unknown = sorted(names - set(parameters))
+    if unknown:
+        raise ValueError(
+            f"Unknown {kind} parameter(s) for the selected equation: "
+            + ", ".join(unknown)
+            + ". Allowed: "
+            + ", ".join(parameters)
+            + "."
+        )
 
 
 def validate_nonlinear_constraints(
@@ -38,29 +50,12 @@ def validate_nonlinear_constraints(
 ) -> None:
     """Validate parameter names and fixed/bounds consistency."""
     parameters = EQUATIONS[equation].parameters
-    expected = set(parameters)
     fixed = fixed_values or {}
-    unknown_fixed = sorted(set(fixed) - expected)
-    if unknown_fixed:
-        raise ValueError(
-            "Unknown fixed parameter(s) for the selected equation: "
-            + ", ".join(unknown_fixed)
-            + ". Allowed: "
-            + ", ".join(parameters)
-            + "."
-        )
+    _require_known_parameters("fixed", set(fixed), parameters)
     if any(not math.isfinite(value) for value in fixed.values()):
         raise ValueError("Fixed values must be finite numbers.")
     bound_map = bounds or {}
-    unknown_bounds = sorted(set(bound_map) - expected)
-    if unknown_bounds:
-        raise ValueError(
-            "Unknown bound parameter(s) for the selected equation: "
-            + ", ".join(unknown_bounds)
-            + ". Allowed: "
-            + ", ".join(parameters)
-            + "."
-        )
+    _require_known_parameters("bound", set(bound_map), parameters)
     fixed_with_bounds = sorted(set(fixed) & set(bound_map))
     if fixed_with_bounds:
         raise ValueError(

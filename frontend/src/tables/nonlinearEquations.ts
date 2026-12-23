@@ -61,7 +61,7 @@ export interface NonlinearConstraintDraft {
 
 export type NonlinearConstraintDrafts = Record<string, NonlinearConstraintDraft>;
 
-function emptyDraft(): NonlinearConstraintDraft {
+export function emptyNonlinearConstraintDraft(): NonlinearConstraintDraft {
   return { fixed: false, fixedValue: "", lower: "", upper: "" };
 }
 
@@ -70,14 +70,13 @@ export function emptyNonlinearConstraintDrafts(
 ): NonlinearConstraintDrafts {
   const drafts: NonlinearConstraintDrafts = {};
   for (const name of nonlinearParameterNames(equation)) {
-    drafts[name] = emptyDraft();
+    drafts[name] = emptyNonlinearConstraintDraft();
   }
   return drafts;
 }
 
 function draftNumber(value: number | null | undefined): string {
-  if (value === null || value === undefined) return "";
-  return String(value);
+  return value == null ? "" : String(value);
 }
 
 export function nonlinearConstraintDraftsFromParams(
@@ -126,19 +125,20 @@ export function parseNonlinearConstraintDrafts(
   equation: NonlinearEquation,
   drafts: NonlinearConstraintDrafts,
 ): ConstraintParseResult {
+  const failure = (error: string): ConstraintParseResult => ({
+    fixed_values: null,
+    bounds: null,
+    error,
+  });
   const fixedValues: Record<string, number> = {};
   const bounds: Record<string, NonlinearParameterBounds> = {};
   for (const name of nonlinearParameterNames(equation)) {
-    const row = drafts[name] ?? emptyDraft();
+    const row = drafts[name] ?? emptyNonlinearConstraintDraft();
     if (row.fixed) {
       const raw = row.fixedValue.trim();
       const value = Number(raw);
       if (raw === "" || !Number.isFinite(value)) {
-        return {
-          fixed_values: null,
-          bounds: null,
-          error: `${name} fixed value must be a finite number.`,
-        };
+        return failure(`${name} fixed value must be a finite number.`);
       }
       fixedValues[name] = value;
       continue;
@@ -148,25 +148,13 @@ export function parseNonlinearConstraintDrafts(
     const lower = lowerRaw === "" ? null : Number(lowerRaw);
     const upper = upperRaw === "" ? null : Number(upperRaw);
     if (lower !== null && !Number.isFinite(lower)) {
-      return {
-        fixed_values: null,
-        bounds: null,
-        error: `${name} lower bound must be a finite number.`,
-      };
+      return failure(`${name} lower bound must be a finite number.`);
     }
     if (upper !== null && !Number.isFinite(upper)) {
-      return {
-        fixed_values: null,
-        bounds: null,
-        error: `${name} upper bound must be a finite number.`,
-      };
+      return failure(`${name} upper bound must be a finite number.`);
     }
     if (lower !== null && upper !== null && lower >= upper) {
-      return {
-        fixed_values: null,
-        bounds: null,
-        error: `${name} lower bound must be less than its upper bound.`,
-      };
+      return failure(`${name} lower bound must be less than its upper bound.`);
     }
     if (lower !== null || upper !== null) {
       bounds[name] = { lower, upper };
@@ -190,19 +178,18 @@ export function nonlinearConstraintSummary(
       `fixed ${fixedEntries.map(([name, value]) => `${name} = ${value}`).join(", ")}`,
     );
   }
-  const boundEntries = Object.entries(bounds ?? {});
-  if (boundEntries.length > 0) {
-    parts.push(
-      `bounds ${boundEntries
-        .map(([name, bound]) => {
-          const lower = bound.lower ?? null;
-          const upper = bound.upper ?? null;
-          if (lower !== null && upper !== null) return `${name} [${lower}, ${upper}]`;
-          if (lower !== null) return `${name} >= ${lower}`;
-          return `${name} <= ${upper}`;
-        })
-        .join(", ")}`,
-    );
+  const boundParts = Object.entries(bounds ?? {})
+    .map(([name, bound]) => {
+      const lower = bound.lower ?? null;
+      const upper = bound.upper ?? null;
+      if (lower !== null && upper !== null) return `${name} [${lower}, ${upper}]`;
+      if (lower !== null) return `${name} >= ${lower}`;
+      if (upper !== null) return `${name} <= ${upper}`;
+      return null;
+    })
+    .filter((part): part is string => part !== null);
+  if (boundParts.length > 0) {
+    parts.push(`bounds ${boundParts.join(", ")}`);
   }
   return parts.join("; ");
 }
