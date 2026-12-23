@@ -19,6 +19,8 @@ from app.graphs.models import GraphSeriesResult, XyGraphParams
 from app.graphs.scene import XySeriesScene
 from app.graphs.xy_figure_common import (
     BuiltXyFigure,
+    curve_trace,
+    point_trace,
     row_notes,
     series_result,
     unavailable_figure,
@@ -301,18 +303,13 @@ def _build_nonlinear_figure(scene: XySeriesScene, params: XyGraphParams) -> Buil
     style = params.style
     notes = row_notes(scene)
     equation = params.equation
-    if equation is None:
-        return unavailable_figure(
-            [scene], params, "Nonlinear graphs require an equation."
-        )
+    assert equation is not None
     points = scene.points
     if not points:
         return unavailable_figure([scene], params, "No numeric X-Y pairs")
-    observed_x = [point[0] for point in points]
-    observed_y = [point[1] for point in points]
     fit = fit_nonlinear(
-        np.asarray(observed_x, dtype=float),
-        np.asarray(observed_y, dtype=float),
+        np.asarray([point[0] for point in points], dtype=float),
+        np.asarray([point[1] for point in points], dtype=float),
         equation,
         params.confidence_level,
         params.initial_values,
@@ -324,35 +321,16 @@ def _build_nonlinear_figure(scene: XySeriesScene, params: XyGraphParams) -> Buil
             [scene], params, fit.note or "Curve fit is not available."
         )
 
-    curve_x = [point[0] for point in fit.curve]
-    curve_y = [point[1] for point in fit.curve]
     figure = go.Figure()
     figure.add_trace(
-        go.Scatter(
-            x=curve_x,
-            y=curve_y,
-            mode="lines",
+        curve_trace(
+            [point[0] for point in fit.curve],
+            [point[1] for point in fit.curve],
             name=f"Fitted {fit.equation_label}",
-            line={"color": style.color, "width": style.line_width},
-            hovertemplate="Fitted curve<br>X: %{x}<br>Y: %{y}<extra></extra>",
+            style=style,
         )
     )
-    figure.add_trace(
-        go.Scatter(
-            x=observed_x,
-            y=observed_y,
-            mode="markers",
-            name=scene.title,
-            marker={
-                "color": style.color,
-                "size": style.point_size,
-                "symbol": style.point_shape,
-            },
-            hovertemplate=(
-                f"{escape_text(scene.title)}<br>X: %{{x}}<br>Y: %{{y}}<extra></extra>"
-            ),
-        )
-    )
+    figure.add_trace(point_trace(scene, style=style))
     layout = continuous_layout(style, showlegend=True)
     graph_notes = [f"Curve fit: {fit.note}"] if fit.note else []
     return BuiltXyFigure(

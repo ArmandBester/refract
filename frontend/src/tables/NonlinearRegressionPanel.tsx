@@ -11,8 +11,8 @@ import NonlinearConstraintControls from "./NonlinearConstraintControls";
 import {
   NONLINEAR_EQUATION_OPTIONS,
   emptyNonlinearConstraintDrafts,
-  nonlinearParameterNames,
   parseNonlinearConstraintDrafts,
+  selectedNonlinearSharedParameters,
   type NonlinearConstraintDrafts,
 } from "./nonlinearEquations";
 import NonlinearRegressionResultView from "./NonlinearRegressionResultView";
@@ -80,9 +80,10 @@ export default function NonlinearRegressionPanel({
       return;
     }
     setFormError(null);
-    const shared = nonlinearParameterNames(equation).filter(
-      (name) =>
-        sharedParameters.includes(name) && !constraints.fixed_values?.[name],
+    const shared = selectedNonlinearSharedParameters(
+      equation,
+      sharedParameters,
+      constraints.fixed_values,
     );
     setApplied({
       equation,

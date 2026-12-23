@@ -9,6 +9,7 @@ import type {
 import {
   nonlinearConstraintSummary,
   nonlinearEquationLabel,
+  nonlinearSharedSummary,
 } from "./nonlinearEquations";
 
 function formatNumber(value: number | null | undefined, digits = 6): string {
@@ -143,9 +144,7 @@ export default function NonlinearRegressionResultView({
     params.fixed_values,
     params.bounds,
   );
-  const sharedSummary = params.shared_parameters?.length
-    ? `shared ${params.shared_parameters.join(", ")}`
-    : "";
+  const sharedSummary = nonlinearSharedSummary(params.shared_parameters);
 
   return (
     <div className="descriptive-results">

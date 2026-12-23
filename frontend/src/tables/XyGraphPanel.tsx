@@ -29,8 +29,9 @@ import {
   nonlinearConstraintDraftsFromParams,
   nonlinearConstraintSummary,
   nonlinearEquationLabel,
-  nonlinearParameterNames,
+  nonlinearSharedSummary,
   parseNonlinearConstraintDrafts,
+  selectedNonlinearSharedParameters,
   type NonlinearConstraintDrafts,
 } from "./nonlinearEquations";
 import PlotlyChart from "./PlotlyChart";
@@ -170,9 +171,10 @@ function XyGraphPanelContent({
       }
       fixedValues = constraints.fixed_values;
       bounds = constraints.bounds;
-      const selectedShared = nonlinearParameterNames(equation).filter(
-        (name) =>
-          sharedParameters.includes(name) && !constraints.fixed_values?.[name],
+      const selectedShared = selectedNonlinearSharedParameters(
+        equation,
+        sharedParameters,
+        constraints.fixed_values,
       );
       shared = selectedShared.length > 0 ? selectedShared : null;
     }
@@ -207,9 +209,9 @@ function XyGraphPanelContent({
   const constraintSummary = data
     ? nonlinearConstraintSummary(data.params.fixed_values, data.params.bounds)
     : "";
-  const sharedSummary = data?.params.shared_parameters?.length
-    ? `shared ${data.params.shared_parameters.join(", ")}`
-    : "";
+  const sharedSummary = nonlinearSharedSummary(
+    data?.params.shared_parameters,
+  );
 
   return (
     <section className="card graph-panel">

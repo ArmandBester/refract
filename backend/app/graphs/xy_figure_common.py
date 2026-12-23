@@ -6,8 +6,13 @@ from dataclasses import dataclass
 
 import plotly.graph_objects as go
 
-from app.graphs.common import continuous_layout, serialize_figure
-from app.graphs.models import FigurePayload, GraphSeriesResult, XyGraphParams
+from app.graphs.common import continuous_layout, escape_text, serialize_figure
+from app.graphs.models import (
+    FigurePayload,
+    GraphSeriesResult,
+    XyGraphParams,
+    XyGraphStyle,
+)
 from app.graphs.scene import XySeriesScene
 
 
@@ -48,6 +53,37 @@ def series_result(
     )
 
 
+def curve_trace(
+    xs: list[float], ys: list[float], *, name: str, style: XyGraphStyle
+) -> go.Scatter:
+    return go.Scatter(
+        x=xs,
+        y=ys,
+        mode="lines",
+        name=name,
+        line={"color": style.color, "width": style.line_width},
+        hovertemplate="Fitted curve<br>X: %{x}<br>Y: %{y}<extra></extra>",
+    )
+
+
+def point_trace(scene: XySeriesScene, *, style: XyGraphStyle) -> go.Scatter:
+    points = scene.points
+    return go.Scatter(
+        x=[point[0] for point in points],
+        y=[point[1] for point in points],
+        mode="markers",
+        name=scene.title,
+        marker={
+            "color": style.color,
+            "size": style.point_size,
+            "symbol": style.point_shape,
+        },
+        hovertemplate=(
+            f"{escape_text(scene.title)}<br>X: %{{x}}<br>Y: %{{y}}<extra></extra>"
+        ),
+    )
+
+
 def unavailable_figure(
     scenes: list[XySeriesScene], params: XyGraphParams, note: str
 ) -> BuiltXyFigure:
@@ -63,6 +99,8 @@ def unavailable_figure(
 
 __all__ = [
     "BuiltXyFigure",
+    "curve_trace",
+    "point_trace",
     "row_notes",
     "series_result",
     "unavailable_figure",

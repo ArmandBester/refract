@@ -167,6 +167,25 @@ export function parseNonlinearConstraintDrafts(
   };
 }
 
+export function selectedNonlinearSharedParameters(
+  equation: NonlinearEquation,
+  sharedParameters: string[],
+  fixedValues?: Record<string, number> | null,
+): string[] {
+  return nonlinearParameterNames(equation).filter(
+    (name) =>
+      sharedParameters.includes(name) && !fixedValues?.[name],
+  );
+}
+
+export function nonlinearSharedSummary(
+  sharedParameters?: string[] | null,
+): string {
+  return sharedParameters?.length
+    ? `shared ${sharedParameters.join(", ")}`
+    : "";
+}
+
 export function nonlinearConstraintSummary(
   fixedValues?: Record<string, number> | null,
   bounds?: Record<string, NonlinearParameterBounds> | null,
