@@ -81,6 +81,47 @@ def test_alpha_is_echoed_and_used_by_checks() -> None:
     assert "alpha = 0.5" in high_checks["Y: residual independence"].detail
 
 
+def test_lack_of_fit_with_replicates() -> None:
+    pairs = [
+        (1.0, 1.8),
+        (1.0, 2.3),
+        (1.0, 2.0),
+        (2.0, 4.2),
+        (2.0, 3.8),
+        (3.0, 5.9),
+        (3.0, 5.5),
+        (4.0, 8.2),
+        (4.0, 7.9),
+        (5.0, 9.7),
+        (5.0, 10.5),
+        (5.0, 10.1),
+    ]
+    r = yr(pairs)
+    lof = r.lack_of_fit
+    assert lof.available
+    assert lof.distinct_x == 5
+    assert lof.pure_error_df == 7
+    assert lof.lack_of_fit_df == 3
+    assert lof.f_statistic is not None and lof.f_statistic > 0
+    assert lof.p_value is not None and 0.0 <= lof.p_value <= 1.0
+
+
+def test_lack_of_fit_unavailable() -> None:
+    unique_x = yr([(1.0, 2.0), (2.0, 4.0), (3.0, 5.0), (4.0, 7.0)])
+    assert not unique_x.lack_of_fit.available
+    assert unique_x.lack_of_fit.note is not None
+
+    two_levels = yr([(1.0, 2.0), (1.0, 3.0), (2.0, 4.0), (2.0, 5.0)])
+    assert not two_levels.lack_of_fit.available
+    assert "three distinct X" in (two_levels.lack_of_fit.note or "")
+
+    zero_pure_error = yr(
+        [(1.0, 2.0), (1.0, 2.0), (2.0, 4.0), (2.0, 4.0), (3.0, 6.0), (3.0, 6.0)]
+    )
+    assert not zero_pure_error.lack_of_fit.available
+    assert "Pure error is zero" in (zero_pure_error.lack_of_fit.note or "")
+
+
 def test_prediction_at_x_with_intervals() -> None:
     pairs = [(1.0, 2.0), (2.0, 4.0), (3.0, 5.0), (4.0, 7.0), (5.0, 8.0)]
     no_prediction = yr(pairs)

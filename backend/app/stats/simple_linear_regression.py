@@ -15,6 +15,7 @@ from app.stats.simple_linear_regression_fit import (
 )
 from app.stats.simple_linear_regression_models import (
     CorrelationResult,
+    LackOfFitResult,
     PredictionResult,
     RegressionResult,
     ResidualDiagnostics,
@@ -113,14 +114,18 @@ def compute_simple_linear_regression(
         corr_note = None
         if n >= 3:
             if np.std(xs, ddof=0) > 0 and np.std(ys, ddof=0) > 0:
-                pearson_r = float(np.corrcoef(xs, ys)[0, 1])
+                pearson_r = float(np.clip(np.corrcoef(xs, ys)[0, 1], -1.0, 1.0))
                 t_stat = pearson_r * math.sqrt((n - 2) / max(1e-300, 1.0 - pearson_r * pearson_r))
                 pearson_p = float(2.0 * stats.t.sf(abs(t_stat), n - 2))
                 if n >= 4:
-                    zr = math.atanh(pearson_r)
-                    se = 1.0 / math.sqrt(n - 3)
-                    pearson_lo = float(math.tanh(zr - z_crit * se))
-                    pearson_hi = float(math.tanh(zr + z_crit * se))
+                    if abs(pearson_r) >= 1.0:
+                        pearson_lo = pearson_r
+                        pearson_hi = pearson_r
+                    else:
+                        zr = math.atanh(pearson_r)
+                        se = 1.0 / math.sqrt(n - 3)
+                        pearson_lo = float(math.tanh(zr - z_crit * se))
+                        pearson_hi = float(math.tanh(zr + z_crit * se))
                 sp = stats.spearmanr(xs, ys)
                 spearman_rho = float(sp.statistic)
                 spearman_p = float(sp.pvalue)
@@ -186,6 +191,8 @@ def compute_simple_linear_regression(
             reg_note = "At least three paired observations are required."
         else:
             reg_note = "X has zero variance; regression is undefined."
+
+        lack_of_fit = _lack_of_fit(fit, xs, ys, reg_note)
 
         # Prediction at a user-chosen X.
         prediction = None
@@ -279,6 +286,7 @@ def compute_simple_linear_regression(
                 x_title=x_title,
                 correlation=corr,
                 regression=reg,
+                lack_of_fit=lack_of_fit,
                 prediction=prediction,
                 diagnostics=diag,
                 notes=notes,
@@ -299,6 +307,65 @@ def compute_simple_linear_regression(
         y_results=y_results,
         checks=checks,
         summary=summary,
+    )
+
+
+def _lack_of_fit(
+    fit: LinearFit | None,
+    xs: np.ndarray,
+    ys: np.ndarray,
+    reg_note: str | None,
+) -> LackOfFitResult:
+    if fit is None:
+        return LackOfFitResult(
+            available=False,
+            note=reg_note or "Regression is not available.",
+        )
+    unique_x, inverse = np.unique(xs, return_inverse=True)
+    distinct_x = len(unique_x)
+    if distinct_x == len(xs):
+        return LackOfFitResult(
+            available=False,
+            distinct_x=distinct_x,
+            note="No replicated X values; the lack-of-fit test is not available.",
+        )
+    if distinct_x < 3:
+        return LackOfFitResult(
+            available=False,
+            distinct_x=distinct_x,
+            note=(
+                "At least three distinct X values are required for the "
+                "lack-of-fit test."
+            ),
+        )
+    counts = np.bincount(inverse)
+    group_means = np.bincount(inverse, weights=ys) / counts
+    pure_error_ss = float(np.sum((ys - group_means[inverse]) ** 2))
+    if pure_error_ss <= 0.0:
+        return LackOfFitResult(
+            available=False,
+            distinct_x=distinct_x,
+            note="Pure error is zero; the lack-of-fit F test is undefined.",
+        )
+    lack_of_fit_ss = float(
+        np.sum(counts * (group_means - (fit.intercept + fit.slope * unique_x)) ** 2)
+    )
+    pure_error_df = len(xs) - distinct_x
+    lack_of_fit_df = distinct_x - 2
+    pure_error_ms = pure_error_ss / pure_error_df
+    lack_of_fit_ms = lack_of_fit_ss / lack_of_fit_df
+    f_stat = lack_of_fit_ms / pure_error_ms
+    return LackOfFitResult(
+        available=True,
+        distinct_x=distinct_x,
+        pure_error_ss=pure_error_ss,
+        pure_error_df=pure_error_df,
+        pure_error_mean_square=pure_error_ms,
+        lack_of_fit_ss=lack_of_fit_ss,
+        lack_of_fit_df=lack_of_fit_df,
+        lack_of_fit_mean_square=lack_of_fit_ms,
+        f_statistic=f_stat,
+        p_value=float(stats.f.sf(f_stat, lack_of_fit_df, pure_error_df)),
     )
 
 

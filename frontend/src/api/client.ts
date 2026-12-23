@@ -2997,6 +2997,19 @@ export interface SimpleLinearRegressionResult {
       residual_degrees_of_freedom: number | null;
       note?: string | null;
     };
+    lack_of_fit: {
+      available: boolean;
+      distinct_x: number | null;
+      pure_error_ss: number | null;
+      pure_error_df: number | null;
+      pure_error_mean_square: number | null;
+      lack_of_fit_ss: number | null;
+      lack_of_fit_df: number | null;
+      lack_of_fit_mean_square: number | null;
+      f_statistic: number | null;
+      p_value: number | null;
+      note?: string | null;
+    };
     prediction: {
       available: boolean;
       x: number;

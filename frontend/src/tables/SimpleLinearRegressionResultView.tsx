@@ -152,6 +152,52 @@ export default function SimpleLinearRegressionResultView({
               </p>
             )}
 
+            <h4>Lack of fit</h4>
+            {yr.lack_of_fit.available ? (
+              <dl className="stat-grid">
+                <Stat
+                  label="Distinct X values"
+                  value={formatNumber(yr.lack_of_fit.distinct_x)}
+                />
+                <Stat
+                  label="Pure error SS"
+                  value={formatNumber(yr.lack_of_fit.pure_error_ss)}
+                />
+                <Stat
+                  label="Pure error df"
+                  value={formatNumber(yr.lack_of_fit.pure_error_df)}
+                />
+                <Stat
+                  label="Pure error mean square"
+                  value={formatNumber(yr.lack_of_fit.pure_error_mean_square)}
+                />
+                <Stat
+                  label="Lack of fit SS"
+                  value={formatNumber(yr.lack_of_fit.lack_of_fit_ss)}
+                />
+                <Stat
+                  label="Lack of fit df"
+                  value={formatNumber(yr.lack_of_fit.lack_of_fit_df)}
+                />
+                <Stat
+                  label="Lack of fit mean square"
+                  value={formatNumber(yr.lack_of_fit.lack_of_fit_mean_square)}
+                />
+                <Stat
+                  label="Lack-of-fit F"
+                  value={formatNumber(yr.lack_of_fit.f_statistic)}
+                />
+                <Stat
+                  label="Lack-of-fit p-value"
+                  value={formatP(yr.lack_of_fit.p_value)}
+                />
+              </dl>
+            ) : (
+              <p className="muted">
+                Not available{yr.lack_of_fit.note ? `: ${yr.lack_of_fit.note}` : "."}
+              </p>
+            )}
+
             {yr.prediction && (
               <>
                 <h4>Prediction at X = {formatNumber(yr.prediction.x)}</h4>

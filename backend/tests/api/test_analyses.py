@@ -4063,6 +4063,7 @@ def test_simple_linear_regression_endpoint(app_factory) -> None:
         assert data["y_results"][0]["n_pairs"] == 5
         assert data["y_results"][0]["regression"]["available"] is True
         assert data["params"]["predict_x"] == 2.5
+        assert data["y_results"][0]["lack_of_fit"]["available"] is False
         prediction = data["y_results"][0]["prediction"]
         assert prediction["available"] is True
         assert prediction["x"] == 2.5

@@ -137,6 +137,26 @@ def test_simple_linear_regression_golden() -> None:
             assert (
                 reg.residual_degrees_of_freedom == want["regression"]["residual_degrees_of_freedom"]
             )
+            lof = got.lack_of_fit
+            want_lof = want["lack_of_fit"]
+            assert lof.available is want_lof["available"]
+            assert lof.distinct_x == want_lof["distinct_x"]
+            _assert_close(lof.pure_error_ss, want_lof["pure_error_ss"], label="lof_pe_ss")
+            assert lof.pure_error_df == want_lof["pure_error_df"]
+            _assert_close(
+                lof.pure_error_mean_square,
+                want_lof["pure_error_mean_square"],
+                label="lof_pe_ms",
+            )
+            _assert_close(lof.lack_of_fit_ss, want_lof["lack_of_fit_ss"], label="lof_ss")
+            assert lof.lack_of_fit_df == want_lof["lack_of_fit_df"]
+            _assert_close(
+                lof.lack_of_fit_mean_square,
+                want_lof["lack_of_fit_mean_square"],
+                label="lof_ms",
+            )
+            _assert_close(lof.f_statistic, want_lof["f_statistic"], label="lof_f")
+            _assert_close(lof.p_value, want_lof["p_value"], label="lof_p")
             prediction = got.prediction
             assert prediction is not None
             want_prediction = want["prediction"]

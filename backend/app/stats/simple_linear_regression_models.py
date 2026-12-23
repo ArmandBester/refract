@@ -75,6 +75,20 @@ class ResidualDiagnostics(BaseModel):
     residuals: list[float] = Field(default_factory=list)
 
 
+class LackOfFitResult(BaseModel):
+    available: bool
+    distinct_x: int | None = None
+    pure_error_ss: float | None = None
+    pure_error_df: int | None = None
+    pure_error_mean_square: float | None = None
+    lack_of_fit_ss: float | None = None
+    lack_of_fit_df: int | None = None
+    lack_of_fit_mean_square: float | None = None
+    f_statistic: float | None = None
+    p_value: float | None = None
+    note: str | None = None
+
+
 class PredictionResult(BaseModel):
     available: bool
     x: float
@@ -95,6 +109,7 @@ class SimpleLinearRegressionYResult(BaseModel):
     x_title: str
     correlation: CorrelationResult
     regression: RegressionResult
+    lack_of_fit: LackOfFitResult
     prediction: PredictionResult | None = None
     diagnostics: ResidualDiagnostics
     notes: list[str] = Field(default_factory=list)
@@ -114,6 +129,7 @@ class SimpleLinearRegressionResult(BaseModel):
 
 __all__ = [
     "CorrelationResult",
+    "LackOfFitResult",
     "PredictionResult",
     "RegressionResult",
     "ResidualDiagnostics",

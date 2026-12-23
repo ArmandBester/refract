@@ -880,6 +880,10 @@ _Last updated: 2026-12-24_
   `predict`), and a residual subplot; frontend XY graph panel exposes the option.
   Optional explicit `predict_x` adds fitted Y, confidence interval, and prediction
   interval checked against base R `predict`; the panel and result view show them.
+  The lack-of-fit test separates pure error from lack of fit when X has replicate
+  values, checked against base R `anova(lm(y ~ x), lm(y ~ factor(x)))`, and the
+  result view shows its sums of squares, degrees of freedom, mean squares, F, and
+  p-value. The golden fixture includes replicated X values.
   Documentation: `docs/stats/simple-linear-regression.md`, `docs/graphs/xy.md`.
 
 ## Next

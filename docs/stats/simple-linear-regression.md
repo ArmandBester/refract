@@ -17,6 +17,11 @@ This analysis is available for XY tables. It pairs one X column with every Y col
   reports the fitted Y and both the confidence interval for the mean Y and the
   prediction interval for a new observation at that X. The values are checked
   against base R `predict` with `interval = "confidence"` and `interval = "prediction"`.
+- Lack-of-fit test: when X has replicated values, pure error is separated from
+  lack of fit. The result reports both sums of squares, degrees of freedom, mean
+  squares, the F statistic, and its p-value. It is available when there are at
+  least three distinct X values, at least one replicated X, and nonzero pure
+  error. The values are checked against base R `anova(lm(y ~ x), lm(y ~ factor(x)))`.
 
 ## Graph
 
@@ -28,5 +33,5 @@ confidence band, prediction band, and a residual plot. The bands use the explici
 ## Reference
 
 Values are checked against base R 4.6.2 `lm`, `cor.test(method = "pearson")`,
-`cor.test(method = "spearman")`, and `predict` for regression graph bands and
-point predictions.
+`cor.test(method = "spearman")`, `predict` for regression graph bands and
+point predictions, and `anova` for the lack-of-fit test.
