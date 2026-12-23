@@ -22,6 +22,7 @@ from app.stats.grouping import resolve_grouped_columns
 from app.stats.repeated_measures_mixed_model_checks import build_checks
 from app.stats.repeated_measures_mixed_model_models import (
     RepeatedMeasuresMixedModelColumn,
+    RepeatedMeasuresMixedModelContrast,
     RepeatedMeasuresMixedModelFixedEffect,
     RepeatedMeasuresMixedModelGroupOption,
     RepeatedMeasuresMixedModelGroupSummary,
@@ -57,6 +58,21 @@ def _finite_or_none(value: float | None) -> float | None:
     if value is None:
         return None
     return value if math.isfinite(value) else None
+
+
+def _adjust_p_values(p_values: list[float], method: str) -> list[float]:
+    if method == "bonferroni":
+        count = len(p_values)
+        return [min(1.0, p * count) for p in p_values]
+    # Holm step-down.
+    order = sorted(range(len(p_values)), key=lambda index: p_values[index])
+    adjusted = [0.0] * len(p_values)
+    running = 0.0
+    for rank, index in enumerate(order):
+        value = p_values[index] * (len(p_values) - rank)
+        running = max(running, value)
+        adjusted[index] = min(1.0, running)
+    return adjusted
 
 
 def _resolve_groups(
@@ -102,7 +118,7 @@ def _fit_model(
     num_subjects: int,
     num_conditions: int,
     include_condition: bool,
-) -> tuple[bool, float, float, np.ndarray, float]:
+) -> tuple[bool, float, float, np.ndarray, np.ndarray, float]:
     """Return (success, sigma2, tau2, beta, loglik) via profile likelihood."""
 
     num_fixed = num_conditions if include_condition else 1
@@ -156,9 +172,7 @@ def _fit_model(
             design = design_for(observed_conditions)
             residual = observed_values - design @ beta
             quadratic += float(residual @ inverse @ residual)
-        log_likelihood = -0.5 * (
-            total * math.log(2.0 * math.pi) + log_determinant_sum + quadratic
-        )
+        log_likelihood = -0.5 * (total * math.log(2.0 * math.pi) + log_determinant_sum + quadratic)
         if not math.isfinite(log_likelihood):
             return 1e10
         return -log_likelihood
@@ -189,7 +203,14 @@ def _fit_model(
             best_value = float(result.fun)
             best_params = result.x
         except Exception:
-            return False, 0.0, 0.0, np.zeros(num_fixed, dtype=float), 0.0
+            return (
+                False,
+                0.0,
+                0.0,
+                np.zeros(num_fixed, dtype=float),
+                np.zeros((num_fixed, num_fixed), dtype=float),
+                0.0,
+            )
 
     log_sigma, log_tau = float(best_params[0]), float(best_params[1])
     sigma2 = math.exp(2.0 * log_sigma)
@@ -206,8 +227,11 @@ def _fit_model(
         rhs = rhs + design.T @ inverse @ observed_values
     beta = np.linalg.solve(gram, rhs)
     log_likelihood = -best_value
-    return True, sigma2, tau2, beta, log_likelihood
-
+    try:
+        cov_beta = np.linalg.inv(gram)
+    except np.linalg.LinAlgError:
+        cov_beta = np.zeros((num_fixed, num_fixed), dtype=float)
+    return True, sigma2, tau2, beta, cov_beta, log_likelihood
 
 
 def compute_repeated_measures_mixed_model(
@@ -287,10 +311,10 @@ def compute_repeated_measures_mixed_model(
     observations = int(values.size)
 
     # Fit full and null models.
-    full_success, full_sigma2, full_tau2, full_beta, full_loglik = _fit_model(
+    full_success, full_sigma2, full_tau2, full_beta, full_cov_beta, full_loglik = _fit_model(
         subject_indices, condition_indices, values, num_subjects, num_conditions, True
     )
-    null_success, null_sigma2, null_tau2, null_beta, null_loglik = _fit_model(
+    null_success, null_sigma2, null_tau2, null_beta, null_cov_beta, null_loglik = _fit_model(
         subject_indices, condition_indices, values, num_subjects, num_conditions, False
     )
 
@@ -321,16 +345,118 @@ def compute_repeated_measures_mixed_model(
     random_effects = [variance_components[0]]
 
     fixed_effects: list[RepeatedMeasuresMixedModelFixedEffect] = []
-    term_names = ["Intercept"] + [f"Condition {groups[i].title}" for i in range(1, num_conditions)]
+    emm_estimates: list[float] = []
+    emm_ses: list[float] = []
+    df_fixed = float(max(observations - num_subjects - num_conditions + 1, 1))
     if full_success:
-        for index, term in enumerate(term_names):
-            estimate = (
-                _finite_or_none(float(full_beta[index] * scale)) if index < full_beta.size else None
-            )
+        # Estimated marginal means: condition 0 is the intercept, others add
+        # their contrast to the intercept.
+        emm_estimates.append(float(full_beta[0]))
+        for condition in range(1, num_conditions):
+            emm_estimates.append(float(full_beta[0] + full_beta[condition]))
+        for condition in range(num_conditions):
+            if condition == 0:
+                variance = float(full_cov_beta[0, 0])
+            else:
+                variance = float(
+                    full_cov_beta[0, 0]
+                    + full_cov_beta[condition, condition]
+                    + 2.0 * full_cov_beta[0, condition]
+                )
+            se = math.sqrt(max(variance, 0.0))
+            emm_ses.append(se)
+            estimate = _finite_or_none(emm_estimates[condition] * scale)
+            se_scaled = _finite_or_none(se * scale)
+            t_value = None
+            p_value = None
+            if se_scaled and se_scaled != 0:
+                t_value = (emm_estimates[condition] * scale) / (se * scale)
+                p_value = _finite_or_none(float(2.0 * stats.t.sf(abs(t_value), df_fixed)))
             fixed_effects.append(
                 RepeatedMeasuresMixedModelFixedEffect(
-                    term=term,
+                    term=groups[condition].title,
                     estimate=estimate,
+                    standard_error=se_scaled,
+                    df=_finite_or_none(df_fixed),
+                    statistic=_finite_or_none(t_value),
+                    p_value=p_value,
+                )
+            )
+
+    # Pairwise contrasts between estimated marginal means.
+    contrasts: list[RepeatedMeasuresMixedModelContrast] = []
+    if full_success:
+        pairs: list[tuple[int, int]] = []
+        for i in range(num_conditions):
+            for j in range(i + 1, num_conditions):
+                pairs.append((i, j))
+        raw_p_values: list[float] = []
+        contrast_rows: list[dict[str, float]] = []
+        for i, j in pairs:
+            difference = emm_estimates[j] - emm_estimates[i]
+            variance = float(
+                full_cov_beta[i, i]
+                if i == 0
+                else full_cov_beta[0, 0] + full_cov_beta[i, i] + 2.0 * full_cov_beta[0, i]
+            )
+            # Use covariance between EMMs directly when possible.
+            var_i = (
+                float(full_cov_beta[0, 0])
+                if i == 0
+                else float(full_cov_beta[0, 0] + full_cov_beta[i, i] + 2.0 * full_cov_beta[0, i])
+            )
+            var_j = (
+                float(full_cov_beta[0, 0])
+                if j == 0
+                else float(full_cov_beta[0, 0] + full_cov_beta[j, j] + 2.0 * full_cov_beta[0, j])
+            )
+            cov_ij = float(
+                full_cov_beta[0, 0]
+                + (full_cov_beta[i, j] if i != 0 and j != 0 else 0.0)
+                + (full_cov_beta[0, j] if i == 0 else 0.0)
+                + (full_cov_beta[0, i] if j == 0 else 0.0)
+            )
+            se = math.sqrt(max(var_i + var_j - 2.0 * cov_ij, 0.0))
+            t_value = difference / se if se > 0 else 0.0
+            p_value = float(2.0 * stats.t.sf(abs(t_value), df_fixed))
+            raw_p_values.append(p_value)
+            contrast_rows.append(
+                {
+                    "i": i,
+                    "j": j,
+                    "difference": difference,
+                    "se": se,
+                    "t": t_value,
+                    "p": p_value,
+                }
+            )
+        # Adjust p-values.
+        adjusted = _adjust_p_values(raw_p_values, params.adjustment)
+        for contrast_row, p_adjusted in zip(contrast_rows, adjusted, strict=True):
+            i = int(contrast_row["i"])
+            j = int(contrast_row["j"])
+            difference = contrast_row["difference"]
+            se = contrast_row["se"]
+            t_value = contrast_row["t"]
+            alpha = params.alpha
+            if params.adjustment == "bonferroni":
+                critical = float(stats.t.ppf(1.0 - alpha / (2 * len(pairs)), df_fixed))
+            else:
+                critical = float(stats.t.ppf(1.0 - alpha / 2.0, df_fixed))
+            margin = critical * se
+            contrasts.append(
+                RepeatedMeasuresMixedModelContrast(
+                    group_a=groups[i].title,
+                    group_b=groups[j].title,
+                    estimate=_finite_or_none(difference * scale),
+                    standard_error=_finite_or_none(se * scale),
+                    df=_finite_or_none(df_fixed),
+                    statistic=_finite_or_none(t_value),
+                    p_value=_finite_or_none(contrast_row["p"]),
+                    p_adjusted=_finite_or_none(p_adjusted),
+                    ci_lower=_finite_or_none((difference - margin) * scale),
+                    ci_upper=_finite_or_none((difference + margin) * scale),
+                    rejected=bool(p_adjusted < alpha),
                 )
             )
 
@@ -376,6 +502,7 @@ def compute_repeated_measures_mixed_model(
         ),
         group_summaries=group_summaries,
         fixed_effects=fixed_effects,
+        contrasts=contrasts,
         variance_components=variance_components,
         residual_variance=residual_variance,
         residual_sd=residual_sd,

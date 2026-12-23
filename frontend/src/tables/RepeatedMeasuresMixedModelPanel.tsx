@@ -6,7 +6,7 @@ import {
 } from "../api/client";
 import RepeatedMeasuresMixedModelResultView from "./RepeatedMeasuresMixedModelResultView";
 
-const DEFAULT_PARAMS: RepeatedMeasuresMixedModelParams = { alpha: 0.05 };
+const DEFAULT_PARAMS: RepeatedMeasuresMixedModelParams = { alpha: 0.05, adjustment: "holm" };
 
 export default function RepeatedMeasuresMixedModelPanel({
   tableId,

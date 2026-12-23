@@ -3924,7 +3924,7 @@ def test_repeated_measures_mixed_model_endpoint_defaults_validation_and_recomput
         assert default_result["table_id"] == table["id"]
         assert default_result["table_name"] == "Mixed model"
         assert default_result["kind"] == "grouped"
-        assert default_result["params"] == {"alpha": 0.05}
+        assert default_result["params"] == {"alpha": 0.05, "adjustment": "holm"}
         assert default_result["groups"] == [
             {"group_index": 0, "title": "Condition A", "column_index": 0},
             {"group_index": 1, "title": "Condition B", "column_index": 1},
@@ -3939,7 +3939,7 @@ def test_repeated_measures_mixed_model_endpoint_defaults_validation_and_recomput
             json={"alpha": 0.01},
         )
         assert explicit.status_code == 200
-        assert explicit.json()["params"] == {"alpha": 0.01}
+        assert explicit.json()["params"] == {"alpha": 0.01, "adjustment": "holm"}
 
         for payload in ({"alpha": 0.0}, {"alpha": 1.0}):
             invalid = client.post(

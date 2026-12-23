@@ -19,6 +19,7 @@ class RepeatedMeasuresMixedModelColumn(BaseModel):
 
 class RepeatedMeasuresMixedModelParams(BaseModel):
     alpha: float = Field(default=0.05, gt=0.0, lt=1.0)
+    adjustment: str = Field(default="holm")
 
 
 class RepeatedMeasuresMixedModelInput(BaseModel):
@@ -62,6 +63,20 @@ class RepeatedMeasuresMixedModelVarianceComponent(BaseModel):
     source: str
     variance: float | None = None
     sd: float | None = None
+
+
+class RepeatedMeasuresMixedModelContrast(BaseModel):
+    group_a: str
+    group_b: str
+    estimate: float | None = None
+    standard_error: float | None = None
+    df: float | None = None
+    statistic: float | None = None
+    p_value: float | None = None
+    p_adjusted: float | None = None
+    ci_lower: float | None = None
+    ci_upper: float | None = None
+    rejected: bool | None = None
 
 
 class RepeatedMeasuresMixedModelFixedEffect(BaseModel):
@@ -115,12 +130,14 @@ class RepeatedMeasuresMixedModelResult(BaseModel):
     log_likelihood_full: float | None = None
     aic: float | None = None
     bic: float | None = None
+    contrasts: list[RepeatedMeasuresMixedModelContrast] = Field(default_factory=list)
     checks: list[AssumptionCheck]
     summary: str
 
 
 __all__ = [
     "RepeatedMeasuresMixedModelColumn",
+    "RepeatedMeasuresMixedModelContrast",
     "RepeatedMeasuresMixedModelFixedEffect",
     "RepeatedMeasuresMixedModelGroupOption",
     "RepeatedMeasuresMixedModelGroupSummary",

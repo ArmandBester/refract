@@ -993,6 +993,7 @@ export function computeRepeatedMeasuresPosthoc(
 
 export interface RepeatedMeasuresMixedModelParams {
   alpha: number;
+  adjustment: string;
 }
 
 export interface RepeatedMeasuresMixedModelGroupOption {
@@ -1023,6 +1024,19 @@ export interface RepeatedMeasuresMixedModelResult {
     df: number | null;
     p_value: number | null;
   };
+  contrasts: {
+    group_a: string;
+    group_b: string;
+    estimate: number | null;
+    standard_error: number | null;
+    df: number | null;
+    statistic: number | null;
+    p_value: number | null;
+    p_adjusted: number | null;
+    ci_lower: number | null;
+    ci_upper: number | null;
+    rejected: boolean | null;
+  }[];
   subject_variance: number | null;
   residual_variance: number | null;
   checks: AssumptionCheck[];
