@@ -706,8 +706,9 @@ _Last updated: 2026-12-22_
   `RepeatedMeasuresAnovaResultView.tsx`, client types and
   `computeRepeatedMeasuresAnova`, rendered on Grouped table pages only.
   Documentation: `docs/stats/repeated-measures-anova.md`, ADR 0004, `README.md`,
-  and this log. No mixed-model missing-data handling, repeated-measures two-way
-  ANOVA, between-subject factors, or corrected post-hoc comparisons yet.
+  and this log. No mixed-model missing-data handling, between-subject factors, or
+  corrected post-hoc comparisons yet. Repeated-measures two-way ANOVA (mixed
+  design) is added later in slice 33.
 
 - Slice 25: Brown-Forsythe one-way ANOVA on Column and Grouped tables. Added
   `test = "brown_forsythe"` to the existing one-way ANOVA analysis, implementing
@@ -766,16 +767,48 @@ _Last updated: 2026-12-22_
   bars, a zero reference line, interval labels in hover text and the graph
   summary, frontend graph type/source controls, golden and API tests, and docs.
 
+- Slice 33: Repeated-measures two-way ANOVA (mixed design) on Grouped tables.
+  Added `app/stats/repeated_measures_two_way_anova.py`,
+  `repeated_measures_two_way_anova_models.py`,
+  `repeated_measures_two_way_anova_checks.py`, and
+  `repeated_measures_two_way_anova_summary.py`; endpoint `POST
+  /api/tables/{table_id}/analyses/repeated-measures-two-way-anova`; services
+  `table_to_repeated_measures_two_way_anova_input` and
+  `repeated_measures_two_way_anova_table`. Factor A (between subjects) comes
+  from resolved group headers; Factor B (within subjects) comes from matching
+  subcolumn titles; rows within each Factor A group are subjects. Every group
+  must contain one column per Factor B level; subject rows with missing or
+  non-numeric cells are excluded listwise per group and counted. Reports the
+  between-subjects and within-subject ANOVA table (Type I sums of squares
+  matching base R `aov(y ~ A * B + Error(subject))`), F, df, p-values, partial
+  eta squared, cell summaries, marginal means, residual Shapiro-Wilk, and
+  pooled within-group covariance sphericity diagnostics: Mauchly's W/p
+  (`stats::mauchly.test(lm(cbind(B...) ~ A))`), Greenhouse-Geisser and
+  Huynh-Feldt epsilons with corrected p-values for Factor B and the A x B
+  interaction. Golden fixture `backend/tests/golden/repeated_measures_two_way_anova/`
+  with base R generator and 10 cases (balanced, unbalanced, alpha change,
+  sphericity violation, missing/mixed rows, negative values, zero within error,
+  zero between error, single subject per group, three Factor A groups); unit and
+  Hypothesis tests in `tests/unit/test_repeated_measures_two_way_anova.py`; API
+  tests in `tests/api/test_analyses.py`. Frontend adds
+  `RepeatedMeasuresTwoWayAnovaPanel.tsx` and
+  `RepeatedMeasuresTwoWayAnovaResultView.tsx`, client types and
+  `computeRepeatedMeasuresTwoWayAnova`, rendered on Grouped table pages only.
+  Documentation: `docs/stats/repeated-measures-two-way-anova.md`, plus ADR 0004,
+  `docs/stats/repeated-measures-anova.md`, `docs/stats/two-way-anova.md`,
+  `README.md`, and this log.
+
 ## Next
 
-1. Phase 2 work is complete through slice 32: two-group tests, multiple t tests
-   and volcano plots, ordinary/Welch one-way ANOVA, Kruskal-Wallis, Dunn, Tukey
-   HSD, Games-Howell, Dunnett, Tamhane T2, Friedman, Nemenyi, two-way ANOVA,
-   one-way repeated-measures ANOVA, the Fisher LSD, Holm-Sidak, Dunnett T3, and
+1. Phase 2 work is complete through slice 33: two-group tests, multiple t tests
+   and volcano plots, ordinary/Welch/Brown-Forsythe one-way ANOVA,
+   Kruskal-Wallis, Dunn, Tukey HSD, Games-Howell, Dunnett, Tamhane T2, Friedman,
+   Nemenyi, two-way ANOVA, one-way repeated-measures ANOVA, repeated-measures
+   two-way ANOVA (mixed design), the Fisher LSD, Holm-Sidak, Dunnett T3, and
    Newman-Keuls post-hoc comparisons, and the post-test for trend, plus
    significance brackets/stars on Column and Grouped graphs. Next Phase 2 slice:
-   repeated-measures or mixed-model two-way ANOVA. Pick the next slice from
-   `docs/playbook/roadmap.md`.
+   mixed-model handling of missing repeated measures (or pick from
+   `docs/playbook/roadmap.md`).
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 
@@ -845,13 +878,19 @@ _Last updated: 2026-12-22_
   intervals using each pair's span, unequal sample sizes via harmonic mean)
   are documented in `docs/stats/newman-keuls.md`. Trend-test conventions
   (equally spaced group scores, pooled MSE, weighted linear slope and
-  deviation-from-linearity F test, minimum three groups for linearity) are
-  documented in `docs/stats/trend-test.md`. Repeated-measures ANOVA
+  deviation-from-linearity F test, minimum three groups for linearity)   are documented in `docs/stats/trend-test.md`. Repeated-measures ANOVA
   conventions (Grouped tables only, one column per condition, listwise complete
   subjects, Mauchly/Greenhouse-Geisser/Huynh-Feldt diagnostics, two-condition
   paired-t equivalence, zero error variance and insufficient-sphericity
   unavailability, no mixed-model missing-data handling) are documented in
-  `docs/stats/repeated-measures-anova.md`.
+  `docs/stats/repeated-measures-anova.md`. Repeated-measures two-way ANOVA
+  conventions (Grouped tables only, Factor A from group headers, Factor B from
+  matching subcolumn titles, one column per Factor B level per group, listwise
+  complete subjects per Factor A group, model-based sums of squares matching
+  base R `aov(y ~ A * B + Error(subject))`, pooled within-group covariance
+  sphericity diagnostics with mixed-design Huynh-Feldt, zero error variance
+  unavailability, no mixed-model missing-data handling) are documented in
+  `docs/stats/repeated-measures-two-way-anova.md`.
 - Column graph conventions and limitations (backend-computed violin KDE, fixed Scott
   bandwidth, no jitter, full Plotly.js bundle) are documented in `docs/graphs/column.md`.
 - `fitting`, `jobs`, and the remaining analyses/graphs are reserved or partial packages.

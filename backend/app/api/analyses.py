@@ -82,6 +82,11 @@ from app.stats.repeated_measures_anova import (
     RepeatedMeasuresAnovaParams,
     RepeatedMeasuresAnovaResult,
 )
+from app.stats.repeated_measures_two_way_anova import (
+    RepeatedMeasuresTwoWayAnovaInputError,
+    RepeatedMeasuresTwoWayAnovaParams,
+    RepeatedMeasuresTwoWayAnovaResult,
+)
 from app.stats.rout import RoutInputError, RoutParams, RoutResult
 from app.stats.tamhane_t2 import (
     TamhaneT2InputError,
@@ -358,6 +363,26 @@ def repeated_measures_anova_analysis(
     try:
         return analysis_service.repeated_measures_anova_table(table, resolved)
     except RepeatedMeasuresAnovaInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/repeated-measures-two-way-anova",
+    response_model=RepeatedMeasuresTwoWayAnovaResult,
+)
+def repeated_measures_two_way_anova_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: RepeatedMeasuresTwoWayAnovaParams | None = Body(default=None),
+) -> RepeatedMeasuresTwoWayAnovaResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else RepeatedMeasuresTwoWayAnovaParams()
+    try:
+        return analysis_service.repeated_measures_two_way_anova_table(table, resolved)
+    except RepeatedMeasuresTwoWayAnovaInputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc

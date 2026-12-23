@@ -149,8 +149,10 @@ must be one column.
 
 - Only complete rows are analyzed; there is no mixed-model handling of missing
   cells yet.
-- One within-subject factor only. Repeated-measures two-way ANOVA and
-  between-subject factors are not implemented.
+- One within-subject factor only. The mixed design with one between-subjects
+  factor and one within-subjects factor is implemented separately in
+  [repeated-measures-two-way-anova.md](repeated-measures-two-way-anova.md).
+  Two within-subject factors and between-subject covariates are not implemented.
 - The Huynh-Feldt formula is the one-group repeated-measures version used by
   common software for designs without between-subject factors.
 - Mauchly's p-value follows R's `stats::mauchly.test()` Box second-order

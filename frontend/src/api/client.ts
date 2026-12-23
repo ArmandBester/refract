@@ -903,6 +903,112 @@ export function computeRepeatedMeasuresAnova(
   );
 }
 
+export interface RepeatedMeasuresTwoWayAnovaParams {
+  alpha: number;
+}
+
+export interface RepeatedMeasuresTwoWayAnovaGroupOption {
+  factor_a_index: number;
+  title: string;
+  column_indices: number[];
+}
+
+export interface RepeatedMeasuresTwoWayAnovaRowsGroup {
+  factor_a_index: number;
+  title: string;
+  total_rows: number;
+  subjects_used: number;
+  excluded_rows: number;
+  excluded_missing_cells: number;
+  excluded_non_numeric_cells: number;
+}
+
+export interface RepeatedMeasuresTwoWayAnovaRows {
+  total_rows: number;
+  subjects_used: number;
+  excluded_rows: number;
+  excluded_missing_cells: number;
+  excluded_non_numeric_cells: number;
+  groups: RepeatedMeasuresTwoWayAnovaRowsGroup[];
+}
+
+export interface RepeatedMeasuresTwoWayAnovaCellSummary {
+  factor_a_index: number;
+  factor_a_level: string;
+  factor_b_index: number;
+  factor_b_level: string;
+  n: number;
+  missing: number;
+  non_numeric: number;
+  mean: number | null;
+  sd: number | null;
+  notes: string[];
+}
+
+export interface RepeatedMeasuresTwoWayAnovaEffect {
+  source: string;
+  stratum: string;
+  ss: number | null;
+  df: number | null;
+  ms: number | null;
+  statistic: number | null;
+  p_value: number | null;
+  partial_eta_squared: number | null;
+  note: string | null;
+}
+
+export interface RepeatedMeasuresTwoWayAnovaSphericityCorrection {
+  epsilon: number | null;
+  df2: number | null;
+  factor_b_df1: number | null;
+  factor_b_p_value: number | null;
+  interaction_df1: number | null;
+  interaction_p_value: number | null;
+}
+
+export interface RepeatedMeasuresTwoWayAnovaSphericity {
+  available: boolean;
+  mauchly_available: boolean;
+  mauchly_w: number | null;
+  mauchly_df: number | null;
+  mauchly_p_value: number | null;
+  greenhouse_geisser: RepeatedMeasuresTwoWayAnovaSphericityCorrection;
+  huynh_feldt: RepeatedMeasuresTwoWayAnovaSphericityCorrection;
+  note: string | null;
+}
+
+export interface RepeatedMeasuresTwoWayAnovaResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: RepeatedMeasuresTwoWayAnovaParams;
+  factor_a_levels: string[];
+  factor_b_levels: string[];
+  groups: RepeatedMeasuresTwoWayAnovaGroupOption[];
+  rows: RepeatedMeasuresTwoWayAnovaRows;
+  factor_a_means: (number | null)[];
+  factor_b_means: (number | null)[];
+  cell_summaries: RepeatedMeasuresTwoWayAnovaCellSummary[];
+  effects: RepeatedMeasuresTwoWayAnovaEffect[];
+  residual_normality: NormalityTest;
+  sphericity: RepeatedMeasuresTwoWayAnovaSphericity;
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeRepeatedMeasuresTwoWayAnova(
+  tableId: number | string,
+  params: RepeatedMeasuresTwoWayAnovaParams,
+): Promise<RepeatedMeasuresTwoWayAnovaResult> {
+  return apiFetch<RepeatedMeasuresTwoWayAnovaResult>(
+    `/api/tables/${tableId}/analyses/repeated-measures-two-way-anova`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
 export interface NemenyiParams {
   alpha: number;
   confidence_level: number;

@@ -8,6 +8,7 @@ import DunnPosthocPanel from "./DunnPosthocPanel";
 import FriedmanPanel from "./FriedmanPanel";
 import NemenyiPanel from "./NemenyiPanel";
 import RepeatedMeasuresAnovaPanel from "./RepeatedMeasuresAnovaPanel";
+import RepeatedMeasuresTwoWayAnovaPanel from "./RepeatedMeasuresTwoWayAnovaPanel";
 import TwoWayAnovaPanel from "./TwoWayAnovaPanel";
 import DunnettPanel from "./DunnettPanel";
 import GamesHowellPanel from "./GamesHowellPanel";
@@ -118,6 +119,7 @@ export default function TablePage() {
           <FriedmanPanel tableId={table.id} revision={revision} />
           <NemenyiPanel tableId={table.id} revision={revision} />
           <RepeatedMeasuresAnovaPanel tableId={table.id} revision={revision} />
+          <RepeatedMeasuresTwoWayAnovaPanel tableId={table.id} revision={revision} />
           <TwoWayAnovaPanel tableId={table.id} revision={revision} />
           <DunnPosthocPanel tableId={table.id} revision={revision} />
           <VolcanoPanel tableId={table.id} revision={revision} />

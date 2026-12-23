@@ -106,6 +106,13 @@ from app.stats.repeated_measures_anova import (
     RepeatedMeasuresAnovaResult,
     compute_repeated_measures_anova,
 )
+from app.stats.repeated_measures_two_way_anova import (
+    RepeatedMeasuresTwoWayAnovaColumn,
+    RepeatedMeasuresTwoWayAnovaInput,
+    RepeatedMeasuresTwoWayAnovaParams,
+    RepeatedMeasuresTwoWayAnovaResult,
+    compute_repeated_measures_two_way_anova,
+)
 from app.stats.rout import RoutInput, RoutParams, RoutResult, compute_rout
 from app.stats.tamhane_t2 import (
     TamhaneT2Column,
@@ -650,6 +657,38 @@ def repeated_measures_anova_table(
     return compute_repeated_measures_anova(table_to_repeated_measures_anova_input(table), params)
 
 
+def table_to_repeated_measures_two_way_anova_input(
+    table: DataTable,
+) -> RepeatedMeasuresTwoWayAnovaInput:
+    columns: list[RepeatedMeasuresTwoWayAnovaColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            RepeatedMeasuresTwoWayAnovaColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return RepeatedMeasuresTwoWayAnovaInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def repeated_measures_two_way_anova_table(
+    table: DataTable, params: RepeatedMeasuresTwoWayAnovaParams
+) -> RepeatedMeasuresTwoWayAnovaResult:
+    """Run mixed repeated-measures two-way ANOVA on a table snapshot."""
+    return compute_repeated_measures_two_way_anova(
+        table_to_repeated_measures_two_way_anova_input(table), params
+    )
+
+
 def table_to_rout_input(table: DataTable) -> RoutInput:
     return RoutInput(
         table_id=table.id,
@@ -673,8 +712,10 @@ __all__ = [
     "friedman_table",
     "nemenyi_table",
     "repeated_measures_anova_table",
+    "repeated_measures_two_way_anova_table",
     "table_to_nemenyi_input",
     "table_to_repeated_measures_anova_input",
+    "table_to_repeated_measures_two_way_anova_input",
     "games_howell_table",
     "kruskal_wallis_table",
     "multiple_t_table",

@@ -1424,6 +1424,186 @@ def test_repeated_measures_anova_endpoint_owner_scoping(app_factory) -> None:
         assert client.post("/api/tables/9999/analyses/repeated-measures-anova").status_code == 404
 
 
+def test_repeated_measures_two_way_anova_endpoint_defaults_validation_and_recompute(
+    app_factory,
+) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Mixed repeated measures",
+            kind="grouped",
+            rows=[
+                ["1", "3", "2", "5"],
+                ["2", "5", "4", "7"],
+                ["3", "6", "3", "8"],
+                ["4", "8", "6", "9"],
+                ["5", "7", "5", "10"],
+            ],
+            columns=[
+                {"title": "B1", "role": "value", "group": "G1"},
+                {"title": "B2", "role": "value", "group": "G1"},
+                {"title": "B1", "role": "value", "group": "G2"},
+                {"title": "B2", "role": "value", "group": "G2"},
+            ],
+        )
+
+        no_body = client.post(f"/api/tables/{table['id']}/analyses/repeated-measures-two-way-anova")
+        assert no_body.status_code == 200
+        default_result = no_body.json()
+        assert default_result["table_id"] == table["id"]
+        assert default_result["table_name"] == "Mixed repeated measures"
+        assert default_result["kind"] == "grouped"
+        assert default_result["params"] == {"alpha": 0.05}
+        assert default_result["factor_a_levels"] == ["G1", "G2"]
+        assert default_result["factor_b_levels"] == ["B1", "B2"]
+        assert default_result["groups"] == [
+            {"factor_a_index": 0, "title": "G1", "column_indices": [0, 1]},
+            {"factor_a_index": 1, "title": "G2", "column_indices": [2, 3]},
+        ]
+        assert default_result["rows"]["subjects_used"] == 10
+        assert default_result["rows"]["excluded_rows"] == 0
+        assert [effect["source"] for effect in default_result["effects"]] == [
+            "Factor A (between subjects)",
+            "Error (Subjects within A)",
+            "Factor B (within subjects)",
+            "A x B interaction",
+            "Error (B x Subjects within A)",
+            "Total",
+        ]
+        effects = {effect["source"]: effect for effect in default_result["effects"]}
+        for source in (
+            "Factor A (between subjects)",
+            "Factor B (within subjects)",
+            "A x B interaction",
+        ):
+            assert effects[source]["statistic"] is not None
+            assert 0.0 <= effects[source]["p_value"] <= 1.0
+        assert default_result["sphericity"]["available"] is True
+        assert default_result["sphericity"]["mauchly_available"] is False
+        assert default_result["sphericity"]["greenhouse_geisser"]["epsilon"] == 1.0
+        assert default_result["checks"]
+        assert "Repeated-measures two-way ANOVA" in default_result["summary"]
+
+        explicit = client.post(
+            f"/api/tables/{table['id']}/analyses/repeated-measures-two-way-anova",
+            json={"alpha": 0.001},
+        )
+        assert explicit.status_code == 200
+        explicit_result = explicit.json()
+        assert explicit_result["params"] == {"alpha": 0.001}
+        assert explicit_result["effects"][0]["statistic"] == pytest.approx(
+            effects["Factor A (between subjects)"]["statistic"]
+        )
+
+        for payload in ({"alpha": 0.0}, {"alpha": 1.0}, {"alpha": -0.1}):
+            invalid = client.post(
+                f"/api/tables/{table['id']}/analyses/repeated-measures-two-way-anova",
+                json=payload,
+            )
+            assert invalid.status_code == 422, payload
+
+        mismatched = _create_table(
+            client,
+            project_id,
+            name="Mismatched levels",
+            kind="grouped",
+            rows=[["1", "2", "3", "4"]],
+            columns=[
+                {"title": "B1", "role": "value", "group": "G1"},
+                {"title": "B2", "role": "value", "group": "G1"},
+                {"title": "B1", "role": "value", "group": "G2"},
+                {"title": "B3", "role": "value", "group": "G2"},
+            ],
+        )
+        mismatch_response = client.post(
+            f"/api/tables/{mismatched['id']}/analyses/repeated-measures-two-way-anova"
+        )
+        assert mismatch_response.status_code == 422
+        assert "same Factor B levels" in mismatch_response.json()["detail"]
+
+        duplicate = _create_table(
+            client,
+            project_id,
+            name="Duplicate level",
+            kind="grouped",
+            rows=[["1", "2", "3", "4", "5"]],
+            columns=[
+                {"title": "B1", "role": "value", "group": "G1"},
+                {"title": "B1", "role": "value", "group": "G1"},
+                {"title": "B2", "role": "value", "group": "G1"},
+                {"title": "B1", "role": "value", "group": "G2"},
+                {"title": "B2", "role": "value", "group": "G2"},
+            ],
+        )
+        duplicate_response = client.post(
+            f"/api/tables/{duplicate['id']}/analyses/repeated-measures-two-way-anova"
+        )
+        assert duplicate_response.status_code == 422
+        assert "exactly one column per Factor B level" in duplicate_response.json()["detail"]
+
+        first_statistic = effects["Factor A (between subjects)"]["statistic"]
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={"updates": [{"row": 0, "col": 1, "value": "0"}]},
+        )
+        assert edited.status_code == 200
+        second = client.post(
+            f"/api/tables/{table['id']}/analyses/repeated-measures-two-way-anova"
+        ).json()
+        assert second["effects"][0]["statistic"] != pytest.approx(first_statistic)
+
+        column = _create_table(
+            client, project_id, name="Column", rows=[["1"], ["2"]], kind="column"
+        )
+        wrong_kind = client.post(
+            f"/api/tables/{column['id']}/analyses/repeated-measures-two-way-anova"
+        )
+        assert wrong_kind.status_code == 422
+        assert "Grouped tables only" in wrong_kind.json()["detail"]
+
+        xy = client.post(
+            f"/api/projects/{project_id}/tables", json={"name": "XY", "kind": "xy"}
+        ).json()
+        xy_response = client.post(
+            f"/api/tables/{xy['id']}/analyses/repeated-measures-two-way-anova"
+        )
+        assert xy_response.status_code == 422
+        assert "Grouped tables only" in xy_response.json()["detail"]
+
+
+def test_repeated_measures_two_way_anova_endpoint_owner_scoping(app_factory) -> None:
+    with app_factory("multi_user") as client:
+        client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
+        client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
+        project_id = _create_project(client, "Alice")
+        table = _create_table(
+            client,
+            project_id,
+            kind="grouped",
+            rows=[["1", "3", "2", "5"], ["2", "5", "4", "7"], ["3", "6", "3", "8"]],
+            columns=[
+                {"title": "B1", "role": "value", "group": "G1"},
+                {"title": "B2", "role": "value", "group": "G1"},
+                {"title": "B1", "role": "value", "group": "G2"},
+                {"title": "B2", "role": "value", "group": "G2"},
+            ],
+        )
+        allowed = client.post(f"/api/tables/{table['id']}/analyses/repeated-measures-two-way-anova")
+        assert allowed.status_code == 200
+        client.post("/api/auth/logout")
+
+        client.post("/api/auth/register", json={"username": "bob", "password": "password456"})
+        client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
+        denied = client.post(f"/api/tables/{table['id']}/analyses/repeated-measures-two-way-anova")
+        assert denied.status_code == 404
+        assert (
+            client.post("/api/tables/9999/analyses/repeated-measures-two-way-anova").status_code
+            == 404
+        )
+
+
 def test_dunn_posthoc_endpoint_defaults_grouped_validation_and_recompute(
     app_factory,
 ) -> None:

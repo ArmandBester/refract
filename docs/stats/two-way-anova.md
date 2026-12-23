@@ -128,7 +128,10 @@ Covered cases:
 
 ### Other limits
 
-- Ordinary between-subjects ANOVA only. Repeated measures are not supported.
+- Ordinary between-subjects ANOVA only. The mixed design with one
+  between-subjects factor and one within-subjects repeated-measures factor is
+  implemented separately in
+  [repeated-measures-two-way-anova.md](repeated-measures-two-way-anova.md).
 - At least two Factor A levels, two Factor B levels, and positive residual
   degrees of freedom are required for a usable result.
 - Within each Factor A group, columns with the same title are pooled into one
