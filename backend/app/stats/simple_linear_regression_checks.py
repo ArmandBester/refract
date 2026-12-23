@@ -9,75 +9,57 @@ from app.stats.simple_linear_regression_models import (
 )
 
 
+def _assumption_check(
+    name: str,
+    p_value: float | None,
+    alpha: float,
+    *,
+    test: str,
+    missing: str,
+    warning: str,
+    passed: str,
+) -> AssumptionCheck:
+    if p_value is None:
+        return AssumptionCheck(name=name, status="not_applicable", detail=missing)
+    if p_value < alpha:
+        return AssumptionCheck(
+            name=name,
+            status="warning",
+            detail=f"{warning} at alpha = {alpha:g} ({test} p = {p_value:.4g}).",
+        )
+    return AssumptionCheck(
+        name=name,
+        status="passed",
+        detail=f"{passed} at alpha = {alpha:g} ({test} p = {p_value:.4g}).",
+    )
+
+
 def build_checks(
     y_results: list[SimpleLinearRegressionYResult],
     params: SimpleLinearRegressionParams,
 ) -> list[AssumptionCheck]:
-    checks: list[AssumptionCheck] = []
     alpha = params.alpha
-    for yr in y_results:
-        # Residual normality.
-        p = yr.diagnostics.shapiro_wilk_p_value
-        if p is None:
-            checks.append(
-                AssumptionCheck(
-                    name=f"{yr.title}: residual normality",
-                    status="not_applicable",
-                    detail="Shapiro-Wilk is not available.",
-                )
-            )
-        elif p < alpha:
-            checks.append(
-                AssumptionCheck(
-                    name=f"{yr.title}: residual normality",
-                    status="warning",
-                    detail=(
-                        f"Residuals deviate from normality at alpha = {alpha:g} "
-                        f"(Shapiro-Wilk p = {p:.4g})."
-                    ),
-                )
-            )
-        else:
-            checks.append(
-                AssumptionCheck(
-                    name=f"{yr.title}: residual normality",
-                    status="passed",
-                    detail=(
-                        f"No evidence of non-normal residuals at alpha = {alpha:g} "
-                        f"(Shapiro-Wilk p = {p:.4g})."
-                    ),
-                )
-            )
-        # Runs test.
-        rp = yr.diagnostics.runs_p_value
-        if rp is None:
-            checks.append(
-                AssumptionCheck(
-                    name=f"{yr.title}: residual independence",
-                    status="not_applicable",
-                    detail="The runs test is not available.",
-                )
-            )
-        elif rp < alpha:
-            checks.append(
-                AssumptionCheck(
-                    name=f"{yr.title}: residual independence",
-                    status="warning",
-                    detail=(
-                        f"Residuals may not be independent at alpha = {alpha:g} "
-                        f"(runs test p = {rp:.4g})."
-                    ),
-                )
-            )
-        else:
-            checks.append(
-                AssumptionCheck(
-                    name=f"{yr.title}: residual independence",
-                    status="passed",
-                    detail=(
-                        f"No evidence of dependent residuals at alpha = {alpha:g} "
-                        f"(runs test p = {rp:.4g})."
-                    ),
-                )
-            )
-    return checks
+    return [
+        check
+        for yr in y_results
+        for check in (
+            _assumption_check(
+                f"{yr.title}: residual normality",
+                yr.diagnostics.shapiro_wilk_p_value,
+                alpha,
+                test="Shapiro-Wilk",
+                missing="Shapiro-Wilk is not available.",
+                warning="Residuals deviate from normality",
+                passed="No evidence of non-normal residuals",
+            ),
+            _assumption_check(
+                f"{yr.title}: residual independence",
+                yr.diagnostics.runs_p_value,
+                alpha,
+                test="runs test",
+                missing="The runs test is not available.",
+                warning="Residuals may not be independent",
+                passed="No evidence of dependent residuals",
+            ),
+        )
+    ]

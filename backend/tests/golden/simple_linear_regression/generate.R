@@ -1,8 +1,4 @@
 #!/usr/bin/env Rscript
-suppressPackageStartupMessages({})
-
-args <- commandArgs(trailingOnly = FALSE)
-# no args
 
 input_path <- "backend/tests/golden/simple_linear_regression/input.csv"
 out_path <- "backend/tests/golden/simple_linear_regression/expected.json"

@@ -210,20 +210,16 @@ def compute_simple_linear_regression(
         expected_runs = None
         runs_z = None
         runs_p = None
-        signs = [1 if r > 0 else (-1 if r < 0 else 0) for r in residuals_list]
-        nonzero = [s for s in signs if s != 0]
-        if len(nonzero) >= 2:
-            runs = 1
-            for i in range(1, len(nonzero)):
-                if nonzero[i] != nonzero[i - 1]:
-                    runs += 1
-            n_pos = sum(1 for s in nonzero if s > 0)
-            n_neg = len(nonzero) - n_pos
+        signs = [1 if r > 0 else -1 for r in residuals_list if r != 0]
+        if len(signs) >= 2:
+            runs = 1 + sum(1 for i in range(1, len(signs)) if signs[i] != signs[i - 1])
+            n_pos = sum(1 for s in signs if s > 0)
+            n_neg = len(signs) - n_pos
             if n_pos > 0 and n_neg > 0:
-                expected_runs = (2.0 * n_pos * n_neg) / (n_pos + n_neg) + 1.0
-                var_runs = (2.0 * n_pos * n_neg * (2.0 * n_pos * n_neg - n_pos - n_neg)) / (
-                    ((n_pos + n_neg) ** 2) * (n_pos + n_neg - 1)
-                )
+                total = n_pos + n_neg
+                two_pn = 2.0 * n_pos * n_neg
+                expected_runs = two_pn / total + 1.0
+                var_runs = two_pn * (two_pn - total) / (total**2 * (total - 1))
                 if var_runs > 0:
                     runs_z = (runs - expected_runs) / math.sqrt(var_runs)
                     runs_p = float(2.0 * stats.norm.sf(abs(runs_z)))

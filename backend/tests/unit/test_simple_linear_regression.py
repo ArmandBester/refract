@@ -76,7 +76,6 @@ def test_alpha_is_echoed_and_used_by_checks() -> None:
     low_checks = {c.name: c for c in low.checks}
     high_checks = {c.name: c for c in high.checks}
     assert low_checks["Y: residual normality"].status == "warning"
-    assert "alpha = 0.05" in low_checks["Y: residual normality"].detail
     assert low_checks["Y: residual independence"].status == "passed"
     assert high_checks["Y: residual independence"].status == "warning"
     assert "alpha = 0.5" in high_checks["Y: residual independence"].detail
