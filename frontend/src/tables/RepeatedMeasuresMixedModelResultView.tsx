@@ -22,6 +22,29 @@ export default function RepeatedMeasuresMixedModelResultView({
         Observations: {result.rows.observations}, subjects: {result.rows.subjects}, missing:{" "}
         {result.rows.missing_cells}
       </p>
+      <section>
+        <h4>Residuals</h4>
+        <table>
+          <thead>
+            <tr>
+              <th>Subject</th>
+              <th>Condition</th>
+              <th>Residual</th>
+              <th>Conditional residual</th>
+            </tr>
+          </thead>
+          <tbody>
+            {result.residuals.map((item, index) => (
+              <tr key={`${item.subject}-${item.condition}-${index}`}>
+                <td>{item.subject}</td>
+                <td>{item.condition}</td>
+                <td>{item.residual?.toFixed(4) ?? "NA"}</td>
+                <td>{item.conditional_residual?.toFixed(4) ?? "NA"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
       {result.residual_plot && (
         <section>
           <h4>Residual plot</h4>
