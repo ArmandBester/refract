@@ -112,6 +112,14 @@ def _fit_model(
             return _design_matrix(subject_condition, num_conditions)
         return np.ones((subject_condition.size, 1), dtype=float)
 
+    # Precompute per-subject blocks once.
+    blocks: list[tuple[np.ndarray, np.ndarray]] = []
+    for subject in range(num_subjects):
+        mask = subject_indices == subject
+        if not np.any(mask):
+            continue
+        blocks.append((values[mask], condition_indices[mask]))
+
     def profile_negative_log_likelihood(log_params: np.ndarray) -> float:
         sigma2 = math.exp(2.0 * float(log_params[0]))
         tau2 = math.exp(2.0 * float(log_params[1]))
@@ -120,12 +128,7 @@ def _fit_model(
         log_determinant_sum = 0.0
         total = 0
         quadratic = 0.0
-        for subject in range(num_subjects):
-            mask = subject_indices == subject
-            if not np.any(mask):
-                continue
-            observed_values = values[mask]
-            observed_conditions = condition_indices[mask]
+        for observed_values, observed_conditions in blocks:
             count = int(observed_values.size)
             covariance = np.eye(count, dtype=float) * sigma2
             covariance = covariance + np.ones((count, count), dtype=float) * tau2
@@ -145,12 +148,7 @@ def _fit_model(
             beta = np.linalg.solve(gram, rhs)
         except np.linalg.LinAlgError:
             return 1e10
-        for subject in range(num_subjects):
-            mask = subject_indices == subject
-            if not np.any(mask):
-                continue
-            observed_values = values[mask]
-            observed_conditions = condition_indices[mask]
+        for observed_values, observed_conditions in blocks:
             count = int(observed_values.size)
             covariance = np.eye(count, dtype=float) * sigma2
             covariance = covariance + np.ones((count, count), dtype=float) * tau2
@@ -196,15 +194,9 @@ def _fit_model(
     log_sigma, log_tau = float(best_params[0]), float(best_params[1])
     sigma2 = math.exp(2.0 * log_sigma)
     tau2 = math.exp(2.0 * log_tau)
-    # Recompute beta at optimum.
     gram = np.zeros((num_fixed, num_fixed), dtype=float)
     rhs = np.zeros(num_fixed, dtype=float)
-    for subject in range(num_subjects):
-        mask = subject_indices == subject
-        if not np.any(mask):
-            continue
-        observed_values = values[mask]
-        observed_conditions = condition_indices[mask]
+    for observed_values, observed_conditions in blocks:
         count = int(observed_values.size)
         covariance = np.eye(count, dtype=float) * sigma2
         covariance = covariance + np.ones((count, count), dtype=float) * tau2
