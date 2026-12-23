@@ -7,13 +7,18 @@ against an intercept-only random-intercept model, matching `nlme::lme(...,
 method = "ML")`.
 
 Reference implementation: R 4.x `nlme::lme` with `method = "ML"` and
-`na.action = na.omit`. Golden fixture: `backend/tests/golden/repeated_measures_mixed_model/`.
+`na.action = na.omit`. Estimated marginal means and pairwise contrasts are
+computed from `fixef()` and `vcov()` with the same formulas used by the golden
+generator. Golden fixture: `backend/tests/golden/repeated_measures_mixed_model/`.
 
 ## Parameters
 
 | Parameter | Default | Constraints | Meaning |
 | --- | --- | --- | --- |
-| `alpha` | `0.05` | `0 < x < 1` | Rejection threshold for the summary |
+| `alpha` | `0.05` | `0 < x < 1` | Rejection threshold for the summary and tests |
+| `adjustment` | `"holm"` | `"holm"` or `"bonferroni"` | Multiple-comparison correction for pairwise contrasts |
+
+All options are echoed in the result.
 
 ## Data preparation
 
@@ -22,18 +27,43 @@ Reference implementation: R 4.x `nlme::lme` with `method = "ML"` and
   available observations.
 - Non-numeric cells are ignored.
 
+## Results
+
+- Likelihood-ratio test for the condition effect against an intercept-only
+  random-intercept model, with degrees of freedom `conditions - 1`.
+- Subject random-intercept variance and residual variance.
+- Estimated marginal means (EMMs) per condition, with standard error, degrees of
+  freedom, t statistic, and two-sided p-value.
+- Pairwise contrasts between EMMs, with estimate, standard error, t statistic,
+  raw p-value, adjusted p-value, confidence interval, and rejection flag.
+  `df = observations - subjects - conditions + 1`, matching the `nlme` fixed-effect
+  degrees of freedom for this design.
+- The `holm` method uses unadjusted confidence limits. The `bonferroni` method
+  widens confidence limits by the number of comparisons.
+
+## Diagnostics
+
+- Residuals are computed from the fitted condition means. Each residual also has
+  a standardized value, `residual / residual_sd`.
+- Influence checks report Cook's distance and the largest standardized residual
+  for each subject. A subject is flagged when Cook's distance exceeds
+  `4 / subjects` or the largest standardized residual exceeds `2`.
+- A residual plot (residual against fitted value, grouped by condition) is built
+  in Python as a Plotly figure.
+
+## Known differences
+
+- Uses maximum likelihood, not restricted maximum likelihood (REML).
+- Supports only a random intercept and one within-subject factor.
+- Pairwise inference uses the `nlme`-style fixed-effect degrees of freedom rather
+  than Satterthwaite or Kenward-Roger degrees of freedom.
+
 ## API
 
 `POST /api/tables/{table_id}/analyses/repeated-measures-mixed-model`
 
-## Diagnostics
-
-- Residuals are computed from the fitted condition means.
-- Influence checks report Cook's distance and the largest standardized residual
-  for each subject. Subjects above the thresholds are flagged.
-- A residual plot is built in Python and returned as a Plotly figure.
-
 Backend modules: `app/stats/repeated_measures_mixed_model.py`,
 `repeated_measures_mixed_model_models.py`,
 `repeated_measures_mixed_model_checks.py`,
-`repeated_measures_mixed_model_summary.py`.
+`repeated_measures_mixed_model_summary.py`, and
+`app/graphs/mixed_model_diagnostics.py`.
