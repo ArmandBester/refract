@@ -32,13 +32,13 @@ export default function NonlinearConstraintControls({
   const toggleShared = (name: string, checked: boolean) => {
     if (!onSharedChange) return;
     onSharedChange(
-      checked ? [...shared.filter((item) => item !== name), name] : shared.filter((item) => item !== name),
+      checked ? [...shared, name] : shared.filter((item) => item !== name),
     );
   };
 
   return (
     <div className="nonlinear-constraints">
-      <p className="muted">
+            <p className="muted">
         Fixed values and bounds are optional. Leave a bound blank to keep it open.
         Shared parameters use one value for every Y column.
       </p>

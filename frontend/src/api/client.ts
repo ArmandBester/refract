@@ -3249,8 +3249,8 @@ export interface NonlinearRegressionResult {
   x_column_index: number;
   x_column_title: string;
   y_results: NonlinearRegressionYResult[];
-  global_fit?: NonlinearGlobalFitResult | null;
-  global_y_results?: NonlinearGlobalYResult[];
+  global_fit: NonlinearGlobalFitResult | null;
+  global_y_results: NonlinearGlobalYResult[];
   checks: AssumptionCheck[];
   summary: string;
 }

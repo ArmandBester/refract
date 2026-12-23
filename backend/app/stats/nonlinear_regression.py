@@ -7,7 +7,8 @@ import numpy as np
 from app.stats.column_data import cell_at, classify_cell
 from app.stats.common import ResidualDiagnostics, shapiro_wilk, sign_runs_test
 from app.stats.nonlinear_regression_fit import NonlinearFit, fit_nonlinear
-from app.stats.nonlinear_regression_global import YSeriesData, compute_global_nonlinear
+from app.stats.nonlinear_regression_global import compute_global_nonlinear
+from app.stats.nonlinear_regression_global_helpers import YSeriesData
 from app.stats.nonlinear_regression_models import (
     NonlinearCurvePoint,
     NonlinearFitResult,

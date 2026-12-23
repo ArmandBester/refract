@@ -14,14 +14,12 @@ from app.stats.nonlinear_regression_equations import (
     default_initial_values,
     evaluate_equation,
 )
-from app.stats.nonlinear_regression_fit import CURVE_GRID_POINTS
+from app.stats.nonlinear_regression_fit import CURVE_GRID_POINTS, near_bound
 from app.stats.nonlinear_regression_global_helpers import (
     YSeriesData,
     build_checks,
     global_summary,
-    near_bound,
     parameter_result,
-    unavailable_global,
 )
 from app.stats.nonlinear_regression_models import (
     NonlinearCurvePoint,
@@ -68,51 +66,65 @@ def compute_global_nonlinear(
     fitted_count = len(entries)
     total_n = sum(item.n_pairs for item in series)
 
+    def fail(
+        note: str,
+        initial_values: dict[str, float] | None = None,
+    ) -> NonlinearRegressionResult:
+        y_results = [
+            NonlinearGlobalYResult(
+                column_index=item.column_index,
+                title=item.title,
+                n_pairs=item.n_pairs,
+                missing_pairs=item.missing_pairs,
+                non_numeric_pairs=item.non_numeric_pairs,
+                x_title=x_title,
+                diagnostics=ResidualDiagnostics(),
+            )
+            for item in series
+        ]
+        fit = NonlinearGlobalFitResult(
+            available=False,
+            equation=definition.key,
+            equation_label=definition.label,
+            formula=definition.formula,
+            n=total_n,
+            y_count=len(series),
+            parameter_count=len(all_names),
+            fitted_parameter_count=fitted_count,
+            initial_values=initial_values or {},
+            note=note,
+        )
+        return NonlinearRegressionResult(
+            table_id=data.table_id,
+            table_name=data.table_name,
+            kind=data.kind,
+            params=params,
+            x_column_index=x_index,
+            x_column_title=x_title,
+            y_results=[],
+            global_fit=fit,
+            global_y_results=y_results,
+            checks=build_checks(y_results, params.alpha, None),
+            summary=global_summary(fit, shared_names),
+        )
+
     empty_titles = [item.title for item in series if item.n_pairs == 0]
     if empty_titles:
-        return unavailable_global(
-            data,
-            params,
-            x_index,
-            x_title,
-            definition,
-            series,
-            fitted_count,
-            shared_names,
+        return fail(
             "Every Y column needs at least one valid X-Y pair for a shared fit; "
-            f"no pairs for: {', '.join(empty_titles)}.",
+            f"no pairs for: {', '.join(empty_titles)}."
         )
     if total_n < fitted_count + 1:
-        return unavailable_global(
-            data,
-            params,
-            x_index,
-            x_title,
-            definition,
-            series,
-            fitted_count,
-            shared_names,
+        return fail(
             f"At least {fitted_count + 1} paired observations across all Y columns "
-            f"are required for this shared fit ({fitted_count} fitted parameters).",
+            f"are required for this shared fit ({fitted_count} fitted parameters)."
         )
     pooled_x = np.concatenate([item.xs for item in series])
     if float(pooled_x.min()) == float(pooled_x.max()):
-        return unavailable_global(
-            data,
-            params,
-            x_index,
-            x_title,
-            definition,
-            series,
-            fitted_count,
-            shared_names,
-            "X has zero variance; curve fitting is undefined.",
-        )
+        return fail("X has zero variance; curve fitting is undefined.")
 
     if params.initial_values is not None:
-        shared_start = {
-            name: params.initial_values[name] for name in shared_names
-        }
+        shared_start = {name: params.initial_values[name] for name in shared_names}
         per_y_start = [
             {name: params.initial_values[name] for name in per_y_names}
             for _ in series
@@ -122,17 +134,13 @@ def compute_global_nonlinear(
         automatic_shared = default_initial_values(
             params.equation, pooled_x, pooled_y
         )
-        shared_start = {
-            name: automatic_shared[name] for name in shared_names
-        }
+        shared_start = {name: automatic_shared[name] for name in shared_names}
         per_y_start = []
         for item in series:
             automatic = default_initial_values(
                 params.equation, item.xs, item.ys
             )
-            per_y_start.append(
-                {name: automatic[name] for name in per_y_names}
-            )
+            per_y_start.append({name: automatic[name] for name in per_y_names})
 
     bound_map: dict[str, NonlinearParameterBounds] = dict(params.bounds or {})
     lower_bounds = np.empty(fitted_count, dtype=float)
@@ -160,17 +168,9 @@ def compute_global_nonlinear(
             if params.initial_values is None
             else "Starting values lie outside the parameter bounds"
         )
-        return unavailable_global(
-            data,
-            params,
-            x_index,
-            x_title,
-            definition,
-            series,
-            fitted_count,
-            shared_names,
+        return fail(
             f"{prefix} for: {', '.join(outside_labels)}. "
-            "Provide starting values within the bounds.",
+            "Provide starting values within the bounds."
         )
 
     global_start = {
@@ -200,7 +200,7 @@ def compute_global_nonlinear(
             predicted = evaluate_equation(params.equation, item.xs, values)
             if not bool(np.all(np.isfinite(predicted))):
                 raise _NonFiniteModel
-            residual_parts.append(np.asarray(predicted - item.ys, dtype=float))
+            residual_parts.append(np.asarray(item.ys - predicted, dtype=float))
         return np.concatenate(residual_parts)
 
     try:
@@ -215,83 +215,35 @@ def compute_global_nonlinear(
             max_nfev=5000,
         )
     except _NonFiniteModel:
-        return unavailable_global(
-            data,
-            params,
-            x_index,
-            x_title,
-            definition,
-            series,
-            fitted_count,
-            shared_names,
+        return fail(
             "The curve could not be evaluated with these data and starting values.",
             global_start,
         )
     except (ValueError, FloatingPointError, np.linalg.LinAlgError):
-        return unavailable_global(
-            data,
-            params,
-            x_index,
-            x_title,
-            definition,
-            series,
-            fitted_count,
-            shared_names,
-            "The fit could not be computed with these data.",
-            global_start,
-        )
+        return fail("The fit could not be computed with these data.", global_start)
     if not bool(result.success):
-        return unavailable_global(
-            data,
-            params,
-            x_index,
-            x_title,
-            definition,
-            series,
-            fitted_count,
-            shared_names,
+        return fail(
             "The fit did not converge. Check that the equation matches the data, "
             "or try other starting values.",
             global_start,
         )
 
     theta = np.asarray(result.x, dtype=float)
-    values_by_name: dict[str, float] = {}
-    for index, (y_index, name) in enumerate(entries):
-        key = name if y_index is None else f"{y_index}:{name}"
-        values_by_name[key] = float(theta[index])
-    for name in fixed:
-        values_by_name[name] = fixed[name]
-    if not all(math.isfinite(value) for value in values_by_name.values()):
-        return unavailable_global(
-            data,
-            params,
-            x_index,
-            x_title,
-            definition,
-            series,
-            fitted_count,
-            shared_names,
-            "The fit did not produce finite parameter values.",
-            global_start,
-        )
-
+    if not bool(np.all(np.isfinite(theta))):
+        return fail("The fit did not produce finite parameter values.", global_start)
     shared_values = {
-        name: values_by_name[name] for name in shared_names
+        name: float(theta[shared_index[name]]) for name in shared_names
     }
     per_y_values = [
         {
-            name: values_by_name[f"{y_index}:{name}"]
+            name: float(theta[per_y_index[(y_index, name)]])
             for name in per_y_names
         }
         for y_index in range(len(series))
     ]
-    y_residuals: list[np.ndarray] = []
-    for y_index, item in enumerate(series):
-        values = {**fixed, **shared_values, **per_y_values[y_index]}
-        predicted = evaluate_equation(params.equation, item.xs, values)
-        y_residuals.append(item.ys - predicted)
-    residuals_all = np.concatenate(y_residuals)
+    residuals_all = np.asarray(result.fun, dtype=float)
+    split_points = np.cumsum([item.n_pairs for item in series])[:-1]
+    y_residuals = list(np.split(residuals_all, split_points))
     pooled_y = np.concatenate([item.ys for item in series])
 
     rss = float(np.sum(residuals_all**2))
@@ -374,16 +326,13 @@ def compute_global_nonlinear(
             )
 
     global_y_results: list[NonlinearGlobalYResult] = []
-    pooled_residuals: list[float] = []
-    curve_note_added = False
+    curves_missing = False
     for y_index, item in enumerate(series):
         residuals_list = [float(value) for value in y_residuals[y_index]]
         normality = shapiro_wilk(np.asarray(residuals_list, dtype=float))
         runs_test = sign_runs_test(residuals_list)
         group_rss = float(np.sum(y_residuals[y_index] ** 2))
-        group_tss = float(
-            np.sum((item.ys - float(item.ys.mean())) ** 2)
-        )
+        group_tss = float(np.sum((item.ys - float(item.ys.mean())) ** 2))
         group_r2 = 1.0 - group_rss / group_tss if group_tss > 0.0 else None
         values = {**fixed, **shared_values, **per_y_values[y_index]}
         grid = np.linspace(
@@ -397,22 +346,7 @@ def compute_global_nonlinear(
             ]
         else:
             curve = []
-            if not curve_note_added:
-                curve_note = (
-                    "The fitted curve is not finite over part of the observed X range."
-                )
-                note = f"{note} {curve_note}" if note else curve_note
-                curve_note_added = True
-        per_y_parameters = [
-            parameter_result(
-                name,
-                per_y_values[y_index][name],
-                error_for(per_y_index[(y_index, name)]),
-                df,
-                t_critical,
-            )
-            for name in per_y_names
-        ]
+            curves_missing = True
         global_y_results.append(
             NonlinearGlobalYResult(
                 column_index=item.column_index,
@@ -422,7 +356,16 @@ def compute_global_nonlinear(
                 non_numeric_pairs=item.non_numeric_pairs,
                 x_title=x_title,
                 initial_values=per_y_start[y_index],
-                parameters=per_y_parameters,
+                parameters=[
+                    parameter_result(
+                        name,
+                        per_y_values[y_index][name],
+                        error_for(per_y_index[(y_index, name)]),
+                        df,
+                        t_critical,
+                    )
+                    for name in per_y_names
+                ],
                 r_squared=group_r2,
                 curve=curve,
                 diagnostics=ResidualDiagnostics(
@@ -440,7 +383,11 @@ def compute_global_nonlinear(
                 ),
             )
         )
-        pooled_residuals.extend(residuals_list)
+    if curves_missing:
+        curve_note = (
+            "The fitted curve is not finite over part of the observed X range."
+        )
+        note = f"{note} {curve_note}" if note else curve_note
 
     numeric_values: list[float | None] = [
         r_squared,
@@ -455,20 +402,9 @@ def compute_global_nonlinear(
         for yr in global_y_results
         for point in yr.curve
     ):
-        return unavailable_global(
-            data,
-            params,
-            x_index,
-            x_title,
-            definition,
-            series,
-            fitted_count,
-            shared_names,
-            "The fit did not produce finite results.",
-            global_start,
-        )
+        return fail("The fit did not produce finite results.", global_start)
 
-    pooled_normality = shapiro_wilk(np.asarray(pooled_residuals, dtype=float))
+    pooled_normality = shapiro_wilk(residuals_all)
     fit = NonlinearGlobalFitResult(
         available=True,
         equation=definition.key,
@@ -501,4 +437,4 @@ def compute_global_nonlinear(
     )
 
 
-__all__ = ["YSeriesData", "compute_global_nonlinear"]
+__all__ = ["compute_global_nonlinear"]

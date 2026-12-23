@@ -2,26 +2,16 @@
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 
 import numpy as np
 from scipy import stats
 
-from app.stats.common import (
-    AssumptionCheck,
-    NormalityTest,
-    ResidualDiagnostics,
-)
-from app.stats.nonlinear_regression_equations import EquationDefinition
-from app.stats.nonlinear_regression_fit import BOUND_TOLERANCE
+from app.stats.common import AssumptionCheck, CheckStatus, NormalityTest
 from app.stats.nonlinear_regression_models import (
     NonlinearGlobalFitResult,
     NonlinearGlobalYResult,
     NonlinearParameterResult,
-    NonlinearRegressionInput,
-    NonlinearRegressionParams,
-    NonlinearRegressionResult,
 )
 from app.stats.regression_checks import residual_assumption_checks
 
@@ -35,30 +25,6 @@ class YSeriesData:
     n_pairs: int
     missing_pairs: int
     non_numeric_pairs: int
-
-
-def near_bound(value: float, bound: float) -> bool:
-    return math.isfinite(bound) and abs(value - bound) <= BOUND_TOLERANCE * max(
-        1.0, abs(bound)
-    )
-
-
-def empty_y_results(
-    series: list[YSeriesData],
-    x_title: str,
-) -> list[NonlinearGlobalYResult]:
-    return [
-        NonlinearGlobalYResult(
-            column_index=item.column_index,
-            title=item.title,
-            n_pairs=item.n_pairs,
-            missing_pairs=item.missing_pairs,
-            non_numeric_pairs=item.non_numeric_pairs,
-            x_title=x_title,
-            diagnostics=ResidualDiagnostics(),
-        )
-        for item in series
-    ]
 
 
 def build_checks(
@@ -92,28 +58,26 @@ def build_checks(
         return checks
     p_value = pooled_normality.p_value
     assert p_value is not None
+    status: CheckStatus
     if p_value < alpha:
-        checks.append(
-            AssumptionCheck(
-                name="Pooled residuals normality",
-                status="warning",
-                detail=(
-                    f"Pooled residuals deviate from normality at alpha = {alpha:g} "
-                    f"(Shapiro-Wilk p = {p_value:.4g})."
-                ),
-            )
+        status = "warning"
+        detail = (
+            f"Pooled residuals deviate from normality at alpha = {alpha:g} "
+            f"(Shapiro-Wilk p = {p_value:.4g})."
         )
     else:
-        checks.append(
-            AssumptionCheck(
-                name="Pooled residuals normality",
-                status="passed",
-                detail=(
-                    f"No evidence of non-normal pooled residuals at alpha = {alpha:g} "
-                    f"(Shapiro-Wilk p = {p_value:.4g})."
-                ),
-            )
+        status = "passed"
+        detail = (
+            f"No evidence of non-normal pooled residuals at alpha = {alpha:g} "
+            f"(Shapiro-Wilk p = {p_value:.4g})."
         )
+    checks.append(
+        AssumptionCheck(
+            name="Pooled residuals normality",
+            status=status,
+            detail=detail,
+        )
+    )
     return checks
 
 
@@ -131,46 +95,6 @@ def global_summary(fit: NonlinearGlobalFitResult, shared_names: list[str]) -> st
         )
     reason = f": {fit.note}" if fit.note else "."
     return f"Global fit: not available (n = {fit.n}){reason}"
-
-
-def unavailable_global(
-    data: NonlinearRegressionInput,
-    params: NonlinearRegressionParams,
-    x_index: int,
-    x_title: str,
-    definition: EquationDefinition,
-    series: list[YSeriesData],
-    fitted_count: int,
-    shared_names: list[str],
-    note: str,
-    initial_values: dict[str, float] | None = None,
-) -> NonlinearRegressionResult:
-    y_results = empty_y_results(series, x_title)
-    fit = NonlinearGlobalFitResult(
-        available=False,
-        equation=definition.key,
-        equation_label=definition.label,
-        formula=definition.formula,
-        n=sum(item.n_pairs for item in series),
-        y_count=len(series),
-        parameter_count=len(definition.parameters),
-        fitted_parameter_count=fitted_count,
-        initial_values=initial_values or {},
-        note=note,
-    )
-    return NonlinearRegressionResult(
-        table_id=data.table_id,
-        table_name=data.table_name,
-        kind=data.kind,
-        params=params,
-        x_column_index=x_index,
-        x_column_title=x_title,
-        y_results=[],
-        global_fit=fit,
-        global_y_results=y_results,
-        checks=build_checks(y_results, params.alpha, None),
-        summary=global_summary(fit, shared_names),
-    )
 
 
 def parameter_result(
@@ -205,9 +129,6 @@ def parameter_result(
 __all__ = [
     "YSeriesData",
     "build_checks",
-    "empty_y_results",
     "global_summary",
-    "near_bound",
     "parameter_result",
-    "unavailable_global",
 ]

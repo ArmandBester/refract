@@ -79,7 +79,7 @@ def _unavailable(
     )
 
 
-def _near_bound(value: float, bound: float) -> bool:
+def near_bound(value: float, bound: float) -> bool:
     return math.isfinite(bound) and abs(value - bound) <= BOUND_TOLERANCE * max(
         1.0, abs(bound)
     )
@@ -285,12 +285,12 @@ def fit_nonlinear(
     bound_notes: list[str] = []
     for index, name in enumerate(free_names):
         estimate = values[name]
-        if _near_bound(estimate, lower_bounds[index]):
+        if near_bound(estimate, lower_bounds[index]):
             bound_notes.append(
                 f"Estimate for {name} is at its lower bound; its standard error and "
                 "confidence interval do not account for the bound."
             )
-        elif _near_bound(estimate, upper_bounds[index]):
+        elif near_bound(estimate, upper_bounds[index]):
             bound_notes.append(
                 f"Estimate for {name} is at its upper bound; its standard error and "
                 "confidence interval do not account for the bound."
@@ -400,4 +400,5 @@ __all__ = [
     "FittedNonlinearParameter",
     "NonlinearFit",
     "fit_nonlinear",
+    "near_bound",
 ]

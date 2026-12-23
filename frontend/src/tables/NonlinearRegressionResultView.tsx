@@ -235,7 +235,7 @@ export default function NonlinearRegressionResultView({
             )}
           </section>
 
-          {(result.global_y_results ?? []).map((yr) => (
+          {result.global_y_results.map((yr) => (
             <section key={yr.column_index} className="descriptive-column">
               <h3>
                 {yr.title} (X: {yr.x_title})
