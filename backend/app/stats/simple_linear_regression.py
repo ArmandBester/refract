@@ -11,6 +11,7 @@ from app.stats.simple_linear_regression_checks import build_checks
 from app.stats.simple_linear_regression_fit import (
     LinearFit,
     fit_linear,
+    leverage_at,
     prediction_intervals,
 )
 from app.stats.simple_linear_regression_models import (
@@ -383,36 +384,36 @@ def _influence_diagnostics(
             available=False,
             note=reg_note or "Regression is not available.",
         )
+    zero_residual_variance = fit.residual_var <= 0
+    unit_leverage = False
     points: list[InfluencePoint] = []
-    undefined_influence = False
     for x, residual in zip(xs, fit.residuals, strict=True):
-        leverage = 1.0 / fit.n + (float(x) - fit.x_mean) ** 2 / fit.sxx
+        h = leverage_at(fit, float(x))
         standardized = None
         cooks = None
-        if fit.residual_var > 0 and leverage < 1.0:
-            standardized = residual / math.sqrt(fit.residual_var * (1.0 - leverage))
-            cooks = standardized * standardized * leverage / (2.0 * (1.0 - leverage))
-        else:
-            undefined_influence = True
+        if not zero_residual_variance and h < 1.0:
+            standardized = residual / math.sqrt(fit.residual_var * (1.0 - h))
+            cooks = standardized * standardized * h / (2.0 * (1.0 - h))
+        elif h >= 1.0:
+            unit_leverage = True
         points.append(
             InfluencePoint(
                 standardized_residual=standardized,
-                leverage=leverage,
+                leverage=h,
                 cooks_distance=cooks,
             )
         )
     note = None
-    if undefined_influence:
-        if fit.residual_var <= 0:
-            note = (
-                "Residual standard error is zero; standardized residuals and "
-                "Cook's distance are undefined."
-            )
-        else:
-            note = (
-                "A point has leverage 1; its standardized residual and Cook's "
-                "distance are undefined."
-            )
+    if zero_residual_variance:
+        note = (
+            "Residual standard error is zero; standardized residuals and "
+            "Cook's distance are undefined."
+        )
+    elif unit_leverage:
+        note = (
+            "A point has leverage 1; its standardized residual and Cook's "
+            "distance are undefined."
+        )
     return InfluenceDiagnostics(available=True, points=points, note=note)
 
 

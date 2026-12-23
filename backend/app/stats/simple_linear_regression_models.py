@@ -77,7 +77,7 @@ class ResidualDiagnostics(BaseModel):
 
 class InfluencePoint(BaseModel):
     standardized_residual: float | None = None
-    leverage: float | None = None
+    leverage: float
     cooks_distance: float | None = None
 
 

@@ -3033,7 +3033,7 @@ export interface SimpleLinearRegressionResult {
       available: boolean;
       points: {
         standardized_residual: number | null;
-        leverage: number | null;
+        leverage: number;
         cooks_distance: number | null;
       }[];
       note?: string | null;

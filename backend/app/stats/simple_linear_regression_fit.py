@@ -63,17 +63,22 @@ def fit_linear(xs: np.ndarray, ys: np.ndarray) -> LinearFit:
     )
 
 
+def leverage_at(fit: LinearFit, x: float) -> float:
+    """Leverage for one observation X value."""
+    return 1.0 / fit.n + (x - fit.x_mean) ** 2 / fit.sxx
+
+
 def prediction_intervals(
     fit: LinearFit,
     x: float,
     confidence_level: float,
 ) -> PredictionIntervals:
     """Fitted value, mean confidence interval, and new-observation interval at X."""
-    leverage = 1.0 / fit.n + (x - fit.x_mean) ** 2 / fit.sxx
+    h = leverage_at(fit, x)
     fitted = fit.intercept + fit.slope * x
     t_crit = float(stats.t.ppf((1.0 + confidence_level) / 2.0, fit.df))
-    mean_half_width = t_crit * math.sqrt(fit.residual_var * leverage)
-    prediction_half_width = t_crit * math.sqrt(fit.residual_var * (1.0 + leverage))
+    mean_half_width = t_crit * math.sqrt(fit.residual_var * h)
+    prediction_half_width = t_crit * math.sqrt(fit.residual_var * (1.0 + h))
     return PredictionIntervals(
         fitted=fitted,
         confidence_lower=fitted - mean_half_width,
@@ -83,4 +88,10 @@ def prediction_intervals(
     )
 
 
-__all__ = ["LinearFit", "PredictionIntervals", "fit_linear", "prediction_intervals"]
+__all__ = [
+    "LinearFit",
+    "PredictionIntervals",
+    "fit_linear",
+    "leverage_at",
+    "prediction_intervals",
+]
