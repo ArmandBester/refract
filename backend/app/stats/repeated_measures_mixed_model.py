@@ -342,6 +342,13 @@ def compute_repeated_measures_mixed_model(
                 note="No observed cells were available.",
             )
         )
+    elif missing_total / num_conditions < 5.0 or observed_total / num_conditions < 5.0:
+        missingness_rate_test = (
+            RepeatedMeasuresMixedModelMissingnessRateTest(
+                available=False,
+                note="Expected counts are too small for the chi-square approximation.",
+            )
+        )
     else:
         contingency = np.asarray(
             [

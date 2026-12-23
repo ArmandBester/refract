@@ -180,14 +180,16 @@ missingness_patterns_json <- paste(vapply(ord, function(i) {
 }, character(1)), collapse = ", ")
 
 observed_by_condition <- as.integer(nrow(rows)) - missing_by_condition
-if (length(conditions) >= 2 && sum(missing_by_condition) > 0 && sum(observed_by_condition) > 0) {
+if (length(conditions) >= 2 && sum(missing_by_condition) > 0 && sum(observed_by_condition) > 0 &&
+    sum(missing_by_condition) / length(conditions) >= 5 &&
+    sum(observed_by_condition) / length(conditions) >= 5) {
   ct <- suppressWarnings(chisq.test(rbind(missing_by_condition, observed_by_condition), correct = FALSE))
   missingness_rate_json <- sprintf(
     '{"available": true, "statistic": %.17g, "df": %d, "p_value": %.17g}',
     as.numeric(ct$statistic), as.integer(ct$parameter), as.numeric(ct$p.value)
   )
 } else {
-  missingness_rate_json <- '{"available": false, "note": "The missing-cell rate comparison is not available."}'
+  missingness_rate_json <- '{"available": false, "note": "Expected counts are too small for the chi-square approximation."}'
 }
 
 json <- sprintf(
