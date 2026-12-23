@@ -875,7 +875,10 @@ _Last updated: 2026-12-24_
   `SimpleLinearRegressionPanel.tsx` on XY table pages. Golden fixture
   `backend/tests/golden/simple_linear_regression/` with base R generator and one
   case, including runs-test values. Assumption checks use explicit `alpha`.
-  Documentation: `docs/stats/simple-linear-regression.md`.
+  XY graphs add `graph_type = "regression"` with explicit `confidence_level`,
+  fitted line, confidence and prediction bands (golden-tested against base R
+  `predict`), and a residual subplot; frontend XY graph panel exposes the option.
+  Documentation: `docs/stats/simple-linear-regression.md`, `docs/graphs/xy.md`.
 
 ## Next
 

@@ -12,7 +12,7 @@ from app.stats.multiple_t_models import MultipleTGroupOption, MultipleTParams
 ColumnGraphType = Literal[
     "dot", "bar", "box", "violin", "qq", "histogram", "effect-size", "rank-interval"
 ]
-XyGraphType = Literal["scatter", "line"]
+XyGraphType = Literal["scatter", "line", "regression"]
 GroupedGraphType = Literal["bar", "effect-size", "rank-interval"]
 VolcanoEffectMetric = Literal["mean_difference", "cohens_d"]
 VolcanoPValueType = Literal["raw", "adjusted"]
@@ -122,9 +122,10 @@ class ColumnGraphParams(BaseModel):
 
 
 class XyGraphParams(BaseModel):
-    """Explicit options for XY scatter and line graphs."""
+    """Explicit options for XY scatter, line, and regression graphs."""
 
     graph_type: XyGraphType = "scatter"
+    confidence_level: float = Field(default=0.95, gt=0.0, lt=1.0)
     style: XyGraphStyle = Field(default_factory=XyGraphStyle)
 
 

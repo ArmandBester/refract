@@ -41,6 +41,7 @@ def test_scatter_preserves_row_order_and_echoes_defaults() -> None:
         [["2", "10"], ["0", "20"], ["1", "30"]],
     )
     assert result.params.graph_type == "scatter"
+    assert result.params.confidence_level == 0.95
     assert result.params.style.x_axis_title == "X"
     assert result.params.style.y_axis_title == "Y"
     assert result.params.style.line_width == 2.0
@@ -168,6 +169,59 @@ def test_style_is_applied_and_user_text_is_escaped() -> None:
     json.dumps(result.model_dump(), allow_nan=False)
 
 
+def test_regression_graph_has_fitted_line_bands_and_residuals() -> None:
+    result = run_xy(
+        [("X", "x"), ("Y", "y")],
+        [["1", "2"], ["2", "4"], ["3", "5"], ["4", "7"], ["5", "8"]],
+        graph_type="regression",
+        confidence_level=0.9,
+    )
+    assert result.params.confidence_level == 0.9
+    assert result.series[0].available is True
+    names = [trace.get("name") for trace in result.figure.data]
+    assert names == [
+        None,
+        "90% prediction band",
+        None,
+        "90% confidence band",
+        "Fitted line",
+        "Y",
+        "Residuals",
+    ]
+    assert len(result.figure.data[4]["x"]) == 100
+    assert result.figure.layout["showlegend"] is True
+    assert result.figure.layout["yaxis2"]["title"]["text"] == "Residual"
+    assert result.figure.layout["xaxis2"]["title"]["text"] == "X"
+    assert result.figure.layout["yaxis"]["title"]["text"] == "Y"
+    assert result.figure.layout["template"] == {}
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_regression_graph_requires_one_y_and_available_fit() -> None:
+    with pytest.raises(GraphInputError, match="exactly one Y column"):
+        run_xy(
+            [("X", "x"), ("Y1", "y"), ("Y2", "y")],
+            [["1", "2", "3"], ["2", "4", "5"]],
+            graph_type="regression",
+        )
+    too_few = run_xy(
+        [("X", "x"), ("Y", "y")],
+        [["1", "2"], ["2", "4"]],
+        graph_type="regression",
+    )
+    assert too_few.series[0].available is False
+    assert too_few.series[0].note == "At least three paired observations are required."
+    assert too_few.figure.data == []
+    assert too_few.notes == ["No series could be plotted for this graph."]
+    zero_x = run_xy(
+        [("X", "x"), ("Y", "y")],
+        [["1", "2"], ["1", "4"], ["1", "5"]],
+        graph_type="regression",
+    )
+    assert zero_x.series[0].available is False
+    assert zero_x.series[0].note == "X has zero variance; regression is undefined."
+
+
 def test_invalid_inputs_and_params_are_rejected() -> None:
     with pytest.raises(GraphInputError, match="XY graphs are supported for XY tables"):
         compute_xy_graph(
@@ -211,6 +265,7 @@ def test_invalid_inputs_and_params_are_rejected() -> None:
 
     for params in (
         {"graph_type": "bar"},
+        {"confidence_level": 1.0},
         {"style": {"line_width": 0.1}},
         {"style": {"color": "red"}},
         {"style": {"point_size": 100}},

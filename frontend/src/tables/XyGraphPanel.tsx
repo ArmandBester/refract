@@ -11,8 +11,10 @@ import {
 } from "../api/client";
 import {
   collectGraphNotes,
+  confidencePercentDraft,
   DEFAULT_XY_STYLE,
   errorMessage,
+  formatPercent,
   type GraphStyleDraft,
   parseXyGraphStyleDraft,
   styleToDraft,
@@ -23,6 +25,7 @@ import PlotlyChart from "./PlotlyChart";
 
 const DEFAULT_PARAMS: XyGraphParams = {
   graph_type: "scatter",
+  confidence_level: 0.95,
   style: DEFAULT_XY_STYLE,
 };
 
@@ -30,7 +33,9 @@ const SETTINGS_FALLBACK = "Saved graph settings could not be loaded; using defau
 const SETTINGS_SAVE_FALLBACK = "The graph settings could not be saved.";
 
 function graphTypeLabel(graphType: XyGraphType): string {
-  return graphType === "line" ? "line graph" : "scatter plot";
+  if (graphType === "line") return "line graph";
+  if (graphType === "regression") return "regression graph";
+  return "scatter plot";
 }
 
 export default function XyGraphPanel({
@@ -85,6 +90,9 @@ function XyGraphPanelContent({
     initialParams.graph_type,
   );
   const [applied, setApplied] = useState<XyGraphParams>(initialParams);
+  const [confidenceDraft, setConfidenceDraft] = useState(() =>
+    confidencePercentDraft(initialParams.confidence_level),
+  );
   const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
     styleToDraft(initialParams.style),
   );
@@ -104,8 +112,22 @@ function XyGraphPanelContent({
       setFormError(parsedStyle.error);
       return;
     }
+    let confidenceLevel = applied.confidence_level;
+    if (graphType === "regression") {
+      const confidencePercent = Number(confidenceDraft);
+      if (
+        !Number.isFinite(confidencePercent) ||
+        confidencePercent <= 0 ||
+        confidencePercent >= 100
+      ) {
+        setFormError("Confidence level must be between 0 and 100 (exclusive).");
+        return;
+      }
+      confidenceLevel = confidencePercent / 100;
+    }
     const nextParams: XyGraphParams = {
       graph_type: graphType,
+      confidence_level: confidenceLevel,
       style: parsedStyle.style,
     };
     setFormError(null);
@@ -135,7 +157,8 @@ function XyGraphPanelContent({
           <p className="muted">
             Built on the server from the saved table as a Plotly figure. Points keep
             table row order; rows with missing or non-numeric X or Y are skipped, and
-            line graphs break at those rows.
+            line graphs break at those rows. Regression graphs need one Y column and
+            show the fitted line, confidence and prediction bands, and a residual plot.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Updating graph…</span>}
@@ -154,8 +177,23 @@ function XyGraphPanelContent({
             >
               <option value="scatter">Scatter plot</option>
               <option value="line">Line graph</option>
+              <option value="regression">Regression graph</option>
             </select>
           </div>
+          {graphType === "regression" && (
+            <div>
+              <label htmlFor="xy-confidence">Confidence level (%)</label>
+              <input
+                id="xy-confidence"
+                type="number"
+                min="0.01"
+                max="99.99"
+                step="any"
+                value={confidenceDraft}
+                onChange={(event) => setConfidenceDraft(event.target.value)}
+              />
+            </div>
+          )}
         </div>
         <GraphStyleControls
           idPrefix="xy-graph"
@@ -182,6 +220,8 @@ function XyGraphPanelContent({
           <p className="muted">
             Options used: {graphTypeLabel(data.params.graph_type)} for X column{" "}
             {data.x_column_title}; row order preserved.
+            {data.params.graph_type === "regression" &&
+              ` Confidence level ${formatPercent(data.params.confidence_level)} for bands; residual plot below.`}
           </p>
           <PlotlyChart figure={data.figure} />
           <GraphExportControls

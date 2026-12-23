@@ -54,6 +54,7 @@ def test_xy_graph_defaults_echo_and_preserve_row_order(app_factory) -> None:
         assert result["kind"] == "xy"
         assert result["params"] == {
             "graph_type": "scatter",
+            "confidence_level": 0.95,
             "style": {
                 "color": "#2f6f9f",
                 "background_color": "#ffffff",
@@ -135,6 +136,55 @@ def test_xy_graph_explicit_line_params_and_recompute_after_edit(app_factory) -> 
         assert updated["figure"]["data"][0]["y"] == [99.0, 20.0, 30.0]
 
 
+def test_xy_regression_graph_endpoint(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Y", "role": "y", "group": None},
+            ],
+            rows=[["1", "2"], ["2", "4"], ["3", "5"], ["4", "7"], ["5", "8"]],
+        )
+        response = client.post(
+            f"/api/tables/{table['id']}/graphs/xy",
+            json={"graph_type": "regression", "confidence_level": 0.9},
+        )
+        assert response.status_code == 200
+        result = response.json()
+        assert result["params"]["graph_type"] == "regression"
+        assert result["params"]["confidence_level"] == 0.9
+        assert result["series"][0]["available"] is True
+        traces = result["figure"]["data"]
+        assert traces[1]["name"] == "90% prediction band"
+        assert traces[3]["name"] == "90% confidence band"
+        assert traces[4]["name"] == "Fitted line"
+        assert traces[5]["name"] == "Y"
+        assert traces[6]["name"] == "Residuals"
+        assert result["figure"]["layout"]["yaxis2"]["title"]["text"] == "Residual"
+        assert "NaN" not in response.text
+
+        multi_y = _create_table(
+            client,
+            project_id,
+            name="Multi Y",
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Y1", "role": "y", "group": None},
+                {"title": "Y2", "role": "y", "group": None},
+            ],
+            rows=[["1", "2", "3"], ["2", "4", "5"], ["3", "6", "7"]],
+        )
+        multi_response = client.post(
+            f"/api/tables/{multi_y['id']}/graphs/xy",
+            json={"graph_type": "regression"},
+        )
+        assert multi_response.status_code == 422
+        assert "exactly one Y column" in multi_response.json()["detail"]
+
+
 def test_xy_graph_rejects_invalid_params_and_non_xy_tables(app_factory) -> None:
     with app_factory("single_user") as client:
         project_id = _create_project(client)
@@ -149,6 +199,8 @@ def test_xy_graph_rejects_invalid_params_and_non_xy_tables(app_factory) -> None:
         )
         for payload in (
             {"graph_type": "bar"},
+            {"confidence_level": 1.0},
+            {"confidence_level": 0.0},
             {"style": {"line_width": 0.1}},
             {"style": {"color": "red"}},
             {"style": {"font_size": 1}},

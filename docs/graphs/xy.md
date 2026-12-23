@@ -4,9 +4,10 @@ Graph key: `xy`
 
 - Code: `backend/app/graphs/models.py` (`XyGraphParams`, `XyGraphStyle`,
   `XyGraphInput`, `XyGraphResult`, `GraphSeriesResult`), `xy.py` (pure orchestration,
-  validation, and row pairing), `xy_figures.py` (Plotly scatter/line builder),
+  validation, and row pairing),   `xy_figures.py` (Plotly scatter/line/regression builder),
   `common.py` (shared layout/style/serialization helpers), and `scene.py`
-  (`XySeriesScene`). The service wrapper is `backend/app/services/graphs.py`; the API
+  (`XySeriesScene`). Regression bands use
+  `backend/app/stats/simple_linear_regression_bands.py`. The service wrapper is `backend/app/services/graphs.py`; the API
   route is `backend/app/api/graphs.py`.
 - API: `POST /api/tables/{table_id}/graphs/xy` with an optional JSON body of explicit
   `XyGraphParams`. Missing/unowned tables return 404; invalid params or non-XY tables
@@ -25,7 +26,8 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 
 | Parameter | Default | Choices | Meaning |
 | --- | --- | --- | --- |
-| `graph_type` | `"scatter"` | `"scatter"`, `"line"` | Scatter draws markers only; line draws markers connected in row order |
+| `graph_type` | `"scatter"` | `"scatter"`, `"line"`, `"regression"` | Scatter draws markers only; line draws markers connected in row order; regression draws a fitted line with bands and a residual plot |
+| `confidence_level` | `0.95` | `0 < x < 1` | Confidence level for regression confidence and prediction bands; echoed for all XY graph types |
 | `style` | see below | `XyGraphStyle` | Explicit display style |
 
 `XyGraphStyle` has the shared `GraphStyle` fields plus one XY field:
@@ -89,6 +91,25 @@ rows are trimmed from the trace. Skipped rows still count in the per-series
 `missing`/`non_numeric` metadata. A series with no valid pairs is unavailable and emits
 no trace.
 
+### Regression graph (`regression`)
+
+Reference: base R `lm` and `predict(fit, interval = "confidence")` /
+`predict(fit, interval = "prediction")` at `level = confidence_level`.
+
+- Requires exactly one Y column; zero or multiple Y columns return 422 with a clear
+  error.
+- If fewer than three valid pairs exist, or X has zero variance, the series is
+  unavailable with a plain-language note and no traces.
+- The figure has two stacked subplots that share X: the regression panel on top and
+  a residual plot below.
+- The top panel draws the observed points, fitted line, confidence band (mean
+  response), and prediction band (individual response). Both bands are drawn as
+  filled traces using the explicit style color and label the confidence level.
+- The bands are evaluated on 100 evenly spaced X values from the observed X minimum
+  to maximum. The residual plot shows each residual against its observed X and a
+  dashed zero reference line. Row order is preserved.
+- Confidence level is explicit in `XyGraphParams` and echoed in `result.params`.
+
 ## Figure JSON and style
 
 The figure is built with `plotly.graph_objects` and serialized with
@@ -116,9 +137,11 @@ each save revision and form submit and renders the returned figure with
   param echo, row order, line params, recomputation after cell edits, 422 validation
   (invalid params, multiple X columns, non-XY tables), 404 for missing tables, and
   multi-user owner scoping.
-- **Golden tests:** XY graphs plot raw paired values as stored; there is no derived
-  statistical reference to compare. The pairing/missing rules are covered by unit and
-  API tests above.
+- **Golden tests:** `backend/tests/golden/test_simple_linear_regression_golden.py`
+  compares regression band values, fitted line, prediction band, confidence band, and
+  residuals against base R `predict` on the shared simple-regression fixture. The
+  pairing/missing rules and scatter/line graphs are covered by unit and API tests
+  above.
 - **Not validated in a browser:** Plotly.js rendering/layout is not screenshot-tested
   in this environment.
 
@@ -127,7 +150,8 @@ each save revision and form submit and renders the returned figure with
 - Exactly one shared X column per XY table; multiple X columns with pairing rules are
   deferred.
 - No sorting or curve joining; line graphs connect points in table row order and break
-  at skipped rows. No jitter, smoothing, or curve fitting.
+  at skipped rows. No jitter or smoothing. Regression graphs support one Y column and
+  straight-line fits only; nonlinear curve fitting is a later slice.
 - All Y series share the single explicit style color; per-series colors and custom
   legend styling are not supported yet.
 - Core/style settings persist per table on **Update graph** (ADR 0007).

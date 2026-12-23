@@ -22,9 +22,9 @@ and Grouped table graphs.
     `frequency_bins`, `show_labels`, and a nested explicit `GraphStyle`). QQ and
     histogram figures reuse the descriptive QQ points and frequency bins computed in
     Python.
-  - `XyGraphParams` for XY tables (`graph_type` in `scatter`, `line`; nested
-    `XyGraphStyle`, which adds explicit `line_width` and uses `"X"`/`"Y"` axis-title
-    defaults).
+  - `XyGraphParams` for XY tables (`graph_type` in `scatter`, `line`, `regression`;
+    explicit `confidence_level` for regression bands; nested `XyGraphStyle`, which
+    adds explicit `line_width` and uses `"X"`/`"Y"` axis-title defaults).
   - `GroupedGraphParams` for Grouped tables (`graph_type = "bar"`, `bar_statistic`,
     `error_bar`, `confidence_level`, `show_labels`; nested `GroupedGraphStyle` with
     `"Groups"`/`"Value"` axis-title defaults).
@@ -56,6 +56,10 @@ and Grouped table graphs.
   X column. Points preserve table row order and are never sorted by X. Rows with
   missing or non-numeric/non-finite X or Y are skipped with notes; line graphs break at
   internal skipped rows using `null` coordinates and trim leading/trailing gaps.
+  Regression graphs require exactly one Y column and draw the fitted line, confidence
+  and prediction bands, and a residual plot in two stacked subplots; bands reuse the
+  validated simple-regression band computation in Python and are golden-tested against
+  base R `predict`.
 - **Grouped conventions:** columns sharing a non-blank `group` header are pooled
   replicates of one bar category; ungrouped columns are their own categories titled by
   column title. Group order follows first appearance in column order. Pooled bar

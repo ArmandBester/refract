@@ -97,6 +97,7 @@ def _custom_payloads() -> dict[str, dict]:
         },
         "xy": {
             "graph_type": "line",
+            "confidence_level": 0.9,
             "style": {**style, "line_width": 3.5},
         },
         "grouped": {
@@ -186,6 +187,7 @@ def test_graph_settings_reject_invalid_params_and_wrong_kind(app_factory) -> Non
             ],
             "xy": [
                 {"graph_type": "bar"},
+                {"confidence_level": 1.5},
                 {"style": {"line_width": 0.1}},
                 {"style": {"color": "red"}},
             ],

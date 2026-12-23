@@ -52,6 +52,29 @@ var_runs <- (2 * n_pos * n_neg * (2 * n_pos * n_neg - n_pos - n_neg)) /
 runs_z <- (runs - expected_runs) / sqrt(var_runs)
 runs_p <- 2 * pnorm(-abs(runs_z))
 
+# Fitted line, confidence band, and prediction band on the graph X grid.
+band_x <- seq(min(x), max(x), length.out = 100)
+band_ci <- predict(fit, newdata = data.frame(x = band_x), interval = "confidence", level = 0.95)
+band_pi <- predict(fit, newdata = data.frame(x = band_x), interval = "prediction", level = 0.95)
+band_json <- sprintf(
+  '{
+      "confidence_level": 0.95,
+      "grid_size": 100,
+      "x": [%s],
+      "fitted": [%s],
+      "confidence_lower": [%s],
+      "confidence_upper": [%s],
+      "prediction_lower": [%s],
+      "prediction_upper": [%s]
+    }',
+  paste(sprintf("%.17g", band_x), collapse = ", "),
+  paste(sprintf("%.17g", band_ci[, "fit"]), collapse = ", "),
+  paste(sprintf("%.17g", band_ci[, "lwr"]), collapse = ", "),
+  paste(sprintf("%.17g", band_ci[, "upr"]), collapse = ", "),
+  paste(sprintf("%.17g", band_pi[, "lwr"]), collapse = ", "),
+  paste(sprintf("%.17g", band_pi[, "upr"]), collapse = ", ")
+)
+
 residuals_json <- paste(sprintf("%.17g", residuals(fit)), collapse = ", ")
 
 case_json <- sprintf(
@@ -108,7 +131,8 @@ case_json <- sprintf(
           "residuals": [%s]
         }
       }
-    ]
+    ],
+    "bands": %s
   }',
   n, 0, 0,
   n, as.numeric(pearson$estimate), as.numeric(pearson$p.value),
@@ -119,7 +143,8 @@ case_json <- sprintf(
   as.numeric(intercept_ci[1]), as.numeric(intercept_ci[2]),
   r2, adj_r2, rse, f_stat, f_p, as.integer(f_df2),
   as.numeric(sh$statistic), as.numeric(sh$p.value),
-  as.integer(runs), expected_runs, runs_z, runs_p, residuals_json
+  as.integer(runs), expected_runs, runs_z, runs_p, residuals_json,
+  band_json
 )
 
 expected <- sprintf('{\n  "cases": [\n    %s\n  ]\n}\n', case_json)

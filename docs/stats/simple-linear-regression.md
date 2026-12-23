@@ -14,6 +14,14 @@ This analysis is available for XY tables. It pairs one X column with every Y col
 - Assumption checks use the explicit `alpha` option (default 0.05), which is echoed in results.
 - Runs test values are checked against the same sign-based formula computed in base R.
 
+## Graph
+
+XY table graphs include a `regression` graph type: observed points, fitted line,
+confidence band, prediction band, and a residual plot. The bands use the explicit
+`confidence_level` graph option and are checked against base R `predict` with
+`interval = "confidence"` and `interval = "prediction"`. See `docs/graphs/xy.md`.
+
 ## Reference
 
-Values are checked against base R 4.6.2 `lm`, `cor.test(method = "pearson")`, and `cor.test(method = "spearman")`.
+Values are checked against base R 4.6.2 `lm`, `cor.test(method = "pearson")`,
+`cor.test(method = "spearman")`, and `predict` for regression graph bands.

@@ -2508,7 +2508,7 @@ export function computeColumnGraph(
   });
 }
 
-export type XyGraphType = "scatter" | "line";
+export type XyGraphType = "scatter" | "line" | "regression";
 
 export interface XyGraphStyle extends GraphStyle {
   line_width: number;
@@ -2516,6 +2516,7 @@ export interface XyGraphStyle extends GraphStyle {
 
 export interface XyGraphParams {
   graph_type: XyGraphType;
+  confidence_level: number;
   style: XyGraphStyle;
 }
 

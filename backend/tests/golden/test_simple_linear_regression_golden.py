@@ -3,7 +3,12 @@ import json
 import math
 from pathlib import Path
 
+import pytest
+
+from app.graphs.models import GraphColumnSpec, XyGraphInput, XyGraphParams
+from app.graphs.xy import compute_xy_graph
 from app.stats.simple_linear_regression import compute_simple_linear_regression
+from app.stats.simple_linear_regression_bands import compute_regression_bands
 from app.stats.simple_linear_regression_models import SimpleLinearRegressionParams
 
 GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden" / "simple_linear_regression"
@@ -158,3 +163,66 @@ def test_simple_linear_regression_golden() -> None:
             assert len(diag.residuals) == len(want["diagnostics"]["residuals"])
             for a, e in zip(diag.residuals, want["diagnostics"]["residuals"], strict=False):
                 _assert_close(a, e, label="residual")
+
+
+def test_simple_linear_regression_bands_and_graph_golden() -> None:
+    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    case = expected["cases"][0]
+    want = case["bands"]
+    rows = _load_input()
+    pairs = [(float(row[0]), float(row[1])) for row in rows if row[0] and row[1]]
+    bands = compute_regression_bands(pairs, want["confidence_level"], want["grid_size"])
+    assert bands.available is True
+    assert len(bands.points) == len(want["x"])
+    assert [point.x for point in bands.points] == pytest.approx(want["x"], rel=1e-9, abs=1e-12)
+    assert [point.fitted for point in bands.points] == pytest.approx(
+        want["fitted"], rel=1e-8, abs=1e-10
+    )
+    assert [point.confidence_lower for point in bands.points] == pytest.approx(
+        want["confidence_lower"], rel=1e-8, abs=1e-10
+    )
+    assert [point.confidence_upper for point in bands.points] == pytest.approx(
+        want["confidence_upper"], rel=1e-8, abs=1e-10
+    )
+    assert [point.prediction_lower for point in bands.points] == pytest.approx(
+        want["prediction_lower"], rel=1e-8, abs=1e-10
+    )
+    assert [point.prediction_upper for point in bands.points] == pytest.approx(
+        want["prediction_upper"], rel=1e-8, abs=1e-10
+    )
+
+    result = compute_xy_graph(
+        XyGraphInput(
+            table_id=1,
+            table_name="golden",
+            kind="xy",
+            columns=[
+                GraphColumnSpec(title="X", role="x"),
+                GraphColumnSpec(title="Y", role="y"),
+            ],
+            rows=rows,
+        ),
+        XyGraphParams(
+            graph_type="regression", confidence_level=want["confidence_level"]
+        ),
+    )
+    assert result.series[0].available is True
+    traces = result.figure.data
+    assert traces[0]["y"] == pytest.approx(want["prediction_lower"], rel=1e-8, abs=1e-10)
+    assert traces[1]["y"] == pytest.approx(want["prediction_upper"], rel=1e-8, abs=1e-10)
+    assert traces[1]["name"] == "95% prediction band"
+    assert traces[2]["y"] == pytest.approx(want["confidence_lower"], rel=1e-8, abs=1e-10)
+    assert traces[3]["y"] == pytest.approx(want["confidence_upper"], rel=1e-8, abs=1e-10)
+    assert traces[3]["name"] == "95% confidence band"
+    assert traces[4]["name"] == "Fitted line"
+    assert traces[4]["x"] == pytest.approx(want["x"], rel=1e-9, abs=1e-12)
+    assert traces[4]["y"] == pytest.approx(want["fitted"], rel=1e-8, abs=1e-10)
+    assert traces[5]["name"] == "Y"
+    assert traces[5]["x"] == pytest.approx([point[0] for point in pairs], rel=1e-12)
+    assert traces[5]["y"] == pytest.approx([point[1] for point in pairs], rel=1e-12)
+    assert traces[6]["name"] == "Residuals"
+    assert traces[6]["y"] == pytest.approx(
+        case["y_results"][0]["diagnostics"]["residuals"], rel=1e-8, abs=1e-10
+    )
+    assert result.figure.layout["yaxis2"]["title"]["text"] == "Residual"
+    assert result.figure.layout["xaxis2"]["title"]["text"] == "X"
