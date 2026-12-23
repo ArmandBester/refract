@@ -1,17 +1,41 @@
-import type { NonlinearEquation } from "../api/client";
+import type {
+  NonlinearEquation,
+  NonlinearParameterBounds,
+} from "../api/client";
 
 export interface NonlinearEquationOption {
   key: NonlinearEquation;
   label: string;
+  parameters: string[];
 }
 
 export const NONLINEAR_EQUATION_OPTIONS: NonlinearEquationOption[] = [
-  { key: "linear", label: "Straight line" },
-  { key: "exponential_growth", label: "Exponential growth" },
-  { key: "one_phase_decay", label: "One-phase decay" },
-  { key: "michaelis_menten", label: "Michaelis-Menten" },
-  { key: "four_parameter_logistic", label: "Four-parameter logistic" },
-  { key: "gaussian", label: "Gaussian" },
+  { key: "linear", label: "Straight line", parameters: ["Intercept", "Slope"] },
+  {
+    key: "exponential_growth",
+    label: "Exponential growth",
+    parameters: ["Y0", "k"],
+  },
+  {
+    key: "one_phase_decay",
+    label: "One-phase decay",
+    parameters: ["Plateau", "Span", "k"],
+  },
+  {
+    key: "michaelis_menten",
+    label: "Michaelis-Menten",
+    parameters: ["Vmax", "Km"],
+  },
+  {
+    key: "four_parameter_logistic",
+    label: "Four-parameter logistic",
+    parameters: ["Bottom", "Top", "LogEC50", "HillSlope"],
+  },
+  {
+    key: "gaussian",
+    label: "Gaussian",
+    parameters: ["Baseline", "Amplitude", "Mean", "SD"],
+  },
 ];
 
 export function nonlinearEquationLabel(equation: NonlinearEquation): string {
@@ -19,4 +43,166 @@ export function nonlinearEquationLabel(equation: NonlinearEquation): string {
     NONLINEAR_EQUATION_OPTIONS.find((option) => option.key === equation)?.label ??
     equation
   );
+}
+
+export function nonlinearParameterNames(equation: NonlinearEquation): string[] {
+  return (
+    NONLINEAR_EQUATION_OPTIONS.find((option) => option.key === equation)
+      ?.parameters ?? []
+  );
+}
+
+export interface NonlinearConstraintDraft {
+  fixed: boolean;
+  fixedValue: string;
+  lower: string;
+  upper: string;
+}
+
+export type NonlinearConstraintDrafts = Record<string, NonlinearConstraintDraft>;
+
+function emptyDraft(): NonlinearConstraintDraft {
+  return { fixed: false, fixedValue: "", lower: "", upper: "" };
+}
+
+export function emptyNonlinearConstraintDrafts(
+  equation: NonlinearEquation,
+): NonlinearConstraintDrafts {
+  const drafts: NonlinearConstraintDrafts = {};
+  for (const name of nonlinearParameterNames(equation)) {
+    drafts[name] = emptyDraft();
+  }
+  return drafts;
+}
+
+function draftNumber(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "";
+  return String(value);
+}
+
+export function nonlinearConstraintDraftsFromParams(
+  equation: NonlinearEquation,
+  params: {
+    fixed_values?: Record<string, number> | null;
+    bounds?: Record<string, NonlinearParameterBounds> | null;
+  },
+): NonlinearConstraintDrafts {
+  const drafts = emptyNonlinearConstraintDrafts(equation);
+  for (const [name, value] of Object.entries(params.fixed_values ?? {})) {
+    if (drafts[name]) {
+      drafts[name] = {
+        fixed: true,
+        fixedValue: draftNumber(value),
+        lower: "",
+        upper: "",
+      };
+    }
+  }
+  for (const [name, bound] of Object.entries(params.bounds ?? {})) {
+    if (drafts[name] && !drafts[name].fixed) {
+      drafts[name] = {
+        ...drafts[name],
+        lower: draftNumber(bound.lower),
+        upper: draftNumber(bound.upper),
+      };
+    }
+  }
+  return drafts;
+}
+
+type ConstraintParseResult =
+  | {
+      fixed_values: Record<string, number> | null;
+      bounds: Record<string, NonlinearParameterBounds> | null;
+      error: null;
+    }
+  | {
+      fixed_values: null;
+      bounds: null;
+      error: string;
+    };
+
+export function parseNonlinearConstraintDrafts(
+  equation: NonlinearEquation,
+  drafts: NonlinearConstraintDrafts,
+): ConstraintParseResult {
+  const fixedValues: Record<string, number> = {};
+  const bounds: Record<string, NonlinearParameterBounds> = {};
+  for (const name of nonlinearParameterNames(equation)) {
+    const row = drafts[name] ?? emptyDraft();
+    if (row.fixed) {
+      const raw = row.fixedValue.trim();
+      const value = Number(raw);
+      if (raw === "" || !Number.isFinite(value)) {
+        return {
+          fixed_values: null,
+          bounds: null,
+          error: `${name} fixed value must be a finite number.`,
+        };
+      }
+      fixedValues[name] = value;
+      continue;
+    }
+    const lowerRaw = row.lower.trim();
+    const upperRaw = row.upper.trim();
+    const lower = lowerRaw === "" ? null : Number(lowerRaw);
+    const upper = upperRaw === "" ? null : Number(upperRaw);
+    if (lower !== null && !Number.isFinite(lower)) {
+      return {
+        fixed_values: null,
+        bounds: null,
+        error: `${name} lower bound must be a finite number.`,
+      };
+    }
+    if (upper !== null && !Number.isFinite(upper)) {
+      return {
+        fixed_values: null,
+        bounds: null,
+        error: `${name} upper bound must be a finite number.`,
+      };
+    }
+    if (lower !== null && upper !== null && lower >= upper) {
+      return {
+        fixed_values: null,
+        bounds: null,
+        error: `${name} lower bound must be less than its upper bound.`,
+      };
+    }
+    if (lower !== null || upper !== null) {
+      bounds[name] = { lower, upper };
+    }
+  }
+  return {
+    fixed_values: Object.keys(fixedValues).length > 0 ? fixedValues : null,
+    bounds: Object.keys(bounds).length > 0 ? bounds : null,
+    error: null,
+  };
+}
+
+export function nonlinearConstraintSummary(
+  fixedValues?: Record<string, number> | null,
+  bounds?: Record<string, NonlinearParameterBounds> | null,
+): string {
+  const parts: string[] = [];
+  const fixedEntries = Object.entries(fixedValues ?? {});
+  if (fixedEntries.length > 0) {
+    parts.push(
+      `fixed ${fixedEntries.map(([name, value]) => `${name} = ${value}`).join(", ")}`,
+    );
+  }
+  const boundEntries = Object.entries(bounds ?? {});
+  if (boundEntries.length > 0) {
+    parts.push(
+      `bounds ${boundEntries
+        .map(([name, bound]) => {
+          const lower = bound.lower ?? null;
+          const upper = bound.upper ?? null;
+          if (lower !== null && upper !== null) return `${name} [${lower}, ${upper}]`;
+          if (lower !== null) return `${name} >= ${lower}`;
+          return `${name} <= ${upper}`;
+        })
+        .join(", ")}`,
+    );
+  }
+  return parts.join("; ");
 }

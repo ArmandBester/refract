@@ -28,6 +28,7 @@ def _fit_result(fit: NonlinearFit) -> NonlinearFitResult:
         formula=fit.formula,
         n=fit.n,
         parameter_count=fit.parameter_count,
+        fitted_parameter_count=fit.fitted_parameter_count,
         residual_degrees_of_freedom=fit.residual_degrees_of_freedom,
         initial_values=fit.initial_values or {},
         parameters=[
@@ -39,6 +40,7 @@ def _fit_result(fit: NonlinearFit) -> NonlinearFitResult:
                 p_value=parameter.p_value,
                 ci_lower=parameter.ci_lower,
                 ci_upper=parameter.ci_upper,
+                fixed=parameter.fixed,
             )
             for parameter in fit.parameters
         ],
@@ -101,6 +103,8 @@ def compute_nonlinear_regression(
             params.equation,
             params.confidence_level,
             params.initial_values,
+            params.fixed_values,
+            params.bounds,
         )
         residuals_list = list(fit.residuals)
         normality = shapiro_wilk(np.asarray(residuals_list, dtype=float))

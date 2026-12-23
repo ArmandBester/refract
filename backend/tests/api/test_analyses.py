@@ -4267,6 +4267,8 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
             "confidence_level": 0.9,
             "alpha": 0.01,
             "initial_values": None,
+            "fixed_values": None,
+            "bounds": None,
         }
         assert data["x_column_index"] == 0
         assert data["x_column_title"] == "Time"
@@ -4310,6 +4312,49 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
             "k": 0.4,
         }
 
+        constrained = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json={
+                "equation": "one_phase_decay",
+                "fixed_values": {"Plateau": 2.0},
+                "bounds": {"Span": {"lower": 1.0, "upper": 20.0}},
+                "initial_values": {"Span": 8.0, "k": 0.4},
+            },
+        )
+        assert constrained.status_code == 200
+        constrained_data = constrained.json()
+        assert constrained_data["params"]["fixed_values"] == {"Plateau": 2.0}
+        assert constrained_data["params"]["bounds"] == {
+            "Span": {"lower": 1.0, "upper": 20.0}
+        }
+        constrained_fit = constrained_data["y_results"][0]["fit"]
+        assert constrained_fit["parameter_count"] == 3
+        assert constrained_fit["fitted_parameter_count"] == 2
+        assert constrained_fit["residual_degrees_of_freedom"] == 7
+        assert constrained_fit["parameters"][0]["fixed"] is True
+        assert constrained_fit["parameters"][0]["estimate"] == 2.0
+        assert constrained_fit["parameters"][0]["standard_error"] is None
+        assert constrained_fit["parameters"][1]["fixed"] is False
+        assert constrained_fit["initial_values"] == {
+            "Plateau": 2.0,
+            "Span": 8.0,
+            "k": 0.4,
+        }
+
+        automatic_outside = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json={
+                "equation": "one_phase_decay",
+                "bounds": {"Span": {"upper": 0.1}},
+            },
+        )
+        assert automatic_outside.status_code == 200
+        assert automatic_outside.json()["y_results"][0]["fit"]["available"] is False
+        assert (
+            "outside the parameter bounds"
+            in automatic_outside.json()["y_results"][0]["fit"]["note"]
+        )
+
         original_plateau = fit["parameters"][0]["estimate"]
         edited = client.patch(
             f"/api/tables/{table['id']}/cells",
@@ -4330,6 +4375,24 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
             {"confidence_level": 1.0},
             {"alpha": 0.0},
             {"equation": "linear", "initial_values": {"Intercept": 0.0}},
+            {"equation": "linear", "fixed_values": {"Bad": 1.0}},
+            {"equation": "linear", "bounds": {"Bad": {"lower": 1.0}}},
+            {"equation": "linear", "bounds": {"Slope": {"lower": 2.0, "upper": 1.0}}},
+            {
+                "equation": "linear",
+                "fixed_values": {"Slope": 2.0},
+                "bounds": {"Slope": {"lower": 1.0}},
+            },
+            {
+                "equation": "linear",
+                "fixed_values": {"Slope": 2.0},
+                "initial_values": {"Intercept": 0.0, "Slope": 2.0},
+            },
+            {
+                "equation": "linear",
+                "bounds": {"Slope": {"lower": 1.0, "upper": 2.0}},
+                "initial_values": {"Intercept": 0.0, "Slope": 3.0},
+            },
         ):
             invalid = client.post(
                 f"/api/tables/{table['id']}/analyses/nonlinear-regression",

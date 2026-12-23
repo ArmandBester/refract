@@ -29,7 +29,12 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `graph_type` | `"scatter"` | `"scatter"`, `"line"`, `"regression"`, `"nonlinear"` | Scatter draws markers only; line draws markers connected in row order; regression draws a fitted line with bands and a residual plot; nonlinear draws observed points with a fitted curve |
 | `confidence_level` | `0.95` | `0 < x < 1` | Confidence level for regression bands and parameter confidence intervals; echoed for all XY graph types |
 | `equation` | `null` | equation key or `null` | Required when `graph_type` is `"nonlinear"`; selects the curve equation from `docs/stats/nonlinear-regression.md`. Echoed for all XY graph types |
+| `initial_values` | `null` | object or `null` | Optional explicit starting values for free parameters of a nonlinear equation |
+| `fixed_values` | `null` | object or `null` | Optional fixed parameter values for a nonlinear equation |
+| `bounds` | `null` | object or `null` | Optional `{lower, upper}` bounds for free parameters of a nonlinear equation |
 | `style` | see below | `XyGraphStyle` | Explicit display style |
+
+`initial_values`, `fixed_values`, and `bounds` are rejected for non-nonlinear graph types. They follow the validation rules in `docs/stats/nonlinear-regression.md`.
 
 `XyGraphStyle` has the shared `GraphStyle` fields plus one XY field:
 
@@ -124,9 +129,10 @@ Reference: base R `lm` and `predict(fit, interval = "confidence")` /
 Reference: base R `nls`; see `docs/stats/nonlinear-regression.md`.
 
 - Requires exactly one Y column and an explicit `equation`; zero or multiple Y columns return 422, and a missing equation returns 422.
-- Uses the shared backend nonlinear regression fit on the valid X-Y pairs. The result echoes `equation` in `result.params`.
+- Uses the shared backend nonlinear regression fit on the valid X-Y pairs, including optional `initial_values`, `fixed_values`, and `bounds`. The result echoes these params.
 - When the fit is available, the figure draws the fitted curve (`lines`, 100 grid points over the observed X range, named `Fitted <equation label>`) and the observed points (`markers`, named with the Y column title).
-- When the fit is unavailable (too few pairs, zero X variance, non-convergence, or non-finite results), the series is unavailable with the fit's plain-language note, no traces are emitted, and table notes say `No series could be plotted for this graph.`
+- When the fit is unavailable (too few pairs, zero X variance, automatic starts outside bounds, non-convergence, or non-finite results), the series is unavailable with the fit's plain-language note, no traces are emitted, and table notes say `No series could be plotted for this graph.`
+- Bound notes from the fit, including a note when an estimate is at a bound, appear in graph notes.
 - The curve uses the explicit style color, line width, point shape, and point size.
 - No confidence or prediction bands and no residual subplots for nonlinear graphs yet.
 

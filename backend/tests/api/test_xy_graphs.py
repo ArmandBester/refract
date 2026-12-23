@@ -56,6 +56,9 @@ def test_xy_graph_defaults_echo_and_preserve_row_order(app_factory) -> None:
             "graph_type": "scatter",
             "confidence_level": 0.95,
             "equation": None,
+            "initial_values": None,
+            "fixed_values": None,
+            "bounds": None,
             "style": {
                 "color": "#2f6f9f",
                 "background_color": "#ffffff",
@@ -233,6 +236,25 @@ def test_xy_nonlinear_graph_endpoint(app_factory) -> None:
         assert traces[1]["mode"] == "markers"
         assert "NaN" not in response.text
 
+        constrained = client.post(
+            f"/api/tables/{table['id']}/graphs/xy",
+            json={
+                "graph_type": "nonlinear",
+                "equation": "linear",
+                "fixed_values": {"Intercept": 2.5},
+                "bounds": {"Slope": {"lower": 1.0, "upper": 2.0}},
+                "initial_values": {"Slope": 1.5},
+            },
+        )
+        assert constrained.status_code == 200
+        constrained_data = constrained.json()
+        assert constrained_data["params"]["fixed_values"] == {"Intercept": 2.5}
+        assert constrained_data["params"]["bounds"] == {
+            "Slope": {"lower": 1.0, "upper": 2.0}
+        }
+        assert constrained_data["series"][0]["available"] is True
+        assert constrained_data["figure"]["data"][0]["name"] == "Fitted straight line"
+
         missing_equation = client.post(
             f"/api/tables/{table['id']}/graphs/xy",
             json={"graph_type": "nonlinear"},
@@ -297,6 +319,20 @@ def test_xy_graph_rejects_invalid_params_and_non_xy_tables(app_factory) -> None:
             {"style": {"color": "red"}},
             {"style": {"font_size": 1}},
             {"style": {"point_size": 100}},
+            {
+                "graph_type": "nonlinear",
+                "equation": "linear",
+                "fixed_values": {"Bad": 1.0},
+            },
+            {
+                "graph_type": "nonlinear",
+                "equation": "linear",
+                "bounds": {"Slope": {"lower": 2.0, "upper": 1.0}},
+            },
+            {
+                "graph_type": "line",
+                "fixed_values": {"Slope": 1.0},
+            },
         ):
             response = client.post(f"/api/tables/{table['id']}/graphs/xy", json=payload)
             assert response.status_code == 422, payload

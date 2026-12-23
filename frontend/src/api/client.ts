@@ -2522,10 +2522,18 @@ export interface XyGraphStyle extends GraphStyle {
   line_width: number;
 }
 
+export interface NonlinearParameterBounds {
+  lower?: number | null;
+  upper?: number | null;
+}
+
 export interface XyGraphParams {
   graph_type: XyGraphType;
   confidence_level: number;
   equation?: NonlinearEquation | null;
+  initial_values?: Record<string, number> | null;
+  fixed_values?: Record<string, number> | null;
+  bounds?: Record<string, NonlinearParameterBounds> | null;
   style: XyGraphStyle;
 }
 
@@ -3141,6 +3149,8 @@ export interface NonlinearRegressionParams {
   confidence_level: number;
   alpha: number;
   initial_values?: Record<string, number> | null;
+  fixed_values?: Record<string, number> | null;
+  bounds?: Record<string, NonlinearParameterBounds> | null;
 }
 
 export interface NonlinearRegressionResult {
@@ -3164,6 +3174,7 @@ export interface NonlinearRegressionResult {
       formula: string;
       n: number;
       parameter_count: number;
+      fitted_parameter_count: number;
       residual_degrees_of_freedom: number | null;
       initial_values: Record<string, number>;
       parameters: {
@@ -3174,6 +3185,7 @@ export interface NonlinearRegressionResult {
         p_value: number | null;
         ci_lower: number | null;
         ci_upper: number | null;
+        fixed: boolean;
       }[];
       r_squared: number | null;
       adjusted_r_squared: number | null;

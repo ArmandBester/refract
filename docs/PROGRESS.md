@@ -938,14 +938,32 @@ _Last updated: 2026-12-24_
   graph type with an equation selector in `XyGraphPanel.tsx`. Documentation:
   `docs/stats/nonlinear-regression.md`, `docs/graphs/xy.md`.
 
+- Slice 41: Fixed parameters and bounds for nonlinear regression. Added explicit
+  `fixed_values` and `bounds` params to the analysis and to nonlinear XY graph
+  settings. Fixed parameters are held at their values, have `fixed = true` and
+  null uncertainty fields, and do not count as fitted parameters; results add
+  `fitted_parameter_count` and use `n - fitted_parameter_count` for residual
+  degrees of freedom. Bounds use SciPy's trust-region reflective optimizer;
+  explicit starts are validated against bounds, automatic starts outside bounds
+  fail safely, and active bounds keep the Wald SE/CI with a note. All-fixed fits
+  skip optimization. Golden fixture `backend/tests/golden/nonlinear_regression/`
+  now covers fixed parameters, interior bounds, an active bound, fixed plus
+  bounds, and all parameters fixed against base R `nls` (reduced formulas and
+  `algorithm = "port"`). Frontend adds per-parameter fixed and bound controls to
+  `NonlinearRegressionPanel.tsx` and `XyGraphPanel.tsx`, clears them when the
+  equation changes, and shows fixed status and fitted parameter count in
+  `NonlinearRegressionResultView.tsx`. Documentation:
+  `docs/stats/nonlinear-regression.md`, `docs/graphs/xy.md`.
+
 ## Next
 
 1. Phase 2 work is complete through slice 37 (including the repeated-measures
    mixed model), and Phase 3 has started with simple linear regression and
-   correlation (slice 38), multiple linear regression (slice 39), and the
-   one-click nonlinear regression core (slice 40). Next Phase 3 slice: expand
-   the equation library, add nonlinear curve confidence bands and residual
-   panels, or pick the next roadmap item from `docs/playbook/roadmap.md`.
+   correlation (slice 38), multiple linear regression (slice 39), one-click
+   nonlinear regression (slice 40), and nonlinear fixed parameters and bounds
+   (slice 41). Next Phase 3 slice: shared-parameter global fits across Y
+   columns, nonlinear confidence bands, residual panels, or pick the next
+   roadmap item from `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 

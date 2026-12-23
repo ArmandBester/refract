@@ -257,6 +257,22 @@ def test_nonlinear_graph_draws_fitted_curve_and_reports_safe_failures() -> None:
     assert result.figure.layout["template"] == {}
     json.dumps(result.model_dump(), allow_nan=False)
 
+    constrained = run_xy(
+        [("X", "x"), ("Y", "y")],
+        [["1", "4.2"], ["2", "5.9"], ["3", "7.5"], ["4", "9.4"], ["5", "11.0"]],
+        graph_type="nonlinear",
+        equation="linear",
+        fixed_values={"Intercept": 2.5},
+        bounds={"Slope": {"lower": 1.0, "upper": 2.0}},
+        initial_values={"Slope": 1.5},
+    )
+    assert constrained.series[0].available is True
+    assert constrained.params.fixed_values == {"Intercept": 2.5}
+    assert [trace.get("name") for trace in constrained.figure.data] == [
+        "Fitted straight line",
+        "Y",
+    ]
+
     too_few = run_xy(
         [("X", "x"), ("Y", "y")],
         [["1", "2"], ["2", "4"]],
@@ -327,6 +343,13 @@ def test_invalid_inputs_and_params_are_rejected() -> None:
         {"style": {"line_width": 0.1}},
         {"style": {"color": "red"}},
         {"style": {"point_size": 100}},
+        {"graph_type": "nonlinear", "equation": "linear", "fixed_values": {"Bad": 1.0}},
+        {
+            "graph_type": "nonlinear",
+            "equation": "linear",
+            "bounds": {"Slope": {"lower": 2.0, "upper": 1.0}},
+        },
+        {"graph_type": "line", "fixed_values": {"Slope": 1.0}},
     ):
         with pytest.raises(ValidationError):
             XyGraphParams(**params)  # type: ignore[arg-type]

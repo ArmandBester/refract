@@ -4,7 +4,10 @@ import type {
   AssumptionCheck,
   NonlinearRegressionResult,
 } from "../api/client";
-import { nonlinearEquationLabel } from "./nonlinearEquations";
+import {
+  nonlinearConstraintSummary,
+  nonlinearEquationLabel,
+} from "./nonlinearEquations";
 
 function formatNumber(value: number | null | undefined, digits = 6): string {
   if (value === null || value === undefined) return "—";
@@ -43,12 +46,17 @@ export default function NonlinearRegressionResultView({
 }) {
   const params = result.params;
   const confidencePercent = Number((params.confidence_level * 100).toPrecision(12));
+  const constraintSummary = nonlinearConstraintSummary(
+    params.fixed_values,
+    params.bounds,
+  );
 
   return (
     <div className="descriptive-results">
       <p className="muted">
         Options used: equation {nonlinearEquationLabel(params.equation)}, alpha{" "}
         {params.alpha}, confidence level {confidencePercent}%.
+        {constraintSummary ? ` ${constraintSummary}.` : ""}
       </p>
 
       <div>
@@ -103,6 +111,14 @@ export default function NonlinearRegressionResultView({
                     value={formatNumber(fit.residual_standard_error)}
                   />
                   <Stat
+                    label="Model parameters"
+                    value={formatNumber(fit.parameter_count)}
+                  />
+                  <Stat
+                    label="Fitted parameters"
+                    value={formatNumber(fit.fitted_parameter_count)}
+                  />
+                  <Stat
                     label="Residual df"
                     value={formatNumber(fit.residual_degrees_of_freedom)}
                   />
@@ -125,6 +141,7 @@ export default function NonlinearRegressionResultView({
                         <th>t</th>
                         <th>p-value</th>
                         <th>{confidencePercent}% CI</th>
+                        <th>Status</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -138,6 +155,7 @@ export default function NonlinearRegressionResultView({
                           <td>
                             {formatInterval(parameter.ci_lower, parameter.ci_upper)}
                           </td>
+                          <td>{parameter.fixed ? "Fixed" : "Fitted"}</td>
                         </tr>
                       ))}
                     </tbody>

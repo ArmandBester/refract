@@ -7,7 +7,13 @@ import {
   type NonlinearEquation,
   type NonlinearRegressionParams,
 } from "../api/client";
-import { NONLINEAR_EQUATION_OPTIONS } from "./nonlinearEquations";
+import NonlinearConstraintControls from "./NonlinearConstraintControls";
+import {
+  NONLINEAR_EQUATION_OPTIONS,
+  emptyNonlinearConstraintDrafts,
+  parseNonlinearConstraintDrafts,
+  type NonlinearConstraintDrafts,
+} from "./nonlinearEquations";
 import NonlinearRegressionResultView from "./NonlinearRegressionResultView";
 
 const DEFAULT_PARAMS: NonlinearRegressionParams = {
@@ -38,6 +44,10 @@ export default function NonlinearRegressionPanel({
     confidencePercent: "95",
     alpha: "0.05",
   });
+  const [constraintDrafts, setConstraintDrafts] =
+    useState<NonlinearConstraintDrafts>(() =>
+      emptyNonlinearConstraintDrafts(DEFAULT_PARAMS.equation),
+    );
   const [applied, setApplied] = useState<NonlinearRegressionParams>(DEFAULT_PARAMS);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -62,11 +72,18 @@ export default function NonlinearRegressionPanel({
       setFormError("Alpha must be between 0 and 1 (exclusive).");
       return;
     }
+    const constraints = parseNonlinearConstraintDrafts(equation, constraintDrafts);
+    if (constraints.error !== null) {
+      setFormError(constraints.error);
+      return;
+    }
     setFormError(null);
     setApplied({
       equation,
       confidence_level: confidencePercent / 100,
       alpha,
+      fixed_values: constraints.fixed_values,
+      bounds: constraints.bounds,
     });
   };
 
@@ -91,9 +108,11 @@ export default function NonlinearRegressionPanel({
           <select
             id="nlr-equation"
             value={equation}
-            onChange={(event) =>
-              setEquation(event.target.value as NonlinearEquation)
-            }
+            onChange={(event) => {
+              const next = event.target.value as NonlinearEquation;
+              setEquation(next);
+              setConstraintDrafts(emptyNonlinearConstraintDrafts(next));
+            }}
           >
             {NONLINEAR_EQUATION_OPTIONS.map((option) => (
               <option key={option.key} value={option.key}>
@@ -128,7 +147,15 @@ export default function NonlinearRegressionPanel({
             onChange={(event) => setDraft({ ...draft, alpha: event.target.value })}
           />
         </div>
-        <button type="submit">Recalculate</button>
+        <NonlinearConstraintControls
+          idPrefix="nlr"
+          equation={equation}
+          drafts={constraintDrafts}
+          onChange={setConstraintDrafts}
+        />
+        <div className="graph-form-actions">
+          <button type="submit">Recalculate</button>
+        </div>
       </form>
 
       {formError && <p className="error">{formError}</p>}

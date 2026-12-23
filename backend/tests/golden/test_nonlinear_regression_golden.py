@@ -38,7 +38,7 @@ def _assert_close(
 
 def test_nonlinear_regression_golden_against_r_nls() -> None:
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
-    assert len(expected["cases"]) == 6
+    assert len(expected["cases"]) == 11
     for case in expected["cases"]:
         params = NonlinearRegressionParams(**case["params"])
         data = NonlinearRegressionInput(
@@ -70,11 +70,13 @@ def test_nonlinear_regression_golden_against_r_nls() -> None:
             assert fit.formula == want_fit["formula"]
             assert fit.n == want_fit["n"]
             assert fit.parameter_count == want_fit["parameter_count"]
+            assert fit.fitted_parameter_count == want_fit["fitted_parameter_count"]
             assert fit.residual_degrees_of_freedom == want_fit["residual_degrees_of_freedom"]
             assert fit.initial_values == want_fit["initial_values"]
             assert len(fit.parameters) == len(want_fit["parameters"])
             for got_param, want_param in zip(fit.parameters, want_fit["parameters"], strict=True):
                 assert got_param.name == want_param["name"]
+                assert got_param.fixed is want_param["fixed"]
                 for field in (
                     "estimate",
                     "standard_error",

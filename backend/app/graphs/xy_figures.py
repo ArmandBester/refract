@@ -350,6 +350,9 @@ def _build_nonlinear_figure(scene: XySeriesScene, params: XyGraphParams) -> Buil
         np.asarray(observed_y, dtype=float),
         equation,
         params.confidence_level,
+        params.initial_values,
+        params.fixed_values,
+        params.bounds,
     )
     if not fit.available:
         return _unavailable_figure(scene, params, fit.note or "Curve fit is not available.")

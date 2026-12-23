@@ -104,7 +104,7 @@ def test_explicit_initial_values_are_echoed_and_validated() -> None:
     assert result.y_results[0].fit.initial_values == starts
     assert result.y_results[0].fit.available is True
 
-    with pytest.raises(ValidationError, match="name every parameter"):
+    with pytest.raises(ValidationError, match="name every free parameter"):
         NonlinearRegressionParams(equation="linear", initial_values={"Intercept": 0.0})
     with pytest.raises(ValidationError, match="finite"):
         NonlinearRegressionParams(
@@ -281,3 +281,169 @@ def test_outputs_stay_json_safe_and_row_order_does_not_change_fit(
     assert forward.fit.r_squared == pytest.approx(backward.fit.r_squared, rel=1e-6, abs=1e-8)
     for got, want in zip(forward.fit.parameters, backward.fit.parameters, strict=True):
         assert got.estimate == pytest.approx(want.estimate, rel=1e-6, abs=1e-8)
+
+
+def test_fixed_parameters_are_held_and_excluded_from_fit_counts() -> None:
+    rows = [[str(x), str(2.0 + 8.0 * math.exp(-0.5 * x))] for x in range(0, 9)]
+    result = compute(
+        rows,
+        equation="one_phase_decay",
+        fixed_values={"Plateau": 2.0},
+        initial_values={"Span": 8.0, "k": 0.5},
+    )
+    fit = result.y_results[0].fit
+    assert fit.available is True
+    assert fit.parameter_count == 3
+    assert fit.fitted_parameter_count == 2
+    assert fit.residual_degrees_of_freedom == len(rows) - 2
+    assert fit.initial_values == {"Plateau": 2.0, "Span": 8.0, "k": 0.5}
+    fixed_param = fit.parameters[0]
+    assert fixed_param.name == "Plateau"
+    assert fixed_param.fixed is True
+    assert fixed_param.estimate == 2.0
+    assert fixed_param.standard_error is None
+    assert fixed_param.t is None
+    assert fixed_param.p_value is None
+    assert fixed_param.ci_lower is None
+    assert fixed_param.ci_upper is None
+    truth = {"Span": 8.0, "k": 0.5}
+    for parameter in fit.parameters[1:]:
+        assert parameter.fixed is False
+        assert parameter.estimate == pytest.approx(truth[parameter.name], rel=1e-5)
+        assert parameter.standard_error is not None
+
+
+def test_all_fixed_parameters_skip_optimization() -> None:
+    rows = [[str(x), str(2.0 + 3.0 * x)] for x in range(1, 7)]
+    result = compute(
+        rows,
+        equation="linear",
+        fixed_values={"Intercept": 2.0, "Slope": 3.0},
+    )
+    fit = result.y_results[0].fit
+    assert fit.available is True
+    assert fit.parameter_count == 2
+    assert fit.fitted_parameter_count == 0
+    assert fit.residual_degrees_of_freedom == len(rows)
+    assert fit.r_squared == pytest.approx(1.0)
+    assert fit.residual_standard_error == pytest.approx(0.0)
+    assert fit.note is not None and "All parameters are fixed" in fit.note
+    assert all(parameter.fixed for parameter in fit.parameters)
+    assert all(parameter.standard_error is None for parameter in fit.parameters)
+    assert all(parameter.t is None for parameter in fit.parameters)
+    assert all(parameter.p_value is None for parameter in fit.parameters)
+    assert all(parameter.ci_lower is None for parameter in fit.parameters)
+    assert len(fit.curve) == 100
+
+
+def test_fixed_and_bound_validation_errors() -> None:
+    with pytest.raises(ValidationError, match="Unknown fixed parameter"):
+        NonlinearRegressionParams(equation="linear", fixed_values={"Bad": 1.0})
+    with pytest.raises(ValidationError, match="Unknown bound parameter"):
+        NonlinearRegressionParams(equation="linear", bounds={"Bad": {"lower": 1.0}})
+    with pytest.raises(ValidationError, match="finite"):
+        NonlinearRegressionParams(equation="linear", fixed_values={"Slope": float("inf")})
+    with pytest.raises(ValidationError, match="finite"):
+        NonlinearRegressionParams(
+            equation="linear",
+            bounds={"Slope": {"lower": float("inf")}},
+        )
+    with pytest.raises(ValidationError, match="lower bound must be less"):
+        NonlinearRegressionParams(
+            equation="linear",
+            bounds={"Slope": {"lower": 2.0, "upper": 2.0}},
+        )
+    with pytest.raises(ValidationError, match="cannot be set for fixed"):
+        NonlinearRegressionParams(
+            equation="linear",
+            fixed_values={"Slope": 2.0},
+            bounds={"Slope": {"lower": 1.0}},
+        )
+    with pytest.raises(ValidationError, match="free parameter"):
+        NonlinearRegressionParams(
+            equation="linear",
+            fixed_values={"Slope": 2.0},
+            initial_values={"Intercept": 0.0, "Slope": 2.0},
+        )
+    with pytest.raises(ValidationError, match="within"):
+        NonlinearRegressionParams(
+            equation="linear",
+            bounds={"Slope": {"lower": 1.0, "upper": 2.0}},
+            initial_values={"Intercept": 0.0, "Slope": 3.0},
+        )
+
+
+def test_bounds_keep_wald_se_and_note_active_bound() -> None:
+    rows = [[str(x), str(2.0 + 3.0 * x + (0.1 if x % 2 else -0.1))] for x in range(1, 10)]
+    unbounded = compute(
+        rows,
+        equation="linear",
+        initial_values={"Intercept": 0.0, "Slope": 1.0},
+    ).y_results[0].fit
+    interior = compute(
+        rows,
+        equation="linear",
+        initial_values={"Intercept": 0.0, "Slope": 1.0},
+        bounds={"Slope": {"lower": 1.0, "upper": 5.0}},
+    ).y_results[0].fit
+    assert interior.available is True
+    for got, want in zip(interior.parameters, unbounded.parameters, strict=True):
+        assert got.estimate == pytest.approx(want.estimate, rel=1e-5, abs=1e-6)
+    assert interior.note is None
+
+    active = compute(
+        rows,
+        equation="linear",
+        initial_values={"Intercept": 0.0, "Slope": 11.0},
+        bounds={"Slope": {"lower": 10.0}},
+    ).y_results[0].fit
+    assert active.available is True
+    slope = active.parameters[1]
+    assert slope.estimate == pytest.approx(10.0, abs=1e-5)
+    assert slope.fixed is False
+    assert slope.standard_error is not None and slope.standard_error > 0.0
+    assert slope.ci_lower is not None and slope.ci_upper is not None
+    assert active.note is not None
+    assert "lower bound" in active.note
+    assert "standard error" in active.note
+
+
+def test_automatic_start_outside_bounds_is_a_safe_failure() -> None:
+    rows = [[str(x), str(2.0 + 3.0 * x)] for x in range(1, 7)]
+    result = compute(rows, equation="linear", bounds={"Slope": {"upper": 1.0}})
+    fit = result.y_results[0].fit
+    assert fit.available is False
+    assert fit.note is not None
+    assert "outside the parameter bounds" in fit.note
+    assert "not available" in result.summary
+
+
+@settings(max_examples=15, deadline=None)
+@given(
+    values=st.lists(FLOATS, min_size=3, max_size=10),
+    slope=st.floats(
+        min_value=-10,
+        max_value=10,
+        allow_nan=False,
+        allow_infinity=False,
+        allow_subnormal=False,
+    ),
+)
+def test_fixed_slope_stays_exact_and_json_safe(
+    values: list[float], slope: float
+) -> None:
+    rows = [[str(i + 1), str(value)] for i, value in enumerate(values)]
+    result = compute(rows, equation="linear", fixed_values={"Slope": slope})
+    json.dumps(result.model_dump(), allow_nan=False)
+    fit = result.y_results[0].fit
+    assert fit.fitted_parameter_count == 1
+    if not fit.available:
+        return
+    assert fit.residual_degrees_of_freedom == len(rows) - 1
+    assert fit.parameters[1].fixed is True
+    assert fit.parameters[1].estimate == slope
+    assert fit.parameters[1].standard_error is None
+    expected = sum(
+        value - slope * (i + 1) for i, value in enumerate(values)
+    ) / len(values)
+    assert fit.parameters[0].estimate == pytest.approx(expected, rel=1e-6, abs=1e-8)

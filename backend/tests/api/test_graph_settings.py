@@ -99,6 +99,9 @@ def _custom_payloads() -> dict[str, dict]:
             "graph_type": "line",
             "confidence_level": 0.9,
             "equation": None,
+            "initial_values": None,
+            "fixed_values": None,
+            "bounds": None,
             "style": {**style, "line_width": 3.5},
         },
         "grouped": {
@@ -191,6 +194,16 @@ def test_graph_settings_reject_invalid_params_and_wrong_kind(app_factory) -> Non
                 {"confidence_level": 1.5},
                 {"style": {"line_width": 0.1}},
                 {"style": {"color": "red"}},
+                {
+                    "graph_type": "nonlinear",
+                    "equation": "linear",
+                    "fixed_values": {"Bad": 1.0},
+                },
+                {
+                    "graph_type": "nonlinear",
+                    "equation": "linear",
+                    "bounds": {"Slope": {"lower": 2.0, "upper": 1.0}},
+                },
             ],
             "grouped": [
                 {"graph_type": "line"},
@@ -293,3 +306,30 @@ def test_graph_settings_are_owner_scoped_and_removed_with_table(app_factory) -> 
             assert client.get(path).status_code == 404
             assert client.put(path, json=custom[family]).status_code == 404
             assert client.delete(path).status_code == 404
+
+
+def test_xy_nonlinear_constraint_settings_roundtrip(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _xy_table(client, project_id)
+        payload = {
+            "graph_type": "nonlinear",
+            "confidence_level": 0.95,
+            "equation": "linear",
+            "initial_values": {"Slope": 1.5},
+            "fixed_values": {"Intercept": 2.5},
+            "bounds": {"Slope": {"lower": 1.0, "upper": 2.0}},
+            "style": _custom_payloads()["xy"]["style"],
+        }
+        saved = client.put(
+            f"/api/tables/{table['id']}/graphs/xy/settings",
+            json=payload,
+        )
+        assert saved.status_code == 200
+        assert saved.json()["params"]["fixed_values"] == {"Intercept": 2.5}
+        assert saved.json()["params"]["bounds"] == {
+            "Slope": {"lower": 1.0, "upper": 2.0}
+        }
+        loaded = client.get(f"/api/tables/{table['id']}/graphs/xy/settings")
+        assert loaded.status_code == 200
+        assert loaded.json() == saved.json()

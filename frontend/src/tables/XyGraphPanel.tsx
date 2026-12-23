@@ -22,9 +22,15 @@ import {
 } from "./graphDefaults";
 import GraphExportControls from "./GraphExportControls";
 import GraphStyleControls from "./GraphStyleControls";
+import NonlinearConstraintControls from "./NonlinearConstraintControls";
 import {
   NONLINEAR_EQUATION_OPTIONS,
+  emptyNonlinearConstraintDrafts,
+  nonlinearConstraintDraftsFromParams,
+  nonlinearConstraintSummary,
   nonlinearEquationLabel,
+  parseNonlinearConstraintDrafts,
+  type NonlinearConstraintDrafts,
 } from "./nonlinearEquations";
 import PlotlyChart from "./PlotlyChart";
 
@@ -32,6 +38,9 @@ const DEFAULT_PARAMS: XyGraphParams = {
   graph_type: "scatter",
   confidence_level: 0.95,
   equation: null,
+  initial_values: null,
+  fixed_values: null,
+  bounds: null,
   style: DEFAULT_XY_STYLE,
 };
 
@@ -99,6 +108,16 @@ function XyGraphPanelContent({
   const [equation, setEquation] = useState<NonlinearEquation>(
     initialParams.equation ?? "one_phase_decay",
   );
+  const [initialValues, setInitialValues] = useState<Record<string, number> | null>(
+    initialParams.initial_values ?? null,
+  );
+  const [constraintDrafts, setConstraintDrafts] =
+    useState<NonlinearConstraintDrafts>(() =>
+      nonlinearConstraintDraftsFromParams(
+        initialParams.equation ?? "one_phase_decay",
+        initialParams,
+      ),
+    );
   const [applied, setApplied] = useState<XyGraphParams>(initialParams);
   const [confidenceDraft, setConfidenceDraft] = useState(() =>
     confidencePercentDraft(initialParams.confidence_level),
@@ -135,10 +154,24 @@ function XyGraphPanelContent({
       }
       confidenceLevel = confidencePercent / 100;
     }
+    let fixedValues: Record<string, number> | null = null;
+    let bounds: XyGraphParams["bounds"] = null;
+    if (graphType === "nonlinear") {
+      const constraints = parseNonlinearConstraintDrafts(equation, constraintDrafts);
+      if (constraints.error !== null) {
+        setFormError(constraints.error);
+        return;
+      }
+      fixedValues = constraints.fixed_values;
+      bounds = constraints.bounds;
+    }
     const nextParams: XyGraphParams = {
       graph_type: graphType,
       confidence_level: confidenceLevel,
       equation: graphType === "nonlinear" ? equation : null,
+      initial_values: graphType === "nonlinear" ? initialValues : null,
+      fixed_values: fixedValues,
+      bounds,
       style: parsedStyle.style,
     };
     setFormError(null);
@@ -159,6 +192,9 @@ function XyGraphPanelContent({
 
   const data = resultQuery.data;
   const notes = data ? collectGraphNotes(data.notes, data.series) : [];
+  const constraintSummary = data
+    ? nonlinearConstraintSummary(data.params.fixed_values, data.params.bounds)
+    : "";
 
   return (
     <section className="card graph-panel">
@@ -172,7 +208,8 @@ function XyGraphPanelContent({
             show the fitted line, confidence and prediction bands, a standardized
             residual plot, and a Cook's distance plot with threshold lines.
             Nonlinear curves need one Y column and one selected equation, and draw
-            observed points with the fitted curve.
+            observed points with the fitted curve. Fixed values and bounds are
+            optional.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Updating graph…</span>}
@@ -201,9 +238,12 @@ function XyGraphPanelContent({
               <select
                 id="xy-equation"
                 value={equation}
-                onChange={(event) =>
-                  setEquation(event.target.value as NonlinearEquation)
-                }
+                onChange={(event) => {
+                  const next = event.target.value as NonlinearEquation;
+                  setEquation(next);
+                  setInitialValues(null);
+                  setConstraintDrafts(emptyNonlinearConstraintDrafts(next));
+                }}
               >
                 {NONLINEAR_EQUATION_OPTIONS.map((option) => (
                   <option key={option.key} value={option.key}>
@@ -228,6 +268,14 @@ function XyGraphPanelContent({
             </div>
           )}
         </div>
+        {graphType === "nonlinear" && (
+          <NonlinearConstraintControls
+            idPrefix="xy-graph"
+            equation={equation}
+            drafts={constraintDrafts}
+            onChange={setConstraintDrafts}
+          />
+        )}
         <GraphStyleControls
           idPrefix="xy-graph"
           draft={styleDraft}
@@ -258,7 +306,9 @@ function XyGraphPanelContent({
             {data.params.graph_type === "nonlinear" &&
               ` Equation: ${nonlinearEquationLabel(
                 data.params.equation ?? "linear",
-              )}; confidence level ${formatPercent(data.params.confidence_level)}.`}
+              )}; confidence level ${formatPercent(data.params.confidence_level)}.${
+                constraintSummary ? ` ${constraintSummary}.` : ""
+              }`}
           </p>
           {data.figure.data.length > 0 && (
             <>

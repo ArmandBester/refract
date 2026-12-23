@@ -9,6 +9,11 @@ from pydantic import BaseModel, Field, model_validator
 from app.graphs.bracket_models import PosthocBracketSource
 from app.stats.multiple_t_models import MultipleTGroupOption, MultipleTParams
 from app.stats.nonlinear_regression_equations import NonlinearEquation
+from app.stats.nonlinear_regression_models import (
+    NonlinearParameterBounds,
+    validate_initial_values,
+    validate_nonlinear_constraints,
+)
 
 ColumnGraphType = Literal[
     "dot", "bar", "box", "violin", "qq", "histogram", "effect-size", "rank-interval"
@@ -128,12 +133,36 @@ class XyGraphParams(BaseModel):
     graph_type: XyGraphType = "scatter"
     confidence_level: float = Field(default=0.95, gt=0.0, lt=1.0)
     equation: NonlinearEquation | None = None
+    initial_values: dict[str, float] | None = None
+    fixed_values: dict[str, float] | None = None
+    bounds: dict[str, NonlinearParameterBounds] | None = None
     style: XyGraphStyle = Field(default_factory=XyGraphStyle)
 
     @model_validator(mode="after")
     def _validate_equation(self) -> XyGraphParams:
         if self.graph_type == "nonlinear" and self.equation is None:
             raise ValueError("Nonlinear graphs require an equation.")
+        if self.graph_type != "nonlinear":
+            if (
+                self.initial_values is not None
+                or self.fixed_values is not None
+                or self.bounds is not None
+            ):
+                raise ValueError(
+                    "Initial values, fixed values, and bounds are only available "
+                    "for nonlinear graphs."
+                )
+            return self
+        if self.equation is not None:
+            validate_nonlinear_constraints(
+                self.equation, self.fixed_values, self.bounds
+            )
+            validate_initial_values(
+                self.equation,
+                self.initial_values,
+                self.fixed_values,
+                self.bounds,
+            )
         return self
 
 
