@@ -6,14 +6,21 @@ import {
   computeRepeatedMeasuresSimpleEffects,
   type RepeatedMeasuresSimpleEffectsParams,
   type SimpleEffectAdjustment,
+  type SimpleEffectErrorTerm,
 } from "../api/client";
 import RepeatedMeasuresSimpleEffectsResultView from "./RepeatedMeasuresSimpleEffectsResultView";
 
 const DEFAULT_PARAMS: RepeatedMeasuresSimpleEffectsParams = {
   adjustment: "holm",
+  error_term: "separate",
   alpha: 0.05,
   confidence_level: 0.95,
 };
+
+const ERROR_TERM_OPTIONS: { value: SimpleEffectErrorTerm; label: string }[] = [
+  { value: "separate", label: "Separate (per group and Factor B level)" },
+  { value: "pooled", label: "Pooled (mixed ANOVA error terms)" },
+];
 
 const ADJUSTMENT_OPTIONS: { value: SimpleEffectAdjustment; label: string }[] = [
   { value: "holm", label: "Holm" },
@@ -36,6 +43,7 @@ export default function RepeatedMeasuresSimpleEffectsPanel({
   revision: number;
 }) {
   const [draftAdjustment, setDraftAdjustment] = useState<SimpleEffectAdjustment>("holm");
+  const [draftErrorTerm, setDraftErrorTerm] = useState<SimpleEffectErrorTerm>("separate");
   const [draftAlpha, setDraftAlpha] = useState("0.05");
   const [draftConfidence, setDraftConfidence] = useState("0.95");
   const [applied, setApplied] =
@@ -62,6 +70,7 @@ export default function RepeatedMeasuresSimpleEffectsPanel({
     setFormError(null);
     setApplied({
       adjustment: draftAdjustment,
+      error_term: draftErrorTerm,
       alpha,
       confidence_level: confidenceLevel,
     });
@@ -80,14 +89,29 @@ export default function RepeatedMeasuresSimpleEffectsPanel({
             Factor A group (one-way repeated-measures ANOVA), Factor A effects at
             each Factor B level (one-way ANOVA), paired t comparisons of Factor B
             levels within groups, and equal-variance t comparisons of Factor A
-            groups at each Factor B level. P-values can be adjusted within each
-            simple-effect family (Holm by default).
+            groups at each Factor B level. Use separate error terms per group and
+            Factor B level, or pooled mixed ANOVA error terms. P-values can be
+            adjusted within each simple-effect family (Holm by default).
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Recalculating…</span>}
       </div>
 
       <form className="table-form-row descriptive-controls" onSubmit={applyParams}>
+        <div>
+          <label htmlFor="repeated-measures-simple-effects-error-term">Error term</label>
+          <select
+            id="repeated-measures-simple-effects-error-term"
+            value={draftErrorTerm}
+            onChange={(event) => setDraftErrorTerm(event.target.value as SimpleEffectErrorTerm)}
+          >
+            {ERROR_TERM_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
         <div>
           <label htmlFor="repeated-measures-simple-effects-adjustment">Adjustment</label>
           <select

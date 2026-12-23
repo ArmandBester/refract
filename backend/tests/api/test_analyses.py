@@ -1639,6 +1639,7 @@ def test_repeated_measures_simple_effects_endpoint_defaults_validation_and_recom
         assert default_result["kind"] == "grouped"
         assert default_result["params"] == {
             "adjustment": "holm",
+            "error_term": "separate",
             "alpha": 0.05,
             "confidence_level": 0.95,
         }
@@ -1681,6 +1682,7 @@ def test_repeated_measures_simple_effects_endpoint_defaults_validation_and_recom
         explicit_result = explicit.json()
         assert explicit_result["params"] == {
             "adjustment": "none",
+            "error_term": "separate",
             "alpha": 0.01,
             "confidence_level": 0.90,
         }
@@ -1696,8 +1698,30 @@ def test_repeated_measures_simple_effects_endpoint_defaults_validation_and_recom
                 default_item["ci_upper"] - default_item["ci_lower"]
             )
 
+        pooled = client.post(
+            f"/api/tables/{table['id']}/analyses/repeated-measures-simple-effects",
+            json={"error_term": "pooled"},
+        )
+        assert pooled.status_code == 200
+        pooled_result = pooled.json()
+        assert pooled_result["params"] == {
+            "adjustment": "holm",
+            "error_term": "pooled",
+            "alpha": 0.05,
+            "confidence_level": 0.95,
+        }
+        assert pooled_result["simple_effects_b"][0]["df2"] == (10 - 2) * (2 - 1)
+        assert pooled_result["simple_effects_a"][0]["df2"] == 2 * (10 - 2)
+        assert pooled_result["within_comparisons"][0]["df"] == float((10 - 2) * (2 - 1))
+        assert pooled_result["between_comparisons"][0]["df"] == float(2 * (10 - 2))
+        assert pooled_result["simple_effects_b"][0]["statistic"] != pytest.approx(
+            default_result["simple_effects_b"][0]["statistic"]
+        )
+        assert "pooled error terms from the mixed ANOVA" in pooled_result["summary"]
+
         invalid_payloads = (
             {"adjustment": "tukey"},
+            {"error_term": "mixed"},
             {"alpha": 0.0},
             {"alpha": 1.0},
             {"confidence_level": 0.0},

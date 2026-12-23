@@ -57,13 +57,25 @@ def summarize_repeated_measures_simple_effects(
             f"P-values were adjusted with {_ADJUSTMENT_LABELS[params.adjustment]} "
             "within each simple-effect family."
         )
+    if params.error_term == "pooled":
+        error_sentence = (
+            "Simple main effects and pairwise comparisons used the pooled error "
+            "terms from the mixed ANOVA: within-subject error for Factor B effects "
+            "and paired comparisons, and pooled within-cells error for Factor A "
+            "effects and unpaired comparisons."
+        )
+    else:
+        error_sentence = (
+            "Simple main effects and pairwise comparisons used separate error terms "
+            "for each Factor A group or Factor B level."
+        )
     sentences = [
         "Repeated-measures simple-effects analysis for a mixed design with "
         f"between-subjects Factor A ({a_levels}) and within-subjects Factor B "
         f"({b_levels}): {result.rows.subjects_used} complete subject(s) in "
         f"{len(result.rows.groups)} Factor A group(s), with subjects per group {sizes}. "
-        f"{adjustment_sentence} Confidence level {params.confidence_level:g}, "
-        f"alpha {params.alpha:g}."
+        f"{error_sentence} {adjustment_sentence} Confidence level "
+        f"{params.confidence_level:g}, alpha {params.alpha:g}."
     ]
 
     for effect in result.simple_effects_b:

@@ -64,7 +64,7 @@ def _build_input(
 
 
 def test_repeated_measures_simple_effects_golden_against_r() -> None:
-    """Compare repeated-measures simple effects and comparisons with base R."""
+    """Compare repeated-measures simple effects and comparisons with base R/emmeans."""
     rows = _load_input()
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
     assert len(expected["cases"]) >= 10

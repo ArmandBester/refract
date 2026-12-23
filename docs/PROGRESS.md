@@ -833,9 +833,30 @@ _Last updated: 2026-12-23_
   Documentation: `docs/stats/repeated-measures-simple-effects.md`, plus ADR 0004,
   `docs/stats/repeated-measures-two-way-anova.md`, `README.md`, and this log.
 
+- Slice 35: Pooled-error option for repeated-measures simple effects.
+  Added `error_term` (`separate` default, `pooled`) to
+  `RepeatedMeasuresSimpleEffectsParams` and the simple-effects endpoint. Pooled
+  mode uses the mixed ANOVA within-subject residual error term for Factor B
+  simple effects and paired comparisons, and the combined pooled within-cells
+  error term (between-subjects error plus within-subject residual) for Factor A
+  simple effects and unpaired comparisons; simple effects and comparison
+  formulas, notes, summary, and checklist wording document the selected error
+  term. Added `app/stats/repeated_measures_simple_effects_pooled.py`. No new
+  endpoint was added. Golden fixture regenerated with R/emmeans: 15 cases (11
+  separate plus 4 pooled: balanced 2x3 Holm, unbalanced with Bonferroni, 3x3
+  with Benjamini-Hochberg, missing/mixed rows with no adjustment); generator
+  uses `aov(y ~ A * B + Error(subject))`, emmeans `joint_tests` and
+  `contrast(pairwise)` with explicit pooled degrees of freedom, and checks
+  emmeans F against exact mixed-ANOVA sums of squares. Unit tests add pooled
+  formulas, effect sizes, unavailable edges, and zero-separate-error handling;
+  API tests add pooled recomputation and validation. Frontend adds the
+  error-term control and pooled labels/options line in the result view.
+  Documentation: `docs/stats/repeated-measures-simple-effects.md`, ADR 0004,
+  `README.md`, and this log.
+
 ## Next
 
-1. Phase 2 work is complete through slice 34: two-group tests, multiple t tests
+1. Phase 2 work is complete through slice 35: two-group tests, multiple t tests
    and volcano plots, ordinary/Welch/Brown-Forsythe one-way ANOVA,
    Kruskal-Wallis, Dunn, Tukey HSD, Games-Howell, Dunnett, Tamhane T2, Friedman,
    Nemenyi, two-way ANOVA, one-way repeated-measures ANOVA, repeated-measures
@@ -927,9 +948,10 @@ _Last updated: 2026-12-23_
   unavailability, no mixed-model missing-data handling) are documented in
   `docs/stats/repeated-measures-two-way-anova.md`. Repeated-measures simple-effects
   conventions (per-family Holm/Bonferroni/BH/BKY/none adjustment excluding
-  unavailable comparisons, paired d_z and Hedges' g with noncentral-t intervals,
-  sphericity assumed without recomputation, equal variances assumed) are documented
-  in `docs/stats/repeated-measures-simple-effects.md`.
+  unavailable comparisons, separate or pooled mixed-ANOVA error terms, paired
+  d_z / pooled d and Hedges' g with noncentral-t intervals, sphericity assumed
+  without recomputation, equal variances assumed) are documented in
+  `docs/stats/repeated-measures-simple-effects.md`.
 - Column graph conventions and limitations (backend-computed violin KDE, fixed Scott
   bandwidth, no jitter, full Plotly.js bundle) are documented in `docs/graphs/column.md`.
 - `fitting`, `jobs`, and the remaining analyses/graphs are reserved or partial packages.

@@ -1,12 +1,17 @@
 """Pairwise simple-effect comparisons for mixed repeated-measures designs.
 
-Within each Factor A group, every pair of Factor B levels is compared with a
-two-sided paired t test on the within-subject differences (matching base R
-``t.test(x, y, paired = TRUE)``). At each Factor B level, every pair of Factor A
-groups is compared with a two-sided equal-variance t test (matching base R
-``t.test(x, y, var.equal = TRUE)``). P-values are adjusted within each
-simple-effect family: one family per Factor A group for the paired comparisons
-and one family per Factor B level for the unpaired comparisons.
+With ``error_term='separate'`` (default), within each Factor A group every pair
+of Factor B levels uses a two-sided paired t test on the within-subject
+differences (matching base R ``t.test(x, y, paired = TRUE)``), and at each
+Factor B level every pair of Factor A groups uses a two-sided equal-variance t
+test (matching base R ``t.test(x, y, var.equal = TRUE)``).
+
+With ``error_term='pooled'``, paired comparisons use the pooled within-subject
+residual error term and unpaired comparisons use the combined pooled
+within-cells error term from the mixed ANOVA ``aov(y ~ A * B + Error(subject))``.
+P-values are adjusted within each simple-effect family: one family per Factor A
+group for paired comparisons and one family per Factor B level for unpaired
+comparisons.
 """
 
 from __future__ import annotations
@@ -14,6 +19,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from scipy import stats
 
 from app.stats.p_adjust import adjust_p_values
 from app.stats.posthoc import finite_or_none, hedges_g_effect, noncentral_t_interval
@@ -23,6 +29,7 @@ from app.stats.repeated_measures_simple_effects_models import (
     SimpleEffectAdjustment,
     WithinComparison,
 )
+from app.stats.repeated_measures_simple_effects_pooled import PooledErrorTerms
 from app.stats.two_group_models import TwoGroupParams
 from app.stats.two_group_tests import paired_t, unpaired_t
 
@@ -44,12 +51,33 @@ def _adjust_family(p_values: list[float], adjustment: SimpleEffectAdjustment) ->
     return adjust_p_values(p_values, adjustment)
 
 
+def _clamped_probability(value: float) -> float:
+    return min(1.0, max(0.0, value))
+
+
+def _critical_t(df: float, confidence_level: float) -> float:
+    return float(stats.t.ppf(1.0 - (1.0 - confidence_level) / 2.0, df))
+
+
+def _pooled_within_note(pooled: PooledErrorTerms) -> str:
+    if pooled.df_within <= 0:
+        return "The pooled within-subject error term has zero degrees of freedom"
+    return "Pooled within-subject error variance is zero; the t statistic is undefined"
+
+
+def _pooled_between_note(pooled: PooledErrorTerms) -> str:
+    if pooled.df_between <= 0:
+        return "The pooled between-subjects error term has zero degrees of freedom"
+    return "Pooled error variance is zero; the t statistic is undefined"
+
+
 def compute_within_comparisons(
     scaled_groups: list[np.ndarray],
     factor_a_levels: list[str],
     factor_b_levels: list[str],
     params: RepeatedMeasuresSimpleEffectsParams,
     scale: float,
+    pooled: PooledErrorTerms | None = None,
 ) -> list[WithinComparison]:
     """Compare Factor B levels within each Factor A group (paired t tests)."""
     comparisons: list[WithinComparison] = []
@@ -72,6 +100,48 @@ def compute_within_comparisons(
                 effect_upper: float | None = None
                 if n < 2:
                     note = "Requires at least 2 complete pairs"
+                elif pooled is not None:
+                    ms_within = pooled.ms_within
+                    if ms_within is None:
+                        note = _pooled_within_note(pooled)
+                    else:
+                        diff_scaled = float(
+                            np.mean(values[:, a_index]) - np.mean(values[:, b_index])
+                        )
+                        se = math.sqrt(2.0 * ms_within / n)
+                        if not math.isfinite(se) or se <= 0.0:
+                            note = "The pooled-error paired t test is not computable for these data"
+                        else:
+                            t_stat = diff_scaled / se
+                            if not math.isfinite(t_stat):
+                                note = (
+                                    "The pooled-error paired t test is not computable "
+                                    "for these data"
+                                )
+                            else:
+                                available = True
+                                df = float(pooled.df_within)
+                                crit = _critical_t(df, params.confidence_level)
+                                mean_difference = _rescale(diff_scaled, scale)
+                                ci_lower = _rescale(diff_scaled - crit * se, scale)
+                                ci_upper = _rescale(diff_scaled + crit * se, scale)
+                                statistic = finite_or_none(t_stat)
+                                p_value = _clamped_probability(
+                                    2.0 * float(stats.t.sf(abs(t_stat), df))
+                                )
+                                effect_size = finite_or_none(
+                                    diff_scaled / math.sqrt(2.0 * ms_within)
+                                )
+                                ncp_lower, ncp_upper = noncentral_t_interval(
+                                    t_stat, df, params.confidence_level
+                                )
+                                root_n = math.sqrt(n)
+                                effect_lower = finite_or_none(
+                                    ncp_lower / root_n if ncp_lower is not None else None
+                                )
+                                effect_upper = finite_or_none(
+                                    ncp_upper / root_n if ncp_upper is not None else None
+                                )
                 else:
                     test_params = TwoGroupParams(
                         test="paired_t",
@@ -145,6 +215,7 @@ def compute_between_comparisons(
     factor_b_levels: list[str],
     params: RepeatedMeasuresSimpleEffectsParams,
     scale: float,
+    pooled: PooledErrorTerms | None = None,
 ) -> list[BetweenComparison]:
     """Compare Factor A groups at each Factor B level (equal-variance t tests)."""
     comparisons: list[BetweenComparison] = []
@@ -169,7 +240,49 @@ def compute_between_comparisons(
                 effect_size: float | None = None
                 effect_lower: float | None = None
                 effect_upper: float | None = None
-                if n_a < 2 or n_b < 2:
+                if pooled is not None:
+                    ms_between = pooled.ms_between
+                    if ms_between is None:
+                        note = _pooled_between_note(pooled)
+                    else:
+                        diff_scaled = float(np.mean(x)) - float(np.mean(y))
+                        se = math.sqrt(ms_between * (1.0 / n_a + 1.0 / n_b))
+                        if not math.isfinite(se) or se <= 0.0:
+                            note = "The pooled-error t test is not computable for these data"
+                        else:
+                            t_stat = diff_scaled / se
+                            if not math.isfinite(t_stat):
+                                note = "The pooled-error t test is not computable for these data"
+                            else:
+                                available = True
+                                df = float(pooled.df_between)
+                                crit = _critical_t(df, params.confidence_level)
+                                mean_difference = _rescale(diff_scaled, scale)
+                                ci_lower = _rescale(diff_scaled - crit * se, scale)
+                                ci_upper = _rescale(diff_scaled + crit * se, scale)
+                                statistic = finite_or_none(t_stat)
+                                p_value = _clamped_probability(
+                                    2.0 * float(stats.t.sf(abs(t_stat), df))
+                                )
+                                correction = 1.0 - 3.0 / (4.0 * df - 1.0)
+                                d_value = diff_scaled / math.sqrt(ms_between)
+                                effect_size = finite_or_none(d_value * correction)
+                                n_eff = n_a * n_b / (n_a + n_b)
+                                ncp_lower, ncp_upper = noncentral_t_interval(
+                                    t_stat, df, params.confidence_level
+                                )
+                                root_neff = math.sqrt(n_eff)
+                                effect_lower = finite_or_none(
+                                    ncp_lower / root_neff * correction
+                                    if ncp_lower is not None
+                                    else None
+                                )
+                                effect_upper = finite_or_none(
+                                    ncp_upper / root_neff * correction
+                                    if ncp_upper is not None
+                                    else None
+                                )
+                elif n_a < 2 or n_b < 2:
                     note = "Requires at least 2 complete subjects in each Factor A group"
                 else:
                     test_params = TwoGroupParams(

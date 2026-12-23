@@ -44,6 +44,12 @@ export default function RepeatedMeasuresSimpleEffectsResultView({
   result: RepeatedMeasuresSimpleEffectsResult;
 }) {
   const params = result.params;
+  const pooledError = params.error_term === "pooled";
+  const errorTermLabel = pooledError
+    ? "pooled error terms (mixed ANOVA)"
+    : "separate error terms (per group and Factor B level)";
+  const withinEffectLabel = pooledError ? "d (pooled)" : "d_z";
+  const withinEffectCiLabel = pooledError ? "d (pooled) CI" : "d_z CI";
   const adjustmentLabel =
     params.adjustment === "none"
       ? "No adjustment"
@@ -68,9 +74,9 @@ export default function RepeatedMeasuresSimpleEffectsResultView({
   return (
     <div className="descriptive-results">
       <p className="muted">
-        Options used: {adjustmentLabel}, alpha {params.alpha}, confidence level{" "}
-        {params.confidence_level}. Confidence intervals are pointwise and not adjusted
-        for multiple comparisons.
+        Options used: {errorTermLabel}, {adjustmentLabel}, alpha {params.alpha},
+        confidence level {params.confidence_level}. Confidence intervals are pointwise
+        and not adjusted for multiple comparisons.
       </p>
       <p className="muted">
         Subjects used: {rows.subjects_used} complete across {rows.groups.length} Factor A
@@ -199,8 +205,8 @@ export default function RepeatedMeasuresSimpleEffectsResultView({
                 <th>p-value</th>
                 <th>Adjusted p</th>
                 <th>Significant (adjusted)</th>
-                <th>d_z</th>
-                <th>d_z CI</th>
+                <th>{withinEffectLabel}</th>
+                <th>{withinEffectCiLabel}</th>
                 <th>Note</th>
               </tr>
             </thead>

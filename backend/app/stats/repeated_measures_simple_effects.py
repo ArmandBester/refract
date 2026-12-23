@@ -10,15 +10,19 @@ The analysis reports simple main effects and pairwise simple-effect
 comparisons:
 
 - Factor B simple main effects within each Factor A group: one-way
-  repeated-measures ANOVA across Factor B levels, matching base R
-  ``aov(y ~ condition + Error(subject))``.
+  repeated-measures ANOVA across Factor B levels.
 - Factor A simple main effects at each Factor B level: one-way between-subjects
-  ANOVA across Factor A groups, matching base R ``aov(y ~ A)``.
+  ANOVA across Factor A groups.
 - Paired t-test comparisons of Factor B levels within each Factor A group.
 - Equal-variance t-test comparisons of Factor A groups at each Factor B level.
 
-P-values are adjusted within each simple-effect family. Values are divided by a
-power of two before computation so extreme finite inputs stay finite.
+The default ``error_term='separate'`` uses a separate error term for each group
+or Factor B level and matches base R ``aov(y ~ condition + Error(subject))``,
+``aov(y ~ A)``, and the corresponding t tests. ``error_term='pooled'`` uses the
+mixed ANOVA error terms and matches the split-plot model ``aov(y ~ A * B +
+Error(subject))`` with ``emmeans``. P-values are adjusted within each
+simple-effect family. Values are divided by a power of two before computation
+so extreme finite inputs stay finite.
 """
 
 from __future__ import annotations
@@ -47,6 +51,10 @@ from app.stats.repeated_measures_simple_effects_models import (
     RepeatedMeasuresSimpleEffectsRowsGroup,
     SimpleEffectBetween,
     SimpleEffectWithin,
+)
+from app.stats.repeated_measures_simple_effects_pooled import (
+    PooledErrorTerms,
+    compute_pooled_error_terms,
 )
 from app.stats.repeated_measures_simple_effects_summary import (
     summarize_repeated_measures_simple_effects,
@@ -244,7 +252,25 @@ def _f_test(
     return candidate_f, _clamped_probability(candidate_p), partial_eta, None
 
 
-def _simple_effects_b(prepared: _Prepared) -> list[SimpleEffectWithin]:
+def _pooled_within_note(pooled: PooledErrorTerms) -> str | None:
+    if pooled.df_within <= 0:
+        return "The pooled within-subject error term has zero degrees of freedom"
+    if pooled.ss_within <= 0.0:
+        return "Pooled within-subject error variance is zero; F is undefined"
+    return None
+
+
+def _pooled_between_note(pooled: PooledErrorTerms) -> str | None:
+    if pooled.df_between <= 0:
+        return "The pooled between-subjects error term has zero degrees of freedom"
+    if pooled.ss_between <= 0.0:
+        return "Pooled error variance is zero; F is undefined"
+    return None
+
+
+def _simple_effects_b(
+    prepared: _Prepared, pooled: PooledErrorTerms | None
+) -> list[SimpleEffectWithin]:
     """Factor B simple main effects, one repeated-measures ANOVA per group."""
     b = len(prepared.factor_b_levels)
     scale_squared = prepared.scale * prepared.scale
@@ -254,33 +280,52 @@ def _simple_effects_b(prepared: _Prepared) -> list[SimpleEffectWithin]:
         grand = float(np.mean(values))
         column_means = np.mean(values, axis=0)
         ss_between = float(n * np.sum((column_means - grand) ** 2))
-        ss_total = float(np.sum((values - grand) ** 2))
-        subject_means = np.mean(values, axis=1)
-        residuals = values - subject_means[:, None] - column_means[None, :] + grand
-        ss_error = float(np.sum(residuals**2))
         df1 = b - 1
-        df2 = max(n - 1, 0) * (b - 1)
-        note: str | None = None
-        if n < 2:
-            ss_error = 0.0
-            note = (
-                "At least two complete subjects are required for the within-subject simple effect"
-            )
-        elif ss_error <= _ERROR_TOLERANCE * ss_total:
-            ss_error = 0.0
-            note = "Within-subject error variance is zero; F is undefined"
         statistic: float | None = None
         p_value: float | None = None
         partial_eta: float | None = None
-        if note is None:
-            statistic, p_value, partial_eta, note = _f_test(
-                ss_between,
-                ss_error,
-                df1,
-                df2,
-                zero_error_note="Within-subject error variance is zero; F is undefined",
-                fallback_note="The within-subject simple effect is not computable for these data",
-            )
+        if pooled is not None:
+            df2 = pooled.df_within
+            ss_error = pooled.ss_within
+            note = _pooled_within_note(pooled)
+            if note is None:
+                statistic, p_value, partial_eta, note = _f_test(
+                    ss_between,
+                    ss_error,
+                    df1,
+                    df2,
+                    zero_error_note="Pooled within-subject error variance is zero; F is undefined",
+                    fallback_note=(
+                        "The within-subject simple effect is not computable for these data"
+                    ),
+                )
+        else:
+            ss_total = float(np.sum((values - grand) ** 2))
+            subject_means = np.mean(values, axis=1)
+            residuals = values - subject_means[:, None] - column_means[None, :] + grand
+            ss_error = float(np.sum(residuals**2))
+            df2 = max(n - 1, 0) * (b - 1)
+            note = None
+            if n < 2:
+                ss_error = 0.0
+                note = (
+                    "At least two complete subjects are required for the "
+                    "within-subject simple effect"
+                )
+            elif ss_error <= _ERROR_TOLERANCE * ss_total:
+                ss_error = 0.0
+                note = "Within-subject error variance is zero; F is undefined"
+            if note is None:
+                statistic, p_value, partial_eta, note = _f_test(
+                    ss_between,
+                    ss_error,
+                    df1,
+                    df2,
+                    zero_error_note="Within-subject error variance is zero; F is undefined",
+                    fallback_note=(
+                        "The within-subject simple effect is not computable for these data"
+                    ),
+                )
         effects.append(
             SimpleEffectWithin(
                 factor_a_index=group_index,
@@ -300,7 +345,9 @@ def _simple_effects_b(prepared: _Prepared) -> list[SimpleEffectWithin]:
     return effects
 
 
-def _simple_effects_a(prepared: _Prepared) -> list[SimpleEffectBetween]:
+def _simple_effects_a(
+    prepared: _Prepared, pooled: PooledErrorTerms | None
+) -> list[SimpleEffectBetween]:
     """Factor A simple main effects, one between-subjects ANOVA per B level."""
     a = len(prepared.factor_a_levels)
     b = len(prepared.factor_b_levels)
@@ -319,36 +366,54 @@ def _simple_effects_a(prepared: _Prepared) -> list[SimpleEffectBetween]:
                 for n_g, group_mean in zip(sizes, group_means, strict=True)
             )
         )
-        ss_error = float(
-            sum(
-                float(np.sum((column - group_mean) ** 2))
-                for column, group_mean in zip(columns, group_means, strict=True)
-            )
-        )
-        ss_total = float(np.sum((all_values - grand) ** 2))
         df1 = a - 1
-        df2 = max(n_total - a, 0)
-        note: str | None = None
-        if n_total - a <= 0:
-            note = (
-                "More complete subjects than Factor A groups are required for the "
-                "between-subjects simple effect"
-            )
-        elif ss_error <= _ERROR_TOLERANCE * ss_total:
-            ss_error = 0.0
-            note = "Between-subjects error variance is zero; F is undefined"
         statistic: float | None = None
         p_value: float | None = None
         partial_eta: float | None = None
-        if note is None:
-            statistic, p_value, partial_eta, note = _f_test(
-                ss_between,
-                ss_error,
-                df1,
-                df2,
-                zero_error_note="Between-subjects error variance is zero; F is undefined",
-                fallback_note="The between-subjects simple effect is not computable for these data",
+        if pooled is not None:
+            df2 = pooled.df_between
+            ss_error = pooled.ss_between
+            note = _pooled_between_note(pooled)
+            if note is None:
+                statistic, p_value, partial_eta, note = _f_test(
+                    ss_between,
+                    ss_error,
+                    df1,
+                    df2,
+                    zero_error_note="Pooled error variance is zero; F is undefined",
+                    fallback_note=(
+                        "The between-subjects simple effect is not computable for these data"
+                    ),
+                )
+        else:
+            ss_error = float(
+                sum(
+                    float(np.sum((column - group_mean) ** 2))
+                    for column, group_mean in zip(columns, group_means, strict=True)
+                )
             )
+            ss_total = float(np.sum((all_values - grand) ** 2))
+            df2 = max(n_total - a, 0)
+            note = None
+            if n_total - a <= 0:
+                note = (
+                    "More complete subjects than Factor A groups are required for the "
+                    "between-subjects simple effect"
+                )
+            elif ss_error <= _ERROR_TOLERANCE * ss_total:
+                ss_error = 0.0
+                note = "Between-subjects error variance is zero; F is undefined"
+            if note is None:
+                statistic, p_value, partial_eta, note = _f_test(
+                    ss_between,
+                    ss_error,
+                    df1,
+                    df2,
+                    zero_error_note="Between-subjects error variance is zero; F is undefined",
+                    fallback_note=(
+                        "The between-subjects simple effect is not computable for these data"
+                    ),
+                )
         effects.append(
             SimpleEffectBetween(
                 factor_b_index=b_index,
@@ -373,14 +438,20 @@ def compute_repeated_measures_simple_effects(
 ) -> RepeatedMeasuresSimpleEffectsResult:
     """Run repeated-measures simple main effects and pairwise comparisons."""
     prepared = _prepare(data)
-    simple_effects_b = _simple_effects_b(prepared)
-    simple_effects_a = _simple_effects_a(prepared)
+    pooled = (
+        compute_pooled_error_terms(prepared.scaled_groups)
+        if params.error_term == "pooled"
+        else None
+    )
+    simple_effects_b = _simple_effects_b(prepared, pooled)
+    simple_effects_a = _simple_effects_a(prepared, pooled)
     within_comparisons = compute_within_comparisons(
         prepared.scaled_groups,
         prepared.factor_a_levels,
         prepared.factor_b_levels,
         params,
         prepared.scale,
+        pooled,
     )
     between_comparisons = compute_between_comparisons(
         prepared.scaled_groups,
@@ -388,6 +459,7 @@ def compute_repeated_measures_simple_effects(
         prepared.factor_b_levels,
         params,
         prepared.scale,
+        pooled,
     )
     result = RepeatedMeasuresSimpleEffectsResult(
         table_id=data.table_id,

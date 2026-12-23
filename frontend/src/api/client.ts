@@ -1016,8 +1016,11 @@ export type SimpleEffectAdjustment =
   | "benjamini_krieger_yekutieli"
   | "none";
 
+export type SimpleEffectErrorTerm = "separate" | "pooled";
+
 export interface RepeatedMeasuresSimpleEffectsParams {
   adjustment: SimpleEffectAdjustment;
+  error_term: SimpleEffectErrorTerm;
   alpha: number;
   confidence_level: number;
 }

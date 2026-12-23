@@ -16,6 +16,8 @@ SimpleEffectAdjustment = Literal[
     "none",
 ]
 
+SimpleEffectErrorTerm = Literal["separate", "pooled"]
+
 
 class RepeatedMeasuresSimpleEffectsInputError(ValueError):
     """Raised when a table cannot be used for simple-effects post-hoc tests."""
@@ -29,6 +31,7 @@ class RepeatedMeasuresSimpleEffectsColumn(BaseModel):
 
 class RepeatedMeasuresSimpleEffectsParams(BaseModel):
     adjustment: SimpleEffectAdjustment = "holm"
+    error_term: SimpleEffectErrorTerm = "separate"
     alpha: float = Field(default=0.05, gt=0.0, lt=1.0)
     confidence_level: float = Field(default=0.95, gt=0.0, lt=1.0)
 
@@ -180,6 +183,7 @@ __all__ = [
     "RepeatedMeasuresSimpleEffectsRowsGroup",
     "SimpleEffectAdjustment",
     "SimpleEffectBetween",
+    "SimpleEffectErrorTerm",
     "SimpleEffectWithin",
     "WithinComparison",
 ]

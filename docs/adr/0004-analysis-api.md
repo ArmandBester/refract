@@ -59,11 +59,11 @@ to request computed results without moving any statistical logic into TypeScript
   the between/within ANOVA effects table, cell summaries and marginal means,
   residual normality, and its pooled-covariance sphericity diagnostics with
   corrected p-values for Factor B and the A x B interaction; repeated-measures
-  simple effects echo per-group subject counts, Factor B simple effects within
-  each Factor A group, Factor A simple effects at each Factor B level, paired
-  within-group and unpaired between-group comparisons with raw and adjusted
-  p-values, confidence intervals, effect sizes and intervals, and `rejected`
-  flags.
+  simple effects echo per-group subject counts, the selected error term
+  (`separate` or `pooled`), Factor B simple effects within each Factor A group,
+  Factor A simple effects at each Factor B level, paired within-group and
+  unpaired between-group comparisons with raw and adjusted p-values, confidence
+  intervals, effect sizes and intervals, and `rejected` flags.
 - **Persistence:** none yet. Each request recomputes from the current saved table, so
   results immediately reflect edits. Later slices may store analyses, cache by table
   content hash, and push invalidation updates while keeping the same pure compute

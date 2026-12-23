@@ -221,6 +221,8 @@ def test_design_input_errors() -> None:
         RepeatedMeasuresSimpleEffectsParams(confidence_level=1.0)
     with pytest.raises(ValueError):
         RepeatedMeasuresSimpleEffectsParams(adjustment="tukey")  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        RepeatedMeasuresSimpleEffectsParams(error_term="mixed")  # type: ignore[arg-type]
 
 
 def test_scale_translation_and_row_order_invariance() -> None:
@@ -651,3 +653,179 @@ def test_random_data_pvalues_and_effect_sizes_are_bounded(values: list[float]) -
             assert item.p_adjusted is None
             assert item.rejected is None
     json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_pooled_error_terms_apply_to_simple_effects_and_comparisons() -> None:
+    separate = run_rms(balanced_specs())
+    pooled = run_rms(balanced_specs(), error_term="pooled")
+    assert pooled.params.error_term == "pooled"
+    assert separate.params.error_term == "separate"
+
+    for effect in pooled.simple_effects_b:
+        assert effect.available is True
+        assert effect.df1 == 2
+        assert effect.df2 == (10 - 2) * (3 - 1)
+        assert effect.ss_error == pytest.approx(pooled.simple_effects_b[0].ss_error)
+        assert effect.note is None
+    assert pooled.simple_effects_b[0].statistic != pytest.approx(
+        separate.simple_effects_b[0].statistic
+    )
+    for effect in pooled.simple_effects_a:
+        assert effect.available is True
+        assert effect.df1 == 1
+        assert effect.df2 == 3 * (10 - 2)
+        assert effect.ss_error == pytest.approx(pooled.simple_effects_a[0].ss_error)
+        assert effect.note is None
+    assert pooled.simple_effects_a[0].statistic != pytest.approx(
+        separate.simple_effects_a[0].statistic
+    )
+
+    within_df = (10 - 2) * (3 - 1)
+    between_df = 3 * (10 - 2)
+    for item in pooled.within_comparisons:
+        assert item.available is True
+        assert item.df == float(within_df)
+        assert item.p_value != pytest.approx(
+            next(
+                other.p_value
+                for other in separate.within_comparisons
+                if other.factor_a_index == item.factor_a_index
+                and other.factor_b_a_index == item.factor_b_a_index
+                and other.factor_b_b_index == item.factor_b_b_index
+            )
+        )
+        assert item.p_adjusted is not None
+        assert item.rejected is (item.p_adjusted <= pooled.params.alpha)
+    for group in pooled.factor_a_levels:
+        family = [item for item in pooled.within_comparisons if item.factor_a_level == group]
+        raw = [item.p_value for item in family if item.p_value is not None]
+        assert [item.p_adjusted for item in family] == pytest.approx(adjust_p_values(raw, "holm"))
+    within_first = pooled.within_comparisons[0]
+    pooled_error_ms = pooled.simple_effects_b[0].ss_error / within_df
+    assert within_first.effect_size == pytest.approx(
+        within_first.mean_difference / (2.0 * pooled_error_ms) ** 0.5
+    )
+    assert within_first.effect_size_ci_lower is not None
+    assert within_first.effect_size_ci_upper is not None
+    assert (
+        within_first.effect_size_ci_lower
+        < within_first.effect_size
+        < within_first.effect_size_ci_upper
+    )
+
+    for item in pooled.between_comparisons:
+        assert item.available is True
+        assert item.df == float(between_df)
+        assert item.p_adjusted is not None
+        assert item.rejected is (item.p_adjusted <= pooled.params.alpha)
+    between_first = pooled.between_comparisons[0]
+    pooled_between_ms = pooled.simple_effects_a[0].ss_error / between_df
+    expected_g = (between_first.mean_difference / pooled_between_ms**0.5) * (
+        1.0 - 3.0 / (4.0 * between_df - 1.0)
+    )
+    assert between_first.effect_size == pytest.approx(expected_g)
+    assert between_first.effect_size_ci_lower is not None
+    assert between_first.effect_size_ci_upper is not None
+    assert (
+        between_first.effect_size_ci_lower
+        < between_first.effect_size
+        < between_first.effect_size_ci_upper
+    )
+    for level in pooled.factor_b_levels:
+        family = [item for item in pooled.between_comparisons if item.factor_b_level == level]
+        raw = [item.p_value for item in family if item.p_value is not None]
+        assert [item.p_adjusted for item in family] == pytest.approx(adjust_p_values(raw, "holm"))
+
+    assert "pooled error terms from the mixed ANOVA" in pooled.summary
+    assert "separate error terms for each Factor A group" in separate.summary
+    sphericity = next(c for c in pooled.checks if c.name == "Sphericity")
+    assert "Pooled within-subject error also assumes equal error variance" in sphericity.detail
+    equal_variance = next(c for c in pooled.checks if c.name == "Equal variances")
+    assert "use the pooled error term" in equal_variance.detail
+    json.dumps(pooled.model_dump(), allow_nan=False)
+
+
+def test_pooled_error_unavailable_edges_and_zero_separate_error() -> None:
+    single_specs = [
+        ("G1", "B1", [1.0, 2.0, 4.0, 5.0]),
+        ("G1", "B2", [3.0, 4.0, 6.0, 8.0]),
+        ("G2", "B1", [9.0]),
+        ("G2", "B2", [12.0]),
+    ]
+    single = run_rms(single_specs, error_term="pooled")
+    assert all(effect.available for effect in single.simple_effects_b)
+    assert [effect.df2 for effect in single.simple_effects_b] == [3, 3]
+    assert all(effect.available for effect in single.simple_effects_a)
+    assert [effect.df2 for effect in single.simple_effects_a] == [6, 6]
+    g2_within = [item for item in single.within_comparisons if item.factor_a_level == "G2"]
+    assert all(item.available is False for item in g2_within)
+    assert all(item.note and "at least 2 complete pairs" in item.note for item in g2_within)
+    for item in single.between_comparisons:
+        assert item.available is True
+        assert item.df == 6.0
+        assert item.p_adjusted is not None
+    complete_check = next(c for c in single.checks if c.name == "Complete subjects")
+    assert (
+        "Paired comparisons within these groups need at least two complete subjects"
+        in complete_check.detail
+    )
+    assert (
+        "pooled-error simple effects and unpaired comparisons can still be computed"
+        in complete_check.detail
+    )
+    json.dumps(single.model_dump(), allow_nan=False)
+
+    all_single = run_rms(
+        [
+            ("G1", "B1", [3.0]),
+            ("G1", "B2", [7.0]),
+            ("G2", "B1", [5.0]),
+            ("G2", "B2", [9.0]),
+        ],
+        error_term="pooled",
+    )
+    for effect in (*all_single.simple_effects_b, *all_single.simple_effects_a):
+        assert effect.available is False
+        assert effect.note and "zero degrees of freedom" in effect.note
+    for item in all_single.within_comparisons:
+        assert item.available is False
+        assert item.note and "at least 2 complete pairs" in item.note
+    for item in all_single.between_comparisons:
+        assert item.available is False
+        assert item.note and "zero degrees of freedom" in item.note
+        assert item.p_adjusted is None
+        assert item.rejected is None
+    json.dumps(all_single.model_dump(), allow_nan=False)
+
+    s = [1.0, 2.0, 4.0, 7.0]
+    s2 = [2.0, 5.0, 3.0, 6.0]
+    zero_separate_specs = [
+        ("G1", "B1", s),
+        ("G1", "B2", [value + 2.0 for value in s]),
+        ("G1", "B3", [value + 5.0 for value in s]),
+        ("G2", "B1", [value + 1.0 for value in s2]),
+        (
+            "G2",
+            "B2",
+            [value + offset for value, offset in zip(s2, [1.0, 3.0, 2.0, 4.0], strict=True)],
+        ),
+        (
+            "G2",
+            "B3",
+            [value + offset for value, offset in zip(s2, [6.0, 8.0, 9.0, 7.0], strict=True)],
+        ),
+    ]
+    zero_separate = run_rms(zero_separate_specs)
+    zero_pooled = run_rms(zero_separate_specs, error_term="pooled")
+    assert zero_separate.simple_effects_b[0].available is False
+    assert zero_pooled.simple_effects_b[0].available is True
+    assert zero_pooled.simple_effects_b[0].df2 == (8 - 2) * (3 - 1)
+    g1_within_separate = [
+        item for item in zero_separate.within_comparisons if item.factor_a_level == "G1"
+    ]
+    g1_within_pooled = [
+        item for item in zero_pooled.within_comparisons if item.factor_a_level == "G1"
+    ]
+    assert all(item.available is False for item in g1_within_separate)
+    assert all(item.available is True for item in g1_within_pooled)
+    json.dumps(zero_pooled.model_dump(), allow_nan=False)

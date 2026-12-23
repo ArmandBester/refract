@@ -54,10 +54,20 @@ def _complete_subjects_check(result: RepeatedMeasuresSimpleEffectsResult) -> Ass
             )
         if small_groups:
             names = ", ".join(f'"{group.title}" ({group.subjects_used})' for group in small_groups)
+            if result.params.error_term == "pooled":
+                small_group_text = (
+                    "Paired comparisons within these groups need at least two complete "
+                    "subjects; pooled-error simple effects and unpaired comparisons can "
+                    "still be computed if the pooled error term is available."
+                )
+            else:
+                small_group_text = (
+                    "Within-subject simple effects, paired comparisons, and unpaired "
+                    "Factor A comparisons need at least two complete subjects per group."
+                )
             parts.append(
                 "These Factor A groups have fewer than two complete subjects: "
-                f"{names}. Within-subject simple effects and paired comparisons need "
-                "at least two complete subjects."
+                f"{names}. {small_group_text}"
             )
         parts.append(f"{rows.subjects_used} complete subject(s) were used.")
         return AssumptionCheck(
@@ -167,6 +177,10 @@ def _sphericity_check(result: RepeatedMeasuresSimpleEffectsResult) -> Assumption
             "see the repeated-measures two-way ANOVA panel for pooled sphericity "
             "diagnostics."
         )
+    if result.params.error_term == "pooled":
+        detail += (
+            " Pooled within-subject error also assumes equal error variance across Factor A groups."
+        )
     return AssumptionCheck(
         name="Sphericity",
         status="not_applicable",
@@ -174,15 +188,24 @@ def _sphericity_check(result: RepeatedMeasuresSimpleEffectsResult) -> Assumption
     )
 
 
-def _equal_variance_check() -> AssumptionCheck:
-    return AssumptionCheck(
-        name="Equal variances",
-        status="not_applicable",
-        detail=(
+def _equal_variance_check(result: RepeatedMeasuresSimpleEffectsResult) -> AssumptionCheck:
+    if result.params.error_term == "pooled":
+        detail = (
+            "The between-subjects simple effects and unpaired Factor A comparisons "
+            "use the pooled error term and assume equal variances across Factor A "
+            "groups. This is not tested here; see the two-way ANOVA panel for "
+            "Bartlett's test as a reference."
+        )
+    else:
+        detail = (
             "The between-subjects simple effects and unpaired Factor A comparisons "
             "assume equal variances across Factor A groups. This is not tested here; "
             "see the two-way ANOVA panel for Bartlett's test as a reference."
-        ),
+        )
+    return AssumptionCheck(
+        name="Equal variances",
+        status="not_applicable",
+        detail=detail,
     )
 
 
@@ -206,6 +229,6 @@ def build_checks(result: RepeatedMeasuresSimpleEffectsResult) -> list[Assumption
         _simple_effects_check(result),
         _adjustment_check(result),
         _sphericity_check(result),
-        _equal_variance_check(),
+        _equal_variance_check(result),
         _design_assumption_check(),
     ]

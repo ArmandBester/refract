@@ -129,7 +129,8 @@ Docker image includes it. See `docs/graphs/export.md`.
   within-subjects Factor B), sphericity diagnostics, formulas, and R validation.
 - [docs/stats/repeated-measures-simple-effects.md](docs/stats/repeated-measures-simple-effects.md) —
   repeated-measures simple-effects post-hoc tests (simple main effects and
-  pairwise comparisons), adjustment families, formulas, and R validation.
+  pairwise comparisons), separate or pooled mixed-ANOVA error terms, adjustment
+  families, formulas, and R/emmeans validation.
 - [docs/stats/dunn.md](docs/stats/dunn.md) — Dunn post-hoc comparisons, p-value
   adjustments, formulas, and R validation.
 - [docs/stats/tukey-hsd.md](docs/stats/tukey-hsd.md) — Tukey HSD post-hoc
