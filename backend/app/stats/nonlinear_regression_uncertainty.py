@@ -1,0 +1,161 @@
+"""Confidence bands and residual points for nonlinear regression fits."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import numpy as np
+
+from app.stats.nonlinear_regression_equations import (
+    NonlinearEquation,
+    evaluate_equation,
+)
+
+GRADIENT_RELATIVE_STEP = 1e-6
+
+
+@dataclass(frozen=True)
+class BandPoint:
+    x: float
+    lower: float
+    upper: float
+
+
+@dataclass(frozen=True)
+class ResidualPoint:
+    x: float
+    fitted: float
+    residual: float
+    standardized_residual: float | None
+
+
+def numeric_jacobian(
+    function: Callable[[np.ndarray], np.ndarray],
+    theta: np.ndarray,
+) -> np.ndarray:
+    """Return a central-difference Jacobian of a vector function."""
+    base = np.asarray(theta, dtype=float)
+    rows = int(function(base).size)
+    jacobian = np.empty((rows, int(base.size)), dtype=float)
+    for column in range(int(base.size)):
+        step = GRADIENT_RELATIVE_STEP * max(1.0, abs(float(base[column])))
+        plus = base.copy()
+        minus = base.copy()
+        plus[column] += step
+        minus[column] -= step
+        jacobian[:, column] = (
+            np.asarray(function(plus), dtype=float)
+            - np.asarray(function(minus), dtype=float)
+        ) / (2.0 * step)
+    return jacobian
+
+
+def band_points_from_gradient(
+    grid: np.ndarray,
+    curve: np.ndarray,
+    gradient: np.ndarray,
+    covariance: np.ndarray | None,
+    t_critical: float,
+) -> list[BandPoint]:
+    """Return delta-method confidence limits from a curve gradient."""
+    if covariance is None or gradient.shape[1] == 0:
+        return []
+    try:
+        variance = np.einsum("ij,jk,ik->i", gradient, covariance, gradient)
+    except (ValueError, FloatingPointError, np.linalg.LinAlgError):
+        return []
+    if not (
+        bool(np.all(np.isfinite(gradient)))
+        and bool(np.all(np.isfinite(variance)))
+        and bool(np.all(np.isfinite(curve)))
+    ):
+        return []
+    half_width = t_critical * np.sqrt(np.maximum(variance, 0.0))
+    if not bool(np.all(np.isfinite(half_width))):
+        return []
+    return [
+        BandPoint(
+            x=float(grid_x),
+            lower=float(curve_y - width),
+            upper=float(curve_y + width),
+        )
+        for grid_x, curve_y, width in zip(grid, curve, half_width, strict=True)
+    ]
+
+
+def band_points_for_function(
+    function: Callable[[np.ndarray], np.ndarray],
+    grid: np.ndarray,
+    curve: np.ndarray,
+    theta: np.ndarray,
+    covariance: np.ndarray | None,
+    t_critical: float,
+) -> list[BandPoint]:
+    """Return delta-method confidence limits for a curve function of theta."""
+    if covariance is None:
+        return []
+    try:
+        gradient = numeric_jacobian(function, theta)
+    except (ValueError, FloatingPointError, np.linalg.LinAlgError):
+        return []
+    return band_points_from_gradient(grid, curve, gradient, covariance, t_critical)
+
+
+def confidence_band_points(
+    equation: NonlinearEquation,
+    grid: np.ndarray,
+    values: dict[str, float],
+    free_names: list[str],
+    covariance: np.ndarray | None,
+    t_critical: float,
+) -> list[BandPoint]:
+    """Return delta-method confidence limits for a separate fit curve."""
+    if covariance is None or not free_names:
+        return []
+    theta = np.asarray([values[name] for name in free_names], dtype=float)
+
+    def evaluate(theta_vector: np.ndarray) -> np.ndarray:
+        trial = dict(values)
+        for name, value in zip(free_names, theta_vector, strict=True):
+            trial[name] = float(value)
+        return evaluate_equation(equation, grid, trial)
+
+    try:
+        curve = evaluate(theta)
+        gradient = numeric_jacobian(evaluate, theta)
+    except (ValueError, FloatingPointError, np.linalg.LinAlgError):
+        return []
+    return band_points_from_gradient(grid, curve, gradient, covariance, t_critical)
+
+
+def residual_points(
+    xs: np.ndarray,
+    ys: np.ndarray,
+    residuals: np.ndarray,
+    residual_se: float,
+) -> list[ResidualPoint]:
+    """Return observed-X residual points with standardized residuals."""
+    return [
+        ResidualPoint(
+            x=float(x_value),
+            fitted=float(y_value - residual),
+            residual=float(residual),
+            standardized_residual=(
+                float(residual / residual_se) if residual_se > 0.0 else 0.0
+            ),
+        )
+        for x_value, y_value, residual in zip(xs, ys, residuals, strict=True)
+    ]
+
+
+__all__ = [
+    "BandPoint",
+    "GRADIENT_RELATIVE_STEP",
+    "ResidualPoint",
+    "band_points_for_function",
+    "band_points_from_gradient",
+    "confidence_band_points",
+    "numeric_jacobian",
+    "residual_points",
+]

@@ -245,9 +245,14 @@ def test_nonlinear_graph_draws_fitted_curve_and_reports_safe_failures() -> None:
     )
     assert result.params.equation == "linear"
     assert result.series[0].available is True
-    names = [trace.get("name") for trace in result.figure.data]
-    assert names == ["Fitted straight line", "Y"]
-    curve = result.figure.data[0]
+    traces = result.figure.data
+    assert len(traces) == 5
+    assert traces[1]["name"] == "90% confidence band"
+    assert traces[1]["fill"] == "tonexty"
+    assert traces[2]["name"] == "Fitted straight line"
+    assert traces[3]["name"] == "Y"
+    assert traces[4]["name"] == "Standardized residuals"
+    curve = traces[2]
     assert curve["mode"] == "lines"
     assert len(curve["x"]) == 100
     assert curve["x"][0] == 1.0
@@ -255,6 +260,12 @@ def test_nonlinear_graph_draws_fitted_curve_and_reports_safe_failures() -> None:
     assert curve["line"] == {"color": "#2f6f9f", "width": 2.0}
     assert result.figure.layout["showlegend"] is True
     assert result.figure.layout["template"] == {}
+    assert result.figure.layout["yaxis2"]["title"]["text"] == "Standardized residual"
+    assert result.figure.layout["xaxis2"]["title"]["text"] == "X"
+    residual_trace = traces[4]
+    assert residual_trace["mode"] == "markers"
+    assert residual_trace["x"] == [1.0, 2.0, 3.0, 4.0, 5.0]
+    assert len(residual_trace["y"]) == 5
     json.dumps(result.model_dump(), allow_nan=False)
 
     constrained = run_xy(
@@ -269,8 +280,11 @@ def test_nonlinear_graph_draws_fitted_curve_and_reports_safe_failures() -> None:
     assert constrained.series[0].available is True
     assert constrained.params.fixed_values == {"Intercept": 2.5}
     assert [trace.get("name") for trace in constrained.figure.data] == [
+        None,
+        "95% confidence band",
         "Fitted straight line",
         "Y",
+        "Standardized residuals",
     ]
 
     too_few = run_xy(
@@ -320,12 +334,29 @@ def test_global_nonlinear_graph_draws_curve_and_points_for_each_y() -> None:
     ]
     assert [series.available for series in result.series] == [True, True]
     assert [trace.get("name") for trace in result.figure.data] == [
+        None,
+        "95% confidence band: Y1",
         "Fitted Y1: straight line",
         "Y1",
+        None,
+        "95% confidence band: Y2",
         "Fitted Y2: straight line",
         "Y2",
+        "Y1: standardized residuals",
+        "Y2: standardized residuals",
     ]
-    y1_curve, y1_points, y2_curve, y2_points = result.figure.data
+    (
+        y1_lower,
+        y1_upper,
+        y1_curve,
+        y1_points,
+        y2_lower,
+        y2_upper,
+        y2_curve,
+        y2_points,
+        y1_residuals,
+        y2_residuals,
+    ) = result.figure.data
     assert y1_curve["mode"] == "lines"
     assert y2_curve["mode"] == "lines"
     assert len(y1_curve["x"]) == 100
@@ -333,14 +364,33 @@ def test_global_nonlinear_graph_draws_curve_and_points_for_each_y() -> None:
     assert y1_curve["x"][0] == 1.0
     assert y1_curve["x"][-1] == 5.0
     assert y1_curve["line"] == {"color": "#2f6f9f", "width": 2.0}
+    assert all(
+        low <= fit <= high
+        for low, fit, high in zip(
+            y1_lower["y"], y1_curve["y"], y1_upper["y"], strict=True
+        )
+    )
+    assert all(
+        low <= fit <= high
+        for low, fit, high in zip(
+            y2_lower["y"], y2_curve["y"], y2_upper["y"], strict=True
+        )
+    )
     assert y1_points["x"] == [1.0, 2.0, 3.0, 4.0, 5.0]
     assert y1_points["y"] == [5.0, 8.0, 11.0, 14.0, 17.0]
     assert y2_points["x"] == [1.0, 2.0, 3.0, 5.0]
     assert y2_points["y"] == [8.0, 11.0, 14.0, 20.0]
     assert y1_points["mode"] == "markers"
     assert y2_points["mode"] == "markers"
+    assert y1_residuals["x"] == [1.0, 2.0, 3.0, 4.0, 5.0]
+    assert y2_residuals["x"] == [1.0, 2.0, 3.0, 5.0]
+    assert len(y1_residuals["y"]) == 5
+    assert len(y2_residuals["y"]) == 4
     assert result.figure.layout["showlegend"] is True
     assert result.figure.layout["template"] == {}
+    assert result.figure.layout["yaxis2"]["title"]["text"] == "Standardized residual: Y1"
+    assert result.figure.layout["yaxis3"]["title"]["text"] == "Standardized residual: Y2"
+    assert result.figure.layout["xaxis3"]["title"]["text"] == "X"
     json.dumps(result.model_dump(), allow_nan=False)
 
     failed = run_xy(

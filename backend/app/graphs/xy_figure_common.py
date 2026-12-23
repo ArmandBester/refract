@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 import plotly.graph_objects as go
 
-from app.graphs.common import continuous_layout, escape_text, serialize_figure
+from app.graphs.common import continuous_layout, escape_text, rgba, serialize_figure
 from app.graphs.models import (
     FigurePayload,
     GraphSeriesResult,
@@ -51,6 +52,120 @@ def series_result(
         note=note,
         notes=notes,
     )
+
+
+def band_label(confidence_level: float) -> str:
+    return f"{confidence_level * 100:g}%"
+
+
+def add_band(
+    figure: go.Figure,
+    xs: list[float],
+    lower: list[float],
+    upper: list[float],
+    *,
+    name: str,
+    color: str,
+    alpha: float,
+    row: int = 1,
+    col: int = 1,
+) -> None:
+    figure.add_trace(
+        go.Scatter(
+            x=xs,
+            y=lower,
+            mode="lines",
+            line={"width": 0},
+            showlegend=False,
+            hoverinfo="skip",
+        ),
+        row=row,
+        col=col,
+    )
+    figure.add_trace(
+        go.Scatter(
+            x=xs,
+            y=upper,
+            mode="lines",
+            line={"width": 0},
+            fill="tonexty",
+            fillcolor=rgba(color, alpha),
+            name=name,
+            showlegend=True,
+            hoverinfo="skip",
+        ),
+        row=row,
+        col=col,
+    )
+
+
+def residual_trace(
+    xs: list[float],
+    ys: list[float],
+    *,
+    name: str,
+    style: XyGraphStyle,
+    showlegend: bool = False,
+) -> go.Scatter:
+    return go.Scatter(
+        x=xs,
+        y=ys,
+        mode="markers",
+        name=name,
+        showlegend=showlegend,
+        marker={
+            "color": style.color,
+            "size": style.point_size,
+            "symbol": style.point_shape,
+        },
+        hovertemplate=(
+            "Standardized residual<br>X: %{x}<br>"
+            "Standardized residual: %{y}<extra></extra>"
+        ),
+    )
+
+
+def residual_threshold_shapes(
+    x_min: float,
+    x_max: float,
+    xref: str,
+    yref: str,
+    *,
+    threshold: float = 2.0,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    threshold_color = "#b23a48"
+
+    def horizontal(value: float, color: str) -> dict[str, Any]:
+        return {
+            "type": "line",
+            "xref": xref,
+            "yref": yref,
+            "x0": x_min,
+            "x1": x_max,
+            "y0": value,
+            "y1": value,
+            "line": {"color": color, "width": 1.0, "dash": "dash"},
+        }
+
+    shapes = [
+        horizontal(0.0, "#6b7280"),
+        horizontal(threshold, threshold_color),
+        horizontal(-threshold, threshold_color),
+    ]
+    annotations = [
+        {
+            "xref": xref,
+            "yref": yref,
+            "x": x_max,
+            "y": threshold,
+            "xanchor": "right",
+            "yanchor": "bottom",
+            "text": f"±{threshold:g}",
+            "showarrow": False,
+            "font": {"size": 11, "color": threshold_color},
+        }
+    ]
+    return shapes, annotations
 
 
 def curve_trace(
@@ -99,8 +214,12 @@ def unavailable_figure(
 
 __all__ = [
     "BuiltXyFigure",
+    "add_band",
+    "band_label",
     "curve_trace",
     "point_trace",
+    "residual_threshold_shapes",
+    "residual_trace",
     "row_notes",
     "series_result",
     "unavailable_figure",

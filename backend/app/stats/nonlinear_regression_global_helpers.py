@@ -8,6 +8,10 @@ import numpy as np
 from scipy import stats
 
 from app.stats.common import AssumptionCheck, CheckStatus, NormalityTest
+from app.stats.nonlinear_regression_equations import (
+    NonlinearEquation,
+    evaluate_equation,
+)
 from app.stats.nonlinear_regression_models import (
     NonlinearGlobalFitResult,
     NonlinearGlobalYResult,
@@ -32,6 +36,31 @@ class GlobalFitComputation:
     fit: NonlinearGlobalFitResult
     y_results: list[NonlinearGlobalYResult]
     pooled_normality: NormalityTest | None = None
+
+
+@dataclass(frozen=True)
+class GlobalCurveEvaluator:
+    equation: NonlinearEquation
+    parameter_names: tuple[str, ...]
+    fixed: dict[str, float]
+    shared_set: set[str]
+    shared_index: dict[str, int]
+    per_y_index: dict[tuple[int, str], int]
+
+    def curve(
+        self, y_index: int, grid: np.ndarray, theta_vector: np.ndarray
+    ) -> np.ndarray:
+        trial: dict[str, float] = {}
+        for name in self.parameter_names:
+            if name in self.fixed:
+                trial[name] = self.fixed[name]
+            elif name in self.shared_set:
+                trial[name] = float(theta_vector[self.shared_index[name]])
+            else:
+                trial[name] = float(
+                    theta_vector[self.per_y_index[(y_index, name)]]
+                )
+        return evaluate_equation(self.equation, grid, trial)
 
 
 def build_checks(
@@ -134,6 +163,7 @@ def parameter_result(
 
 
 __all__ = [
+    "GlobalCurveEvaluator",
     "GlobalFitComputation",
     "YSeriesData",
     "build_checks",

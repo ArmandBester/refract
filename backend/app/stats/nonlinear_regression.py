@@ -10,6 +10,7 @@ from app.stats.nonlinear_regression_fit import NonlinearFit, fit_nonlinear
 from app.stats.nonlinear_regression_global import compute_global_nonlinear
 from app.stats.nonlinear_regression_global_helpers import YSeriesData
 from app.stats.nonlinear_regression_models import (
+    NonlinearBandPoint,
     NonlinearCurvePoint,
     NonlinearFitResult,
     NonlinearParameterResult,
@@ -18,6 +19,7 @@ from app.stats.nonlinear_regression_models import (
     NonlinearRegressionParams,
     NonlinearRegressionResult,
     NonlinearRegressionYResult,
+    NonlinearResidualPoint,
 )
 from app.stats.regression_checks import residual_assumption_checks
 
@@ -50,6 +52,19 @@ def _fit_result(fit: NonlinearFit) -> NonlinearFitResult:
         adjusted_r_squared=fit.adjusted_r_squared,
         residual_standard_error=fit.residual_standard_error,
         curve=[NonlinearCurvePoint(x=x, y=y) for x, y in fit.curve],
+        confidence_band=[
+            NonlinearBandPoint(x=point.x, lower=point.lower, upper=point.upper)
+            for point in fit.confidence_band
+        ],
+        residual_points=[
+            NonlinearResidualPoint(
+                x=point.x,
+                fitted=point.fitted,
+                residual=point.residual,
+                standardized_residual=point.standardized_residual,
+            )
+            for point in fit.residual_points
+        ],
         note=fit.note,
     )
 

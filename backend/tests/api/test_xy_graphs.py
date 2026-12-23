@@ -230,11 +230,17 @@ def test_xy_nonlinear_graph_endpoint(app_factory) -> None:
         assert result["params"]["equation"] == "linear"
         assert result["series"][0]["available"] is True
         traces = result["figure"]["data"]
-        assert traces[0]["name"] == "Fitted straight line"
-        assert traces[0]["mode"] == "lines"
-        assert len(traces[0]["x"]) == 100
-        assert traces[1]["name"] == "Y"
-        assert traces[1]["mode"] == "markers"
+        assert len(traces) == 5
+        assert traces[1]["name"] == "95% confidence band"
+        assert traces[2]["name"] == "Fitted straight line"
+        assert traces[2]["mode"] == "lines"
+        assert len(traces[2]["x"]) == 100
+        assert traces[3]["name"] == "Y"
+        assert traces[3]["mode"] == "markers"
+        assert traces[4]["name"] == "Standardized residuals"
+        assert result["figure"]["layout"]["yaxis2"]["title"]["text"] == (
+            "Standardized residual"
+        )
         assert "NaN" not in response.text
 
         constrained = client.post(
@@ -254,7 +260,7 @@ def test_xy_nonlinear_graph_endpoint(app_factory) -> None:
             "Slope": {"lower": 1.0, "upper": 2.0}
         }
         assert constrained_data["series"][0]["available"] is True
-        assert constrained_data["figure"]["data"][0]["name"] == "Fitted straight line"
+        assert constrained_data["figure"]["data"][2]["name"] == "Fitted straight line"
 
         missing_equation = client.post(
             f"/api/tables/{table['id']}/graphs/xy",
@@ -339,16 +345,28 @@ def test_xy_global_nonlinear_graph_endpoint(app_factory) -> None:
         assert [series["available"] for series in result["series"]] == [True, True]
         assert [series["n"] for series in result["series"]] == [6, 6]
         traces = result["figure"]["data"]
-        assert [trace["name"] for trace in traces] == [
+        assert [trace.get("name") for trace in traces] == [
+            None,
+            "95% confidence band: Y1",
             "Fitted Y1: straight line",
             "Y1",
+            None,
+            "95% confidence band: Y2",
             "Fitted Y2: straight line",
             "Y2",
+            "Y1: standardized residuals",
+            "Y2: standardized residuals",
         ]
-        assert traces[0]["mode"] == "lines"
-        assert len(traces[0]["x"]) == 100
-        assert traces[1]["x"] == [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
-        assert traces[1]["y"] == [5.0, 8.0, 11.0, 14.0, 17.0, 20.0]
+        assert traces[2]["mode"] == "lines"
+        assert len(traces[2]["x"]) == 100
+        assert traces[3]["x"] == [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+        assert traces[3]["y"] == [5.0, 8.0, 11.0, 14.0, 17.0, 20.0]
+        assert result["figure"]["layout"]["yaxis2"]["title"]["text"] == (
+            "Standardized residual: Y1"
+        )
+        assert result["figure"]["layout"]["yaxis3"]["title"]["text"] == (
+            "Standardized residual: Y2"
+        )
         assert "NaN" not in response.text
 
         edited = client.patch(
@@ -362,8 +380,8 @@ def test_xy_global_nonlinear_graph_endpoint(app_factory) -> None:
         )
         assert recomputed.status_code == 200
         new_traces = recomputed.json()["figure"]["data"]
-        assert new_traces[1]["y"][0] == 9.0
-        assert new_traces[1]["y"] != traces[1]["y"]
+        assert new_traces[3]["y"][0] == 9.0
+        assert new_traces[3]["y"] != traces[3]["y"]
 
         single_y = _create_table(
             client,

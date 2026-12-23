@@ -2,16 +2,22 @@
 
 from __future__ import annotations
 
-import numpy as np
-import plotly.graph_objects as go
+from typing import Any
 
-from app.graphs.common import continuous_layout, escape_text, serialize_figure
+import numpy as np
+from plotly.subplots import make_subplots
+
+from app.graphs.common import escape_text, serialize_figure, style_layout
 from app.graphs.models import XyGraphParams
 from app.graphs.scene import XySeriesScene
 from app.graphs.xy_figure_common import (
     BuiltXyFigure,
+    add_band,
+    band_label,
     curve_trace,
     point_trace,
+    residual_threshold_shapes,
+    residual_trace,
     row_notes,
     series_result,
     unavailable_figure,
@@ -55,18 +61,94 @@ def build_nonlinear_global_figure(
             scenes, params, fit.note or "Curve fit is not available."
         )
 
-    figure = go.Figure()
+    y_count = len(scenes)
+    rows = 1 + y_count
+    figure = make_subplots(
+        rows=rows,
+        cols=1,
+        shared_xaxes=True,
+        vertical_spacing=0.08,
+        row_heights=[0.5] + [0.5 / y_count] * y_count,
+    )
+    level = band_label(params.confidence_level)
     for scene, y_result in zip(scenes, computation.y_results, strict=True):
+        grid_x = [point.x for point in y_result.curve]
+        curve_y = [point.y for point in y_result.curve]
+        if y_result.confidence_band:
+            add_band(
+                figure,
+                [point.x for point in y_result.confidence_band],
+                [point.lower for point in y_result.confidence_band],
+                [point.upper for point in y_result.confidence_band],
+                name=f"{level} confidence band: {escape_text(scene.title)}",
+                color=style.color,
+                alpha=0.28,
+            )
         figure.add_trace(
             curve_trace(
-                [point.x for point in y_result.curve],
-                [point.y for point in y_result.curve],
+                grid_x,
+                curve_y,
                 name=f"Fitted {escape_text(scene.title)}: {fit.equation_label}",
                 style=style,
-            )
+            ),
+            row=1,
+            col=1,
         )
-        figure.add_trace(point_trace(scene, style=style))
-    layout = continuous_layout(style, showlegend=True)
+        figure.add_trace(point_trace(scene, style=style), row=1, col=1)
+
+    shapes: list[dict[str, Any]] = []
+    annotations: list[dict[str, Any]] = []
+    for index, (scene, y_result) in enumerate(
+        zip(scenes, computation.y_results, strict=True), start=2
+    ):
+        residual_x = [point.x for point in y_result.residual_points]
+        residual_y = [
+            float(point.standardized_residual or 0.0)
+            for point in y_result.residual_points
+        ]
+        figure.add_trace(
+            residual_trace(
+                residual_x,
+                residual_y,
+                name=f"{escape_text(scene.title)}: standardized residuals",
+                style=style,
+            ),
+            row=index,
+            col=1,
+        )
+        row_shapes, row_annotations = residual_threshold_shapes(
+            min(residual_x), max(residual_x), f"x{index}", f"y{index}"
+        )
+        shapes.extend(row_shapes)
+        annotations.extend(row_annotations)
+
+    layout = style_layout(style, showlegend=True, shapes=shapes)
+    layout["margin"] = {
+        "l": 70,
+        "r": 30,
+        "t": 80 if style.title else 60,
+        "b": 75,
+    }
+    layout["xaxis"] = {
+        "automargin": True,
+        "title": {"text": escape_text(style.x_axis_title)},
+    }
+    layout["yaxis"] = {
+        "automargin": True,
+        "title": {"text": escape_text(style.y_axis_title)},
+    }
+    for index, scene in enumerate(scenes, start=2):
+        layout[f"yaxis{index}"] = {
+            "automargin": True,
+            "title": {
+                "text": f"Standardized residual: {escape_text(scene.title)}"
+            },
+        }
+    layout[f"xaxis{rows}"] = {
+        "automargin": True,
+        "title": {"text": escape_text(style.x_axis_title)},
+    }
+    layout["annotations"] = annotations
     graph_notes = [f"Curve fit: {fit.note}"] if fit.note else []
     return BuiltXyFigure(
         figure=serialize_figure(figure, layout),

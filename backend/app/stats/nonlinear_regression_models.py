@@ -178,6 +178,19 @@ class NonlinearCurvePoint(BaseModel):
     y: float
 
 
+class NonlinearBandPoint(BaseModel):
+    x: float
+    lower: float
+    upper: float
+
+
+class NonlinearResidualPoint(BaseModel):
+    x: float
+    fitted: float
+    residual: float
+    standardized_residual: float | None = None
+
+
 class NonlinearFitResult(BaseModel):
     available: bool
     equation: NonlinearEquation
@@ -193,6 +206,8 @@ class NonlinearFitResult(BaseModel):
     adjusted_r_squared: float | None = None
     residual_standard_error: float | None = None
     curve: list[NonlinearCurvePoint] = Field(default_factory=list)
+    confidence_band: list[NonlinearBandPoint] = Field(default_factory=list)
+    residual_points: list[NonlinearResidualPoint] = Field(default_factory=list)
     note: str | None = None
 
 
@@ -236,6 +251,8 @@ class NonlinearGlobalYResult(BaseModel):
     parameters: list[NonlinearParameterResult] = Field(default_factory=list)
     r_squared: float | None = None
     curve: list[NonlinearCurvePoint] = Field(default_factory=list)
+    confidence_band: list[NonlinearBandPoint] = Field(default_factory=list)
+    residual_points: list[NonlinearResidualPoint] = Field(default_factory=list)
     diagnostics: ResidualDiagnostics
 
 
@@ -254,12 +271,14 @@ class NonlinearRegressionResult(BaseModel):
 
 
 __all__ = [
+    "NonlinearBandPoint",
     "NonlinearCurvePoint",
     "NonlinearFitResult",
     "NonlinearGlobalFitResult",
     "NonlinearGlobalYResult",
     "NonlinearParameterBounds",
     "NonlinearParameterResult",
+    "NonlinearResidualPoint",
     "NonlinearRegressionColumn",
     "NonlinearRegressionInput",
     "NonlinearRegressionInputError",

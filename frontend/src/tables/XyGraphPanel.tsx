@@ -224,9 +224,10 @@ function XyGraphPanelContent({
             line graphs break at those rows. Regression graphs need one Y column and
             show the fitted line, confidence and prediction bands, a standardized
             residual plot, and a Cook's distance plot with threshold lines.
-            Nonlinear curves use one selected equation and draw observed points
-            with the fitted curve. Shared parameters fit all Y columns together.
-            Fixed values and bounds are optional.
+            Nonlinear curves use one selected equation and draw observed points,
+            the fitted curve, a confidence band, and a residual plot below. Shared
+            parameters fit all Y columns together and draw one band and residual
+            panel per Y column. Fixed values and bounds are optional.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Updating graph…</span>}
@@ -326,7 +327,9 @@ function XyGraphPanelContent({
             {data.params.graph_type === "nonlinear" &&
               ` Equation: ${nonlinearEquationLabel(
                 data.params.equation ?? "linear",
-              )}; confidence level ${formatPercent(data.params.confidence_level)}.${
+              )}; confidence level ${formatPercent(
+                data.params.confidence_level,
+              )} for bands; residual plots with threshold lines below.${
                 sharedSummary ? ` ${sharedSummary}.` : ""
               }${constraintSummary ? ` ${constraintSummary}.` : ""}`}
           </p>

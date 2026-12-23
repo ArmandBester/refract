@@ -131,12 +131,12 @@ Reference: base R `nls`; see `docs/stats/nonlinear-regression.md`.
 
 - Without shared parameters, requires exactly one Y column and an explicit `equation`; zero or multiple Y columns return 422, and a missing equation returns 422. With non-empty `shared_parameters`, requires at least two Y columns and uses the shared-parameter global fit.
 - Uses the shared backend nonlinear regression fit on the valid X-Y pairs, including optional `initial_values`, `fixed_values`, `bounds`, and `shared_parameters`. The result echoes these params.
-- For a single-Y fit that is available, the figure draws the fitted curve (`lines`, 100 grid points over the observed X range, named `Fitted <equation label>`) and the observed points (`markers`, named with the Y column title).
-- For a global fit that is available, each Y column in table order draws its fitted curve (`lines`, 100 grid points over that Y column's observed X range, named `Fitted <Y title>: <equation label>`) and then its observed points (`markers`, named with the Y column title).
+- For a single-Y fit that is available, the figure has two stacked panels that share X. The top panel draws the confidence band (two filled traces named `<level>% confidence band`), the fitted curve (`lines`, 100 grid points over the observed X range, named `Fitted <equation label>`), and the observed points (`markers`, named with the Y column title). The bottom panel draws `Standardized residuals` against observed X, with a zero line, dashed lines at `-2` and `+2`, and a `±2` label.
+- For a global fit that is available, the top panel draws each Y column in table order: its confidence band (`<level>% confidence band: <Y title>`), its fitted curve (`Fitted <Y title>: <equation label>`), and its observed points (named with the Y column title). Below the top panel there is one stacked residual panel per Y column, named `<Y title>: standardized residuals`, with Y axis title `Standardized residual: <Y title>` and the same zero and `±2` threshold lines. The last panel has the X axis title.
+- Confidence bands use the fit's delta-method limits and display color with alpha `0.28`, the same fill as regression confidence bands. If the fit has no band points (all parameters fixed or singular covariance), the band traces are omitted and the fit note appears in graph notes. Residual panels are still drawn.
 - When the fit is unavailable (too few pairs, zero X variance, automatic starts outside bounds, non-convergence, or non-finite results), the series is unavailable with the fit's plain-language note. For a global fit, every Y series is unavailable with the same joint note. No traces are emitted, and table notes say `No series could be plotted for this graph.`
 - Bound notes from the fit, including a note when an estimate is at a bound, appear in graph notes. For a global fit, bound labels include the Y column title for unshared parameters.
-- The curves and points use the explicit style color, line width, point shape, and point size. All Y series still share one explicit color.
-- No confidence or prediction bands and no residual subplots for nonlinear graphs yet.
+- The curves, bands, points, and residual markers use the explicit style color, line width, point shape, and point size. All Y series still share one explicit color. Nonlinear graphs do not draw prediction bands.
 
 ## Figure JSON and style
 
@@ -173,9 +173,10 @@ hidden and only the notes are shown.
   also checks the influence thresholds and flags against base R
   `influence.measures`, including an outlier example. The nonlinear graph golden
   test in `backend/tests/golden/test_nonlinear_regression_golden.py` checks global
-  curve and observed-point traces against the R `nls` `global_cases` fixture. The
-  pairing/missing rules and scatter/line graphs are covered by unit and API tests
-  above.
+  curve, confidence-band, and residual traces against the R `nls` `global_cases`
+  fixture. The nonlinear analysis golden test checks both band and residual point
+  values for all separate and global cases. The pairing/missing rules and
+  scatter/line graphs are covered by unit and API tests above.
 - **Not validated in a browser:** Plotly.js rendering/layout is not screenshot-tested
   in this environment.
 
@@ -187,9 +188,9 @@ hidden and only the notes are shown.
 - No sorting or curve joining; line graphs connect points in table row order and break
   at skipped rows. No jitter or smoothing. Regression graphs support one Y column and
   straight-line fits only. Nonlinear curve graphs support one fixed equation and the
-  fitted curve with observed points: one Y column for separate fits, or at least two Y
-  columns when `shared_parameters` is set. Bands and residual panels are not shown
-  yet.
+  fitted curve with observed points, confidence bands, and residual panels: one Y
+  column for separate fits, or at least two Y columns when `shared_parameters` is
+  set. Prediction bands are not shown for nonlinear graphs.
 - All Y series share the single explicit style color; per-series colors and custom
   legend styling are not supported yet.
 - Core/style settings persist per table on **Update graph** (ADR 0007).

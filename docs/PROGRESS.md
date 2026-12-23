@@ -988,16 +988,33 @@ _Last updated: 2026-12-24_
   failures, validation, recomputation, and JSON safety. Documentation:
   `docs/graphs/xy.md`, `docs/stats/nonlinear-regression.md`.
 
+- Slice 44: Nonlinear confidence bands and residual plots for separate and
+  shared-parameter fits. Results add `confidence_band` (delta method from the
+  fit covariance and central-difference gradient) and `residual_points`
+  (observed X, fitted value, residual, and standardized residual) to separate
+  fit results and global per-Y results. All-fixed and singular-covariance fits
+  omit bands with a note. XY nonlinear graphs draw a confidence band plus a
+  standardized residual panel for separate fits, and per-Y bands plus one
+  residual panel per Y for global fits, with zero and `±2` threshold lines.
+  Golden fixture `backend/tests/golden/nonlinear_regression/` computes band
+  limits and residual points in base R from `nls` covariance for all separate
+  and global cases; golden graph tests compare band and residual traces and
+  panel axes. Unit, API, and golden tests cover bands, confidence-level width,
+  residual order, poorly determined fits, all-fixed fits, trace order, layout,
+  recomputation, and JSON safety. Frontend options text describes bands and
+  residual panels. Documentation: `docs/stats/nonlinear-regression.md`,
+  `docs/graphs/xy.md`.
+
 ## Next
 
 1. Phase 2 work is complete through slice 37 (including the repeated-measures
    mixed model), and Phase 3 has started with simple linear regression and
    correlation (slice 38), multiple linear regression (slice 39), one-click
    nonlinear regression (slice 40), nonlinear fixed parameters and bounds
-   (slice 41), shared-parameter global fits across Y columns (slice 42), and XY
-   graph support for global nonlinear fits (slice 43). Next Phase 3 slice:
-   nonlinear confidence bands, residual panels, per-series graph colors, or pick
-   the next roadmap item from `docs/playbook/roadmap.md`.
+   (slice 41), shared-parameter global fits across Y columns (slice 42), XY
+   graph support for global nonlinear fits (slice 43), and nonlinear confidence
+   bands and residual plots (slice 44). Next Phase 3 slice: per-series graph
+   colors or pick the next roadmap item from `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 

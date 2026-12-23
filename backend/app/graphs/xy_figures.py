@@ -11,7 +11,6 @@ from plotly.subplots import make_subplots
 from app.graphs.common import (
     continuous_layout,
     escape_text,
-    rgba,
     serialize_figure,
     style_layout,
 )
@@ -19,8 +18,12 @@ from app.graphs.models import GraphSeriesResult, XyGraphParams
 from app.graphs.scene import XySeriesScene
 from app.graphs.xy_figure_common import (
     BuiltXyFigure,
+    add_band,
+    band_label,
     curve_trace,
     point_trace,
+    residual_threshold_shapes,
+    residual_trace,
     row_notes,
     series_result,
     unavailable_figure,
@@ -61,49 +64,6 @@ def _line_coordinates(
     return xs, ys
 
 
-def _band_label(confidence_level: float) -> str:
-    return f"{confidence_level * 100:g}%"
-
-
-def _add_band(
-    figure: go.Figure,
-    xs: list[float],
-    lower: list[float],
-    upper: list[float],
-    *,
-    name: str,
-    color: str,
-    alpha: float,
-) -> None:
-    figure.add_trace(
-        go.Scatter(
-            x=xs,
-            y=lower,
-            mode="lines",
-            line={"width": 0},
-            showlegend=False,
-            hoverinfo="skip",
-        ),
-        row=1,
-        col=1,
-    )
-    figure.add_trace(
-        go.Scatter(
-            x=xs,
-            y=upper,
-            mode="lines",
-            line={"width": 0},
-            fill="tonexty",
-            fillcolor=rgba(color, alpha),
-            name=name,
-            showlegend=True,
-            hoverinfo="skip",
-        ),
-        row=1,
-        col=1,
-    )
-
-
 def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> BuiltXyFigure:
     style = params.style
     notes = row_notes(scene)
@@ -136,8 +96,8 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
         vertical_spacing=0.08,
         row_heights=[0.5, 0.25, 0.25],
     )
-    label = _band_label(params.confidence_level)
-    _add_band(
+    label = band_label(params.confidence_level)
+    add_band(
         figure,
         grid_x,
         [point.prediction_lower for point in bands.points],
@@ -146,7 +106,7 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
         color=style.color,
         alpha=0.12,
     )
-    _add_band(
+    add_band(
         figure,
         grid_x,
         [point.confidence_lower for point in bands.points],
@@ -321,17 +281,74 @@ def _build_nonlinear_figure(scene: XySeriesScene, params: XyGraphParams) -> Buil
             [scene], params, fit.note or "Curve fit is not available."
         )
 
-    figure = go.Figure()
+    figure = make_subplots(
+        rows=2,
+        cols=1,
+        shared_xaxes=True,
+        vertical_spacing=0.1,
+        row_heights=[0.68, 0.32],
+    )
+    grid_x = [point[0] for point in fit.curve]
+    curve_y = [point[1] for point in fit.curve]
+    if fit.confidence_band:
+        add_band(
+            figure,
+            [point.x for point in fit.confidence_band],
+            [point.lower for point in fit.confidence_band],
+            [point.upper for point in fit.confidence_band],
+            name=f"{band_label(params.confidence_level)} confidence band",
+            color=style.color,
+            alpha=0.28,
+        )
     figure.add_trace(
         curve_trace(
-            [point[0] for point in fit.curve],
-            [point[1] for point in fit.curve],
+            grid_x,
+            curve_y,
             name=f"Fitted {fit.equation_label}",
             style=style,
-        )
+        ),
+        row=1,
+        col=1,
     )
-    figure.add_trace(point_trace(scene, style=style))
-    layout = continuous_layout(style, showlegend=True)
+    figure.add_trace(point_trace(scene, style=style), row=1, col=1)
+    residual_x = [point.x for point in fit.residual_points]
+    residual_y = [
+        float(point.standardized_residual or 0.0)
+        for point in fit.residual_points
+    ]
+    figure.add_trace(
+        residual_trace(
+            residual_x,
+            residual_y,
+            name="Standardized residuals",
+            style=style,
+        ),
+        row=2,
+        col=1,
+    )
+    x_min = min(residual_x)
+    x_max = max(residual_x)
+    shapes, annotations = residual_threshold_shapes(x_min, x_max, "x2", "y2")
+    layout = style_layout(style, showlegend=True, shapes=shapes)
+    layout["margin"] = {
+        "l": 70,
+        "r": 30,
+        "t": 80 if style.title else 60,
+        "b": 75,
+    }
+    layout["xaxis2"] = {
+        "automargin": True,
+        "title": {"text": escape_text(style.x_axis_title)},
+    }
+    layout["yaxis"] = {
+        "automargin": True,
+        "title": {"text": escape_text(style.y_axis_title)},
+    }
+    layout["yaxis2"] = {
+        "automargin": True,
+        "title": {"text": "Standardized residual"},
+    }
+    layout["annotations"] = annotations
     graph_notes = [f"Curve fit: {fit.note}"] if fit.note else []
     return BuiltXyFigure(
         figure=serialize_figure(figure, layout),

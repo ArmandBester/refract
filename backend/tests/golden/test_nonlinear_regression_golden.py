@@ -118,6 +118,8 @@ def test_nonlinear_regression_golden_against_r_nls() -> None:
             for actual_point, want_point in zip(fit.curve, want_fit["curve"], strict=True):
                 _assert_close(actual_point.x, want_point["x"], label="curve.x")
                 _assert_close(actual_point.y, want_point["y"], label="curve.y")
+            _assert_band(fit.confidence_band, want_fit["confidence_band"])
+            _assert_residual_points(fit.residual_points, want_fit["residual_points"])
             diag = got.diagnostics
             want_diag = want["diagnostics"]
             _assert_close(
@@ -189,6 +191,36 @@ def _assert_curve(got_curve, want_curve) -> None:
         _assert_close(got_point.y, want_point["y"], label="curve.y")
 
 
+def _assert_band(got_band, want_band) -> None:
+    assert len(got_band) == len(want_band)
+    for got_point, want_point in zip(got_band, want_band, strict=True):
+        _assert_close(got_point.x, want_point["x"], label="band.x")
+        _assert_close(
+            got_point.lower, want_point["lower"], label="band.lower", atol=2e-4, rtol=2e-4
+        )
+        _assert_close(
+            got_point.upper, want_point["upper"], label="band.upper", atol=2e-4, rtol=2e-4
+        )
+
+
+def _assert_residual_points(got_points, want_points) -> None:
+    assert len(got_points) == len(want_points)
+    for got_point, want_point in zip(got_points, want_points, strict=True):
+        _assert_close(got_point.x, want_point["x"], label="residual.x")
+        _assert_close(
+            got_point.fitted, want_point["fitted"], label="residual.fitted", atol=1e-5
+        )
+        _assert_close(
+            got_point.residual, want_point["residual"], label="residual.value", atol=1e-5
+        )
+        _assert_close(
+            got_point.standardized_residual,
+            want_point["standardized_residual"],
+            label="residual.standardized",
+            atol=1e-3,
+        )
+
+
 def _assert_diagnostics(diag, want_diag) -> None:
     _assert_close(
         diag.shapiro_wilk_statistic,
@@ -256,6 +288,8 @@ def test_nonlinear_regression_global_golden_against_r_nls() -> None:
             _assert_parameters(got.parameters, want["parameters"])
             _assert_close(got.r_squared, want["r_squared"], label="y_r_squared")
             _assert_curve(got.curve, want["curve"])
+            _assert_band(got.confidence_band, want["confidence_band"])
+            _assert_residual_points(got.residual_points, want["residual_points"])
             _assert_diagnostics(got.diagnostics, want["diagnostics"])
 
 
@@ -291,7 +325,9 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
         )
         assert result.params.shared_parameters == params["shared_parameters"]
         assert len(result.series) == len(case["global_y_results"])
-        assert len(result.figure.data) == len(case["global_y_results"]) * 2
+        y_count = len(case["global_y_results"])
+        assert len(result.figure.data) == y_count * 5
+        level = params["confidence_level"] * 100
         for y_index, (got_series, want_y) in enumerate(
             zip(result.series, case["global_y_results"], strict=True), start=1
         ):
@@ -301,8 +337,12 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
             assert got_series.missing == want_y["missing_pairs"]
             assert got_series.non_numeric == want_y["non_numeric_pairs"]
             assert got_series.available is True
-            curve_trace = result.figure.data[(y_index - 1) * 2]
-            point_trace = result.figure.data[(y_index - 1) * 2 + 1]
+            band_lower = result.figure.data[(y_index - 1) * 4]
+            band_upper = result.figure.data[(y_index - 1) * 4 + 1]
+            curve_trace = result.figure.data[(y_index - 1) * 4 + 2]
+            point_trace = result.figure.data[(y_index - 1) * 4 + 3]
+            assert band_upper["name"] == f"{level:g}% confidence band: {want_y['title']}"
+            assert band_upper["fill"] == "tonexty"
             assert curve_trace["name"] == (
                 f"Fitted {want_y['title']}: {case['global_fit']['equation_label']}"
             )
@@ -315,6 +355,23 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
             ):
                 _assert_close(got_x, want_point["x"], label="curve.x")
                 _assert_close(got_y, want_point["y"], label="curve.y")
+            for lower_values, upper_values, want_point in zip(
+                band_lower["y"], band_upper["y"], want_y["confidence_band"], strict=True
+            ):
+                _assert_close(
+                    lower_values,
+                    want_point["lower"],
+                    label="band.lower",
+                    atol=2e-4,
+                    rtol=2e-4,
+                )
+                _assert_close(
+                    upper_values,
+                    want_point["upper"],
+                    label="band.upper",
+                    atol=2e-4,
+                    rtol=2e-4,
+                )
             expected_points = [
                 (float(row[0]), float(row[y_index]))
                 for row in rows
@@ -326,4 +383,18 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
             ):
                 _assert_close(got_x, want_point[0], label="point.x")
                 _assert_close(got_y, want_point[1], label="point.y")
+            residual_trace = result.figure.data[y_count * 4 + y_index - 1]
+            assert residual_trace["name"] == f"{want_y['title']}: standardized residuals"
+            for got_x, got_res, want_point in zip(
+                residual_trace["x"], residual_trace["y"], want_y["residual_points"], strict=True
+            ):
+                _assert_close(got_x, want_point["x"], label="residual.x")
+                _assert_close(
+                    got_res,
+                    want_point["standardized_residual"],
+                    label="residual.standardized",
+                    atol=1e-3,
+                )
+            yaxis = result.figure.layout[f"yaxis{y_index + 1}"]
+            assert yaxis["title"]["text"] == f"Standardized residual: {want_y['title']}"
         json.dumps(result.model_dump(), allow_nan=False)

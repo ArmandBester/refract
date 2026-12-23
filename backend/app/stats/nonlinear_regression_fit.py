@@ -16,6 +16,12 @@ from app.stats.nonlinear_regression_equations import (
     evaluate_equation,
 )
 from app.stats.nonlinear_regression_models import NonlinearParameterBounds
+from app.stats.nonlinear_regression_uncertainty import (
+    BandPoint,
+    ResidualPoint,
+    confidence_band_points,
+)
+from app.stats.nonlinear_regression_uncertainty import residual_points as build_residual_points
 
 CURVE_GRID_POINTS = 100
 BOUND_TOLERANCE = 1e-6
@@ -50,6 +56,8 @@ class NonlinearFit:
     residual_standard_error: float | None = None
     residuals: tuple[float, ...] = ()
     curve: tuple[tuple[float, float], ...] = ()
+    confidence_band: tuple[BandPoint, ...] = ()
+    residual_points: tuple[ResidualPoint, ...] = ()
     note: str | None = None
 
 
@@ -264,16 +272,18 @@ def fit_nonlinear(
     )
 
     standard_errors: list[float] | None = None
+    covariance_matrix: np.ndarray | None = None
     if fitted_count > 0:
         assert result is not None
         jacobian = np.asarray(result.jac, dtype=float)
         try:
-            covariance = np.linalg.inv(jacobian.T @ jacobian) * sigma2
-            diagonal = np.diag(covariance)
+            candidate_covariance = np.linalg.inv(jacobian.T @ jacobian) * sigma2
+            diagonal = np.diag(candidate_covariance)
             if bool(np.all(diagonal >= 0.0)):
                 candidate = np.sqrt(diagonal)
                 if bool(np.all(np.isfinite(candidate))):
                     standard_errors = [float(value) for value in candidate]
+                    covariance_matrix = candidate_covariance
         except np.linalg.LinAlgError:
             standard_errors = None
         if standard_errors is None:
@@ -356,6 +366,23 @@ def fit_nonlinear(
         curve_note = "The fitted curve is not finite over part of the observed X range."
         note = f"{note} {curve_note}" if note else curve_note
 
+    confidence_band = tuple(
+        confidence_band_points(
+            equation,
+            grid,
+            values,
+            free_names,
+            covariance_matrix,
+            t_critical,
+        )
+    )
+    if not confidence_band:
+        band_note = "Confidence bands are not available."
+        note = f"{note} {band_note}" if note else band_note
+    residual_point_list = tuple(
+        build_residual_points(xs, ys, residuals_array, residual_se)
+    )
+
     numeric_values: list[float | None] = [
         r_squared,
         adjusted_r_squared,
@@ -391,6 +418,8 @@ def fit_nonlinear(
         residual_standard_error=residual_se,
         residuals=tuple(float(value) for value in residuals_array),
         curve=tuple(curve),
+        confidence_band=confidence_band,
+        residual_points=residual_point_list,
         note=note,
     )
 

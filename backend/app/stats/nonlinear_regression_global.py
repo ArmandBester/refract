@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from functools import partial
 
 import numpy as np
 from scipy import stats
@@ -17,6 +18,7 @@ from app.stats.nonlinear_regression_equations import (
 )
 from app.stats.nonlinear_regression_fit import CURVE_GRID_POINTS, near_bound
 from app.stats.nonlinear_regression_global_helpers import (
+    GlobalCurveEvaluator,
     GlobalFitComputation,
     YSeriesData,
     build_checks,
@@ -24,6 +26,7 @@ from app.stats.nonlinear_regression_global_helpers import (
     parameter_result,
 )
 from app.stats.nonlinear_regression_models import (
+    NonlinearBandPoint,
     NonlinearCurvePoint,
     NonlinearGlobalFitResult,
     NonlinearGlobalYResult,
@@ -32,7 +35,10 @@ from app.stats.nonlinear_regression_models import (
     NonlinearRegressionInput,
     NonlinearRegressionParams,
     NonlinearRegressionResult,
+    NonlinearResidualPoint,
 )
+from app.stats.nonlinear_regression_uncertainty import band_points_for_function
+from app.stats.nonlinear_regression_uncertainty import residual_points as build_residual_points
 
 
 class _NonFiniteModel(Exception):
@@ -249,14 +255,16 @@ def fit_global_nonlinear(
 
     jacobian = np.asarray(result.jac, dtype=float)
     standard_errors: list[float] | None = None
+    covariance_matrix: np.ndarray | None = None
     note: str | None = None
     try:
-        covariance = np.linalg.inv(jacobian.T @ jacobian) * sigma2
-        diagonal = np.diag(covariance)
+        candidate_covariance = np.linalg.inv(jacobian.T @ jacobian) * sigma2
+        diagonal = np.diag(candidate_covariance)
         if bool(np.all(diagonal >= 0.0)):
             candidate = np.sqrt(diagonal)
             if bool(np.all(np.isfinite(candidate))):
                 standard_errors = [float(value) for value in candidate]
+                covariance_matrix = candidate_covariance
     except np.linalg.LinAlgError:
         standard_errors = None
     if standard_errors is None:
@@ -314,8 +322,17 @@ def fit_global_nonlinear(
                 )
             )
 
+    evaluator = GlobalCurveEvaluator(
+        equation,
+        all_names,
+        fixed,
+        shared_set,
+        shared_index,
+        per_y_index,
+    )
     global_y_results: list[NonlinearGlobalYResult] = []
     curves_missing = False
+    bands_missing = False
     for y_index, item in enumerate(series):
         residuals_list = [float(value) for value in y_residuals[y_index]]
         normality = shapiro_wilk(np.asarray(residuals_list, dtype=float))
@@ -323,11 +340,10 @@ def fit_global_nonlinear(
         group_rss = float(np.sum(y_residuals[y_index] ** 2))
         group_tss = float(np.sum((item.ys - float(item.ys.mean())) ** 2))
         group_r2 = 1.0 - group_rss / group_tss if group_tss > 0.0 else None
-        values = {**fixed, **shared_values, **per_y_values[y_index]}
         grid = np.linspace(
             float(item.xs.min()), float(item.xs.max()), CURVE_GRID_POINTS
         )
-        curve_predicted = evaluate_equation(equation, grid, values)
+        curve_predicted = evaluator.curve(y_index, grid, theta)
         if bool(np.all(np.isfinite(curve_predicted))):
             curve = [
                 NonlinearCurvePoint(x=float(grid_x), y=float(grid_y))
@@ -336,6 +352,16 @@ def fit_global_nonlinear(
         else:
             curve = []
             curves_missing = True
+        confidence_band = band_points_for_function(
+            partial(evaluator.curve, y_index, grid),
+            grid,
+            curve_predicted,
+            theta,
+            covariance_matrix,
+            t_critical,
+        )
+        if not confidence_band:
+            bands_missing = True
         global_y_results.append(
             NonlinearGlobalYResult(
                 column_index=item.column_index,
@@ -357,6 +383,16 @@ def fit_global_nonlinear(
                 ],
                 r_squared=group_r2,
                 curve=curve,
+                confidence_band=[
+                    NonlinearBandPoint.model_validate(point, from_attributes=True)
+                    for point in confidence_band
+                ],
+                residual_points=[
+                    NonlinearResidualPoint.model_validate(point, from_attributes=True)
+                    for point in build_residual_points(
+                        item.xs, item.ys, y_residuals[y_index], residual_se
+                    )
+                ],
                 diagnostics=ResidualDiagnostics(
                     shapiro_wilk_statistic=(
                         normality.statistic if normality.available else None
@@ -377,6 +413,9 @@ def fit_global_nonlinear(
             "The fitted curve is not finite over part of the observed X range."
         )
         note = f"{note} {curve_note}" if note else curve_note
+    if bands_missing:
+        band_note = "Confidence bands are not available."
+        note = f"{note} {band_note}" if note else band_note
 
     numeric_values: list[float | None] = [
         r_squared,

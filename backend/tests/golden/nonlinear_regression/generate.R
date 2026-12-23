@@ -131,6 +131,41 @@ json_bounds <- function(bounds) {
   paste0("{", paste(parts, collapse = ", "), "}")
 }
 
+central_difference_gradient <- function(fn, x, theta) {
+  gradient <- matrix(0, nrow = length(x), ncol = length(theta))
+  for (j in seq_along(theta)) {
+    step <- 1e-6 * max(1, abs(theta[[j]]))
+    plus <- theta
+    minus <- theta
+    plus[[j]] <- plus[[j]] + step
+    minus[[j]] <- minus[[j]] - step
+    gradient[, j] <- (fn(x, plus) - fn(x, minus)) / (2 * step)
+  }
+  gradient
+}
+
+json_band <- function(grid, lower, upper) {
+  paste(
+    sprintf(
+      '{"x": %.17g, "lower": %.17g, "upper": %.17g}',
+      grid, lower, upper
+    ),
+    collapse = ", "
+  )
+}
+
+json_residual_points <- function(x, y, residuals_values, residual_se) {
+  fitted <- y - residuals_values
+  standardized <- if (residual_se > 0) residuals_values / residual_se else residuals_values * 0
+  paste(
+    sprintf(
+      '{"x": %.17g, "fitted": %.17g, "residual": %.17g, "standardized_residual": %.17g}',
+      x, fitted, residuals_values, standardized
+    ),
+    collapse = ", "
+  )
+}
+
 for (i in seq_along(cases)) {
   case <- cases[[i]]
   data <- read.csv(file.path(base_dir, case$input), check.names = FALSE)
@@ -258,6 +293,22 @@ for (i in seq_along(cases)) {
     collapse = ", "
   )
   residuals_json <- paste(sprintf("%.17g", residuals_values), collapse = ", ")
+  band_json <- ""
+  if (!is.null(fit)) {
+    single_fn <- function(x_value, theta) {
+      values <- stats::setNames(as.list(theta), free_names)
+      as.numeric(eval(str2lang(rhs), envir = c(list(x = x_value), values)))
+    }
+    theta <- as.numeric(coef(fit)[free_names])
+    gradient <- central_difference_gradient(single_fn, grid, theta)
+    covariance <- vcov(fit)
+    variance <- rowSums((gradient %*% covariance) * gradient)
+    half_width <- t_critical * sqrt(pmax(0, variance))
+    band_json <- json_band(grid, curve_y - half_width, curve_y + half_width)
+  }
+  residual_points_json <- json_residual_points(
+    x, y, residuals_values, residual_se
+  )
   start_json <- paste(
     sprintf('"%s": %.17g', parameter_names, as.numeric(case$start)),
     collapse = ", "
@@ -302,7 +353,9 @@ for (i in seq_along(cases)) {
           "r_squared": %.17g,
           "adjusted_r_squared": %.17g,
           "residual_standard_error": %.17g,
-          "curve": [%s]
+          "curve": [%s],
+          "confidence_band": [%s],
+          "residual_points": [%s]
         },
         "diagnostics": {
           "shapiro_wilk_statistic": %.17g,
@@ -337,6 +390,8 @@ for (i in seq_along(cases)) {
     adjusted_r_squared,
     residual_se,
     curve_json,
+    band_json,
+    residual_points_json,
     as.numeric(sh$statistic),
     as.numeric(sh$p.value),
     as.integer(runs),
@@ -529,6 +584,23 @@ for (i in seq_along(global_cases)) {
   r_squared <- 1 - rss / tss
   adjusted_r_squared <- 1 - (1 - r_squared) * (n - 1) / df
   residual_se <- sqrt(rss / df)
+  joint_names <- character(0)
+  for (name in free_names) {
+    if (name %in% shared) joint_names <- c(joint_names, name)
+  }
+  for (g in 1:2) {
+    for (name in free_names) {
+      if (!(name %in% shared)) {
+        joint_names <- c(joint_names, r_map[[paste0("Y", g)]][[name]])
+      }
+    }
+  }
+  joint_theta <- as.numeric(fit_coef[joint_names])
+  joint_covariance <- vcov(fit)[joint_names, joint_names, drop = FALSE]
+  global_predict <- function(x_value, group, theta) {
+    values <- stats::setNames(as.list(theta), joint_names)
+    as.numeric(eval(str2lang(rhs), envir = c(list(x = x_value, g = group), values)))
+  }
 
   y_entries <- character(2)
   for (g in 1:2) {
@@ -542,6 +614,17 @@ for (i in seq_along(global_cases)) {
     grid <- seq(min(x_group), max(x_group), length.out = 100)
     curve_y <- as.numeric(predict(fit, newdata = data.frame(x = grid, g = g)))
     curve_json <- paste(sprintf('{"x": %.17g, "y": %.17g}', grid, curve_y), collapse = ", ")
+    grad_g <- central_difference_gradient(
+      function(x_value, theta) global_predict(x_value, g, theta),
+      grid,
+      joint_theta
+    )
+    variance_g <- rowSums((grad_g %*% joint_covariance) * grad_g)
+    half_g <- t_critical * sqrt(pmax(0, variance_g))
+    band_json_g <- json_band(grid, curve_y - half_g, curve_y + half_g)
+    residual_points_json_g <- json_residual_points(
+      x_group, y_group, res_group, residual_se
+    )
     sh_group <- shapiro.test(res_group)
     res_signs <- sign(res_group)
     res_signs <- res_signs[res_signs != 0]
@@ -591,6 +674,8 @@ for (i in seq_along(global_cases)) {
         "parameters": [%s],
         "r_squared": %.17g,
         "curve": [%s],
+        "confidence_band": [%s],
+        "residual_points": [%s],
         "diagnostics": {
           "shapiro_wilk_statistic": %.17g,
           "shapiro_wilk_p_value": %.17g,
@@ -609,6 +694,8 @@ for (i in seq_along(global_cases)) {
       y_param_json,
       r2_group,
       curve_json,
+      band_json_g,
+      residual_points_json_g,
       as.numeric(sh_group$statistic),
       as.numeric(sh_group$p.value),
       runs_json,

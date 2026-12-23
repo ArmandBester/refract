@@ -4292,6 +4292,8 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
             for param in fit["parameters"]
         )
         assert len(fit["curve"]) == 100
+        assert len(fit["confidence_band"]) == 100
+        assert len(fit["residual_points"]) == 9
         assert len(result["diagnostics"]["residuals"]) == 9
         checks = {check["name"]: check for check in data["checks"]}
         assert "Signal: residual normality" in checks
@@ -4460,6 +4462,10 @@ def test_nonlinear_regression_global_endpoint(app_factory) -> None:
         y1, y2 = data["global_y_results"]
         assert y1["title"] == "Y1"
         assert y2["title"] == "Y2"
+        assert len(y1["confidence_band"]) == 100
+        assert len(y1["residual_points"]) == 6
+        assert len(y2["confidence_band"]) == 100
+        assert len(y2["residual_points"]) == 6
         assert y1["parameters"][0]["estimate"] == pytest.approx(2.0, rel=1e-5)
         assert y2["parameters"][0]["estimate"] == pytest.approx(5.0, rel=1e-5)
         checks = {check["name"] for check in data["checks"]}

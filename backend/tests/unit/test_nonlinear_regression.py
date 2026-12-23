@@ -334,6 +334,58 @@ def test_all_fixed_parameters_skip_optimization() -> None:
     assert all(parameter.p_value is None for parameter in fit.parameters)
     assert all(parameter.ci_lower is None for parameter in fit.parameters)
     assert len(fit.curve) == 100
+    assert fit.confidence_band == []
+    assert fit.note is not None and "Confidence bands are not available" in fit.note
+    assert len(fit.residual_points) == len(rows)
+    assert all(point.standardized_residual == 0.0 for point in fit.residual_points)
+
+
+def test_confidence_band_and_residual_points_for_separate_fit() -> None:
+    rows = [
+        ["1", "2.1"],
+        ["2", "3.9"],
+        ["3", "6.2"],
+        ["4", "7.8"],
+        ["5", "10.1"],
+        ["6", "12.2"],
+    ]
+    narrow = compute(rows, equation="linear", confidence_level=0.8).y_results[0].fit
+    wide = compute(rows, equation="linear", confidence_level=0.99).y_results[0].fit
+    assert narrow.available and wide.available
+    assert len(wide.confidence_band) == len(wide.curve) == 100
+    for point, curve_point in zip(wide.confidence_band, wide.curve, strict=True):
+        assert point.x == pytest.approx(curve_point.x)
+        assert point.lower < curve_point.y < point.upper
+    mid = len(wide.confidence_band) // 2
+    narrow_width = narrow.confidence_band[mid].upper - narrow.confidence_band[mid].lower
+    wide_width = wide.confidence_band[mid].upper - wide.confidence_band[mid].lower
+    assert wide_width > narrow_width > 0.0
+
+    result = compute(rows, equation="linear")
+    fit = result.y_results[0].fit
+    assert fit.residual_standard_error is not None
+    assert len(fit.residual_points) == len(rows)
+    residuals = result.y_results[0].diagnostics.residuals
+    for row, point, residual in zip(rows, fit.residual_points, residuals, strict=True):
+        assert point.residual == pytest.approx(residual)
+        assert point.fitted + point.residual == pytest.approx(float(row[1] or 0.0))
+        assert point.standardized_residual == pytest.approx(
+            residual / fit.residual_standard_error
+        )
+    assert [point.x for point in fit.residual_points] == [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+
+
+def test_poorly_determined_fit_omits_confidence_band_with_note() -> None:
+    rows = [[str(x), "5"] for x in range(1, 6)]
+    result = compute(rows, equation="gaussian")
+    fit = result.y_results[0].fit
+    assert fit.available is True
+    assert fit.confidence_band == []
+    assert fit.note is not None
+    assert "poorly determined" in fit.note
+    assert "Confidence bands are not available" in fit.note
+    assert len(fit.residual_points) == len(rows)
+    assert all(point.standardized_residual is not None for point in fit.residual_points)
 
 
 def test_fixed_and_bound_validation_errors() -> None:
