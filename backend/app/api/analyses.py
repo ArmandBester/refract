@@ -52,6 +52,11 @@ from app.stats.kruskal_wallis import (
     KruskalWallisParams,
     KruskalWallisResult,
 )
+from app.stats.multiple_linear_regression import MultipleLinearRegressionInputError
+from app.stats.multiple_linear_regression_models import (
+    MultipleLinearRegressionParams,
+    MultipleLinearRegressionResult,
+)
 from app.stats.multiple_t import (
     MultipleTInputError,
     MultipleTParams,
@@ -199,6 +204,26 @@ def simple_linear_regression_analysis(
     try:
         return analysis_service.simple_linear_regression_table(table, resolved)
     except SimpleLinearRegressionInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/multiple-linear-regression",
+    response_model=MultipleLinearRegressionResult,
+)
+def multiple_linear_regression_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: MultipleLinearRegressionParams | None = Body(default=None),
+) -> MultipleLinearRegressionResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else MultipleLinearRegressionParams()
+    try:
+        return analysis_service.multiple_linear_regression_table(table, resolved)
+    except MultipleLinearRegressionInputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc

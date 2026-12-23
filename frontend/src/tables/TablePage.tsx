@@ -32,6 +32,7 @@ import TukeyHsdPanel from "./TukeyHsdPanel";
 import TrendTestPanel from "./TrendTestPanel";
 import NewmanKeulsPanel from "./NewmanKeulsPanel";
 import VolcanoPanel from "./VolcanoPanel";
+import MultipleLinearRegressionPanel from "./MultipleLinearRegressionPanel";
 import SimpleLinearRegressionPanel from "./SimpleLinearRegressionPanel";
 import XyGraphPanel from "./XyGraphPanel";
 
@@ -66,6 +67,7 @@ export default function TablePage() {
   }
 
   const table = tableQuery.data!;
+  const xColumnCount = table.columns.filter((column) => column.role === "x").length;
 
   return (
     <div className="stack">
@@ -104,8 +106,15 @@ export default function TablePage() {
         </>
       ) : table.kind === "xy" ? (
         <>
-          <SimpleLinearRegressionPanel tableId={table.id} revision={revision} />
-          <XyGraphPanel tableId={table.id} revision={revision} />
+          {xColumnCount === 1 && (
+            <SimpleLinearRegressionPanel tableId={table.id} revision={revision} />
+          )}
+          {xColumnCount >= 2 && (
+            <MultipleLinearRegressionPanel tableId={table.id} revision={revision} />
+          )}
+          {xColumnCount === 1 && (
+            <XyGraphPanel tableId={table.id} revision={revision} />
+          )}
         </>
       ) : (
         <>

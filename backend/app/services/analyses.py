@@ -66,6 +66,15 @@ from app.stats.kruskal_wallis import (
     KruskalWallisResult,
     compute_kruskal_wallis,
 )
+from app.stats.multiple_linear_regression import (
+    compute_multiple_linear_regression,
+)
+from app.stats.multiple_linear_regression_models import (
+    MultipleLinearRegressionColumn,
+    MultipleLinearRegressionInput,
+    MultipleLinearRegressionParams,
+    MultipleLinearRegressionResult,
+)
 from app.stats.multiple_t import (
     MultipleTInput,
     MultipleTParams,
@@ -858,6 +867,36 @@ def simple_linear_regression_table(
     return compute_simple_linear_regression(table_to_simple_linear_regression_input(table), params)
 
 
+def table_to_multiple_linear_regression_input(
+    table: DataTable,
+) -> MultipleLinearRegressionInput:
+    columns: list[MultipleLinearRegressionColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        columns.append(
+            MultipleLinearRegressionColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+            )
+        )
+    return MultipleLinearRegressionInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def multiple_linear_regression_table(
+    table: DataTable, params: MultipleLinearRegressionParams
+) -> MultipleLinearRegressionResult:
+    """Run multiple linear regression on a table snapshot."""
+    return compute_multiple_linear_regression(
+        table_to_multiple_linear_regression_input(table), params
+    )
+
+
 def rout_table(table: DataTable, params: RoutParams) -> RoutResult:
     """Run the pure ROUT analysis on a table snapshot."""
     return compute_rout(table_to_rout_input(table), params)
@@ -879,6 +918,7 @@ __all__ = [
     "table_to_repeated_measures_two_way_anova_input",
     "games_howell_table",
     "kruskal_wallis_table",
+    "multiple_linear_regression_table",
     "multiple_t_table",
     "one_sample_table",
     "one_way_anova_table",
@@ -893,6 +933,7 @@ __all__ = [
     "table_to_friedman_input",
     "table_to_games_howell_input",
     "table_to_kruskal_wallis_input",
+    "table_to_multiple_linear_regression_input",
     "table_to_multiple_t_input",
     "table_to_one_sample_input",
     "table_to_one_way_anova_input",

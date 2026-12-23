@@ -3060,3 +3060,69 @@ export function computeSimpleLinearRegression(
     },
   );
 }
+
+export interface MultipleLinearRegressionParams {
+  confidence_level: number;
+  alpha: number;
+}
+
+export interface MultipleLinearRegressionResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: MultipleLinearRegressionParams;
+  x_column_indices: number[];
+  x_column_titles: string[];
+  y_results: {
+    column_index: number;
+    title: string;
+    n_rows: number;
+    missing_rows: number;
+    non_numeric_rows: number;
+    regression: {
+      available: boolean;
+      n: number;
+      predictor_count: number;
+      residual_degrees_of_freedom: number | null;
+      r_squared: number | null;
+      adjusted_r_squared: number | null;
+      residual_standard_error: number | null;
+      f_statistic: number | null;
+      f_p_value: number | null;
+      coefficients: {
+        term: string;
+        estimate: number | null;
+        standard_error: number | null;
+        t: number | null;
+        p_value: number | null;
+        ci_lower: number | null;
+        ci_upper: number | null;
+      }[];
+      note?: string | null;
+    };
+    diagnostics: {
+      shapiro_wilk_statistic: number | null;
+      shapiro_wilk_p_value: number | null;
+      runs: number | null;
+      expected_runs: number | null;
+      runs_z: number | null;
+      runs_p_value: number | null;
+      residuals: number[];
+    };
+  }[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeMultipleLinearRegression(
+  tableId: number | string,
+  params: MultipleLinearRegressionParams,
+): Promise<MultipleLinearRegressionResult> {
+  return apiFetch<MultipleLinearRegressionResult>(
+    `/api/tables/${tableId}/analyses/multiple-linear-regression`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}

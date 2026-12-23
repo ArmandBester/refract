@@ -158,7 +158,8 @@ each save revision and form submit and renders the returned figure with
 ### Known limitations and conventions
 
 - Exactly one shared X column per XY table; multiple X columns with pairing rules are
-  deferred.
+  deferred. On tables with two or more X columns the table page shows multiple
+  linear regression instead of this graph panel.
 - No sorting or curve joining; line graphs connect points in table row order and break
   at skipped rows. No jitter or smoothing. Regression graphs support one Y column and
   straight-line fits only; nonlinear curve fitting is a later slice.

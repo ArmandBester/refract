@@ -16,6 +16,24 @@ class ParsedColumn:
     non_numeric: int = 0
 
 
+def cell_at(row: list[str | None], index: int) -> str | None:
+    """Return a cell from a possibly short row."""
+    return row[index] if index < len(row) else None
+
+
+def classify_cell(raw: str | None) -> tuple[str, float | None]:
+    """Classify one cell as missing, non_numeric, or value."""
+    if raw is None or raw.strip() == "":
+        return "missing", None
+    try:
+        value = float(raw.strip())
+    except ValueError:
+        return "non_numeric", None
+    if not math.isfinite(value):
+        return "non_numeric", None
+    return "value", value
+
+
 def parse_numeric_column(rows: list[list[str | None]], column_index: int) -> ParsedColumn:
     """Parse a column, ignoring missing and non-finite/non-numeric cells.
 
@@ -27,20 +45,14 @@ def parse_numeric_column(rows: list[list[str | None]], column_index: int) -> Par
     missing = 0
     non_numeric = 0
     for row_index, row in enumerate(rows):
-        raw = row[column_index] if column_index < len(row) else None
-        if raw is None or raw.strip() == "":
+        kind, value = classify_cell(cell_at(row, column_index))
+        if kind == "missing":
             missing += 1
-            continue
-        try:
-            value = float(raw.strip())
-        except ValueError:
+        elif kind == "non_numeric" or value is None:
             non_numeric += 1
-            continue
-        if not math.isfinite(value):
-            non_numeric += 1
-            continue
-        values.append(value)
-        row_indices.append(row_index)
+        else:
+            values.append(value)
+            row_indices.append(row_index)
     return ParsedColumn(
         values=values,
         row_indices=row_indices,
@@ -69,6 +81,8 @@ def power_of_two_scale(max_absolute: float) -> float:
 
 __all__ = [
     "ParsedColumn",
+    "cell_at",
+    "classify_cell",
     "column_title",
     "parse_numeric_column",
     "power_of_two_scale",

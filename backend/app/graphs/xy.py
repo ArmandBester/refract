@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import math
-
 from app.graphs.models import (
     GraphColumnSpec,
     GraphInputError,
@@ -13,24 +11,9 @@ from app.graphs.models import (
 )
 from app.graphs.scene import XySeriesScene
 from app.graphs.xy_figures import build_xy_figure
+from app.stats.column_data import cell_at, classify_cell
 
 __all__ = ["compute_xy_graph"]
-
-
-def _cell(row: list[str | None], index: int) -> str | None:
-    return row[index] if index < len(row) else None
-
-
-def _classify(raw: str | None) -> tuple[str, float | None]:
-    if raw is None or raw.strip() == "":
-        return "missing", None
-    try:
-        value = float(raw.strip())
-    except ValueError:
-        return "non_numeric", None
-    if not math.isfinite(value):
-        return "non_numeric", None
-    return "value", value
 
 
 def _title(spec: GraphColumnSpec, index: int) -> str:
@@ -47,8 +30,8 @@ def _series_scene(
     missing = 0
     non_numeric = 0
     for row in data.rows:
-        x_kind, x_value = _classify(_cell(row, x_index))
-        y_kind, y_value = _classify(_cell(row, y_index))
+        x_kind, x_value = classify_cell(cell_at(row, x_index))
+        y_kind, y_value = classify_cell(cell_at(row, y_index))
         if x_kind == "value" and y_kind == "value" and x_value is not None and y_value is not None:
             rows.append((x_value, y_value))
             continue
@@ -85,8 +68,7 @@ def compute_xy_graph(data: XyGraphInput, params: XyGraphParams) -> XyGraphResult
         raise GraphInputError("XY graphs require at least one Y column.")
     if params.graph_type == "regression" and len(y_indices) != 1:
         raise GraphInputError(
-            "Regression graphs require exactly one Y column; "
-            f"this table has {len(y_indices)}."
+            f"Regression graphs require exactly one Y column; this table has {len(y_indices)}."
         )
 
     x_index = x_indices[0]

@@ -7,6 +7,8 @@ import math
 import numpy as np
 from scipy import stats
 
+from app.stats.column_data import cell_at, classify_cell
+from app.stats.common import shapiro_wilk, sign_runs_test
 from app.stats.simple_linear_regression_checks import build_checks
 from app.stats.simple_linear_regression_fit import (
     LinearFit,
@@ -28,22 +30,6 @@ from app.stats.simple_linear_regression_models import (
     SimpleLinearRegressionResult,
     SimpleLinearRegressionYResult,
 )
-
-
-def _cell(row: list[str | None], index: int) -> str | None:
-    return row[index] if index < len(row) else None
-
-
-def _classify(raw: str | None) -> tuple[str, float | None]:
-    if raw is None or raw.strip() == "":
-        return "missing", None
-    try:
-        value = float(raw.strip())
-    except ValueError:
-        return "non_numeric", None
-    if not math.isfinite(value):
-        return "non_numeric", None
-    return "value", value
 
 
 def compute_simple_linear_regression(
@@ -89,8 +75,8 @@ def compute_simple_linear_regression(
         missing_pairs = 0
         non_numeric_pairs = 0
         for row in data.rows:
-            x_kind, x_value = _classify(_cell(row, x_index))
-            y_kind, y_value = _classify(_cell(row, y_index))
+            x_kind, x_value = classify_cell(cell_at(row, x_index))
+            y_kind, y_value = classify_cell(cell_at(row, y_index))
             if (
                 x_kind == "value"
                 and y_kind == "value"
@@ -121,12 +107,8 @@ def compute_simple_linear_regression(
                 y_dev = ys - ys.mean()
                 x_dev = x_dev / np.abs(x_dev).max()
                 y_dev = y_dev / np.abs(y_dev).max()
-                denominator = math.sqrt(
-                    float(np.sum(x_dev * x_dev) * np.sum(y_dev * y_dev))
-                )
-                pearson_r = float(
-                    np.clip(np.sum(x_dev * y_dev) / denominator, -1.0, 1.0)
-                )
+                denominator = math.sqrt(float(np.sum(x_dev * x_dev) * np.sum(y_dev * y_dev)))
+                pearson_r = float(np.clip(np.sum(x_dev * y_dev) / denominator, -1.0, 1.0))
                 t_stat = pearson_r * math.sqrt((n - 2) / max(1e-300, 1.0 - pearson_r * pearson_r))
                 pearson_p = float(2.0 * stats.t.sf(abs(t_stat), n - 2))
                 if n >= 4:
@@ -178,9 +160,7 @@ def compute_simple_linear_regression(
             residual_var = fit.residual_var
             residual_se = fit.residual_se
             slope_se = math.sqrt(residual_var / fit.sxx)
-            intercept_se = math.sqrt(
-                residual_var * (1.0 / n + fit.x_mean * fit.x_mean / fit.sxx)
-            )
+            intercept_se = math.sqrt(residual_var * (1.0 / n + fit.x_mean * fit.x_mean / fit.sxx))
             if slope_se > 0:
                 slope_t = slope / slope_se
                 slope_p = float(2.0 * stats.t.sf(abs(slope_t), rdf))
@@ -216,30 +196,11 @@ def compute_simple_linear_regression(
         shapiro_stat = None
         shapiro_p = None
         if len(residuals_list) >= 3:
-            try:
-                sh = stats.shapiro(residuals_list)
-                shapiro_stat = float(sh.statistic)
-                shapiro_p = float(sh.pvalue)
-            except Exception:
-                pass
-
-        runs = None
-        expected_runs = None
-        runs_z = None
-        runs_p = None
-        signs = [1 if r > 0 else -1 for r in residuals_list if r != 0]
-        if len(signs) >= 2:
-            runs = 1 + sum(1 for i in range(1, len(signs)) if signs[i] != signs[i - 1])
-            n_pos = sum(1 for s in signs if s > 0)
-            n_neg = len(signs) - n_pos
-            if n_pos > 0 and n_neg > 0:
-                total = n_pos + n_neg
-                two_pn = 2.0 * n_pos * n_neg
-                expected_runs = two_pn / total + 1.0
-                var_runs = two_pn * (two_pn - total) / (total**2 * (total - 1))
-                if var_runs > 0:
-                    runs_z = (runs - expected_runs) / math.sqrt(var_runs)
-                    runs_p = float(2.0 * stats.norm.sf(abs(runs_z)))
+            normality = shapiro_wilk(np.asarray(residuals_list, dtype=float))
+            if normality.available:
+                shapiro_stat = normality.statistic
+                shapiro_p = normality.p_value
+        runs_test = sign_runs_test(residuals_list)
 
         corr = CorrelationResult(
             n=n,
@@ -277,10 +238,10 @@ def compute_simple_linear_regression(
         diag = ResidualDiagnostics(
             shapiro_wilk_statistic=shapiro_stat,
             shapiro_wilk_p_value=shapiro_p,
-            runs=runs,
-            expected_runs=expected_runs,
-            runs_z=runs_z,
-            runs_p_value=runs_p,
+            runs=runs_test.runs,
+            expected_runs=runs_test.expected_runs,
+            runs_z=runs_test.runs_z,
+            runs_p_value=runs_test.p_value,
             residuals=residuals_list,
         )
         notes: list[str] = []
@@ -347,10 +308,7 @@ def _lack_of_fit(
         return LackOfFitResult(
             available=False,
             distinct_x=distinct_x,
-            note=(
-                "At least three distinct X values are required for the "
-                "lack-of-fit test."
-            ),
+            note=("At least three distinct X values are required for the lack-of-fit test."),
         )
     counts = np.bincount(inverse)
     group_means = np.bincount(inverse, weights=ys) / counts

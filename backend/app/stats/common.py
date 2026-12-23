@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import warnings
+from dataclasses import dataclass
 from typing import Literal
 
 import numpy as np
@@ -43,6 +44,42 @@ class BartlettResult(BaseModel):
     df: int | None = None
     p_value: float | None = None
     note: str | None = None
+
+
+@dataclass(frozen=True)
+class RunsTestResult:
+    """Sign-based runs test values for a residual sequence."""
+
+    runs: int | None = None
+    expected_runs: float | None = None
+    runs_z: float | None = None
+    p_value: float | None = None
+
+
+def sign_runs_test(residuals: list[float]) -> RunsTestResult:
+    """Run the sign-based runs test, ignoring zero residuals."""
+    signs = [1 if residual > 0 else -1 for residual in residuals if residual != 0]
+    if len(signs) < 2:
+        return RunsTestResult()
+    runs = 1 + sum(1 for i in range(1, len(signs)) if signs[i] != signs[i - 1])
+    n_pos = sum(1 for sign in signs if sign > 0)
+    n_neg = len(signs) - n_pos
+    if n_pos == 0 or n_neg == 0:
+        return RunsTestResult(runs=runs)
+    total = n_pos + n_neg
+    two_pn = 2.0 * n_pos * n_neg
+    expected_runs = two_pn / total + 1.0
+    variance = two_pn * (two_pn - total) / (total**2 * (total - 1))
+    if variance <= 0:
+        return RunsTestResult(runs=runs, expected_runs=expected_runs)
+    runs_z = (runs - expected_runs) / math.sqrt(variance)
+    runs_p = float(2.0 * stats.norm.sf(abs(runs_z)))
+    return RunsTestResult(
+        runs=runs,
+        expected_runs=expected_runs,
+        runs_z=runs_z,
+        p_value=runs_p,
+    )
 
 
 def shapiro_wilk(values: np.ndarray) -> NormalityTest:
@@ -124,6 +161,8 @@ __all__ = [
     "BartlettResult",
     "CheckStatus",
     "NormalityTest",
+    "RunsTestResult",
     "bartlett_homogeneity",
     "shapiro_wilk",
+    "sign_runs_test",
 ]

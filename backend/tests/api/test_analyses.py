@@ -4110,3 +4110,124 @@ def test_simple_linear_regression_endpoint(app_factory) -> None:
             f"/api/tables/{non_xy['id']}/analyses/simple-linear-regression"
         )
         assert non_xy_response.status_code == 422
+
+
+def test_multiple_linear_regression_endpoint(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            kind="xy",
+            columns=[
+                {"title": "Dose", "role": "x", "group": None},
+                {"title": "Time", "role": "x", "group": None},
+                {"title": "Response", "role": "y", "group": None},
+            ],
+            rows=[
+                ["1", "2", "3.2"],
+                ["2", "1", "5.1"],
+                ["3", "4", "6.8"],
+                ["4", "3", "8.9"],
+                ["5", "6", "9.4"],
+                ["6", "5", "12.1"],
+                ["7", "8", "13.0"],
+                ["8", "7", "15.9"],
+                ["9", "10", "16.2"],
+                ["10", "9", "19.4"],
+            ],
+        )
+        response = client.post(
+            f"/api/tables/{table['id']}/analyses/multiple-linear-regression",
+            json={"confidence_level": 0.9, "alpha": 0.01},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["params"] == {"confidence_level": 0.9, "alpha": 0.01}
+        assert data["x_column_indices"] == [0, 1]
+        assert data["x_column_titles"] == ["Dose", "Time"]
+        result = data["y_results"][0]
+        assert result["column_index"] == 2
+        assert result["title"] == "Response"
+        assert result["n_rows"] == 10
+        regression = result["regression"]
+        assert regression["available"] is True
+        assert regression["predictor_count"] == 2
+        assert regression["residual_degrees_of_freedom"] == 7
+        assert [coef["term"] for coef in regression["coefficients"]] == [
+            "Intercept",
+            "Dose",
+            "Time",
+        ]
+        assert all(
+            coef["ci_lower"] < coef["estimate"] < coef["ci_upper"]
+            for coef in regression["coefficients"]
+        )
+        assert len(result["diagnostics"]["residuals"]) == 10
+        checks = {check["name"]: check for check in data["checks"]}
+        assert "Response: residual normality" in checks
+        assert "Response: residual independence" in checks
+        assert "alpha = 0.01" in checks["Response: residual normality"]["detail"]
+
+        original_coefficient = regression["coefficients"][1]["estimate"]
+        updated = client.patch(
+            f"/api/tables/{table['id']}",
+            json={
+                "rows": [
+                    ["1", "2", "3.2"],
+                    ["2", "1", "5.1"],
+                    ["3", "4", "6.8"],
+                    ["4", "3", "8.9"],
+                    ["5", "6", "9.4"],
+                    ["6", "5", "12.1"],
+                    ["7", "8", "13.0"],
+                    ["8", "7", "15.9"],
+                    ["9", "10", "16.2"],
+                    ["10", "9", "30.0"],
+                ]
+            },
+        )
+        assert updated.status_code == 200
+        recomputed = client.post(
+            f"/api/tables/{table['id']}/analyses/multiple-linear-regression"
+        )
+        assert recomputed.status_code == 200
+        assert (
+            recomputed.json()["y_results"][0]["regression"]["coefficients"][1][
+                "estimate"
+            ]
+            != original_coefficient
+        )
+
+        wrong = client.post(
+            f"/api/tables/{table['id']}/analyses/multiple-linear-regression",
+            json={"confidence_level": 1.0},
+        )
+        assert wrong.status_code == 422
+
+        single_x = _create_table(
+            client,
+            project_id,
+            kind="xy",
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Y", "role": "y", "group": None},
+            ],
+            rows=[["1", "2"], ["2", "4"], ["3", "6"]],
+        )
+        single_x_response = client.post(
+            f"/api/tables/{single_x['id']}/analyses/multiple-linear-regression"
+        )
+        assert single_x_response.status_code == 422
+
+        non_xy = _create_table(
+            client,
+            project_id,
+            kind="column",
+            columns=[{"title": "A", "role": "value", "group": None}],
+            rows=[["1"], ["2"]],
+        )
+        non_xy_response = client.post(
+            f"/api/tables/{non_xy['id']}/analyses/multiple-linear-regression"
+        )
+        assert non_xy_response.status_code == 422

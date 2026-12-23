@@ -1,0 +1,98 @@
+"""Pydantic models for multiple linear regression."""
+
+from __future__ import annotations
+
+from pydantic import BaseModel, Field
+
+from app.stats.common import AssumptionCheck
+
+
+class MultipleLinearRegressionInputError(ValueError):
+    """Raised when a table cannot be used for multiple linear regression."""
+
+
+class MultipleLinearRegressionParams(BaseModel):
+    confidence_level: float = Field(default=0.95, gt=0.0, lt=1.0)
+    alpha: float = Field(default=0.05, gt=0.0, lt=1.0)
+
+
+class MultipleLinearRegressionColumn(BaseModel):
+    title: str
+    role: str = "value"
+
+
+class MultipleLinearRegressionInput(BaseModel):
+    table_id: int
+    table_name: str
+    kind: str
+    columns: list[MultipleLinearRegressionColumn]
+    rows: list[list[str | None]]
+
+
+class CoefficientResult(BaseModel):
+    term: str
+    estimate: float | None = None
+    standard_error: float | None = None
+    t: float | None = None
+    p_value: float | None = None
+    ci_lower: float | None = None
+    ci_upper: float | None = None
+
+
+class MultipleLinearRegressionFitResult(BaseModel):
+    available: bool
+    n: int
+    predictor_count: int
+    residual_degrees_of_freedom: int | None = None
+    r_squared: float | None = None
+    adjusted_r_squared: float | None = None
+    residual_standard_error: float | None = None
+    f_statistic: float | None = None
+    f_p_value: float | None = None
+    coefficients: list[CoefficientResult] = Field(default_factory=list)
+    note: str | None = None
+
+
+class MultipleLinearRegressionDiagnostics(BaseModel):
+    shapiro_wilk_statistic: float | None = None
+    shapiro_wilk_p_value: float | None = None
+    runs: int | None = None
+    expected_runs: float | None = None
+    runs_z: float | None = None
+    runs_p_value: float | None = None
+    residuals: list[float] = Field(default_factory=list)
+
+
+class MultipleLinearRegressionYResult(BaseModel):
+    column_index: int
+    title: str
+    n_rows: int
+    missing_rows: int
+    non_numeric_rows: int
+    regression: MultipleLinearRegressionFitResult
+    diagnostics: MultipleLinearRegressionDiagnostics
+
+
+class MultipleLinearRegressionResult(BaseModel):
+    table_id: int
+    table_name: str
+    kind: str
+    params: MultipleLinearRegressionParams
+    x_column_indices: list[int]
+    x_column_titles: list[str]
+    y_results: list[MultipleLinearRegressionYResult]
+    checks: list[AssumptionCheck]
+    summary: str
+
+
+__all__ = [
+    "CoefficientResult",
+    "MultipleLinearRegressionColumn",
+    "MultipleLinearRegressionDiagnostics",
+    "MultipleLinearRegressionFitResult",
+    "MultipleLinearRegressionInput",
+    "MultipleLinearRegressionInputError",
+    "MultipleLinearRegressionParams",
+    "MultipleLinearRegressionResult",
+    "MultipleLinearRegressionYResult",
+]

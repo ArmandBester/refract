@@ -897,6 +897,26 @@ _Last updated: 2026-12-24_
   `influence.measures`.
   Documentation: `docs/stats/simple-linear-regression.md`, `docs/graphs/xy.md`.
 
+- Slice 39: Multiple linear regression on XY tables with at least two X columns.
+  Backend adds `app/stats/multiple_linear_regression*.py`; endpoint `POST
+  /api/tables/{table_id}/analyses/multiple-linear-regression`; services expose
+  `table_to_multiple_linear_regression_input` and `multiple_linear_regression_table`.
+  All X columns are predictors and each Y column is fitted separately with
+  listwise row exclusion per Y. Results include the coefficient table (estimate,
+  SE, t, p, confidence interval), R squared, adjusted R squared, residual
+  standard error, overall F and p-value, residual diagnostics (Shapiro-Wilk and
+  runs test), assumption checks, and a plain-language summary. Explicit options
+  are `confidence_level` and `alpha`. Constant predictors, collinear predictors,
+  and too few complete rows return explicit unavailable notes. Golden fixture
+  `backend/tests/golden/multiple_linear_regression/` (two predictors, two Y
+  columns, base R `lm`, `confint`, `shapiro.test`, and runs formula) with golden,
+  unit, and API tests. Frontend adds `MultipleLinearRegressionPanel.tsx` and
+  `MultipleLinearRegressionResultView.tsx`, shown on XY table pages with two or
+  more X columns. Documentation: `docs/stats/multiple-linear-regression.md`.
+  Review cleanup: shared cell parsing, runs test, and residual assumption-check
+  helpers are reused by simple and multiple regression; the XY graph panel is
+  hidden on tables with more than one X column because XY graphs require one X.
+
 ## Next
 
 1. Phase 2 work is complete through slice 35: two-group tests, multiple t tests
