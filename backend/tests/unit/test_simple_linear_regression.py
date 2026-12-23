@@ -1,0 +1,136 @@
+from __future__ import annotations
+
+import json
+import math
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from app.stats.simple_linear_regression import (
+    SimpleLinearRegressionInput,
+    SimpleLinearRegressionInputError,
+    compute_simple_linear_regression,
+)
+from app.stats.simple_linear_regression_models import (
+    SimpleLinearRegressionParams,
+    SimpleLinearRegressionResult,
+)
+
+
+def make_input(pairs: list[tuple[float, float]]) -> SimpleLinearRegressionInput:
+    return SimpleLinearRegressionInput(
+        table_id=1,
+        table_name="Test",
+        kind="xy",
+        columns=[
+            {"title": "X", "role": "x"},
+            {"title": "Y", "role": "y"},
+        ],
+        rows=[[str(x), str(y)] for x, y in pairs],
+    )
+
+
+def result(pairs, **params) -> SimpleLinearRegressionResult:
+    return compute_simple_linear_regression(
+        make_input(pairs), SimpleLinearRegressionParams(**params)
+    )
+
+
+def yr(pairs, **params):
+    return result(pairs, **params).y_results[0]
+
+
+def test_known_reference_values() -> None:
+    pairs = [(1.0, 2.0), (2.0, 4.0), (3.0, 5.0), (4.0, 7.0), (5.0, 8.0)]
+    r = yr(pairs)
+    assert r.correlation.pearson_r == pytest.approx(0.9934, rel=1e-3)
+    assert r.regression.available
+    assert r.regression.slope == pytest.approx(1.5, rel=1e-6)
+    assert r.regression.intercept == pytest.approx(0.7, rel=1e-6)
+    assert r.regression.r_squared == pytest.approx(0.9868, rel=1e-3)
+    assert r.n_pairs == 5
+
+
+def test_missing_and_non_numeric_pairs() -> None:
+    inp = SimpleLinearRegressionInput(
+        table_id=1,
+        table_name="Test",
+        kind="xy",
+        columns=[{"title": "X", "role": "x"}, {"title": "Y", "role": "y"}],
+        rows=[["1", "2"], ["", "3"], ["a", "4"], ["2", ""]],
+    )
+    r = compute_simple_linear_regression(inp, SimpleLinearRegressionParams())
+    y = r.y_results[0]
+    assert y.n_pairs == 1
+    assert y.missing_pairs == 2
+    assert y.non_numeric_pairs == 1
+
+
+def test_too_few_pairs() -> None:
+    r = yr([(1.0, 2.0), (2.0, 3.0)])
+    assert not r.regression.available
+    assert r.correlation.pearson_r is None
+
+
+def test_zero_variance_x() -> None:
+    r = yr([(1.0, 2.0), (1.0, 3.0), (1.0, 4.0)])
+    assert not r.regression.available
+    assert r.correlation.pearson_r is None
+
+
+def test_rejects_non_xy_tables() -> None:
+    with pytest.raises(SimpleLinearRegressionInputError, match="XY tables"):
+        compute_simple_linear_regression(
+            SimpleLinearRegressionInput(
+                table_id=1,
+                table_name="Bad",
+                kind="column",
+                columns=[{"title": "X", "role": "x"}],
+                rows=[["1"]],
+            ),
+            SimpleLinearRegressionParams(),
+        )
+
+
+def test_json_safe_extreme_values() -> None:
+    pairs = [(1e150, 2e150), (2e150, 4e150), (3e150, 5e150)]
+    r = result(pairs)
+    json.dumps(r.model_dump(), allow_nan=False)
+    for y in r.y_results:
+        for value in (y.correlation.pearson_r, y.regression.slope):
+            assert value is None or math.isfinite(value)
+
+
+FLOATS = st.floats(
+    min_value=-50,
+    max_value=50,
+    allow_nan=False,
+    allow_infinity=False,
+    allow_subnormal=False,
+)
+
+
+@settings(max_examples=30, deadline=None)
+@given(values=st.lists(FLOATS, min_size=3, max_size=12))
+def test_permutation_invariance(values: list[float]) -> None:
+    pairs = list(enumerate(values))
+    a = yr(pairs)
+    b = yr(list(reversed(pairs)))
+    if a.correlation.pearson_r is not None and b.correlation.pearson_r is not None:
+        assert a.correlation.pearson_r == pytest.approx(b.correlation.pearson_r, rel=1e-9)
+    if a.regression.slope is not None and b.regression.slope is not None:
+        assert a.regression.slope == pytest.approx(b.regression.slope, rel=1e-9)
+    assert a.n_pairs == b.n_pairs
+
+
+@settings(max_examples=30, deadline=None)
+@given(values=st.lists(FLOATS, min_size=3, max_size=12))
+def test_p_values_bounded(values: list[float]) -> None:
+    pairs = list(enumerate(values))
+    r = yr(pairs)
+    for p in (r.correlation.pearson_p_value, r.correlation.spearman_p_value, r.regression.slope_p_value):
+        if p is not None:
+            assert 0.0 <= p <= 1.0
+    if r.regression.r_squared is not None:
+        assert 0.0 <= r.regression.r_squared <= 1.0

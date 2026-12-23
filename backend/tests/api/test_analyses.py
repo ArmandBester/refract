@@ -4038,3 +4038,45 @@ def test_repeated_measures_mixed_model_endpoint_owner_scoping(app_factory) -> No
             client.post("/api/tables/9999/analyses/repeated-measures-mixed-model").status_code
             == 404
         )
+
+
+def test_simple_linear_regression_endpoint(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            kind="xy",
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Y", "role": "y", "group": None},
+            ],
+            rows=[["1", "2"], ["2", "4"], ["3", "5"], ["4", "7"], ["5", "8"]],
+        )
+        response = client.post(
+            f"/api/tables/{table['id']}/analyses/simple-linear-regression",
+            json={"confidence_level": 0.95},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["x_column_index"] == 0
+        assert data["y_results"][0]["n_pairs"] == 5
+        assert data["y_results"][0]["regression"]["available"] is True
+
+        wrong = client.post(
+            f"/api/tables/{table['id']}/analyses/simple-linear-regression",
+            json={"confidence_level": 1.0},
+        )
+        assert wrong.status_code == 422
+
+        non_xy = _create_table(
+            client,
+            project_id,
+            kind="column",
+            columns=[{"title": "A", "role": "value", "group": None}],
+            rows=[["1"], ["2"]],
+        )
+        non_xy_response = client.post(
+            f"/api/tables/{non_xy['id']}/analyses/simple-linear-regression"
+        )
+        assert non_xy_response.status_code == 422

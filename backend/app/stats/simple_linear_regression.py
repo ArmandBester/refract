@@ -276,7 +276,7 @@ def compute_simple_linear_regression(
         notes: list[str] = []
         if corr_note:
             notes.append(corr_note)
-        if reg_note:
+        if reg_note and reg_note != corr_note:
             notes.append(reg_note)
 
         y_results.append(
