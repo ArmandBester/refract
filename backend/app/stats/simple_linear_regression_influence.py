@@ -15,9 +15,6 @@ from app.stats.simple_linear_regression_models import (
 
 # A common textbook screening rule for standardized residuals.
 STANDARDIZED_RESIDUAL_THRESHOLD = 2.0
-# Base R influence.measures flags Cook's distance when
-# F(cook.d; k, n - k) > 0.5, with k = 2 coefficients for simple regression.
-COOKS_DISTANCE_PROBABILITY = 0.5
 
 
 def compute_influence_diagnostics(
@@ -30,9 +27,9 @@ def compute_influence_diagnostics(
             available=False,
             note=reg_note or "Regression is not available.",
         )
-    cooks_threshold = float(
-        stats.f.ppf(COOKS_DISTANCE_PROBABILITY, 2, fit.df)
-    )
+    # Base R influence.measures flags Cook's distance when
+    # F(cook.d; 2, n - 2) > 0.5, using k = 2 coefficients.
+    cooks_threshold = float(stats.f.ppf(0.5, 2, fit.df))
     zero_residual_variance = fit.residual_var <= 0
     unit_leverage = False
     points: list[InfluencePoint] = []
@@ -109,7 +106,6 @@ def compute_influence_diagnostics(
 
 
 __all__ = [
-    "COOKS_DISTANCE_PROBABILITY",
     "STANDARDIZED_RESIDUAL_THRESHOLD",
     "compute_influence_diagnostics",
 ]

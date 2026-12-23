@@ -117,7 +117,16 @@ def compute_simple_linear_regression(
         corr_note = None
         if n >= 3:
             if xs.min() < xs.max() and ys.min() < ys.max():
-                pearson_r = float(np.clip(np.corrcoef(xs, ys)[0, 1], -1.0, 1.0))
+                x_dev = xs - xs.mean()
+                y_dev = ys - ys.mean()
+                x_dev = x_dev / np.abs(x_dev).max()
+                y_dev = y_dev / np.abs(y_dev).max()
+                denominator = math.sqrt(
+                    float(np.sum(x_dev * x_dev) * np.sum(y_dev * y_dev))
+                )
+                pearson_r = float(
+                    np.clip(np.sum(x_dev * y_dev) / denominator, -1.0, 1.0)
+                )
                 t_stat = pearson_r * math.sqrt((n - 2) / max(1e-300, 1.0 - pearson_r * pearson_r))
                 pearson_p = float(2.0 * stats.t.sf(abs(t_stat), n - 2))
                 if n >= 4:
