@@ -3932,6 +3932,14 @@ def test_repeated_measures_mixed_model_endpoint_defaults_validation_and_recomput
         ]
         assert default_result["likelihood_ratio"]["available"] is True
         assert default_result["residuals"]
+        assert all(
+            residual["conditional_residual"] is not None
+            for residual in default_result["residuals"]
+        )
+        assert default_result["subject_random_effects"]
+        assert len(default_result["subject_random_effects"]) == default_result["rows"]["subjects"]
+        assert default_result["residual_normality"]["available"] is True
+        assert default_result["residual_homogeneity"]["available"] is True
         assert default_result["influence"]
         assert default_result["residual_plot"]["data"]
         assert default_result["checks"]
