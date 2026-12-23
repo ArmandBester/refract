@@ -8,7 +8,11 @@ import numpy as np
 from scipy import stats
 
 from app.stats.simple_linear_regression_checks import build_checks
-from app.stats.simple_linear_regression_fit import LinearFit, fit_linear
+from app.stats.simple_linear_regression_fit import (
+    LinearFit,
+    fit_linear,
+    prediction_intervals,
+)
 from app.stats.simple_linear_regression_models import (
     CorrelationResult,
     PredictionResult,
@@ -310,19 +314,15 @@ def _predict_at_x(
             x=x,
             note=reg_note or "Regression is not available.",
         )
-    leverage = 1.0 / len(fit.residuals) + (x - fit.x_mean) ** 2 / fit.sxx
-    fitted = fit.intercept + fit.slope * x
-    t_crit = float(stats.t.ppf((1.0 + confidence_level) / 2.0, fit.df))
-    mean_half_width = t_crit * math.sqrt(fit.residual_var * leverage)
-    prediction_half_width = t_crit * math.sqrt(fit.residual_var * (1.0 + leverage))
+    intervals = prediction_intervals(fit, x, confidence_level)
     return PredictionResult(
         available=True,
         x=x,
-        fitted=fitted,
-        confidence_lower=fitted - mean_half_width,
-        confidence_upper=fitted + mean_half_width,
-        prediction_lower=fitted - prediction_half_width,
-        prediction_upper=fitted + prediction_half_width,
+        fitted=intervals.fitted,
+        confidence_lower=intervals.confidence_lower,
+        confidence_upper=intervals.confidence_upper,
+        prediction_lower=intervals.prediction_lower,
+        prediction_upper=intervals.prediction_upper,
     )
 
 

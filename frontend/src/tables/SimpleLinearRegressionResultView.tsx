@@ -46,11 +46,7 @@ export default function SimpleLinearRegressionResultView({
   return (
     <div className="descriptive-results">
       <p className="muted">
-        Options used: alpha {params.alpha}, confidence level {confidencePercent}%
-        {params.predict_x != null
-          ? `, prediction at X = ${formatNumber(params.predict_x)}`
-          : ""}
-        .
+        Options used: alpha {params.alpha}, confidence level {confidencePercent}%.
       </p>
 
       <div>

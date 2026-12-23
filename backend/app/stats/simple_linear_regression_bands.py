@@ -7,9 +7,8 @@ from collections.abc import Sequence
 
 import numpy as np
 from pydantic import BaseModel, Field
-from scipy import stats
 
-from app.stats.simple_linear_regression_fit import fit_linear
+from app.stats.simple_linear_regression_fit import fit_linear, prediction_intervals
 
 REGRESSION_BAND_GRID_POINTS = 100
 
@@ -55,23 +54,20 @@ def compute_regression_bands(
             available=False,
             note="Residual variance could not be computed.",
         )
-    t_crit = float(stats.t.ppf((1.0 + confidence_level) / 2.0, fit.df))
     grid = np.linspace(float(xs.min()), float(xs.max()), grid_size)
-    fitted = fit.intercept + fit.slope * grid
-    leverage = 1.0 / len(pairs) + (grid - fit.x_mean) ** 2 / fit.sxx
-    mean_half_width = t_crit * np.sqrt(fit.residual_var * leverage)
-    prediction_half_width = t_crit * np.sqrt(fit.residual_var * (1.0 + leverage))
-    points = [
-        RegressionBandPoint(
-            x=float(grid[index]),
-            fitted=float(fitted[index]),
-            confidence_lower=float(fitted[index] - mean_half_width[index]),
-            confidence_upper=float(fitted[index] + mean_half_width[index]),
-            prediction_lower=float(fitted[index] - prediction_half_width[index]),
-            prediction_upper=float(fitted[index] + prediction_half_width[index]),
+    points = []
+    for x in grid:
+        intervals = prediction_intervals(fit, float(x), confidence_level)
+        points.append(
+            RegressionBandPoint(
+                x=float(x),
+                fitted=intervals.fitted,
+                confidence_lower=intervals.confidence_lower,
+                confidence_upper=intervals.confidence_upper,
+                prediction_lower=intervals.prediction_lower,
+                prediction_upper=intervals.prediction_upper,
+            )
         )
-        for index in range(grid_size)
-    ]
     return SimpleLinearRegressionBands(
         available=True,
         slope=fit.slope,
