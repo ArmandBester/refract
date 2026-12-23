@@ -74,7 +74,6 @@ class RepeatedMeasuresMixedModelResidual(BaseModel):
     residual: float | None = None
     standardized_residual: float | None = None
     conditional_residual: float | None = None
-    standardized_conditional_residual: float | None = None
 
 
 class RepeatedMeasuresMixedModelSubjectEffect(BaseModel):

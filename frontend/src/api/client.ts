@@ -1044,7 +1044,6 @@ export interface RepeatedMeasuresMixedModelResult {
     residual: number | null;
     standardized_residual: number | null;
     conditional_residual: number | null;
-    standardized_conditional_residual: number | null;
   }[];
   subject_random_effects: {
     subject: number;

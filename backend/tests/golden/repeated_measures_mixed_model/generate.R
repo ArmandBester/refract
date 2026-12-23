@@ -89,14 +89,14 @@ for (subj in seq_len(nrow(rows))) {
   for (ci in obs_cond) {
     fitted_val <- emm[ci]
     resid_val <- vals[ci] - fitted_val
-    residual_values <- c(residual_values, resid_val)
+    cond_resid <- resid_val - re_val
+    residual_values <- c(residual_values, cond_resid)
     condition_values <- c(condition_values, conditions[ci])
     std_resid <- resid_val / residual_sd_original
     cond_resid <- resid_val - re_val
-    std_cond_resid <- cond_resid / residual_sd_original
     residuals_json <- c(residuals_json, sprintf(
-      '{"subject": %d, "condition": "%s", "fitted": %.17g, "residual": %.17g, "standardized_residual": %.17g, "conditional_residual": %.17g, "standardized_conditional_residual": %.17g}',
-      subj, conditions[ci], fitted_val, resid_val, std_resid, cond_resid, std_cond_resid
+      '{"subject": %d, "condition": "%s", "fitted": %.17g, "residual": %.17g, "standardized_residual": %.17g, "conditional_residual": %.17g}',
+      subj, conditions[ci], fitted_val, resid_val, std_resid, cond_resid
     ))
   }
 }

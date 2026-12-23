@@ -449,8 +449,8 @@ def compute_repeated_measures_mixed_model(
     residuals: list[RepeatedMeasuresMixedModelResidual] = []
     influence: list[RepeatedMeasuresMixedModelInfluence] = []
     subject_random_effects: list[RepeatedMeasuresMixedModelSubjectEffect] = []
-    marginal_residuals_scaled: list[float] = []
-    residuals_by_condition_scaled: list[list[float]] = [
+    conditional_residuals_scaled: list[float] = []
+    conditional_residuals_by_condition_scaled: list[list[float]] = [
         [] for _ in range(num_conditions)
     ]
     residual_normality = shapiro_wilk(np.asarray([], dtype=float))
@@ -470,11 +470,6 @@ def compute_repeated_measures_mixed_model(
             design = design_transform[subject_conditions]
             fitted = design @ full_beta
             scaled_residuals = subject_values - fitted
-            marginal_residuals_scaled.extend(float(value) for value in scaled_residuals)
-            for index, condition in enumerate(subject_conditions):
-                residuals_by_condition_scaled[int(condition)].append(
-                    float(scaled_residuals[index])
-                )
             denominator = full_sigma2 + count * full_tau2
             random_effect_scaled = (
                 full_tau2 * float(np.sum(scaled_residuals)) / denominator
@@ -482,6 +477,13 @@ def compute_repeated_measures_mixed_model(
                 else 0.0
             )
             conditional_residuals = scaled_residuals - random_effect_scaled
+            conditional_residuals_scaled.extend(
+                float(value) for value in conditional_residuals
+            )
+            for index, condition in enumerate(subject_conditions):
+                conditional_residuals_by_condition_scaled[int(condition)].append(
+                    float(conditional_residuals[index])
+                )
             try:
                 solved_residuals = np.linalg.solve(covariance, scaled_residuals)
             except np.linalg.LinAlgError:
@@ -505,11 +507,6 @@ def compute_repeated_measures_mixed_model(
                     else None
                 )
                 conditional_original = float(conditional_residuals[index] * scale)
-                standardized_conditional = (
-                    conditional_original / residual_sd
-                    if residual_sd is not None and residual_sd > 0
-                    else None
-                )
                 if standardized is not None:
                     max_abs_standardized = max(max_abs_standardized, abs(standardized))
                 residuals.append(
@@ -520,9 +517,6 @@ def compute_repeated_measures_mixed_model(
                         residual=_finite_or_none(residual_original),
                         standardized_residual=_finite_or_none(standardized),
                         conditional_residual=_finite_or_none(conditional_original),
-                        standardized_conditional_residual=_finite_or_none(
-                            standardized_conditional
-                        ),
                     )
                 )
             influence.append(
@@ -542,10 +536,13 @@ def compute_repeated_measures_mixed_model(
 
     if full_success:
         residual_normality = shapiro_wilk(
-            np.asarray(marginal_residuals_scaled, dtype=float)
+            np.asarray(conditional_residuals_scaled, dtype=float)
         )
         residual_homogeneity = bartlett_homogeneity(
-            [np.asarray(group, dtype=float) for group in residuals_by_condition_scaled]
+            [
+                np.asarray(group, dtype=float)
+                for group in conditional_residuals_by_condition_scaled
+            ]
         )
 
     # Likelihood-ratio test.

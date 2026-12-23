@@ -144,7 +144,6 @@ def test_repeated_measures_mixed_model_golden_against_r() -> None:
                 "residual",
                 "standardized_residual",
                 "conditional_residual",
-                "standardized_conditional_residual",
             ):
                 _assert_close(
                     getattr(got_residual, field),

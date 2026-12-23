@@ -245,12 +245,8 @@ def test_residuals_and_influence_are_reported_and_finite() -> None:
         assert residual.residual is not None
         assert residual.standardized_residual is not None
         assert residual.conditional_residual is not None
-        assert residual.standardized_conditional_residual is not None
         assert residual.standardized_residual == pytest.approx(
             residual.residual / result.residual_sd, rel=1e-9, abs=1e-12
-        )
-        assert residual.standardized_conditional_residual == pytest.approx(
-            residual.conditional_residual / result.residual_sd, rel=1e-9, abs=1e-12
         )
     for item in result.influence:
         assert item.cook_distance is not None
