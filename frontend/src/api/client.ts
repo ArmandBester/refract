@@ -1037,6 +1037,20 @@ export interface RepeatedMeasuresMixedModelResult {
     ci_upper: number | null;
     rejected: boolean | null;
   }[];
+  residuals: {
+    subject: number;
+    condition: string;
+    fitted: number | null;
+    residual: number | null;
+    standardized_residual: number | null;
+  }[];
+  influence: {
+    subject: number;
+    cook_distance: number | null;
+    max_abs_residual: number | null;
+    flagged: boolean;
+  }[];
+  residual_plot: FigurePayload | null;
   subject_variance: number | null;
   residual_variance: number | null;
   checks: AssumptionCheck[];

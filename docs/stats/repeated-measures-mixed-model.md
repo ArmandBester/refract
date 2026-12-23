@@ -26,8 +26,12 @@ Reference implementation: R 4.x `nlme::lme` with `method = "ML"` and
 
 `POST /api/tables/{table_id}/analyses/repeated-measures-mixed-model`
 
-Aliases: `mixed-model`, `mixed-effects`, `mixed-effects-model`, `mixed`,
-`repeated-measures-mixed-effects`.
+## Diagnostics
+
+- Residuals are computed from the fitted condition means.
+- Influence checks report Cook's distance and the largest standardized residual
+  for each subject. Subjects above the thresholds are flagged.
+- A residual plot is built in Python and returned as a Plotly figure.
 
 Backend modules: `app/stats/repeated_measures_mixed_model.py`,
 `repeated_measures_mixed_model_models.py`,

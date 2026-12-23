@@ -26,11 +26,13 @@ from app.stats.repeated_measures_mixed_model_models import (
     RepeatedMeasuresMixedModelFixedEffect,
     RepeatedMeasuresMixedModelGroupOption,
     RepeatedMeasuresMixedModelGroupSummary,
+    RepeatedMeasuresMixedModelInfluence,
     RepeatedMeasuresMixedModelInput,
     RepeatedMeasuresMixedModelInputError,
     RepeatedMeasuresMixedModelLikelihoodRatio,
     RepeatedMeasuresMixedModelOmnibus,
     RepeatedMeasuresMixedModelParams,
+    RepeatedMeasuresMixedModelResidual,
     RepeatedMeasuresMixedModelResult,
     RepeatedMeasuresMixedModelRows,
     RepeatedMeasuresMixedModelVarianceComponent,
@@ -129,12 +131,12 @@ def _fit_model(
         return np.ones((subject_condition.size, 1), dtype=float)
 
     # Precompute per-subject blocks once.
-    blocks: list[tuple[np.ndarray, np.ndarray]] = []
+    blocks: list[tuple[int, np.ndarray, np.ndarray]] = []
     for subject in range(num_subjects):
         mask = subject_indices == subject
         if not np.any(mask):
             continue
-        blocks.append((values[mask], condition_indices[mask]))
+        blocks.append((subject, values[mask], condition_indices[mask]))
 
     def profile_negative_log_likelihood(log_params: np.ndarray) -> float:
         sigma2 = math.exp(2.0 * float(log_params[0]))
@@ -144,7 +146,7 @@ def _fit_model(
         log_determinant_sum = 0.0
         total = 0
         quadratic = 0.0
-        for observed_values, observed_conditions in blocks:
+        for _subject, observed_values, observed_conditions in blocks:
             count = int(observed_values.size)
             covariance = np.eye(count, dtype=float) * sigma2
             covariance = covariance + np.ones((count, count), dtype=float) * tau2
@@ -164,7 +166,7 @@ def _fit_model(
             beta = np.linalg.solve(gram, rhs)
         except np.linalg.LinAlgError:
             return 1e10
-        for observed_values, observed_conditions in blocks:
+        for _subject, observed_values, observed_conditions in blocks:
             count = int(observed_values.size)
             covariance = np.eye(count, dtype=float) * sigma2
             covariance = covariance + np.ones((count, count), dtype=float) * tau2
@@ -217,7 +219,7 @@ def _fit_model(
     tau2 = math.exp(2.0 * log_tau)
     gram = np.zeros((num_fixed, num_fixed), dtype=float)
     rhs = np.zeros(num_fixed, dtype=float)
-    for observed_values, observed_conditions in blocks:
+    for _subject, observed_values, observed_conditions in blocks:
         count = int(observed_values.size)
         covariance = np.eye(count, dtype=float) * sigma2
         covariance = covariance + np.ones((count, count), dtype=float) * tau2
@@ -437,6 +439,68 @@ def compute_repeated_measures_mixed_model(
                 )
             )
 
+    # Residuals and subject influence diagnostics.
+    diagnostic_blocks: list[tuple[int, np.ndarray, np.ndarray]] = []
+    for subject in range(num_subjects):
+        mask = subject_indices == subject
+        if np.any(mask):
+            diagnostic_blocks.append((subject, values[mask], condition_indices[mask]))
+    residuals: list[RepeatedMeasuresMixedModelResidual] = []
+    influence: list[RepeatedMeasuresMixedModelInfluence] = []
+    if full_success:
+        condition_design = np.zeros((num_conditions, num_conditions), dtype=float)
+        for condition in range(num_conditions):
+            condition_design[condition, condition] = 1.0
+        gram_inv = full_cov_beta
+        try:
+            gram = np.linalg.inv(gram_inv)
+        except np.linalg.LinAlgError:
+            gram = np.zeros_like(gram_inv)
+        flag_threshold = 4.0 / max(num_subjects, 1)
+        for subject, subject_values, subject_conditions in diagnostic_blocks:
+            count = int(subject_values.size)
+            covariance = np.eye(count, dtype=float) * full_sigma2
+            covariance = covariance + np.ones((count, count), dtype=float) * full_tau2
+            try:
+                inverse = np.linalg.inv(covariance)
+            except np.linalg.LinAlgError:
+                continue
+            design = condition_design[subject_conditions]
+            fitted = design @ full_beta
+            scaled_residuals = subject_values - fitted
+            score = design.T @ inverse @ scaled_residuals
+            delta = full_cov_beta @ score
+            cook = float(delta @ gram @ delta) / max(num_conditions, 1)
+            max_abs_standardized = 0.0
+            for value, residual_scaled, condition in zip(
+                subject_values, scaled_residuals, subject_conditions, strict=True
+            ):
+                residual_original = float(residual_scaled * scale)
+                standardized = (
+                    residual_original / residual_sd
+                    if residual_sd is not None and residual_sd > 0
+                    else None
+                )
+                if standardized is not None:
+                    max_abs_standardized = max(max_abs_standardized, abs(standardized))
+                residuals.append(
+                    RepeatedMeasuresMixedModelResidual(
+                        subject=int(observed_subject_ids[subject]) + 1,
+                        condition=groups[int(condition)].title,
+                        fitted=_finite_or_none(float(value * scale)),
+                        residual=_finite_or_none(residual_original),
+                        standardized_residual=_finite_or_none(standardized),
+                    )
+                )
+            influence.append(
+                RepeatedMeasuresMixedModelInfluence(
+                    subject=int(observed_subject_ids[subject]) + 1,
+                    cook_distance=_finite_or_none(cook),
+                    max_abs_residual=_finite_or_none(max_abs_standardized),
+                    flagged=bool(cook > flag_threshold or max_abs_standardized > 2.0),
+                )
+            )
+
     # Likelihood-ratio test.
     lrt_available = bool(
         full_success and null_success and math.isfinite(full_loglik) and math.isfinite(null_loglik)
@@ -480,6 +544,8 @@ def compute_repeated_measures_mixed_model(
         group_summaries=group_summaries,
         fixed_effects=fixed_effects,
         contrasts=contrasts,
+        residuals=residuals,
+        influence=influence,
         variance_components=variance_components,
         residual_variance=residual_variance,
         residual_sd=residual_sd,

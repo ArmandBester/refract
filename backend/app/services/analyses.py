@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.graphs.mixed_model_diagnostics import build_residual_figure
 from app.models import DataTable
 from app.stats.column_data import column_title
 from app.stats.descriptive import (
@@ -737,9 +738,13 @@ def repeated_measures_mixed_model_table(
     table: DataTable, params: RepeatedMeasuresMixedModelParams
 ) -> RepeatedMeasuresMixedModelResult:
     """Run the random-intercept mixed model on a table snapshot."""
-    return compute_repeated_measures_mixed_model(
+    result = compute_repeated_measures_mixed_model(
         table_to_repeated_measures_mixed_model_input(table), params
     )
+    if result.residuals:
+        figure = build_residual_figure(result.residuals)
+        result = result.model_copy(update={"residual_plot": figure.model_dump()})
+    return result
 
 
 def table_to_repeated_measures_simple_effects_input(

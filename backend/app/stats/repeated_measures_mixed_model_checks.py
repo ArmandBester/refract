@@ -12,8 +12,7 @@ def _numeric_check(result: RepeatedMeasuresMixedModelResult) -> AssumptionCheck:
             name="Numeric data",
             status="warning",
             detail=(
-                f"{result.rows.non_numeric_cells} non-numeric or non-finite cell(s) "
-                "were ignored."
+                f"{result.rows.non_numeric_cells} non-numeric or non-finite cell(s) were ignored."
             ),
         )
     return AssumptionCheck(
@@ -50,10 +49,9 @@ def _observations_check(result: RepeatedMeasuresMixedModelResult) -> AssumptionC
     return AssumptionCheck(
         name="Sufficient observations",
         status="passed",
-                    detail=(
-                f"{result.rows.observations} observed cell(s) across "
-                f"{result.rows.subjects} subject(s)."
-            ),
+        detail=(
+            f"{result.rows.observations} observed cell(s) across {result.rows.subjects} subject(s)."
+        ),
     )
 
 
@@ -85,6 +83,24 @@ def _random_effect_check(result: RepeatedMeasuresMixedModelResult) -> Assumption
     )
 
 
+def _diagnostics_check(result: RepeatedMeasuresMixedModelResult) -> AssumptionCheck:
+    flagged = [item.subject for item in result.influence if item.flagged]
+    if flagged:
+        return AssumptionCheck(
+            name="Influence checks",
+            status="warning",
+            detail=(
+                "Subject(s) " + ", ".join(str(item) for item in flagged) + " may strongly "
+                "influence the fit; review the residual plot and data."
+            ),
+        )
+    return AssumptionCheck(
+        name="Influence checks",
+        status="passed",
+        detail="No subject exceeded the influence thresholds.",
+    )
+
+
 def _design_check(result: RepeatedMeasuresMixedModelResult) -> AssumptionCheck:
     return AssumptionCheck(
         name="Independent subjects",
@@ -103,5 +119,6 @@ def build_checks(result: RepeatedMeasuresMixedModelResult) -> list[AssumptionChe
         _observations_check(result),
         _convergence_check(result),
         _random_effect_check(result),
+        _diagnostics_check(result),
         _design_check(result),
     ]

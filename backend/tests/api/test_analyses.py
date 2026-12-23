@@ -3931,6 +3931,9 @@ def test_repeated_measures_mixed_model_endpoint_defaults_validation_and_recomput
             {"group_index": 2, "title": "Condition C", "column_index": 2},
         ]
         assert default_result["likelihood_ratio"]["available"] is True
+        assert default_result["residuals"]
+        assert default_result["influence"]
+        assert default_result["residual_plot"]["data"]
         assert default_result["checks"]
         assert "mixed model" in default_result["summary"]
 

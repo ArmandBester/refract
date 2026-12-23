@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -65,6 +65,21 @@ class RepeatedMeasuresMixedModelVarianceComponent(BaseModel):
     source: str
     variance: float | None = None
     sd: float | None = None
+
+
+class RepeatedMeasuresMixedModelResidual(BaseModel):
+    subject: int
+    condition: str
+    fitted: float | None = None
+    residual: float | None = None
+    standardized_residual: float | None = None
+
+
+class RepeatedMeasuresMixedModelInfluence(BaseModel):
+    subject: int
+    cook_distance: float | None = None
+    max_abs_residual: float | None = None
+    flagged: bool = False
 
 
 class RepeatedMeasuresMixedModelContrast(BaseModel):
@@ -133,6 +148,9 @@ class RepeatedMeasuresMixedModelResult(BaseModel):
     aic: float | None = None
     bic: float | None = None
     contrasts: list[RepeatedMeasuresMixedModelContrast] = Field(default_factory=list)
+    residuals: list[RepeatedMeasuresMixedModelResidual] = Field(default_factory=list)
+    influence: list[RepeatedMeasuresMixedModelInfluence] = Field(default_factory=list)
+    residual_plot: dict[str, Any] | None = None
     checks: list[AssumptionCheck]
     summary: str
 
@@ -140,6 +158,8 @@ class RepeatedMeasuresMixedModelResult(BaseModel):
 __all__ = [
     "RepeatedMeasuresMixedModelColumn",
     "RepeatedMeasuresMixedModelContrast",
+    "RepeatedMeasuresMixedModelInfluence",
+    "RepeatedMeasuresMixedModelResidual",
     "RepeatedMeasuresMixedModelFixedEffect",
     "RepeatedMeasuresMixedModelGroupOption",
     "RepeatedMeasuresMixedModelGroupSummary",
