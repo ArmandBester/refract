@@ -113,6 +113,16 @@ def _design_matrix(condition_indices: np.ndarray, num_conditions: int) -> np.nda
     return np.column_stack(columns)
 
 
+def _fixed_effect_transform(num_conditions: int) -> np.ndarray:
+    """Map each condition to its fixed-effect row (intercept + condition effect)."""
+    transform = np.zeros((num_conditions, num_conditions), dtype=float)
+    transform[0, 0] = 1.0
+    for condition in range(1, num_conditions):
+        transform[condition, 0] = 1.0
+        transform[condition, condition] = 1.0
+    return transform
+
+
 def _fit_model(
     subject_indices: np.ndarray,
     condition_indices: np.ndarray,
@@ -351,17 +361,11 @@ def compute_repeated_measures_mixed_model(
     emm_cov = np.zeros((num_conditions, num_conditions), dtype=float)
     df_fixed = float(max(observations - num_subjects - num_conditions + 1, 1))
     if full_success:
-        # Estimated marginal means: condition 0 is the intercept, others add
-        # their contrast to the intercept.
-        emm_estimates.append(float(full_beta[0]))
-        for condition in range(1, num_conditions):
-            emm_estimates.append(float(full_beta[0] + full_beta[condition]))
+        # Estimated marginal means use the fixed-effect transform.
+        transform = _fixed_effect_transform(num_conditions)
+        emm_values = transform @ full_beta
+        emm_estimates.extend(float(value) for value in emm_values)
         # Covariance of EMMs = A * Cov(beta) * A^T.
-        transform = np.zeros((num_conditions, num_conditions), dtype=float)
-        transform[0, 0] = 1.0
-        for condition in range(1, num_conditions):
-            transform[condition, 0] = 1.0
-            transform[condition, condition] = 1.0
         emm_cov = transform @ full_cov_beta @ transform.T
         for condition in range(num_conditions):
             se = math.sqrt(max(float(emm_cov[condition, condition]), 0.0))
@@ -440,39 +444,35 @@ def compute_repeated_measures_mixed_model(
             )
 
     # Residuals and subject influence diagnostics.
-    diagnostic_blocks: list[tuple[int, np.ndarray, np.ndarray]] = []
-    for subject in range(num_subjects):
-        mask = subject_indices == subject
-        if np.any(mask):
-            diagnostic_blocks.append((subject, values[mask], condition_indices[mask]))
     residuals: list[RepeatedMeasuresMixedModelResidual] = []
     influence: list[RepeatedMeasuresMixedModelInfluence] = []
     if full_success:
-        condition_design = np.zeros((num_conditions, num_conditions), dtype=float)
-        condition_design[0, 0] = 1.0
-        for condition in range(1, num_conditions):
-            condition_design[condition, 0] = 1.0
-            condition_design[condition, condition] = 1.0
-        gram_inv = full_cov_beta
-        try:
-            gram = np.linalg.inv(gram_inv)
-        except np.linalg.LinAlgError:
-            gram = np.zeros_like(gram_inv)
+        design_transform = _fixed_effect_transform(num_conditions)
         flag_threshold = 4.0 / max(num_subjects, 1)
-        for subject, subject_values, subject_conditions in diagnostic_blocks:
+        for subject in range(num_subjects):
+            mask = subject_indices == subject
+            if not np.any(mask):
+                continue
+            subject_values = values[mask]
+            subject_conditions = condition_indices[mask]
             count = int(subject_values.size)
             covariance = np.eye(count, dtype=float) * full_sigma2
             covariance = covariance + np.ones((count, count), dtype=float) * full_tau2
-            try:
-                inverse = np.linalg.inv(covariance)
-            except np.linalg.LinAlgError:
-                continue
-            design = condition_design[subject_conditions]
+            design = design_transform[subject_conditions]
             fitted = design @ full_beta
             scaled_residuals = subject_values - fitted
-            score = design.T @ inverse @ scaled_residuals
+            try:
+                solved_residuals = np.linalg.solve(covariance, scaled_residuals)
+            except np.linalg.LinAlgError:
+                continue
+            score = design.T @ solved_residuals
             delta = full_cov_beta @ score
-            cook = float(delta @ gram @ delta) / max(num_conditions, 1)
+            try:
+                cook = float(delta @ np.linalg.solve(full_cov_beta, delta)) / max(
+                    num_conditions, 1
+                )
+            except np.linalg.LinAlgError:
+                cook = 0.0
             max_abs_standardized = 0.0
             for index, (_value, residual_scaled, condition) in enumerate(
                 zip(subject_values, scaled_residuals, subject_conditions, strict=True)
