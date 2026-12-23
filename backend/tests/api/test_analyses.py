@@ -3893,3 +3893,130 @@ def test_holm_sidak_endpoint_owner_scoping(app_factory) -> None:
         denied = client.post(f"/api/tables/{table['id']}/analyses/holm-sidak")
         assert denied.status_code == 404
         assert client.post("/api/tables/9999/analyses/holm-sidak").status_code == 404
+
+
+def test_repeated_measures_mixed_model_endpoint_defaults_validation_and_recompute(
+    app_factory,
+) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Mixed model",
+            kind="grouped",
+            rows=[
+                ["1", "2", "4"],
+                ["2", "4", "5"],
+                ["3", "5", "8"],
+                ["4", "8", "9"],
+            ],
+            columns=[
+                {"title": "Low", "role": "value", "group": "Condition A"},
+                {"title": "Mid", "role": "value", "group": "Condition B"},
+                {"title": "High", "role": "value", "group": "Condition C"},
+            ],
+        )
+
+        no_body = client.post(f"/api/tables/{table['id']}/analyses/repeated-measures-mixed-model")
+        assert no_body.status_code == 200
+        default_result = no_body.json()
+        assert default_result["table_id"] == table["id"]
+        assert default_result["table_name"] == "Mixed model"
+        assert default_result["kind"] == "grouped"
+        assert default_result["params"] == {"alpha": 0.05}
+        assert default_result["groups"] == [
+            {"group_index": 0, "title": "Condition A", "column_index": 0},
+            {"group_index": 1, "title": "Condition B", "column_index": 1},
+            {"group_index": 2, "title": "Condition C", "column_index": 2},
+        ]
+        assert default_result["likelihood_ratio"]["available"] is True
+        assert default_result["checks"]
+        assert "mixed model" in default_result["summary"]
+
+        explicit = client.post(
+            f"/api/tables/{table['id']}/analyses/repeated-measures-mixed-model",
+            json={"alpha": 0.01},
+        )
+        assert explicit.status_code == 200
+        assert explicit.json()["params"] == {"alpha": 0.01}
+
+        for payload in ({"alpha": 0.0}, {"alpha": 1.0}):
+            invalid = client.post(
+                f"/api/tables/{table['id']}/analyses/repeated-measures-mixed-model",
+                json=payload,
+            )
+            assert invalid.status_code == 422, payload
+
+        pooled = _create_table(
+            client,
+            project_id,
+            name="Pooled mixed",
+            kind="grouped",
+            rows=[["1", "2", "10"], ["3", "4", "11"], ["5", "6", "12"], ["7", "8", "13"]],
+            columns=[
+                {"title": "A1", "role": "value", "group": "Set A"},
+                {"title": "A2", "role": "value", "group": "Set A"},
+                {"title": "B1", "role": "value", "group": "Set B"},
+            ],
+        )
+        pooled_response = client.post(
+            f"/api/tables/{pooled['id']}/analyses/repeated-measures-mixed-model"
+        )
+        assert pooled_response.status_code == 422
+        assert "one column" in pooled_response.json()["detail"]
+
+        single = _create_table(client, project_id, name="Single column", rows=[["1"], ["2"], ["3"]])
+        wrong_kind = client.post(
+            f"/api/tables/{single['id']}/analyses/repeated-measures-mixed-model"
+        )
+        assert wrong_kind.status_code == 422
+        assert "Grouped tables only" in wrong_kind.json()["detail"]
+
+        first = default_result["likelihood_ratio"]["statistic"]
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={"updates": [{"row": 0, "col": 1, "value": "0"}]},
+        )
+        assert edited.status_code == 200
+        second = client.post(
+            f"/api/tables/{table['id']}/analyses/repeated-measures-mixed-model"
+        ).json()
+        assert second["likelihood_ratio"]["statistic"] != pytest.approx(first)
+
+        xy = client.post(
+            f"/api/projects/{project_id}/tables", json={"name": "XY", "kind": "xy"}
+        ).json()
+        xy_response = client.post(f"/api/tables/{xy['id']}/analyses/repeated-measures-mixed-model")
+        assert xy_response.status_code == 422
+        assert "Grouped tables only" in xy_response.json()["detail"]
+
+
+def test_repeated_measures_mixed_model_endpoint_owner_scoping(app_factory) -> None:
+    with app_factory("multi_user") as client:
+        client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
+        client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
+        project_id = _create_project(client, "Alice")
+        table = _create_table(
+            client,
+            project_id,
+            kind="grouped",
+            rows=[["1", "2", "4"], ["2", "4", "5"], ["3", "5", "8"], ["4", "8", "9"]],
+            columns=[
+                {"title": "A", "role": "value", "group": "G1"},
+                {"title": "B", "role": "value", "group": "G2"},
+                {"title": "C", "role": "value", "group": "G3"},
+            ],
+        )
+        allowed = client.post(f"/api/tables/{table['id']}/analyses/repeated-measures-mixed-model")
+        assert allowed.status_code == 200
+        client.post("/api/auth/logout")
+
+        client.post("/api/auth/register", json={"username": "bob", "password": "password456"})
+        client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
+        denied = client.post(f"/api/tables/{table['id']}/analyses/repeated-measures-mixed-model")
+        assert denied.status_code == 404
+        assert (
+            client.post("/api/tables/9999/analyses/repeated-measures-mixed-model").status_code
+            == 404
+        )

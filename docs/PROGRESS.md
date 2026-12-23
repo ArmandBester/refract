@@ -975,3 +975,10 @@ _Last updated: 2026-12-23_
 - Column graph conventions and limitations (backend-computed violin KDE, fixed Scott
   bandwidth, no jitter, full Plotly.js bundle) are documented in `docs/graphs/column.md`.
 - `fitting`, `jobs`, and the remaining analyses/graphs are reserved or partial packages.
+
+- Slice 37 (repeated-measures mixed model): Added random-intercept mixed model
+  for missing repeated measures. Endpoint
+  `POST /api/tables/{table_id}/analyses/repeated-measures-mixed-model`; backend
+  modules `app/stats/repeated_measures_mixed_model*.py`; golden fixture
+  `backend/tests/golden/repeated_measures_mixed_model/`; frontend panel and
+  result view. Golden, unit, Hypothesis, API tests pass; ruff and mypy pass.

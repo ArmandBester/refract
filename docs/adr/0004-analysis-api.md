@@ -32,7 +32,8 @@ to request computed results without moving any statistical logic into TypeScript
   `one-way-anova`, `tukey-hsd`, `games-howell`, `tamhane-t2`, `dunnett`,
   `kruskal-wallis`, `friedman`, `nemenyi`, `dunn-posthoc`, `two-way-anova`,
   `repeated-measures-anova`, `repeated-measures-two-way-anova`,
-  `repeated-measures-simple-effects`, and `repeated-measures-posthoc`. Each endpoint
+  `repeated-measures-simple-effects`, `repeated-measures-posthoc`, and
+  `repeated-measures-mixed-model`. Each endpoint
   loads the owner-scoped
   table through its project, converts it to the analysis input snapshot, and calls the
   pure compute function. Missing or unowned tables return 404; analysis input errors

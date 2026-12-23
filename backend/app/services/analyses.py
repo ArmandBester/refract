@@ -106,6 +106,13 @@ from app.stats.repeated_measures_anova import (
     RepeatedMeasuresAnovaResult,
     compute_repeated_measures_anova,
 )
+from app.stats.repeated_measures_mixed_model import (
+    RepeatedMeasuresMixedModelColumn,
+    RepeatedMeasuresMixedModelInput,
+    RepeatedMeasuresMixedModelParams,
+    RepeatedMeasuresMixedModelResult,
+    compute_repeated_measures_mixed_model,
+)
 from app.stats.repeated_measures_posthoc import (
     RepeatedMeasuresPosthocColumn,
     RepeatedMeasuresPosthocInput,
@@ -700,6 +707,38 @@ def repeated_measures_posthoc_table(
     """Run repeated-measures pairwise post-hoc tests on a table snapshot."""
     return compute_repeated_measures_posthoc(
         table_to_repeated_measures_posthoc_input(table), params
+    )
+
+
+def table_to_repeated_measures_mixed_model_input(
+    table: DataTable,
+) -> RepeatedMeasuresMixedModelInput:
+    columns: list[RepeatedMeasuresMixedModelColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            RepeatedMeasuresMixedModelColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return RepeatedMeasuresMixedModelInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def repeated_measures_mixed_model_table(
+    table: DataTable, params: RepeatedMeasuresMixedModelParams
+) -> RepeatedMeasuresMixedModelResult:
+    """Run the random-intercept mixed model on a table snapshot."""
+    return compute_repeated_measures_mixed_model(
+        table_to_repeated_measures_mixed_model_input(table), params
     )
 
 

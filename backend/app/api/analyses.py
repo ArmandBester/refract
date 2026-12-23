@@ -82,6 +82,11 @@ from app.stats.repeated_measures_anova import (
     RepeatedMeasuresAnovaParams,
     RepeatedMeasuresAnovaResult,
 )
+from app.stats.repeated_measures_mixed_model import (
+    RepeatedMeasuresMixedModelInputError,
+    RepeatedMeasuresMixedModelParams,
+    RepeatedMeasuresMixedModelResult,
+)
 from app.stats.repeated_measures_posthoc import (
     RepeatedMeasuresPosthocInputError,
     RepeatedMeasuresPosthocParams,
@@ -393,6 +398,26 @@ def repeated_measures_posthoc_analysis(
     try:
         return analysis_service.repeated_measures_posthoc_table(table, resolved)
     except RepeatedMeasuresPosthocInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/repeated-measures-mixed-model",
+    response_model=RepeatedMeasuresMixedModelResult,
+)
+def repeated_measures_mixed_model_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: RepeatedMeasuresMixedModelParams | None = Body(default=None),
+) -> RepeatedMeasuresMixedModelResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else RepeatedMeasuresMixedModelParams()
+    try:
+        return analysis_service.repeated_measures_mixed_model_table(table, resolved)
+    except RepeatedMeasuresMixedModelInputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc

@@ -1,0 +1,28 @@
+{
+  "cases": [
+    {
+      "name": "all_conditions",
+      "params": {"alpha": 0.05},
+      "expected_kind": "grouped",
+      "input_columns": [{"source_index": 0, "title": "a", "group": "a"},{"source_index": 1, "title": "b", "group": "b"},{"source_index": 2, "title": "c", "group": "c"},{"source_index": 3, "title": "d", "group": "d"}],
+      "groups": [{"group_index": 0, "title": "a", "column_index": 0},{"group_index": 1, "title": "b", "column_index": 1},{"group_index": 2, "title": "c", "column_index": 2},{"group_index": 3, "title": "d", "column_index": 3}],
+      "rows": {
+        "total_rows": 12,
+        "subjects": 12,
+        "conditions": 4,
+        "observations": 44,
+        "missing_cells": 4,
+        "non_numeric_cells": 0
+      },
+      "variance": {
+        "subject": 9.0613919999999997,
+        "residual": 4.7834149999999998
+      },
+      "likelihood_ratio": {
+        "statistic": 16.296252886592811,
+        "df": 3,
+        "p_value": 0.00098591707393679115
+      }
+    }
+  ]
+}

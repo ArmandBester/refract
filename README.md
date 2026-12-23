@@ -135,6 +135,9 @@ Docker image includes it. See `docs/graphs/export.md`.
 - [docs/stats/repeated-measures-posthoc.md](docs/stats/repeated-measures-posthoc.md) —
   repeated-measures pairwise post-hoc t tests, p-value adjustments, confidence
   intervals, Cohen's d, formulas, and R validation.
+- [docs/stats/repeated-measures-mixed-model.md](docs/stats/repeated-measures-mixed-model.md) —
+  random-intercept mixed model for missing repeated measures, likelihood-ratio
+  test, variance components, and R validation.
 - [docs/stats/dunn.md](docs/stats/dunn.md) — Dunn post-hoc comparisons, p-value
   adjustments, formulas, and R validation.
 - [docs/stats/tukey-hsd.md](docs/stats/tukey-hsd.md) — Tukey HSD post-hoc

@@ -1,0 +1,106 @@
+from __future__ import annotations
+
+import csv
+import json
+from pathlib import Path
+
+import pytest
+
+from app.stats.repeated_measures_mixed_model import (
+    RepeatedMeasuresMixedModelColumn,
+    RepeatedMeasuresMixedModelInput,
+    RepeatedMeasuresMixedModelParams,
+    compute_repeated_measures_mixed_model,
+)
+
+GOLDEN_DIR = Path(__file__).parent / "repeated_measures_mixed_model"
+
+
+def _load_input() -> list[list[str | None]]:
+    with (GOLDEN_DIR / "input.csv").open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.reader(handle))
+    return [[cell if cell != "" else None for cell in row] for row in rows[1:]]
+
+
+def _assert_close(actual: float | None, expected: float | None, *, label: str) -> None:
+    if expected is None:
+        assert actual is None, f"{label}: expected None, got {actual!r}"
+        return
+    assert actual is not None, f"{label}: expected {expected!r}, got None"
+    assert actual == pytest.approx(expected, rel=1e-7, abs=1e-9), (
+        f"{label}: expected {expected!r}, got {actual!r}"
+    )
+
+
+def _build_input(
+    expected_case: dict, rows: list[list[str | None]]
+) -> RepeatedMeasuresMixedModelInput:
+    source_indices = [int(column["source_index"]) for column in expected_case["input_columns"]]
+    columns = [
+        RepeatedMeasuresMixedModelColumn(
+            title=str(column["title"]), role="value", group=column["group"]
+        )
+        for column in expected_case["input_columns"]
+    ]
+    remapped_rows = [[row[source_index] for source_index in source_indices] for row in rows]
+    return RepeatedMeasuresMixedModelInput(
+        table_id=16,
+        table_name="Mixed-model golden data",
+        kind=expected_case["expected_kind"],
+        columns=columns,
+        rows=remapped_rows,
+    )
+
+
+def test_repeated_measures_mixed_model_golden_against_r() -> None:
+    rows = _load_input()
+    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    assert len(expected["cases"]) >= 1
+
+    for case in expected["cases"]:
+        params = RepeatedMeasuresMixedModelParams(**case["params"])
+        result = compute_repeated_measures_mixed_model(_build_input(case, rows), params)
+        label = case["name"]
+        assert result.table_id == 16
+        assert result.kind == case["expected_kind"]
+        assert result.params == params
+
+        assert [
+            (group.group_index, group.title, group.column_index) for group in result.groups
+        ] == [
+            (group["group_index"], group["title"], group["column_index"])
+            for group in case["groups"]
+        ], f"{label}: groups"
+
+        want_rows = case["rows"]
+        assert result.rows.total_rows == want_rows["total_rows"]
+        assert result.rows.subjects == want_rows["subjects"]
+        assert result.rows.conditions == want_rows["conditions"]
+        assert result.rows.observations == want_rows["observations"]
+        assert result.rows.missing_cells == want_rows["missing_cells"]
+        assert result.rows.non_numeric_cells == want_rows["non_numeric_cells"]
+
+        _assert_close(
+            result.subject_variance, case["variance"]["subject"], label=f"{label}.subject_variance"
+        )
+        _assert_close(
+            result.residual_variance,
+            case["variance"]["residual"],
+            label=f"{label}.residual_variance",
+        )
+
+        want_lrt = case["likelihood_ratio"]
+        assert result.likelihood_ratio.available is True
+        assert result.likelihood_ratio.df == want_lrt["df"]
+        _assert_close(
+            result.likelihood_ratio.statistic, want_lrt["statistic"], label=f"{label}.lrt.statistic"
+        )
+        _assert_close(
+            result.likelihood_ratio.p_value, want_lrt["p_value"], label=f"{label}.lrt.p_value"
+        )
+
+        assert result.checks
+        assert result.summary
+        import json as _json
+
+        _json.dumps(result.model_dump(), allow_nan=False)

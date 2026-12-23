@@ -991,6 +991,57 @@ export function computeRepeatedMeasuresPosthoc(
   );
 }
 
+export interface RepeatedMeasuresMixedModelParams {
+  alpha: number;
+}
+
+export interface RepeatedMeasuresMixedModelGroupOption {
+  group_index: number;
+  title: string;
+  column_index: number;
+}
+
+export interface RepeatedMeasuresMixedModelRows {
+  total_rows: number;
+  subjects: number;
+  conditions: number;
+  observations: number;
+  missing_cells: number;
+  non_numeric_cells: number;
+}
+
+export interface RepeatedMeasuresMixedModelResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: RepeatedMeasuresMixedModelParams;
+  groups: RepeatedMeasuresMixedModelGroupOption[];
+  rows: RepeatedMeasuresMixedModelRows;
+  likelihood_ratio: {
+    available: boolean;
+    statistic: number | null;
+    df: number | null;
+    p_value: number | null;
+  };
+  subject_variance: number | null;
+  residual_variance: number | null;
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeRepeatedMeasuresMixedModel(
+  tableId: number | string,
+  params: RepeatedMeasuresMixedModelParams,
+): Promise<RepeatedMeasuresMixedModelResult> {
+  return apiFetch<RepeatedMeasuresMixedModelResult>(
+    `/api/tables/${tableId}/analyses/repeated-measures-mixed-model`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
 export interface RepeatedMeasuresTwoWayAnovaParams {
   alpha: number;
 }
