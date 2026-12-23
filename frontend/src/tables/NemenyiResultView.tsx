@@ -85,8 +85,8 @@ export default function NemenyiResultView({
                 <th>Group A</th>
                 <th>Group B</th>
                 <th>Mean rank difference</th>
-                <th>{result.params.confidence_level * 100}% CI lower</th>
-                <th>{result.params.confidence_level * 100}% CI upper</th>
+                <th>{result.params.confidence_level * 100}% simultaneous CI lower</th>
+                <th>{result.params.confidence_level * 100}% simultaneous CI upper</th>
                 <th>q</th>
                 <th>p-value</th>
                 <th>Rejected</th>

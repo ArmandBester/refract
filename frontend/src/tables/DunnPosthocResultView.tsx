@@ -116,8 +116,8 @@ export default function DunnPosthocResultView({
                 <th>Group A</th>
                 <th>Group B</th>
                 <th>Mean rank difference</th>
-                <th>{params.confidence_level * 100}% CI lower</th>
-                <th>{params.confidence_level * 100}% CI upper</th>
+                <th>{params.confidence_level * 100}% pointwise CI lower</th>
+                <th>{params.confidence_level * 100}% pointwise CI upper</th>
                 <th>z</th>
                 <th>Raw p</th>
                 <th>Adjusted p</th>
