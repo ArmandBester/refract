@@ -449,7 +449,9 @@ def compute_repeated_measures_mixed_model(
     influence: list[RepeatedMeasuresMixedModelInfluence] = []
     if full_success:
         condition_design = np.zeros((num_conditions, num_conditions), dtype=float)
-        for condition in range(num_conditions):
+        condition_design[0, 0] = 1.0
+        for condition in range(1, num_conditions):
+            condition_design[condition, 0] = 1.0
             condition_design[condition, condition] = 1.0
         gram_inv = full_cov_beta
         try:
@@ -472,8 +474,8 @@ def compute_repeated_measures_mixed_model(
             delta = full_cov_beta @ score
             cook = float(delta @ gram @ delta) / max(num_conditions, 1)
             max_abs_standardized = 0.0
-            for value, residual_scaled, condition in zip(
-                subject_values, scaled_residuals, subject_conditions, strict=True
+            for index, (_value, residual_scaled, condition) in enumerate(
+                zip(subject_values, scaled_residuals, subject_conditions, strict=True)
             ):
                 residual_original = float(residual_scaled * scale)
                 standardized = (
@@ -487,7 +489,7 @@ def compute_repeated_measures_mixed_model(
                     RepeatedMeasuresMixedModelResidual(
                         subject=int(observed_subject_ids[subject]) + 1,
                         condition=groups[int(condition)].title,
-                        fitted=_finite_or_none(float(value * scale)),
+                        fitted=_finite_or_none(float(fitted[index] * scale)),
                         residual=_finite_or_none(residual_original),
                         standardized_residual=_finite_or_none(standardized),
                     )

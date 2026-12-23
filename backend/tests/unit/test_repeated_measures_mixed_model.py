@@ -228,3 +228,40 @@ def test_hypothesis_finite_bounds_and_json_safety(columns: list[list[float]]) ->
     for value in (result.subject_variance, result.residual_variance):
         assert value is None or math.isfinite(value)
     assert result.checks
+
+
+def test_residuals_and_influence_are_reported_and_finite() -> None:
+    columns = [
+        [1.0, 2.0, 3.0, 4.0, 5.0],
+        [2.0, 4.0, 5.0, 7.0, 8.0],
+        [5.0, 6.0, 8.0, 9.0, 11.0],
+    ]
+    result = run_mixed_model(columns)
+    assert len(result.residuals) == 15
+    assert len(result.influence) == 5
+    assert result.residual_sd is not None
+    for residual in result.residuals:
+        assert residual.fitted is not None
+        assert residual.residual is not None
+        assert residual.standardized_residual is not None
+        assert residual.standardized_residual == pytest.approx(
+            residual.residual / result.residual_sd, rel=1e-9, abs=1e-12
+        )
+    for item in result.influence:
+        assert item.cook_distance is not None
+        assert item.max_abs_residual is not None
+    assert any(check.name == "Influence checks" for check in result.checks)
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_extreme_subject_flags_influence() -> None:
+    columns = [
+        [1.0, 2.0, 3.0, 4.0, 5.0, 100.0],
+        [2.0, 4.0, 5.0, 7.0, 8.0, 101.0],
+        [5.0, 6.0, 8.0, 9.0, 11.0, 102.0],
+    ]
+    result = run_mixed_model(columns)
+    assert any(item.flagged for item in result.influence)
+    influence_check = next(check for check in result.checks if check.name == "Influence checks")
+    assert influence_check.status == "warning"
+    json.dumps(result.model_dump(), allow_nan=False)

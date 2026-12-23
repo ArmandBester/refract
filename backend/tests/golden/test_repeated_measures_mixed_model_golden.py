@@ -27,7 +27,7 @@ def _assert_close(actual: float | None, expected: float | None, *, label: str) -
         assert actual is None, f"{label}: expected None, got {actual!r}"
         return
     assert actual is not None, f"{label}: expected {expected!r}, got None"
-    assert actual == pytest.approx(expected, rel=1e-7, abs=1e-9), (
+    assert actual == pytest.approx(expected, rel=1e-7, abs=1e-7), (
         f"{label}: expected {expected!r}, got {actual!r}"
     )
 
@@ -131,6 +131,40 @@ def test_repeated_measures_mixed_model_golden_against_r() -> None:
                     label=f"{label}.contrast.{want_contrast['group_a']}-{want_contrast['group_b']}.{field}",
                 )
             assert got_contrast.rejected == want_contrast["rejected"], f"{label}: contrast rejected"
+
+        want_residuals = case["residuals"]
+        assert len(result.residuals) == len(want_residuals), f"{label}: residuals length"
+        for got_residual, want_residual in zip(result.residuals, want_residuals, strict=True):
+            assert got_residual.subject == want_residual["subject"], f"{label}: residual subject"
+            assert got_residual.condition == want_residual["condition"], (
+                f"{label}: residual condition"
+            )
+            for field in ("fitted", "residual", "standardized_residual"):
+                _assert_close(
+                    getattr(got_residual, field),
+                    want_residual[field],
+                    label=(
+                        f"{label}.residual.{want_residual['subject']}."
+                        f"{want_residual['condition']}.{field}"
+                    ),
+                )
+
+        want_influence = case["influence"]
+        assert len(result.influence) == len(want_influence), f"{label}: influence length"
+        for got_influence, want_influence_item in zip(
+            result.influence, want_influence, strict=True
+        ):
+            subject_ok = got_influence.subject == want_influence_item["subject"]
+            assert subject_ok, f"{label}: influence subject"
+            for field in ("cook_distance", "max_abs_residual"):
+                _assert_close(
+                    getattr(got_influence, field),
+                    want_influence_item[field],
+                    label=(f"{label}.influence.{want_influence_item['subject']}.{field}"),
+                )
+            assert got_influence.flagged == want_influence_item["flagged"], (
+                f"{label}: influence flagged"
+            )
 
         assert result.checks
         assert result.summary

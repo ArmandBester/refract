@@ -74,6 +74,61 @@ contrasts_json <- paste(vapply(seq_along(pairs), function(n) {
   )
 }, character(1)), collapse = ", ")
 
+# Residuals and per-subject influence diagnostics (marginal, population-level).
+residual_var_original <- residual_var
+residual_sd_original <- sqrt(residual_var_original)
+residuals_json <- character()
+for (subj in seq_len(nrow(rows))) {
+  vals <- as.numeric(rows[subj, ])
+  obs_cond <- which(!is.na(vals))
+  if (length(obs_cond) == 0) next
+  for (ci in obs_cond) {
+    fitted_val <- emm[ci]
+    resid_val <- vals[ci] - fitted_val
+    std_resid <- resid_val / residual_sd_original
+    residuals_json <- c(residuals_json, sprintf(
+      '{"subject": %d, "condition": "%s", "fitted": %.17g, "residual": %.17g, "standardized_residual": %.17g}',
+      subj, conditions[ci], fitted_val, resid_val, std_resid
+    ))
+  }
+}
+residuals_json <- paste(residuals_json, collapse = ", ")
+
+influence_json <- character()
+tau2 <- subject_var
+observed_subjects <- which(vapply(seq_len(nrow(rows)), function(s) any(!is.na(rows[s, ])), logical(1)))
+for (subj in observed_subjects) {
+  vals <- as.numeric(rows[subj, ])
+  obs_cond <- which(!is.na(vals))
+  y <- vals[obs_cond]
+  count <- length(obs_cond)
+  # Population design matrix (intercept + condition indicators).
+  X <- matrix(0, nrow = count, ncol = k)
+  for (r in seq_len(count)) {
+    X[r, 1] <- 1
+    if (obs_cond[r] > 1) X[r, obs_cond[r]] <- 1
+  }
+  # Marginal covariance V_i = sigma2 * I + tau2 * J.
+  Vi <- diag(count) * residual_var_original + matrix(tau2 * residual_var_original * 0 + tau2, nrow = count, ncol = count)
+  # Actually tau2 is subject variance; use original subject_var.
+  Vi <- diag(count) * residual_var_original + matrix(subject_var, nrow = count, ncol = count)
+  Vi_inv <- solve(Vi)
+  fitted_vec <- X %*% b
+  r_vec <- y - fitted_vec
+  score <- t(X) %*% Vi_inv %*% r_vec
+  delta <- V %*% score
+  gram <- solve(V)
+  cook <- as.numeric(t(delta) %*% gram %*% delta) / k
+  std_resids <- r_vec / residual_sd_original
+  max_abs <- max(abs(std_resids))
+  flagged <- cook > (4.0 / length(observed_subjects)) || max_abs > 2.0
+  influence_json <- c(influence_json, sprintf(
+    '{"subject": %d, "cook_distance": %.17g, "max_abs_residual": %.17g, "flagged": %s}',
+    subj, cook, max_abs, ifelse(flagged, "true", "false")
+  ))
+}
+influence_json <- paste(influence_json, collapse = ", ")
+
 json <- sprintf(
 '{
   "cases": [
@@ -101,7 +156,9 @@ json <- sprintf(
         "p_value": %.17g
       },
       "fixed_effects": [%s],
-      "contrasts": [%s]
+      "contrasts": [%s],
+      "residuals": [%s],
+      "influence": [%s]
     }
   ]
 }',
@@ -112,7 +169,7 @@ json <- sprintf(
     sprintf('{"group_index": %d, "title": "%s", "column_index": %d}', i - 1L, conditions[i], i - 1L)
   }, character(1)), collapse = ", "),
   nrow(rows), subj_obs, k, obs, miss, subject_var, residual_var, lrt, k - 1L, pval,
-  emm_json, contrasts_json
+  emm_json, contrasts_json, residuals_json, influence_json
 )
 
 writeLines(json, "backend/tests/golden/repeated_measures_mixed_model/expected.json")
