@@ -6,7 +6,7 @@ import math
 
 from pydantic import BaseModel, Field, model_validator
 
-from app.stats.common import AssumptionCheck
+from app.stats.common import AssumptionCheck, ResidualDiagnostics
 from app.stats.nonlinear_regression_equations import EQUATIONS, NonlinearEquation
 
 
@@ -78,19 +78,8 @@ class NonlinearFitResult(BaseModel):
     r_squared: float | None = None
     adjusted_r_squared: float | None = None
     residual_standard_error: float | None = None
-    residuals: list[float] = Field(default_factory=list)
     curve: list[NonlinearCurvePoint] = Field(default_factory=list)
     note: str | None = None
-
-
-class NonlinearRegressionDiagnostics(BaseModel):
-    shapiro_wilk_statistic: float | None = None
-    shapiro_wilk_p_value: float | None = None
-    runs: int | None = None
-    expected_runs: float | None = None
-    runs_z: float | None = None
-    runs_p_value: float | None = None
-    residuals: list[float] = Field(default_factory=list)
 
 
 class NonlinearRegressionYResult(BaseModel):
@@ -101,8 +90,7 @@ class NonlinearRegressionYResult(BaseModel):
     non_numeric_pairs: int
     x_title: str
     fit: NonlinearFitResult
-    diagnostics: NonlinearRegressionDiagnostics
-    notes: list[str] = Field(default_factory=list)
+    diagnostics: ResidualDiagnostics
 
 
 class NonlinearRegressionResult(BaseModel):
@@ -122,7 +110,6 @@ __all__ = [
     "NonlinearFitResult",
     "NonlinearParameterResult",
     "NonlinearRegressionColumn",
-    "NonlinearRegressionDiagnostics",
     "NonlinearRegressionInput",
     "NonlinearRegressionInputError",
     "NonlinearRegressionParams",

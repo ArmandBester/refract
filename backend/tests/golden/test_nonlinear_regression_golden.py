@@ -106,9 +106,6 @@ def test_nonlinear_regression_golden_against_r_nls() -> None:
                 want_fit["residual_standard_error"],
                 label="residual_standard_error",
             )
-            assert len(fit.residuals) == len(want_fit["residuals"])
-            for actual, expected_value in zip(fit.residuals, want_fit["residuals"], strict=True):
-                _assert_close(actual, expected_value, label="residual", atol=1e-5)
             assert len(fit.curve) == len(want_fit["curve"])
             for actual_point, want_point in zip(fit.curve, want_fit["curve"], strict=True):
                 _assert_close(actual_point.x, want_point["x"], label="curve.x")

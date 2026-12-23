@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 import numpy as np
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from scipy import stats
 
 CheckStatus = Literal["passed", "warning", "failed", "not_applicable"]
@@ -22,6 +22,16 @@ class AssumptionCheck(BaseModel):
     name: str
     status: CheckStatus
     detail: str
+
+
+class ResidualDiagnostics(BaseModel):
+    shapiro_wilk_statistic: float | None = None
+    shapiro_wilk_p_value: float | None = None
+    runs: int | None = None
+    expected_runs: float | None = None
+    runs_z: float | None = None
+    runs_p_value: float | None = None
+    residuals: list[float] = Field(default_factory=list)
 
 
 class RankDifferenceCI(BaseModel):
@@ -161,6 +171,7 @@ __all__ = [
     "BartlettResult",
     "CheckStatus",
     "NormalityTest",
+    "ResidualDiagnostics",
     "RunsTestResult",
     "bartlett_homogeneity",
     "shapiro_wilk",

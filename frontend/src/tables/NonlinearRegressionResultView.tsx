@@ -192,14 +192,6 @@ export default function NonlinearRegressionResultView({
                 <p className="muted">No residuals computed.</p>
               )}
             </div>
-
-            {yr.notes.length > 0 && (
-              <ul className="descriptive-notes">
-                {yr.notes.map((note, index) => (
-                  <li key={index}>{note}</li>
-                ))}
-              </ul>
-            )}
           </section>
         );
       })}

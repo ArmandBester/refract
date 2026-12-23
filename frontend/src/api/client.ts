@@ -3178,7 +3178,6 @@ export interface NonlinearRegressionResult {
       r_squared: number | null;
       adjusted_r_squared: number | null;
       residual_standard_error: number | null;
-      residuals: number[];
       curve: { x: number; y: number }[];
       note?: string | null;
     };
@@ -3191,7 +3190,6 @@ export interface NonlinearRegressionResult {
       runs_p_value: number | null;
       residuals: number[];
     };
-    notes: string[];
   }[];
   checks: AssumptionCheck[];
   summary: string;

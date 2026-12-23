@@ -157,7 +157,6 @@ for (i in seq_along(cases)) {
           "r_squared": %.17g,
           "adjusted_r_squared": %.17g,
           "residual_standard_error": %.17g,
-          "residuals": [%s],
           "curve": [%s]
         },
         "diagnostics": {
@@ -189,7 +188,6 @@ for (i in seq_along(cases)) {
     r_squared,
     adjusted_r_squared,
     residual_se,
-    residuals_json,
     curve_json,
     as.numeric(sh$statistic),
     as.numeric(sh$p.value),

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from app.stats.common import AssumptionCheck
+from app.stats.common import AssumptionCheck, ResidualDiagnostics
 
 
 class SimpleLinearRegressionInputError(ValueError):
@@ -63,16 +63,6 @@ class RegressionResult(BaseModel):
     f_p_value: float | None = None
     residual_degrees_of_freedom: int | None = None
     note: str | None = None
-
-
-class ResidualDiagnostics(BaseModel):
-    shapiro_wilk_statistic: float | None = None
-    shapiro_wilk_p_value: float | None = None
-    runs: int | None = None
-    expected_runs: float | None = None
-    runs_z: float | None = None
-    runs_p_value: float | None = None
-    residuals: list[float] = Field(default_factory=list)
 
 
 class InfluencePoint(BaseModel):

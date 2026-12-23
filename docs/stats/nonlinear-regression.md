@@ -43,7 +43,7 @@ Failed fits return `available = false` with a plain-language note. No stack trac
 
 - Fewer than `parameter_count + 1` paired observations: unavailable with a note stating the minimum count.
 - X has zero variance: unavailable with a note.
-- Invalid starting values: unavailable with a note (and invalid request params return HTTP 422 before fitting).
+- Invalid starting values (missing parameter names or non-finite values) return HTTP 422 before fitting.
 - Non-finite trial curve, non-convergence within the iteration limit, or non-finite results: unavailable with a note.
 - Zero residual variance: standard errors are zero, t statistics and p-values are `null`, and confidence intervals equal the estimates.
 - Poorly determined fit (singular parameter covariance): the fit stays available with parameter estimates, but standard errors, t statistics, p-values, and confidence intervals are `null` and a note explains why.

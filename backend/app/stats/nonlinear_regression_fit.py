@@ -23,11 +23,11 @@ CURVE_GRID_POINTS = 100
 class FittedNonlinearParameter:
     name: str
     estimate: float
-    standard_error: float | None
-    t: float | None
-    p_value: float | None
-    ci_lower: float | None
-    ci_upper: float | None
+    standard_error: float | None = None
+    t: float | None = None
+    p_value: float | None = None
+    ci_lower: float | None = None
+    ci_upper: float | None = None
 
 
 @dataclass(frozen=True)
@@ -86,8 +86,6 @@ def fit_nonlinear(
     parameter_count = len(parameter_names)
     n = int(xs.size)
     resolved_start = dict(initial_values) if initial_values is not None else {}
-    if n == 0:
-        return _unavailable(equation, n, parameter_count, "No numeric X-Y pairs.", resolved_start)
     if n < parameter_count + 1:
         return _unavailable(
             equation,
@@ -107,23 +105,7 @@ def fit_nonlinear(
         )
     if initial_values is None:
         resolved_start = default_initial_values(equation, xs, ys)
-    elif set(resolved_start) != set(parameter_names):
-        return _unavailable(
-            equation,
-            n,
-            parameter_count,
-            "Initial values must name every parameter: " + ", ".join(parameter_names) + ".",
-            resolved_start,
-        )
     theta0 = np.asarray([resolved_start[name] for name in parameter_names], dtype=float)
-    if not bool(np.all(np.isfinite(theta0))):
-        return _unavailable(
-            equation,
-            n,
-            parameter_count,
-            "Initial values must be finite numbers.",
-            resolved_start,
-        )
 
     def residual(theta: np.ndarray) -> np.ndarray:
         values = {name: float(value) for name, value in zip(parameter_names, theta, strict=True)}
@@ -180,14 +162,6 @@ def fit_nonlinear(
         )
     predicted = evaluate_equation(equation, xs, values)
     residuals_array = ys - predicted
-    if not bool(np.all(np.isfinite(residuals_array))):
-        return _unavailable(
-            equation,
-            n,
-            parameter_count,
-            "The fit did not produce finite residuals.",
-            resolved_start,
-        )
 
     rss = float(np.sum(residuals_array**2))
     df = n - parameter_count
@@ -214,45 +188,40 @@ def fit_nonlinear(
             "Parameter standard errors could not be computed because the fit is poorly determined."
         )
 
-    t_critical = float(stats.t.ppf((1.0 + confidence_level) / 2.0, df))
+    t_critical = (
+        float(stats.t.ppf((1.0 + confidence_level) / 2.0, df))
+        if standard_errors is not None
+        else 0.0
+    )
     fitted_parameters: list[FittedNonlinearParameter] = []
     for index, name in enumerate(parameter_names):
         estimate = values[name]
         standard_error = standard_errors[index] if standard_errors is not None else None
         if standard_error is None:
+            fitted_parameters.append(FittedNonlinearParameter(name=name, estimate=estimate))
+        elif standard_error > 0.0:
+            t_value = estimate / standard_error
             fitted_parameters.append(
                 FittedNonlinearParameter(
                     name=name,
                     estimate=estimate,
-                    standard_error=None,
-                    t=None,
-                    p_value=None,
-                    ci_lower=None,
-                    ci_upper=None,
+                    standard_error=standard_error,
+                    t=t_value,
+                    p_value=float(2.0 * stats.t.sf(abs(t_value), df)),
+                    ci_lower=estimate - t_critical * standard_error,
+                    ci_upper=estimate + t_critical * standard_error,
                 )
             )
-            continue
-        if standard_error > 0.0:
-            t_value = estimate / standard_error
-            p_value = float(2.0 * stats.t.sf(abs(t_value), df))
-            ci_lower = estimate - t_critical * standard_error
-            ci_upper = estimate + t_critical * standard_error
         else:
-            t_value = None
-            p_value = None
-            ci_lower = estimate
-            ci_upper = estimate
-        fitted_parameters.append(
-            FittedNonlinearParameter(
-                name=name,
-                estimate=estimate,
-                standard_error=standard_error,
-                t=t_value,
-                p_value=p_value,
-                ci_lower=ci_lower,
-                ci_upper=ci_upper,
+            fitted_parameters.append(
+                FittedNonlinearParameter(
+                    name=name,
+                    estimate=estimate,
+                    standard_error=standard_error,
+                    ci_lower=estimate,
+                    ci_upper=estimate,
+                )
             )
-        )
 
     curve: list[tuple[float, float]] = []
     grid = np.linspace(float(xs.min()), float(xs.max()), CURVE_GRID_POINTS)

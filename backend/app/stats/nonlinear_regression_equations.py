@@ -17,15 +17,6 @@ NonlinearEquation = Literal[
     "gaussian",
 ]
 
-EQUATION_KEYS: tuple[NonlinearEquation, ...] = (
-    "linear",
-    "exponential_growth",
-    "one_phase_decay",
-    "michaelis_menten",
-    "four_parameter_logistic",
-    "gaussian",
-)
-
 
 @dataclass(frozen=True)
 class EquationDefinition:
@@ -79,6 +70,9 @@ def _clipped_exp(values: np.ndarray) -> np.ndarray:
     return np.asarray(np.exp(np.clip(values, -700.0, 700.0)), dtype=float)
 
 
+EQUATION_KEYS: tuple[NonlinearEquation, ...] = tuple(EQUATIONS)
+
+
 def evaluate_equation(
     equation: NonlinearEquation,
     x: np.ndarray,
@@ -86,35 +80,27 @@ def evaluate_equation(
 ) -> np.ndarray:
     """Evaluate one equation at X with guards against overflow and division by zero."""
     with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
-        return _evaluate_equation(equation, x, values)
-
-
-def _evaluate_equation(
-    equation: NonlinearEquation,
-    x: np.ndarray,
-    values: dict[str, float],
-) -> np.ndarray:
-    if equation == "linear":
-        return values["Intercept"] + values["Slope"] * x
-    if equation == "exponential_growth":
-        return values["Y0"] * _clipped_exp(values["k"] * x)
-    if equation == "one_phase_decay":
-        return values["Plateau"] + values["Span"] * _clipped_exp(-values["k"] * x)
-    if equation == "michaelis_menten":
-        denominator = values["Km"] + x
-        safe = np.asarray(np.where(np.abs(denominator) < 1e-300, 1e-300, denominator), dtype=float)
-        return np.asarray(values["Vmax"] * x / safe, dtype=float)
-    if equation == "four_parameter_logistic":
-        exponent = np.clip((values["LogEC50"] - x) * values["HillSlope"], -300.0, 300.0)
-        return values["Bottom"] + (values["Top"] - values["Bottom"]) / (
-            1.0 + np.power(10.0, exponent)
-        )
-    if equation == "gaussian":
-        sd = values["SD"]
-        safe_sd = sd if abs(sd) > 1e-300 else 1e-300
-        z = (x - values["Mean"]) / safe_sd
-        return values["Baseline"] + values["Amplitude"] * np.exp(-0.5 * np.clip(z * z, 0.0, 1400.0))
-    raise ValueError(f"Unknown equation: {equation}")
+        if equation == "linear":
+            return values["Intercept"] + values["Slope"] * x
+        if equation == "exponential_growth":
+            return values["Y0"] * _clipped_exp(values["k"] * x)
+        if equation == "one_phase_decay":
+            return values["Plateau"] + values["Span"] * _clipped_exp(-values["k"] * x)
+        if equation == "michaelis_menten":
+            denominator = values["Km"] + x
+            safe = np.where(np.abs(denominator) < 1e-300, 1e-300, denominator)
+            return np.asarray(values["Vmax"] * x / safe, dtype=float)
+        if equation == "four_parameter_logistic":
+            exponent = np.clip((values["LogEC50"] - x) * values["HillSlope"], -300.0, 300.0)
+            return values["Bottom"] + (values["Top"] - values["Bottom"]) / (
+                1.0 + np.power(10.0, exponent)
+            )
+        if equation == "gaussian":
+            sd = values["SD"]
+            safe_sd = sd if abs(sd) > 1e-300 else 1e-300
+            z = (x - values["Mean"]) / safe_sd
+            return values["Baseline"] + values["Amplitude"] * np.exp(-0.5 * z * z)
+        raise ValueError(f"Unknown equation: {equation}")
 
 
 def default_initial_values(
@@ -140,13 +126,13 @@ def default_initial_values(
         y_end = float(ys[int(np.argmax(xs))])
         if abs(y_start) < 1e-6:
             y_start = 1.0
-        if y_start * y_end > 0 and x_span > 0:
-            k = math.log(abs(y_end / y_start)) / x_span
-        else:
-            k = 1.0 / x_span if x_span > 0 else 1.0
-        if abs(k) < 1e-6:
-            k = 1.0 / x_span if x_span > 0 else 1.0
-        return {"Y0": y_start, "k": k}
+        default_k = 1.0 / x_span if x_span > 0 else 1.0
+        k = (
+            math.log(abs(y_end / y_start)) / x_span
+            if y_start * y_end > 0 and x_span > 0
+            else default_k
+        )
+        return {"Y0": y_start, "k": k if abs(k) >= 1e-6 else default_k}
     if equation == "one_phase_decay":
         plateau = float(ys[int(np.argmax(xs))])
         span = float(ys[int(np.argmin(xs))]) - plateau

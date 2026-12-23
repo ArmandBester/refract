@@ -5,20 +5,19 @@ from __future__ import annotations
 import numpy as np
 
 from app.stats.column_data import cell_at, classify_cell
-from app.stats.common import shapiro_wilk, sign_runs_test
-from app.stats.nonlinear_regression_checks import build_checks
+from app.stats.common import ResidualDiagnostics, shapiro_wilk, sign_runs_test
 from app.stats.nonlinear_regression_fit import NonlinearFit, fit_nonlinear
 from app.stats.nonlinear_regression_models import (
     NonlinearCurvePoint,
     NonlinearFitResult,
     NonlinearParameterResult,
-    NonlinearRegressionDiagnostics,
     NonlinearRegressionInput,
     NonlinearRegressionInputError,
     NonlinearRegressionParams,
     NonlinearRegressionResult,
     NonlinearRegressionYResult,
 )
+from app.stats.regression_checks import residual_assumption_checks
 
 
 def _fit_result(fit: NonlinearFit) -> NonlinearFitResult:
@@ -46,7 +45,6 @@ def _fit_result(fit: NonlinearFit) -> NonlinearFitResult:
         r_squared=fit.r_squared,
         adjusted_r_squared=fit.adjusted_r_squared,
         residual_standard_error=fit.residual_standard_error,
-        residuals=list(fit.residuals),
         curve=[NonlinearCurvePoint(x=x, y=y) for x, y in fit.curve],
         note=fit.note,
     )
@@ -104,18 +102,9 @@ def compute_nonlinear_regression(
             params.confidence_level,
             params.initial_values,
         )
-        residuals_list = list(fit.residuals) if fit.available else []
-        shapiro_stat = None
-        shapiro_p = None
-        if len(residuals_list) >= 3:
-            normality = shapiro_wilk(np.asarray(residuals_list, dtype=float))
-            if normality.available:
-                shapiro_stat = normality.statistic
-                shapiro_p = normality.p_value
+        residuals_list = list(fit.residuals)
+        normality = shapiro_wilk(np.asarray(residuals_list, dtype=float))
         runs_test = sign_runs_test(residuals_list)
-        notes: list[str] = []
-        if fit.note:
-            notes.append(fit.note)
         y_results.append(
             NonlinearRegressionYResult(
                 column_index=y_index,
@@ -125,20 +114,28 @@ def compute_nonlinear_regression(
                 non_numeric_pairs=non_numeric_pairs,
                 x_title=x_title,
                 fit=_fit_result(fit),
-                diagnostics=NonlinearRegressionDiagnostics(
-                    shapiro_wilk_statistic=shapiro_stat,
-                    shapiro_wilk_p_value=shapiro_p,
+                diagnostics=ResidualDiagnostics(
+                    shapiro_wilk_statistic=normality.statistic if normality.available else None,
+                    shapiro_wilk_p_value=normality.p_value if normality.available else None,
                     runs=runs_test.runs,
                     expected_runs=runs_test.expected_runs,
                     runs_z=runs_test.runs_z,
                     runs_p_value=runs_test.p_value,
                     residuals=residuals_list,
                 ),
-                notes=notes,
             )
         )
 
-    checks = build_checks(y_results, params)
+    checks = [
+        check
+        for yr in y_results
+        for check in residual_assumption_checks(
+            yr.title,
+            yr.diagnostics.shapiro_wilk_p_value,
+            yr.diagnostics.runs_p_value,
+            params.alpha,
+        )
+    ]
     return NonlinearRegressionResult(
         table_id=data.table_id,
         table_name=data.table_name,

@@ -66,13 +66,10 @@ def compute_xy_graph(data: XyGraphInput, params: XyGraphParams) -> XyGraphResult
         )
     if not y_indices:
         raise GraphInputError("XY graphs require at least one Y column.")
-    if params.graph_type == "regression" and len(y_indices) != 1:
+    if params.graph_type in {"regression", "nonlinear"} and len(y_indices) != 1:
+        label = "Regression" if params.graph_type == "regression" else "Nonlinear"
         raise GraphInputError(
-            f"Regression graphs require exactly one Y column; this table has {len(y_indices)}."
-        )
-    if params.graph_type == "nonlinear" and len(y_indices) != 1:
-        raise GraphInputError(
-            f"Nonlinear graphs require exactly one Y column; this table has {len(y_indices)}."
+            f"{label} graphs require exactly one Y column; this table has {len(y_indices)}."
         )
 
     x_index = x_indices[0]

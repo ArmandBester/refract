@@ -133,25 +133,26 @@ def _add_band(
     )
 
 
+def _unavailable_figure(scene: XySeriesScene, params: XyGraphParams, note: str) -> BuiltXyFigure:
+    return BuiltXyFigure(
+        figure=serialize_figure(go.Figure(), continuous_layout(params.style)),
+        series=[_series_result(scene, available=False, note=note, notes=_row_notes(scene))],
+        notes=["No series could be plotted for this graph."],
+    )
+
+
 def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> BuiltXyFigure:
     style = params.style
     notes = _row_notes(scene)
     points = scene.points
 
-    def unavailable(note: str) -> BuiltXyFigure:
-        return BuiltXyFigure(
-            figure=serialize_figure(go.Figure(), continuous_layout(style)),
-            series=[_series_result(scene, available=False, note=note, notes=notes)],
-            notes=["No series could be plotted for this graph."],
-        )
-
     if not points:
-        return unavailable("No numeric X-Y pairs")
+        return _unavailable_figure(scene, params, "No numeric X-Y pairs")
     bands = compute_regression_bands(
         points, params.confidence_level, REGRESSION_BAND_GRID_POINTS
     )
     if not bands.available or bands.slope is None or bands.intercept is None:
-        return unavailable(bands.note or "Regression is not available.")
+        return _unavailable_figure(scene, params, bands.note or "Regression is not available.")
 
     observed_x = [point[0] for point in points]
     observed_y = [point[1] for point in points]
@@ -336,20 +337,12 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
 def _build_nonlinear_figure(scene: XySeriesScene, params: XyGraphParams) -> BuiltXyFigure:
     style = params.style
     notes = _row_notes(scene)
-
-    def unavailable(note: str) -> BuiltXyFigure:
-        return BuiltXyFigure(
-            figure=serialize_figure(go.Figure(), continuous_layout(style)),
-            series=[_series_result(scene, available=False, note=note, notes=notes)],
-            notes=["No series could be plotted for this graph."],
-        )
-
     equation = params.equation
     if equation is None:
-        return unavailable("Nonlinear graphs require an equation.")
+        return _unavailable_figure(scene, params, "Nonlinear graphs require an equation.")
     points = scene.points
     if not points:
-        return unavailable("No numeric X-Y pairs")
+        return _unavailable_figure(scene, params, "No numeric X-Y pairs")
     observed_x = [point[0] for point in points]
     observed_y = [point[1] for point in points]
     fit = fit_nonlinear(
@@ -359,7 +352,7 @@ def _build_nonlinear_figure(scene: XySeriesScene, params: XyGraphParams) -> Buil
         params.confidence_level,
     )
     if not fit.available:
-        return unavailable(fit.note or "Curve fit is not available.")
+        return _unavailable_figure(scene, params, fit.note or "Curve fit is not available.")
 
     curve_x = [point[0] for point in fit.curve]
     curve_y = [point[1] for point in fit.curve]
