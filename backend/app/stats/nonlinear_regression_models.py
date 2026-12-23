@@ -65,6 +65,25 @@ def validate_nonlinear_constraints(
         )
 
 
+def validate_shared_parameters(
+    equation: NonlinearEquation,
+    shared_parameters: list[str] | None,
+    fixed_values: dict[str, float] | None,
+) -> None:
+    """Validate shared parameter names and fixed/shared conflicts."""
+    if shared_parameters is None:
+        return
+    if len(set(shared_parameters)) != len(shared_parameters):
+        raise ValueError("Shared parameters must not contain duplicates.")
+    parameters = EQUATIONS[equation].parameters
+    _require_known_parameters("shared", set(shared_parameters), parameters)
+    fixed_with_shared = sorted(set(shared_parameters) & set(fixed_values or {}))
+    if fixed_with_shared:
+        raise ValueError(
+            "Fixed parameters cannot be shared: " + ", ".join(fixed_with_shared) + "."
+        )
+
+
 def validate_initial_values(
     equation: NonlinearEquation,
     initial_values: dict[str, float] | None,
@@ -116,10 +135,14 @@ class NonlinearRegressionParams(BaseModel):
     initial_values: dict[str, float] | None = None
     fixed_values: dict[str, float] | None = None
     bounds: dict[str, NonlinearParameterBounds] | None = None
+    shared_parameters: list[str] | None = None
 
     @model_validator(mode="after")
     def _validate_constraints(self) -> NonlinearRegressionParams:
         validate_nonlinear_constraints(self.equation, self.fixed_values, self.bounds)
+        validate_shared_parameters(
+            self.equation, self.shared_parameters, self.fixed_values
+        )
         validate_initial_values(
             self.equation, self.initial_values, self.fixed_values, self.bounds
         )
@@ -184,6 +207,38 @@ class NonlinearRegressionYResult(BaseModel):
     diagnostics: ResidualDiagnostics
 
 
+class NonlinearGlobalFitResult(BaseModel):
+    available: bool
+    equation: NonlinearEquation
+    equation_label: str
+    formula: str
+    n: int
+    y_count: int
+    parameter_count: int
+    fitted_parameter_count: int
+    residual_degrees_of_freedom: int | None = None
+    initial_values: dict[str, float] = Field(default_factory=dict)
+    parameters: list[NonlinearParameterResult] = Field(default_factory=list)
+    r_squared: float | None = None
+    adjusted_r_squared: float | None = None
+    residual_standard_error: float | None = None
+    note: str | None = None
+
+
+class NonlinearGlobalYResult(BaseModel):
+    column_index: int
+    title: str
+    n_pairs: int
+    missing_pairs: int
+    non_numeric_pairs: int
+    x_title: str
+    initial_values: dict[str, float] = Field(default_factory=dict)
+    parameters: list[NonlinearParameterResult] = Field(default_factory=list)
+    r_squared: float | None = None
+    curve: list[NonlinearCurvePoint] = Field(default_factory=list)
+    diagnostics: ResidualDiagnostics
+
+
 class NonlinearRegressionResult(BaseModel):
     table_id: int
     table_name: str
@@ -191,7 +246,9 @@ class NonlinearRegressionResult(BaseModel):
     params: NonlinearRegressionParams
     x_column_index: int
     x_column_title: str
-    y_results: list[NonlinearRegressionYResult]
+    y_results: list[NonlinearRegressionYResult] = Field(default_factory=list)
+    global_fit: NonlinearGlobalFitResult | None = None
+    global_y_results: list[NonlinearGlobalYResult] = Field(default_factory=list)
     checks: list[AssumptionCheck]
     summary: str
 
@@ -199,6 +256,8 @@ class NonlinearRegressionResult(BaseModel):
 __all__ = [
     "NonlinearCurvePoint",
     "NonlinearFitResult",
+    "NonlinearGlobalFitResult",
+    "NonlinearGlobalYResult",
     "NonlinearParameterBounds",
     "NonlinearParameterResult",
     "NonlinearRegressionColumn",
@@ -209,4 +268,5 @@ __all__ = [
     "NonlinearRegressionYResult",
     "validate_initial_values",
     "validate_nonlinear_constraints",
+    "validate_shared_parameters",
 ]

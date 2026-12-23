@@ -11,6 +11,7 @@ import NonlinearConstraintControls from "./NonlinearConstraintControls";
 import {
   NONLINEAR_EQUATION_OPTIONS,
   emptyNonlinearConstraintDrafts,
+  nonlinearParameterNames,
   parseNonlinearConstraintDrafts,
   type NonlinearConstraintDrafts,
 } from "./nonlinearEquations";
@@ -48,6 +49,7 @@ export default function NonlinearRegressionPanel({
     useState<NonlinearConstraintDrafts>(() =>
       emptyNonlinearConstraintDrafts(DEFAULT_PARAMS.equation),
     );
+  const [sharedParameters, setSharedParameters] = useState<string[]>([]);
   const [applied, setApplied] = useState<NonlinearRegressionParams>(DEFAULT_PARAMS);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -78,12 +80,17 @@ export default function NonlinearRegressionPanel({
       return;
     }
     setFormError(null);
+    const shared = nonlinearParameterNames(equation).filter(
+      (name) =>
+        sharedParameters.includes(name) && !constraints.fixed_values?.[name],
+    );
     setApplied({
       equation,
       confidence_level: confidencePercent / 100,
       alpha,
       fixed_values: constraints.fixed_values,
       bounds: constraints.bounds,
+      shared_parameters: shared.length > 0 ? shared : null,
     });
   };
 
@@ -93,10 +100,11 @@ export default function NonlinearRegressionPanel({
         <div>
           <h2>Nonlinear regression</h2>
           <p className="muted">
-            Fits the selected equation to each Y column by least squares. Starting
-            values come from the data unless the request gives them explicitly.
-            Rows with missing or non-numeric X or Y are excluded and counted.
-            Results update after each save.
+            Fits the selected equation to each Y column by least squares. Shared
+            parameters use one value across all Y columns. Starting values come
+            from the data unless the request gives them explicitly. Rows with
+            missing or non-numeric X or Y are excluded and counted. Results
+            update after each save.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Recalculating…</span>}
@@ -112,6 +120,7 @@ export default function NonlinearRegressionPanel({
               const next = event.target.value as NonlinearEquation;
               setEquation(next);
               setConstraintDrafts(emptyNonlinearConstraintDrafts(next));
+              setSharedParameters([]);
             }}
           >
             {NONLINEAR_EQUATION_OPTIONS.map((option) => (
@@ -152,6 +161,8 @@ export default function NonlinearRegressionPanel({
           equation={equation}
           drafts={constraintDrafts}
           onChange={setConstraintDrafts}
+          sharedParameters={sharedParameters}
+          onSharedChange={setSharedParameters}
         />
         <div className="graph-form-actions">
           <button type="submit">Recalculate</button>

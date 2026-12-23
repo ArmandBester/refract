@@ -11,29 +11,43 @@ export default function NonlinearConstraintControls({
   equation,
   drafts,
   onChange,
+  sharedParameters,
+  onSharedChange,
 }: {
   idPrefix: string;
   equation: NonlinearEquation;
   drafts: NonlinearConstraintDrafts;
   onChange: (next: NonlinearConstraintDrafts) => void;
+  sharedParameters?: string[];
+  onSharedChange?: (next: string[]) => void;
 }) {
   const names = nonlinearParameterNames(equation);
+  const shared = sharedParameters ?? [];
 
   const update = (name: string, patch: Partial<NonlinearConstraintDraft>) => {
     const current = drafts[name] ?? emptyNonlinearConstraintDraft();
     onChange({ ...drafts, [name]: { ...current, ...patch } });
   };
 
+  const toggleShared = (name: string, checked: boolean) => {
+    if (!onSharedChange) return;
+    onSharedChange(
+      checked ? [...shared.filter((item) => item !== name), name] : shared.filter((item) => item !== name),
+    );
+  };
+
   return (
     <div className="nonlinear-constraints">
       <p className="muted">
         Fixed values and bounds are optional. Leave a bound blank to keep it open.
+        Shared parameters use one value for every Y column.
       </p>
       <div className="table-scroll">
         <table className="data-table">
           <thead>
             <tr>
               <th>Parameter</th>
+              {onSharedChange && <th>Shared</th>}
               <th>Fixed</th>
               <th>Fixed value</th>
               <th>Lower bound</th>
@@ -46,6 +60,22 @@ export default function NonlinearConstraintControls({
               return (
                 <tr key={name}>
                   <td>{name}</td>
+                  {onSharedChange && (
+                    <td>
+                      <label className="inline-check">
+                        <input
+                          id={`${idPrefix}-${name}-shared`}
+                          type="checkbox"
+                          checked={shared.includes(name)}
+                          disabled={row.fixed}
+                          onChange={(event) =>
+                            toggleShared(name, event.target.checked)
+                          }
+                        />
+                        Shared
+                      </label>
+                    </td>
+                  )}
                   <td>
                     <label className="inline-check">
                       <input
@@ -60,6 +90,9 @@ export default function NonlinearConstraintControls({
                               ? { fixed, lower: "", upper: "" }
                               : { fixed, fixedValue: "" },
                           );
+                          if (fixed && shared.includes(name)) {
+                            toggleShared(name, false);
+                          }
                         }}
                       />
                       Fixed

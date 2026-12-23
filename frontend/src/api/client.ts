@@ -3151,6 +3151,94 @@ export interface NonlinearRegressionParams {
   initial_values?: Record<string, number> | null;
   fixed_values?: Record<string, number> | null;
   bounds?: Record<string, NonlinearParameterBounds> | null;
+  shared_parameters?: string[] | null;
+}
+
+export interface NonlinearParameterResult {
+  name: string;
+  estimate: number | null;
+  standard_error: number | null;
+  t: number | null;
+  p_value: number | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  fixed: boolean;
+}
+
+export interface NonlinearDiagnostics {
+  shapiro_wilk_statistic: number | null;
+  shapiro_wilk_p_value: number | null;
+  runs: number | null;
+  expected_runs: number | null;
+  runs_z: number | null;
+  runs_p_value: number | null;
+  residuals: number[];
+}
+
+export interface NonlinearCurvePoint {
+  x: number;
+  y: number;
+}
+
+export interface NonlinearFitResult {
+  available: boolean;
+  equation: NonlinearEquation;
+  equation_label: string;
+  formula: string;
+  n: number;
+  parameter_count: number;
+  fitted_parameter_count: number;
+  residual_degrees_of_freedom: number | null;
+  initial_values: Record<string, number>;
+  parameters: NonlinearParameterResult[];
+  r_squared: number | null;
+  adjusted_r_squared: number | null;
+  residual_standard_error: number | null;
+  curve: NonlinearCurvePoint[];
+  note?: string | null;
+}
+
+export interface NonlinearRegressionYResult {
+  column_index: number;
+  title: string;
+  n_pairs: number;
+  missing_pairs: number;
+  non_numeric_pairs: number;
+  x_title: string;
+  fit: NonlinearFitResult;
+  diagnostics: NonlinearDiagnostics;
+}
+
+export interface NonlinearGlobalFitResult {
+  available: boolean;
+  equation: NonlinearEquation;
+  equation_label: string;
+  formula: string;
+  n: number;
+  y_count: number;
+  parameter_count: number;
+  fitted_parameter_count: number;
+  residual_degrees_of_freedom: number | null;
+  initial_values: Record<string, number>;
+  parameters: NonlinearParameterResult[];
+  r_squared: number | null;
+  adjusted_r_squared: number | null;
+  residual_standard_error: number | null;
+  note?: string | null;
+}
+
+export interface NonlinearGlobalYResult {
+  column_index: number;
+  title: string;
+  n_pairs: number;
+  missing_pairs: number;
+  non_numeric_pairs: number;
+  x_title: string;
+  initial_values: Record<string, number>;
+  parameters: NonlinearParameterResult[];
+  r_squared: number | null;
+  curve: NonlinearCurvePoint[];
+  diagnostics: NonlinearDiagnostics;
 }
 
 export interface NonlinearRegressionResult {
@@ -3160,49 +3248,9 @@ export interface NonlinearRegressionResult {
   params: NonlinearRegressionParams;
   x_column_index: number;
   x_column_title: string;
-  y_results: {
-    column_index: number;
-    title: string;
-    n_pairs: number;
-    missing_pairs: number;
-    non_numeric_pairs: number;
-    x_title: string;
-    fit: {
-      available: boolean;
-      equation: NonlinearEquation;
-      equation_label: string;
-      formula: string;
-      n: number;
-      parameter_count: number;
-      fitted_parameter_count: number;
-      residual_degrees_of_freedom: number | null;
-      initial_values: Record<string, number>;
-      parameters: {
-        name: string;
-        estimate: number | null;
-        standard_error: number | null;
-        t: number | null;
-        p_value: number | null;
-        ci_lower: number | null;
-        ci_upper: number | null;
-        fixed: boolean;
-      }[];
-      r_squared: number | null;
-      adjusted_r_squared: number | null;
-      residual_standard_error: number | null;
-      curve: { x: number; y: number }[];
-      note?: string | null;
-    };
-    diagnostics: {
-      shapiro_wilk_statistic: number | null;
-      shapiro_wilk_p_value: number | null;
-      runs: number | null;
-      expected_runs: number | null;
-      runs_z: number | null;
-      runs_p_value: number | null;
-      residuals: number[];
-    };
-  }[];
+  y_results: NonlinearRegressionYResult[];
+  global_fit?: NonlinearGlobalFitResult | null;
+  global_y_results?: NonlinearGlobalYResult[];
   checks: AssumptionCheck[];
   summary: string;
 }

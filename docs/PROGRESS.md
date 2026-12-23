@@ -955,15 +955,33 @@ _Last updated: 2026-12-24_
   `NonlinearRegressionResultView.tsx`. Documentation:
   `docs/stats/nonlinear-regression.md`, `docs/graphs/xy.md`.
 
+- Slice 42: Shared-parameter global fits for nonlinear regression across Y
+  columns. Added optional `shared_parameters` to analysis params with
+  validation for unknown names, duplicates, fixed/shared conflicts, and fewer
+  than two Y columns (HTTP 422). With shared parameters, `y_results` stays empty
+  and results add `global_fit` (joint fit statistics, fixed and shared
+  parameters) and `global_y_results` (per-Y counts, unshared parameters, per-Y
+  R squared, curve, and diagnostics). Bounds and initial values apply to shared
+  and per-Y copies as approved; safe failures return an unavailable global fit
+  with notes. Checks add a pooled Shapiro-Wilk normality check. Golden fixture
+  `backend/tests/golden/nonlinear_regression/` adds `input_global.csv` and four
+  R `nls` global cases. Unit, Hypothesis, API, and golden tests cover shared fits,
+  validation, safe failures, bounds, option echo, and column-order invariance.
+  Frontend adds a Shared checkbox column to `NonlinearConstraintControls.tsx`,
+  includes ordered `shared_parameters` in `NonlinearRegressionPanel.tsx`, and
+  renders global and per-Y results in `NonlinearRegressionResultView.tsx`.
+  Documentation: `docs/stats/nonlinear-regression.md`.
+
 ## Next
 
 1. Phase 2 work is complete through slice 37 (including the repeated-measures
    mixed model), and Phase 3 has started with simple linear regression and
    correlation (slice 38), multiple linear regression (slice 39), one-click
-   nonlinear regression (slice 40), and nonlinear fixed parameters and bounds
-   (slice 41). Next Phase 3 slice: shared-parameter global fits across Y
-   columns, nonlinear confidence bands, residual panels, or pick the next
-   roadmap item from `docs/playbook/roadmap.md`.
+   nonlinear regression (slice 40), nonlinear fixed parameters and bounds
+   (slice 41), and shared-parameter global fits across Y columns (slice 42).
+   Next Phase 3 slice: graph support for global fits, nonlinear confidence
+   bands, residual panels, or pick the next roadmap item from
+   `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 

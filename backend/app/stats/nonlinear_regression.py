@@ -7,6 +7,7 @@ import numpy as np
 from app.stats.column_data import cell_at, classify_cell
 from app.stats.common import ResidualDiagnostics, shapiro_wilk, sign_runs_test
 from app.stats.nonlinear_regression_fit import NonlinearFit, fit_nonlinear
+from app.stats.nonlinear_regression_global import YSeriesData, compute_global_nonlinear
 from app.stats.nonlinear_regression_models import (
     NonlinearCurvePoint,
     NonlinearFitResult,
@@ -71,10 +72,14 @@ def compute_nonlinear_regression(
         )
     if not y_indices:
         raise NonlinearRegressionInputError("Nonlinear regression requires at least one Y column.")
+    if params.shared_parameters and len(y_indices) < 2:
+        raise NonlinearRegressionInputError(
+            "Shared parameters require at least two Y columns."
+        )
 
     x_index = x_indices[0]
     x_title = data.columns[x_index].title
-    y_results: list[NonlinearRegressionYResult] = []
+    series: list[YSeriesData] = []
     for y_index in y_indices:
         y_title = data.columns[y_index].title
         pairs: list[tuple[float, float]] = []
@@ -94,12 +99,28 @@ def compute_nonlinear_regression(
                 non_numeric_pairs += 1
             else:
                 missing_pairs += 1
+        series.append(
+            YSeriesData(
+                column_index=y_index,
+                title=y_title,
+                xs=np.asarray([pair[0] for pair in pairs], dtype=float),
+                ys=np.asarray([pair[1] for pair in pairs], dtype=float),
+                n_pairs=len(pairs),
+                missing_pairs=missing_pairs,
+                non_numeric_pairs=non_numeric_pairs,
+            )
+        )
 
-        xs = np.asarray([pair[0] for pair in pairs], dtype=float)
-        ys = np.asarray([pair[1] for pair in pairs], dtype=float)
+    if params.shared_parameters:
+        return compute_global_nonlinear(
+            data, params, x_index, x_title, series
+        )
+
+    y_results: list[NonlinearRegressionYResult] = []
+    for item in series:
         fit = fit_nonlinear(
-            xs,
-            ys,
+            item.xs,
+            item.ys,
             params.equation,
             params.confidence_level,
             params.initial_values,
@@ -111,11 +132,11 @@ def compute_nonlinear_regression(
         runs_test = sign_runs_test(residuals_list)
         y_results.append(
             NonlinearRegressionYResult(
-                column_index=y_index,
-                title=y_title,
-                n_pairs=len(pairs),
-                missing_pairs=missing_pairs,
-                non_numeric_pairs=non_numeric_pairs,
+                column_index=item.column_index,
+                title=item.title,
+                n_pairs=item.n_pairs,
+                missing_pairs=item.missing_pairs,
+                non_numeric_pairs=item.non_numeric_pairs,
                 x_title=x_title,
                 fit=_fit_result(fit),
                 diagnostics=ResidualDiagnostics(

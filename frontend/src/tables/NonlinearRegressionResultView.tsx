@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 
 import type {
   AssumptionCheck,
+  NonlinearDiagnostics,
+  NonlinearParameterResult,
   NonlinearRegressionResult,
 } from "../api/client";
 import {
@@ -39,6 +41,97 @@ function Stat({ label, value }: { label: string; value: ReactNode }) {
   );
 }
 
+function formatInitialValues(initialValues: Record<string, number>): string {
+  return Object.entries(initialValues)
+    .map(([name, value]) => `${name} = ${formatNumber(value)}`)
+    .join(", ");
+}
+
+function ParameterTable({
+  parameters,
+  confidencePercent,
+}: {
+  parameters: NonlinearParameterResult[];
+  confidencePercent: number;
+}) {
+  return (
+    <div className="table-scroll">
+      <table className="data-table">
+        <thead>
+          <tr>
+            <th>Parameter</th>
+            <th>Estimate</th>
+            <th>SE</th>
+            <th>t</th>
+            <th>p-value</th>
+            <th>{confidencePercent}% CI</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {parameters.map((parameter) => (
+            <tr key={parameter.name}>
+              <td>{parameter.name}</td>
+              <td>{formatNumber(parameter.estimate)}</td>
+              <td>{formatNumber(parameter.standard_error)}</td>
+              <td>{formatNumber(parameter.t)}</td>
+              <td>{formatP(parameter.p_value)}</td>
+              <td>{formatInterval(parameter.ci_lower, parameter.ci_upper)}</td>
+              <td>{parameter.fixed ? "Fixed" : "Fitted"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function DiagnosticsBlock({ diag }: { diag: NonlinearDiagnostics }) {
+  return (
+    <>
+      <dl className="stat-grid">
+        <Stat
+          label="Shapiro-Wilk statistic"
+          value={formatNumber(diag.shapiro_wilk_statistic)}
+        />
+        <Stat
+          label="Shapiro-Wilk p-value"
+          value={formatP(diag.shapiro_wilk_p_value)}
+        />
+        <Stat label="Runs" value={formatNumber(diag.runs)} />
+        <Stat label="Expected runs" value={formatNumber(diag.expected_runs)} />
+        <Stat label="Runs z" value={formatNumber(diag.runs_z)} />
+        <Stat label="Runs p-value" value={formatP(diag.runs_p_value)} />
+      </dl>
+      <div>
+        <h4>Residuals</h4>
+        {diag.residuals.length > 0 ? (
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Pair</th>
+                  <th>Residual</th>
+                </tr>
+              </thead>
+              <tbody>
+                {diag.residuals.map((residual, index) => (
+                  <tr key={index}>
+                    <td>{index + 1}</td>
+                    <td>{formatNumber(residual)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="muted">No residuals computed.</p>
+        )}
+      </div>
+    </>
+  );
+}
+
 export default function NonlinearRegressionResultView({
   result,
 }: {
@@ -50,12 +143,16 @@ export default function NonlinearRegressionResultView({
     params.fixed_values,
     params.bounds,
   );
+  const sharedSummary = params.shared_parameters?.length
+    ? `shared ${params.shared_parameters.join(", ")}`
+    : "";
 
   return (
     <div className="descriptive-results">
       <p className="muted">
         Options used: equation {nonlinearEquationLabel(params.equation)}, alpha{" "}
         {params.alpha}, confidence level {confidencePercent}%.
+        {sharedSummary ? ` ${sharedSummary}.` : ""}
         {constraintSummary ? ` ${constraintSummary}.` : ""}
       </p>
 
@@ -79,6 +176,99 @@ export default function NonlinearRegressionResultView({
           ))}
         </ul>
       </div>
+
+      {result.global_fit && (
+        <>
+          <section className="descriptive-column">
+            <h3>
+              Global fit ({result.global_fit.y_count} Y columns):{" "}
+              {result.global_fit.equation_label}
+            </h3>
+            <p className="muted">{result.global_fit.formula}</p>
+            {result.global_fit.available ? (
+              <>
+                <dl className="stat-grid">
+                  <Stat label="Total n pairs" value={result.global_fit.n} />
+                  <Stat label="Y columns" value={result.global_fit.y_count} />
+                  <Stat
+                    label="R squared"
+                    value={formatNumber(result.global_fit.r_squared)}
+                  />
+                  <Stat
+                    label="Adjusted R squared"
+                    value={formatNumber(result.global_fit.adjusted_r_squared)}
+                  />
+                  <Stat
+                    label="Residual SE"
+                    value={formatNumber(result.global_fit.residual_standard_error)}
+                  />
+                  <Stat
+                    label="Model parameters"
+                    value={formatNumber(result.global_fit.parameter_count)}
+                  />
+                  <Stat
+                    label="Fitted parameters"
+                    value={formatNumber(result.global_fit.fitted_parameter_count)}
+                  />
+                  <Stat
+                    label="Residual df"
+                    value={formatNumber(result.global_fit.residual_degrees_of_freedom)}
+                  />
+                </dl>
+                <p className="muted">
+                  Starting values: {formatInitialValues(result.global_fit.initial_values)}
+                </p>
+                {result.global_fit.parameters.length > 0 && (
+                  <ParameterTable
+                    parameters={result.global_fit.parameters}
+                    confidencePercent={confidencePercent}
+                  />
+                )}
+                {result.global_fit.note && (
+                  <p className="muted">{result.global_fit.note}</p>
+                )}
+              </>
+            ) : (
+              <p className="muted">
+                Not available{result.global_fit.note ? `: ${result.global_fit.note}` : "."}
+              </p>
+            )}
+          </section>
+
+          {(result.global_y_results ?? []).map((yr) => (
+            <section key={yr.column_index} className="descriptive-column">
+              <h3>
+                {yr.title} (X: {yr.x_title})
+              </h3>
+              <dl className="stat-grid">
+                <Stat label="n pairs" value={yr.n_pairs} />
+                <Stat label="Missing pairs" value={yr.missing_pairs} />
+                <Stat label="Non-numeric pairs" value={yr.non_numeric_pairs} />
+                <Stat label="R squared" value={formatNumber(yr.r_squared)} />
+              </dl>
+              {result.global_fit?.available && (
+                <>
+                  {yr.parameters.length > 0 ? (
+                    <ParameterTable
+                      parameters={yr.parameters}
+                      confidencePercent={confidencePercent}
+                    />
+                  ) : (
+                    <p className="muted">All parameters are shared or fixed.</p>
+                  )}
+                  {Object.keys(yr.initial_values).length > 0 && (
+                    <p className="muted">
+                      Starting values: {formatInitialValues(yr.initial_values)}
+                    </p>
+                  )}
+                </>
+              )}
+              <h4>Residual diagnostics</h4>
+              <DiagnosticsBlock diag={yr.diagnostics} />
+            </section>
+          ))}
+        </>
+      )}
 
       {result.y_results.map((yr) => {
         const fit = yr.fit;
@@ -125,42 +315,12 @@ export default function NonlinearRegressionResultView({
                 </dl>
 
                 <p className="muted">
-                  Starting values:{" "}
-                  {Object.entries(fit.initial_values)
-                    .map(([name, value]) => `${name} = ${formatNumber(value)}`)
-                    .join(", ")}
+                  Starting values: {formatInitialValues(fit.initial_values)}
                 </p>
-
-                <div className="table-scroll">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Parameter</th>
-                        <th>Estimate</th>
-                        <th>SE</th>
-                        <th>t</th>
-                        <th>p-value</th>
-                        <th>{confidencePercent}% CI</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {fit.parameters.map((parameter) => (
-                        <tr key={parameter.name}>
-                          <td>{parameter.name}</td>
-                          <td>{formatNumber(parameter.estimate)}</td>
-                          <td>{formatNumber(parameter.standard_error)}</td>
-                          <td>{formatNumber(parameter.t)}</td>
-                          <td>{formatP(parameter.p_value)}</td>
-                          <td>
-                            {formatInterval(parameter.ci_lower, parameter.ci_upper)}
-                          </td>
-                          <td>{parameter.fixed ? "Fixed" : "Fitted"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <ParameterTable
+                  parameters={fit.parameters}
+                  confidencePercent={confidencePercent}
+                />
                 {fit.note && <p className="muted">{fit.note}</p>}
               </>
             ) : (
@@ -170,46 +330,7 @@ export default function NonlinearRegressionResultView({
             )}
 
             <h4>Residual diagnostics</h4>
-            <dl className="stat-grid">
-              <Stat
-                label="Shapiro-Wilk statistic"
-                value={formatNumber(diag.shapiro_wilk_statistic)}
-              />
-              <Stat
-                label="Shapiro-Wilk p-value"
-                value={formatP(diag.shapiro_wilk_p_value)}
-              />
-              <Stat label="Runs" value={formatNumber(diag.runs)} />
-              <Stat label="Expected runs" value={formatNumber(diag.expected_runs)} />
-              <Stat label="Runs z" value={formatNumber(diag.runs_z)} />
-              <Stat label="Runs p-value" value={formatP(diag.runs_p_value)} />
-            </dl>
-
-            <div>
-              <h4>Residuals</h4>
-              {diag.residuals.length > 0 ? (
-                <div className="table-scroll">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Pair</th>
-                        <th>Residual</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {diag.residuals.map((residual, index) => (
-                        <tr key={index}>
-                          <td>{index + 1}</td>
-                          <td>{formatNumber(residual)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <p className="muted">No residuals computed.</p>
-              )}
-            </div>
+            <DiagnosticsBlock diag={diag} />
           </section>
         );
       })}

@@ -347,9 +347,342 @@ for (i in seq_along(cases)) {
   )
 }
 
+global_data <- read.csv(file.path(base_dir, "input_global.csv"), check.names = FALSE)
+global_groups <- c("Y1", "Y2")
+equation_parameters <- list(
+  linear = c("Intercept", "Slope"),
+  one_phase_decay = c("Plateau", "Span", "k")
+)
+equation_formulas <- list(
+  linear = "Y = Intercept + Slope * X",
+  one_phase_decay = "Y = Plateau + Span * exp(-k * X)"
+)
+equation_rhs <- list(
+  linear = "Intercept + Slope * x",
+  one_phase_decay = "Plateau + Span * exp(-k * x)"
+)
+global_cases <- list(
+  list(
+    equation = "linear",
+    label = "straight line",
+    shared = c("Slope"),
+    fixed = list(),
+    bounds = list(),
+    start = c(Intercept = 4, Slope = 0.1),
+    r_map = list(Y1 = c(Intercept = "Intercept1"), Y2 = c(Intercept = "Intercept2"))
+  ),
+  list(
+    equation = "one_phase_decay",
+    label = "one-phase decay",
+    shared = c("Plateau"),
+    fixed = list(),
+    bounds = list(k = list(lower = 0.05, upper = 2)),
+    start = c(Plateau = 3, Span = 5, k = 0.45),
+    r_map = list(
+      Y1 = c(Span = "Span1", k = "k1"),
+      Y2 = c(Span = "Span2", k = "k2")
+    )
+  ),
+  list(
+    equation = "one_phase_decay",
+    label = "one-phase decay",
+    shared = c("Plateau", "Span", "k"),
+    fixed = list(),
+    bounds = list(),
+    start = c(Plateau = 3, Span = 5, k = 0.5),
+    r_map = list()
+  ),
+  list(
+    equation = "one_phase_decay",
+    label = "one-phase decay",
+    shared = c("Span"),
+    fixed = list(Plateau = 2),
+    bounds = list(),
+    start = c(Span = 5, k = 0.5),
+    r_map = list(Y1 = c(k = "k1"), Y2 = c(k = "k2"))
+  )
+)
+
+global_entries <- character(length(global_cases))
+for (i in seq_along(global_cases)) {
+  case <- global_cases[[i]]
+  parameter_names <- equation_parameters[[case$equation]]
+  shared <- case$shared
+  fixed <- case$fixed
+  bounds <- case$bounds
+  r_map <- case$r_map
+  fixed_names <- names(fixed)
+  free_names <- parameter_names[!(parameter_names %in% fixed_names)]
+
+  long <- rbind(
+    data.frame(x = global_data$X, y = global_data$Y1, g = 1),
+    data.frame(x = global_data$X, y = global_data$Y2, g = 2)
+  )
+  long <- long[!is.na(long$y), ]
+  n <- nrow(long)
+
+  start <- numeric(0)
+  for (name in free_names) {
+    if (name %in% shared) {
+      start[[name]] <- case$start[[name]]
+    } else {
+      for (g in 1:2) {
+        r_name <- r_map[[paste0("Y", g)]][[name]]
+        start[[r_name]] <- case$start[[name]]
+      }
+    }
+  }
+
+  rhs <- equation_rhs[[case$equation]]
+  for (name in parameter_names) {
+    if (name %in% fixed_names) {
+      replacement <- sprintf("(%.17g)", fixed[[name]])
+    } else if (name %in% shared) {
+      replacement <- name
+    } else {
+      terms <- vapply(
+        1:2,
+        function(g) sprintf("%s * I(g == %d)", r_map[[paste0("Y", g)]][[name]], g),
+        character(1)
+      )
+      replacement <- paste0("(", paste(terms, collapse = " + "), ")")
+    }
+    rhs <- gsub(paste0("\\b", name, "\\b"), replacement, rhs, perl = TRUE)
+  }
+
+  arguments <- list(
+    formula = as.formula(paste("y ~", rhs)),
+    data = long,
+    start = start,
+    control = nls.control(maxiter = 200, minFactor = 1e-12)
+  )
+  if (length(bounds) > 0) {
+    lower <- stats::setNames(rep(-Inf, length(start)), names(start))
+    upper <- stats::setNames(rep(Inf, length(start)), names(start))
+    for (name in names(bounds)) {
+      r_names <- if (name %in% shared) name else {
+        unlist(lapply(1:2, function(g) r_map[[paste0("Y", g)]][[name]]))
+      }
+      for (r_name in r_names) {
+        if (!is.null(bounds[[name]]$lower)) lower[[r_name]] <- bounds[[name]]$lower
+        if (!is.null(bounds[[name]]$upper)) upper[[r_name]] <- bounds[[name]]$upper
+      }
+    }
+    arguments$algorithm <- "port"
+    arguments$lower <- lower
+    arguments$upper <- upper
+  }
+  fit <- do.call(nls, arguments)
+  s <- summary(fit)
+  coef_matrix <- coef(s)
+  fit_coef <- coef(fit)
+  fitted_count <- length(start)
+  df <- n - fitted_count
+  t_critical <- qt((1 + confidence_level) / 2, df)
+
+  free_param_json <- function(name, r_name) {
+    estimate <- fit_coef[[r_name]]
+    se <- coef_matrix[r_name, "Std. Error"]
+    sprintf(
+      '{"name": "%s", "estimate": %.17g, "standard_error": %.17g, "t": %.17g, "p_value": %.17g, "ci_lower": %.17g, "ci_upper": %.17g, "fixed": false}',
+      name,
+      estimate,
+      se,
+      coef_matrix[r_name, "t value"],
+      coef_matrix[r_name, "Pr(>|t|)"],
+      estimate - t_critical * se,
+      estimate + t_critical * se
+    )
+  }
+  fixed_param_json <- function(name, value) {
+    sprintf(
+      '{"name": "%s", "estimate": %.17g, "standard_error": null, "t": null, "p_value": null, "ci_lower": null, "ci_upper": null, "fixed": true}',
+      name,
+      value
+    )
+  }
+
+  global_param_entries <- character(0)
+  for (name in parameter_names) {
+    if (name %in% fixed_names) {
+      global_param_entries <- c(global_param_entries, fixed_param_json(name, fixed[[name]]))
+    } else if (name %in% shared) {
+      global_param_entries <- c(global_param_entries, free_param_json(name, name))
+    }
+  }
+  global_param_json <- paste(global_param_entries, collapse = ", ")
+
+  global_init_names <- parameter_names[parameter_names %in% c(fixed_names, shared)]
+  global_init_parts <- vapply(
+    global_init_names,
+    function(name) {
+      value <- if (name %in% fixed_names) fixed[[name]] else case$start[[name]]
+      sprintf('"%s": %.17g', name, value)
+    },
+    character(1)
+  )
+  global_start_json <- paste(global_init_parts, collapse = ", ")
+
+  residuals_all <- residuals(fit)
+  rss <- sum(residuals_all^2)
+  tss <- sum((long$y - mean(long$y))^2)
+  r_squared <- 1 - rss / tss
+  adjusted_r_squared <- 1 - (1 - r_squared) * (n - 1) / df
+  residual_se <- sqrt(rss / df)
+
+  y_entries <- character(2)
+  for (g in 1:2) {
+    title <- global_groups[[g]]
+    y_group <- long$y[long$g == g]
+    x_group <- long$x[long$g == g]
+    res_group <- residuals_all[long$g == g]
+    rss_group <- sum(res_group^2)
+    tss_group <- sum((y_group - mean(y_group))^2)
+    r2_group <- 1 - rss_group / tss_group
+    grid <- seq(min(x_group), max(x_group), length.out = 100)
+    curve_y <- as.numeric(predict(fit, newdata = data.frame(x = grid, g = g)))
+    curve_json <- paste(sprintf('{"x": %.17g, "y": %.17g}', grid, curve_y), collapse = ", ")
+    sh_group <- shapiro.test(res_group)
+    res_signs <- sign(res_group)
+    res_signs <- res_signs[res_signs != 0]
+    runs <- NULL
+    expected_runs <- NA_real_
+    runs_z <- NA_real_
+    runs_p <- NA_real_
+    if (length(res_signs) >= 2) {
+      runs <- 1 + sum(diff(res_signs) != 0)
+      n_pos <- sum(res_signs > 0)
+      n_neg <- length(res_signs) - n_pos
+      if (n_pos > 0 && n_neg > 0) {
+        expected_runs <- (2 * n_pos * n_neg) / (n_pos + n_neg) + 1
+        var_runs <- (2 * n_pos * n_neg * (2 * n_pos * n_neg - n_pos - n_neg)) /
+          ((n_pos + n_neg)^2 * (n_pos + n_neg - 1))
+        if (var_runs > 0) {
+          runs_z <- (runs - expected_runs) / sqrt(var_runs)
+          runs_p <- 2 * pnorm(-abs(runs_z))
+        }
+      }
+    }
+    optional_number <- function(value) {
+      if (is.na(value)) "null" else sprintf("%.17g", value)
+    }
+    runs_json <- if (is.null(runs)) "null" else sprintf("%d", as.integer(runs))
+
+    y_param_entries <- character(0)
+    y_start_parts <- character(0)
+    for (name in parameter_names) {
+      if (name %in% fixed_names || name %in% shared) next
+      r_name <- r_map[[paste0("Y", g)]][[name]]
+      y_param_entries <- c(y_param_entries, free_param_json(name, r_name))
+      y_start_parts <- c(y_start_parts, sprintf('"%s": %.17g', name, case$start[[name]]))
+    }
+    y_param_json <- paste(y_param_entries, collapse = ", ")
+    y_start_json <- paste(y_start_parts, collapse = ", ")
+    original_column <- global_data[[title]]
+    y_entries[g] <- sprintf(
+      '{
+        "column_index": %d,
+        "title": "%s",
+        "n_pairs": %d,
+        "missing_pairs": %d,
+        "non_numeric_pairs": 0,
+        "x_title": "X",
+        "initial_values": {%s},
+        "parameters": [%s],
+        "r_squared": %.17g,
+        "curve": [%s],
+        "diagnostics": {
+          "shapiro_wilk_statistic": %.17g,
+          "shapiro_wilk_p_value": %.17g,
+          "runs": %s,
+          "expected_runs": %s,
+          "runs_z": %s,
+          "runs_p_value": %s,
+          "residuals": [%s]
+        }
+      }',
+      g,
+      title,
+      sum(!is.na(y_group)),
+      sum(is.na(original_column)),
+      y_start_json,
+      y_param_json,
+      r2_group,
+      curve_json,
+      as.numeric(sh_group$statistic),
+      as.numeric(sh_group$p.value),
+      runs_json,
+      optional_number(expected_runs),
+      optional_number(runs_z),
+      optional_number(runs_p),
+      paste(sprintf("%.17g", res_group), collapse = ", ")
+    )
+  }
+
+  params_start_parts <- vapply(
+    free_names,
+    function(name) sprintf('"%s": %.17g', name, case$start[[name]]),
+    character(1)
+  )
+  global_entries[i] <- sprintf(
+    '{
+    "input": "input_global.csv",
+    "params": {
+      "equation": "%s",
+      "confidence_level": %g,
+      "alpha": %g,
+      "shared_parameters": [%s],
+      "fixed_values": %s,
+      "bounds": %s,
+      "initial_values": {%s}
+    },
+    "x_column_index": 0,
+    "x_column_title": "X",
+    "global_fit": {
+      "available": true,
+      "equation": "%s",
+      "equation_label": "%s",
+      "formula": "%s",
+      "n": %d,
+      "y_count": 2,
+      "parameter_count": %d,
+      "fitted_parameter_count": %d,
+      "residual_degrees_of_freedom": %d,
+      "initial_values": {%s},
+      "parameters": [%s],
+      "r_squared": %.17g,
+      "adjusted_r_squared": %.17g,
+      "residual_standard_error": %.17g
+    },
+    "global_y_results": [%s]
+  }',
+    case$equation,
+    confidence_level,
+    alpha,
+    paste(sprintf('"%s"', shared), collapse = ", "),
+    json_number_map(fixed),
+    json_bounds(bounds),
+    paste(params_start_parts, collapse = ", "),
+    case$equation,
+    case$label,
+    equation_formulas[[case$equation]],
+    n,
+    length(parameter_names),
+    fitted_count,
+    as.integer(df),
+    global_start_json,
+    global_param_json,
+    r_squared,
+    adjusted_r_squared,
+    residual_se,
+    paste(y_entries, collapse = ", ")
+  )
+}
+
 expected <- sprintf(
-  '{\n  "cases": [\n    %s\n  ]\n}\n',
-  paste(case_entries, collapse = ",\n    ")
+  '{\n  "cases": [\n    %s\n  ],\n  "global_cases": [\n    %s\n  ]\n}\n',
+  paste(case_entries, collapse = ",\n    "),
+  paste(global_entries, collapse = ",\n    ")
 )
 
 writeLines(expected, out_path)

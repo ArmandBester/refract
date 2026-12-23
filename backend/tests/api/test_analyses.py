@@ -4269,6 +4269,7 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
             "initial_values": None,
             "fixed_values": None,
             "bounds": None,
+            "shared_parameters": None,
         }
         assert data["x_column_index"] == 0
         assert data["x_column_title"] == "Time"
@@ -4411,3 +4412,108 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
             f"/api/tables/{non_xy['id']}/analyses/nonlinear-regression"
         )
         assert non_xy_response.status_code == 422
+
+
+def test_nonlinear_regression_global_endpoint(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            kind="xy",
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Y1", "role": "y", "group": None},
+                {"title": "Y2", "role": "y", "group": None},
+            ],
+            rows=[
+                ["1", "5.0", "8.0"],
+                ["2", "8.0", "11.0"],
+                ["3", "11.0", "14.0"],
+                ["4", "14.0", "17.0"],
+                ["5", "17.0", "20.0"],
+                ["6", "20.0", "23.0"],
+            ],
+        )
+        response = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json={
+                "equation": "linear",
+                "shared_parameters": ["Slope"],
+                "initial_values": {"Intercept": 1.0, "Slope": 1.0},
+            },
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["params"]["shared_parameters"] == ["Slope"]
+        assert data["params"]["fixed_values"] is None
+        assert data["params"]["bounds"] is None
+        assert data["y_results"] == []
+        fit = data["global_fit"]
+        assert fit["available"] is True
+        assert fit["y_count"] == 2
+        assert fit["parameter_count"] == 2
+        assert fit["fitted_parameter_count"] == 3
+        assert fit["residual_degrees_of_freedom"] == 9
+        assert [parameter["name"] for parameter in fit["parameters"]] == ["Slope"]
+        assert fit["parameters"][0]["estimate"] == pytest.approx(3.0, rel=1e-5)
+        y1, y2 = data["global_y_results"]
+        assert y1["title"] == "Y1"
+        assert y2["title"] == "Y2"
+        assert y1["parameters"][0]["estimate"] == pytest.approx(2.0, rel=1e-5)
+        assert y2["parameters"][0]["estimate"] == pytest.approx(5.0, rel=1e-5)
+        checks = {check["name"] for check in data["checks"]}
+        assert "Pooled residuals normality" in checks
+        assert "Y1: residual normality" in checks
+
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={"updates": [{"row": 0, "col": 1, "value": "9.0"}]},
+        )
+        assert edited.status_code == 200
+        recomputed = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json={
+                "equation": "linear",
+                "shared_parameters": ["Slope"],
+                "initial_values": {"Intercept": 1.0, "Slope": 1.0},
+            },
+        )
+        assert recomputed.status_code == 200
+        assert (
+            recomputed.json()["global_y_results"][0]["parameters"][0]["estimate"]
+            != y1["parameters"][0]["estimate"]
+        )
+
+        for payload in (
+            {"equation": "linear", "shared_parameters": ["Bad"]},
+            {"equation": "linear", "shared_parameters": ["Slope", "Slope"]},
+            {
+                "equation": "linear",
+                "fixed_values": {"Slope": 2.0},
+                "shared_parameters": ["Slope"],
+            },
+        ):
+            invalid = client.post(
+                f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+                json=payload,
+            )
+            assert invalid.status_code == 422, payload
+
+        single_y = _create_table(
+            client,
+            project_id,
+            name="Single Y",
+            kind="xy",
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Y", "role": "y", "group": None},
+            ],
+            rows=[["1", "2.0"], ["2", "5.0"], ["3", "8.0"]],
+        )
+        single_response = client.post(
+            f"/api/tables/{single_y['id']}/analyses/nonlinear-regression",
+            json={"equation": "linear", "shared_parameters": ["Slope"]},
+        )
+        assert single_response.status_code == 422
+        assert "at least two Y columns" in single_response.json()["detail"]
