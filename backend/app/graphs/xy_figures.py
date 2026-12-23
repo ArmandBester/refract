@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+import numpy as np
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
@@ -20,6 +21,10 @@ from app.graphs.scene import XySeriesScene
 from app.stats.simple_linear_regression_bands import (
     REGRESSION_BAND_GRID_POINTS,
     compute_regression_bands,
+)
+from app.stats.simple_linear_regression_fit import fit_linear
+from app.stats.simple_linear_regression_influence import (
+    compute_influence_diagnostics,
 )
 
 __all__ = ["BuiltXyFigure", "build_xy_figure"]
@@ -147,13 +152,22 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
     if not bands.available or bands.slope is None or bands.intercept is None:
         return unavailable(bands.note or "Regression is not available.")
 
+    observed_x = [point[0] for point in points]
+    observed_y = [point[1] for point in points]
+    xs_array = np.asarray(observed_x, dtype=float)
+    fit = fit_linear(xs_array, np.asarray(observed_y, dtype=float))
+    influence = compute_influence_diagnostics(fit, xs_array, None)
+    standardized_threshold = influence.standardized_residual_threshold
+    cooks_threshold = influence.cooks_distance_threshold
+    assert standardized_threshold is not None and cooks_threshold is not None
+
     grid_x = [point.x for point in bands.points]
     figure = make_subplots(
-        rows=2,
+        rows=3,
         cols=1,
         shared_xaxes=True,
-        vertical_spacing=0.1,
-        row_heights=[0.68, 0.32],
+        vertical_spacing=0.08,
+        row_heights=[0.5, 0.25, 0.25],
     )
     label = _band_label(params.confidence_level)
     _add_band(
@@ -186,7 +200,6 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
         row=1,
         col=1,
     )
-    observed_x = [point[0] for point in points]
     marker = {
         "color": style.color,
         "size": style.point_size,
@@ -195,7 +208,7 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
     figure.add_trace(
         go.Scatter(
             x=observed_x,
-            y=[point[1] for point in points],
+            y=observed_y,
             mode="markers",
             name=scene.title,
             marker=marker,
@@ -206,37 +219,70 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
         row=1,
         col=1,
     )
-    residual_y = [y - (bands.intercept + bands.slope * x) for x, y in points]
     figure.add_trace(
         go.Scatter(
             x=observed_x,
-            y=residual_y,
+            y=[point.standardized_residual for point in influence.points],
             mode="markers",
-            name="Residuals",
+            name="Standardized residuals",
             marker=marker,
-            hovertemplate="Residual<br>X: %{x}<br>Residual: %{y}<extra></extra>",
+            hovertemplate=(
+                "Standardized residual<br>X: %{x}<br>"
+                "Standardized residual: %{y}<extra></extra>"
+            ),
         ),
         row=2,
         col=1,
     )
-    layout = style_layout(
-        style,
-        showlegend=True,
-        shapes=[
-            {
-                "type": "line",
-                "xref": "x2",
-                "yref": "y2",
-                "x0": min(observed_x),
-                "x1": max(observed_x),
-                "y0": 0.0,
-                "y1": 0.0,
-                "line": {"color": "#6b7280", "width": 1.0, "dash": "dash"},
-            }
-        ],
+    figure.add_trace(
+        go.Scatter(
+            x=observed_x,
+            y=[point.cooks_distance for point in influence.points],
+            mode="markers",
+            name="Cook's distance",
+            marker=marker,
+            hovertemplate=(
+                "Cook's distance<br>X: %{x}<br>Cook's distance: %{y}"
+                "<extra></extra>"
+            ),
+        ),
+        row=3,
+        col=1,
     )
+    threshold_color = "#b23a48"
+    x_min = min(observed_x)
+    x_max = max(observed_x)
+
+    def threshold_shape(xref: str, yref: str, value: float) -> dict[str, Any]:
+        return {
+            "type": "line",
+            "xref": xref,
+            "yref": yref,
+            "x0": x_min,
+            "x1": x_max,
+            "y0": value,
+            "y1": value,
+            "line": {"color": threshold_color, "width": 1.0, "dash": "dash"},
+        }
+
+    shapes: list[dict[str, Any]] = [
+        {
+            "type": "line",
+            "xref": "x2",
+            "yref": "y2",
+            "x0": x_min,
+            "x1": x_max,
+            "y0": 0.0,
+            "y1": 0.0,
+            "line": {"color": "#6b7280", "width": 1.0, "dash": "dash"},
+        },
+        threshold_shape("x2", "y2", standardized_threshold),
+        threshold_shape("x2", "y2", -standardized_threshold),
+        threshold_shape("x3", "y3", cooks_threshold),
+    ]
+    layout = style_layout(style, showlegend=True, shapes=shapes)
     layout["margin"] = {"l": 70, "r": 30, "t": 80 if style.title else 60, "b": 75}
-    layout["xaxis2"] = {
+    layout["xaxis3"] = {
         "automargin": True,
         "title": {"text": escape_text(style.x_axis_title)},
     }
@@ -244,11 +290,45 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
         "automargin": True,
         "title": {"text": escape_text(style.y_axis_title)},
     }
-    layout["yaxis2"] = {"automargin": True, "title": {"text": "Residual"}}
+    layout["yaxis2"] = {
+        "automargin": True,
+        "title": {"text": "Standardized residual"},
+    }
+    layout["yaxis3"] = {
+        "automargin": True,
+        "title": {"text": "Cook's distance"},
+    }
+    layout["annotations"] = [
+        {
+            "xref": "x2",
+            "yref": "y2",
+            "x": x_max,
+            "y": standardized_threshold,
+            "xanchor": "right",
+            "yanchor": "bottom",
+            "text": f"±{standardized_threshold:g}",
+            "showarrow": False,
+            "font": {"size": 11, "color": threshold_color},
+        },
+        {
+            "xref": "x3",
+            "yref": "y3",
+            "x": x_max,
+            "y": cooks_threshold,
+            "xanchor": "right",
+            "yanchor": "bottom",
+            "text": f"Cook's D = {cooks_threshold:.4g}",
+            "showarrow": False,
+            "font": {"size": 11, "color": threshold_color},
+        },
+    ]
+    graph_notes = (
+        [f"Influence diagnostics: {influence.note}"] if influence.note else []
+    )
     return BuiltXyFigure(
         figure=serialize_figure(figure, layout),
         series=[_series_result(scene, available=True, notes=notes)],
-        notes=[],
+        notes=graph_notes,
     )
 
 

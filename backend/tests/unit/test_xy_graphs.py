@@ -169,7 +169,7 @@ def test_style_is_applied_and_user_text_is_escaped() -> None:
     json.dumps(result.model_dump(), allow_nan=False)
 
 
-def test_regression_graph_has_fitted_line_bands_and_residuals() -> None:
+def test_regression_graph_has_fitted_line_bands_and_influence_plots() -> None:
     result = run_xy(
         [("X", "x"), ("Y", "y")],
         [["1", "2"], ["2", "4"], ["3", "5"], ["4", "7"], ["5", "8"]],
@@ -186,14 +186,27 @@ def test_regression_graph_has_fitted_line_bands_and_residuals() -> None:
         "90% confidence band",
         "Fitted line",
         "Y",
-        "Residuals",
+        "Standardized residuals",
+        "Cook's distance",
     ]
     assert len(result.figure.data[4]["x"]) == 100
-    assert result.figure.layout["showlegend"] is True
-    assert result.figure.layout["yaxis2"]["title"]["text"] == "Residual"
-    assert result.figure.layout["xaxis2"]["title"]["text"] == "X"
-    assert result.figure.layout["yaxis"]["title"]["text"] == "Y"
-    assert result.figure.layout["template"] == {}
+    layout = result.figure.layout
+    assert layout["showlegend"] is True
+    assert layout["yaxis2"]["title"]["text"] == "Standardized residual"
+    assert layout["yaxis3"]["title"]["text"] == "Cook's distance"
+    assert layout["xaxis3"]["title"]["text"] == "X"
+    assert layout["yaxis"]["title"]["text"] == "Y"
+    assert layout["template"] == {}
+    shapes = layout["shapes"]
+    assert [shape["y0"] for shape in shapes if shape["yref"] == "y2"] == [
+        0.0,
+        2.0,
+        -2.0,
+    ]
+    cook_shapes = [shape for shape in shapes if shape["yref"] == "y3"]
+    assert len(cook_shapes) == 1
+    assert cook_shapes[0]["y0"] == pytest.approx(0.8811016, rel=1e-6)
+    assert result.notes and "Influence diagnostics:" in result.notes[0]
     json.dumps(result.model_dump(), allow_nan=False)
 
 

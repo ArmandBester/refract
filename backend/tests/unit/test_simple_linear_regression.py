@@ -126,7 +126,11 @@ def test_influence_diagnostics_known_values() -> None:
     pairs = [(1.0, 2.0), (2.0, 4.0), (3.0, 5.0), (4.0, 7.0), (5.0, 8.0)]
     influence = yr(pairs).influence
     assert influence.available
-    assert influence.note is None
+    assert influence.standardized_residual_threshold == 2.0
+    assert influence.cooks_distance_threshold == pytest.approx(0.8811016, rel=1e-6)
+    assert influence.note is not None
+    assert "Cook's threshold = F(0.5; 2, n - 2)" in influence.note
+    assert "No pairs are flagged." in influence.note
     assert len(influence.points) == 5
     assert sum(point.leverage or 0.0 for point in influence.points) == pytest.approx(2.0)
     for point in influence.points:
@@ -135,6 +139,31 @@ def test_influence_diagnostics_known_values() -> None:
             point.standardized_residual
         )
         assert point.cooks_distance is not None and point.cooks_distance >= 0.0
+        assert not point.standardized_residual_flagged
+        assert not point.cooks_distance_flagged
+
+
+def test_influence_flags_with_thresholds() -> None:
+    pairs = [(1.0, 1.0), (2.0, 2.0), (3.0, 3.0), (4.0, 4.0), (5.0, 10.0)]
+    influence = yr(pairs).influence
+    assert influence.cooks_distance_threshold == pytest.approx(0.8811016, rel=1e-6)
+    assert [point.standardized_residual_flagged for point in influence.points] == [
+        False,
+        False,
+        False,
+        False,
+        False,
+    ]
+    assert [point.cooks_distance_flagged for point in influence.points] == [
+        False,
+        False,
+        False,
+        False,
+        True,
+    ]
+    assert influence.note is not None
+    assert "Flagged pairs: Cook's distance 5." in influence.note
+    json.dumps(influence.model_dump(), allow_nan=False)
 
 
 def test_influence_diagnostics_edge_cases() -> None:

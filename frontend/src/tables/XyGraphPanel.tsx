@@ -158,7 +158,8 @@ function XyGraphPanelContent({
             Built on the server from the saved table as a Plotly figure. Points keep
             table row order; rows with missing or non-numeric X or Y are skipped, and
             line graphs break at those rows. Regression graphs need one Y column and
-            show the fitted line, confidence and prediction bands, and a residual plot.
+            show the fitted line, confidence and prediction bands, a standardized
+            residual plot, and a Cook's distance plot with threshold lines.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Updating graph…</span>}
@@ -221,7 +222,7 @@ function XyGraphPanelContent({
             Options used: {graphTypeLabel(data.params.graph_type)} for X column{" "}
             {data.x_column_title}; row order preserved.
             {data.params.graph_type === "regression" &&
-              ` Confidence level ${formatPercent(data.params.confidence_level)} for bands; residual plot below.`}
+              ` Confidence level ${formatPercent(data.params.confidence_level)} for bands; diagnostic plots with threshold lines below.`}
           </p>
           <PlotlyChart figure={data.figure} />
           <GraphExportControls

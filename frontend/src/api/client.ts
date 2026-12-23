@@ -3035,7 +3035,11 @@ export interface SimpleLinearRegressionResult {
         standardized_residual: number | null;
         leverage: number;
         cooks_distance: number | null;
+        standardized_residual_flagged: boolean;
+        cooks_distance_flagged: boolean;
       }[];
+      standardized_residual_threshold: number | null;
+      cooks_distance_threshold: number | null;
       note?: string | null;
     };
     notes: string[];

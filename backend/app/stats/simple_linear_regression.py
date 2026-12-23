@@ -11,13 +11,13 @@ from app.stats.simple_linear_regression_checks import build_checks
 from app.stats.simple_linear_regression_fit import (
     LinearFit,
     fit_linear,
-    leverage_at,
     prediction_intervals,
+)
+from app.stats.simple_linear_regression_influence import (
+    compute_influence_diagnostics,
 )
 from app.stats.simple_linear_regression_models import (
     CorrelationResult,
-    InfluenceDiagnostics,
-    InfluencePoint,
     LackOfFitResult,
     PredictionResult,
     RegressionResult,
@@ -116,7 +116,7 @@ def compute_simple_linear_regression(
         spearman_p = None
         corr_note = None
         if n >= 3:
-            if np.std(xs, ddof=0) > 0 and np.std(ys, ddof=0) > 0:
+            if xs.min() < xs.max() and ys.min() < ys.max():
                 pearson_r = float(np.clip(np.corrcoef(xs, ys)[0, 1], -1.0, 1.0))
                 t_stat = pearson_r * math.sqrt((n - 2) / max(1e-300, 1.0 - pearson_r * pearson_r))
                 pearson_p = float(2.0 * stats.t.sf(abs(t_stat), n - 2))
@@ -160,7 +160,7 @@ def compute_simple_linear_regression(
         reg_note = None
         residuals_list: list[float] = []
         fit: LinearFit | None = None
-        if n >= 3 and xs.std(ddof=0) > 0:
+        if n >= 3 and xs.min() < xs.max():
             fit = fit_linear(xs, ys)
             slope = fit.slope
             intercept = fit.intercept
@@ -196,7 +196,7 @@ def compute_simple_linear_regression(
             reg_note = "X has zero variance; regression is undefined."
 
         lack_of_fit = _lack_of_fit(fit, xs, ys, reg_note)
-        influence = _influence_diagnostics(fit, xs, reg_note)
+        influence = compute_influence_diagnostics(fit, xs, reg_note)
 
         # Prediction at a user-chosen X.
         prediction = None
@@ -372,49 +372,6 @@ def _lack_of_fit(
         f_statistic=f_stat,
         p_value=float(stats.f.sf(f_stat, lack_of_fit_df, pure_error_df)),
     )
-
-
-def _influence_diagnostics(
-    fit: LinearFit | None,
-    xs: np.ndarray,
-    reg_note: str | None,
-) -> InfluenceDiagnostics:
-    if fit is None:
-        return InfluenceDiagnostics(
-            available=False,
-            note=reg_note or "Regression is not available.",
-        )
-    zero_residual_variance = fit.residual_var <= 0
-    unit_leverage = False
-    points: list[InfluencePoint] = []
-    for x, residual in zip(xs, fit.residuals, strict=True):
-        h = leverage_at(fit, float(x))
-        standardized = None
-        cooks = None
-        if not zero_residual_variance and h < 1.0:
-            standardized = residual / math.sqrt(fit.residual_var * (1.0 - h))
-            cooks = standardized * standardized * h / (2.0 * (1.0 - h))
-        elif h >= 1.0:
-            unit_leverage = True
-        points.append(
-            InfluencePoint(
-                standardized_residual=standardized,
-                leverage=h,
-                cooks_distance=cooks,
-            )
-        )
-    note = None
-    if zero_residual_variance:
-        note = (
-            "Residual standard error is zero; standardized residuals and "
-            "Cook's distance are undefined."
-        )
-    elif unit_leverage:
-        note = (
-            "A point has leverage 1; its standardized residual and Cook's "
-            "distance are undefined."
-        )
-    return InfluenceDiagnostics(available=True, points=points, note=note)
 
 
 def _predict_at_x(

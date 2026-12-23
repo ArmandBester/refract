@@ -162,8 +162,19 @@ def test_xy_regression_graph_endpoint(app_factory) -> None:
         assert traces[3]["name"] == "90% confidence band"
         assert traces[4]["name"] == "Fitted line"
         assert traces[5]["name"] == "Y"
-        assert traces[6]["name"] == "Residuals"
-        assert result["figure"]["layout"]["yaxis2"]["title"]["text"] == "Residual"
+        assert traces[6]["name"] == "Standardized residuals"
+        assert traces[7]["name"] == "Cook's distance"
+        assert (
+            result["figure"]["layout"]["yaxis2"]["title"]["text"]
+            == "Standardized residual"
+        )
+        assert (
+            result["figure"]["layout"]["yaxis3"]["title"]["text"]
+            == "Cook's distance"
+        )
+        assert any(
+            "Influence diagnostics:" in note for note in result["notes"]
+        )
         assert "NaN" not in response.text
 
         multi_y = _create_table(

@@ -212,6 +212,16 @@ def test_simple_linear_regression_golden() -> None:
             influence = got.influence
             want_influence = want["influence"]
             assert influence.available is want_influence["available"]
+            _assert_close(
+                influence.standardized_residual_threshold,
+                want_influence["standardized_residual_threshold"],
+                label="standardized_residual_threshold",
+            )
+            _assert_close(
+                influence.cooks_distance_threshold,
+                want_influence["cooks_distance_threshold"],
+                label="cooks_distance_threshold",
+            )
             assert len(influence.points) == len(want_influence["points"])
             for point, want_point in zip(
                 influence.points, want_influence["points"], strict=False
@@ -229,6 +239,38 @@ def test_simple_linear_regression_golden() -> None:
                     want_point["cooks_distance"],
                     label="cooks_distance",
                 )
+                assert (
+                    point.standardized_residual_flagged
+                    is want_point["standardized_residual_flagged"]
+                ), "standardized_residual_flagged"
+                assert (
+                    point.cooks_distance_flagged
+                    is want_point["cooks_distance_flagged"]
+                ), "cooks_distance_flagged"
+
+        outlier_rows = [list(row) for row in rows]
+        outlier_rows[0][1] = str(float(outlier_rows[0][1]) + 5.0)
+        outlier_data = SimpleLinearRegressionInput(
+            table_id=1,
+            table_name="golden-outlier",
+            kind="xy",
+            columns=[
+                SimpleLinearRegressionColumn(title="X", role="x"),
+                SimpleLinearRegressionColumn(title="Y", role="y"),
+            ],
+            rows=outlier_rows,
+        )
+        outlier_influence = compute_simple_linear_regression(
+            outlier_data, params
+        ).y_results[0].influence
+        want_outlier = case["y_results"][0]["influence_outlier_example"]
+        assert [
+            point.standardized_residual_flagged
+            for point in outlier_influence.points
+        ] == want_outlier["standardized_residual_flagged"]
+        assert [
+            point.cooks_distance_flagged for point in outlier_influence.points
+        ] == want_outlier["cooks_distance_flagged"]
 
 
 def test_simple_linear_regression_bands_and_graph_golden() -> None:
@@ -286,9 +328,32 @@ def test_simple_linear_regression_bands_and_graph_golden() -> None:
     assert traces[5]["name"] == "Y"
     assert traces[5]["x"] == pytest.approx([point[0] for point in pairs], rel=1e-12)
     assert traces[5]["y"] == pytest.approx([point[1] for point in pairs], rel=1e-12)
-    assert traces[6]["name"] == "Residuals"
+    want_influence = case["y_results"][0]["influence"]
+    want_points = want_influence["points"]
+    assert traces[6]["name"] == "Standardized residuals"
     assert traces[6]["y"] == pytest.approx(
-        case["y_results"][0]["diagnostics"]["residuals"], rel=1e-8, abs=1e-10
+        [point["standardized_residual"] for point in want_points],
+        rel=1e-8,
+        abs=1e-10,
     )
-    assert result.figure.layout["yaxis2"]["title"]["text"] == "Residual"
-    assert result.figure.layout["xaxis2"]["title"]["text"] == "X"
+    assert traces[7]["name"] == "Cook's distance"
+    assert traces[7]["y"] == pytest.approx(
+        [point["cooks_distance"] for point in want_points],
+        rel=1e-8,
+        abs=1e-10,
+    )
+    layout = result.figure.layout
+    assert layout["yaxis2"]["title"]["text"] == "Standardized residual"
+    assert layout["yaxis3"]["title"]["text"] == "Cook's distance"
+    assert layout["xaxis3"]["title"]["text"] == "X"
+    shapes = layout["shapes"]
+    assert sorted(shape["y0"] for shape in shapes if shape["yref"] == "y2") == (
+        pytest.approx([-2.0, 0.0, 2.0])
+    )
+    cooks_shapes = [shape for shape in shapes if shape["yref"] == "y3"]
+    assert len(cooks_shapes) == 1
+    assert cooks_shapes[0]["y0"] == pytest.approx(
+        want_influence["cooks_distance_threshold"], rel=1e-9
+    )
+    assert result.notes and "Influence diagnostics:" in result.notes[0]
+    assert "No pairs are flagged" in result.notes[0]

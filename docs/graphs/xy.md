@@ -100,14 +100,22 @@ Reference: base R `lm` and `predict(fit, interval = "confidence")` /
   error.
 - If fewer than three valid pairs exist, or X has zero variance, the series is
   unavailable with a plain-language note and no traces.
-- The figure has two stacked subplots that share X: the regression panel on top and
-  a residual plot below.
+- The figure has three stacked subplots that share X: the regression panel on top,
+  a standardized residual plot in the middle, and a Cook's distance plot below.
 - The top panel draws the observed points, fitted line, confidence band (mean
   response), and prediction band (individual response). Both bands are drawn as
   filled traces using the explicit style color and label the confidence level.
 - The bands are evaluated on 100 evenly spaced X values from the observed X minimum
-  to maximum. The residual plot shows each residual against its observed X and a
-  dashed zero reference line. Row order is preserved.
+  to maximum. Row order is preserved.
+- The middle panel shows each standardized residual (`rstandard`) against its
+  observed X, a dashed zero line, and dashed threshold lines at `-2` and `+2`
+  with a threshold label. The bottom panel shows Cook's distance against X, with a
+  dashed threshold line and label at `F(0.5; 2, n - 2)` (the base R
+  `influence.measures` rule). Template values and threshold flags come from the
+  shared simple-linear-regression influence computation.
+- Graph notes state the influence thresholds and list flagged pair numbers, or
+  state that no pair is flagged. The same notes appear in the regression result
+  view.
 - Confidence level is explicit in `XyGraphParams` and echoed in `result.params`.
 
 ## Figure JSON and style
@@ -138,10 +146,12 @@ each save revision and form submit and renders the returned figure with
   (invalid params, multiple X columns, non-XY tables), 404 for missing tables, and
   multi-user owner scoping.
 - **Golden tests:** `backend/tests/golden/test_simple_linear_regression_golden.py`
-  compares regression band values, fitted line, prediction band, confidence band, and
-  residuals against base R `predict` on the shared simple-regression fixture. The
-  pairing/missing rules and scatter/line graphs are covered by unit and API tests
-  above.
+  compares regression band values, fitted line, prediction band, confidence band,
+  standardized residuals, and Cook's distance against base R `predict`,
+  `rstandard`, and `cooks.distance` on the shared simple-regression fixture. It
+  also checks the influence thresholds and flags against base R
+  `influence.measures`, including an outlier example. The pairing/missing rules
+  and scatter/line graphs are covered by unit and API tests above.
 - **Not validated in a browser:** Plotly.js rendering/layout is not screenshot-tested
   in this environment.
 

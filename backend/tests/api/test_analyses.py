@@ -4066,12 +4066,22 @@ def test_simple_linear_regression_endpoint(app_factory) -> None:
         assert data["y_results"][0]["lack_of_fit"]["available"] is False
         influence = data["y_results"][0]["influence"]
         assert influence["available"] is True
+        assert influence["standardized_residual_threshold"] == 2.0
+        assert influence["cooks_distance_threshold"] is not None
+        assert "No pairs are flagged." in influence["note"]
         assert len(influence["points"]) == 5
         assert all(point["leverage"] is not None for point in influence["points"])
         assert all(
             point["standardized_residual"] is not None for point in influence["points"]
         )
         assert all(point["cooks_distance"] is not None for point in influence["points"])
+        assert all(
+            point["standardized_residual_flagged"] is False
+            for point in influence["points"]
+        )
+        assert all(
+            point["cooks_distance_flagged"] is False for point in influence["points"]
+        )
         prediction = data["y_results"][0]["prediction"]
         assert prediction["available"] is True
         assert prediction["x"] == 2.5

@@ -78,16 +78,41 @@ band_json <- sprintf(
 residuals_json <- paste(sprintf("%.17g", residuals(fit)), collapse = ", ")
 
 # Outlier and influence diagnostics.
+# Cook's distance threshold from base R influence.measures (k = 2 coefficients).
+cooks_threshold <- qf(0.5, 2, n - 2)
+std_flags <- abs(rstandard(fit)) > 2
+cook_flags <- unname(influence.measures(fit)$is.inf[, "cook.d"])
 influence_json <- sprintf(
   '{
           "available": true,
+          "standardized_residual_threshold": 2,
+          "cooks_distance_threshold": %.17g,
           "points": [%s]
         }',
+  cooks_threshold,
   paste(
     sprintf(
-      '{"standardized_residual": %.17g, "leverage": %.17g, "cooks_distance": %.17g}',
-      rstandard(fit), hatvalues(fit), cooks.distance(fit)
+      '{"standardized_residual": %.17g, "leverage": %.17g, "cooks_distance": %.17g, "standardized_residual_flagged": %s, "cooks_distance_flagged": %s}',
+      rstandard(fit), hatvalues(fit), cooks.distance(fit),
+      tolower(as.character(std_flags)), tolower(as.character(cook_flags))
     ),
+    collapse = ", "
+  )
+)
+
+# Threshold flags on an outlier example: same X values, first Y raised by 5.
+outlier_y <- y
+outlier_y[1] <- outlier_y[1] + 5
+outlier_fit <- lm(outlier_y ~ x)
+outlier_measures <- influence.measures(outlier_fit)
+outlier_flags_json <- sprintf(
+  '{
+          "standardized_residual_flagged": [%s],
+          "cooks_distance_flagged": [%s]
+        }',
+  paste(tolower(as.character(abs(rstandard(outlier_fit)) > 2)), collapse = ", "),
+  paste(
+    tolower(as.character(unname(outlier_measures$is.inf[, "cook.d"]))),
     collapse = ", "
   )
 )
@@ -195,7 +220,8 @@ case_json <- sprintf(
           "runs_p_value": %.17g,
           "residuals": [%s]
         },
-        "influence": %s
+        "influence": %s,
+        "influence_outlier_example": %s
       }
     ],
     "bands": %s
@@ -214,6 +240,7 @@ case_json <- sprintf(
   as.numeric(sh$statistic), as.numeric(sh$p.value),
   as.integer(runs), expected_runs, runs_z, runs_p, residuals_json,
   influence_json,
+  outlier_flags_json,
   band_json
 )
 

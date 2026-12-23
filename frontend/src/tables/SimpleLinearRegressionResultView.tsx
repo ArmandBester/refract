@@ -275,6 +275,20 @@ export default function SimpleLinearRegressionResultView({
             <h4>Outlier and influence diagnostics</h4>
             {yr.influence.available ? (
               <>
+                <dl className="stat-grid">
+                  <Stat
+                    label="Standardized residual threshold"
+                    value={formatNumber(
+                      yr.influence.standardized_residual_threshold,
+                    )}
+                  />
+                  <Stat
+                    label="Cook's distance threshold"
+                    value={formatNumber(
+                      yr.influence.cooks_distance_threshold,
+                    )}
+                  />
+                </dl>
                 <div className="table-scroll">
                   <table className="data-table">
                     <thead>
@@ -283,6 +297,7 @@ export default function SimpleLinearRegressionResultView({
                         <th>Standardized residual</th>
                         <th>Leverage</th>
                         <th>Cook's distance</th>
+                        <th>Flag</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -292,6 +307,12 @@ export default function SimpleLinearRegressionResultView({
                           <td>{formatNumber(point.standardized_residual)}</td>
                           <td>{formatNumber(point.leverage)}</td>
                           <td>{formatNumber(point.cooks_distance)}</td>
+                          <td>
+                            {point.standardized_residual_flagged ||
+                            point.cooks_distance_flagged
+                              ? "Check"
+                              : ""}
+                          </td>
                         </tr>
                       ))}
                     </tbody>

@@ -15,6 +15,13 @@ This analysis is available for XY tables. It pairs one X column with every Y col
   (`rstandard`), leverage (`hatvalues`), and Cook's distance (`cooks.distance`).
   Standardized residuals and Cook's distance are undefined when residual standard
   error is zero or leverage is 1; the result gives a note in those cases.
+- Influence thresholds and flags: a pair is flagged when |standardized residual|
+  exceeds 2 (a common textbook screening rule) or Cook's distance exceeds
+  `F(0.5; 2, n - 2)`. The Cook's distance rule matches base R
+  `influence.measures`, which flags `pf(cook.d, 2, n - 2) > 0.5`. The thresholds
+  are echoed in the result. Each point has flags for both statistics, and the
+  note states the thresholds and lists flagged pair numbers (or states that no
+  pair is flagged).
 - Assumption checks use the explicit `alpha` option (default 0.05), which is echoed in results.
 - Runs test values are checked against the same sign-based formula computed in base R.
 - Prediction at a chosen X uses the explicit optional `predict_x` parameter. It
@@ -39,4 +46,6 @@ confidence band, prediction band, and a residual plot. The bands use the explici
 Values are checked against base R 4.6.2 `lm`, `cor.test(method = "pearson")`,
 `cor.test(method = "spearman")`, `predict` for regression graph bands and
 point predictions, `anova` for the lack-of-fit test, and `rstandard`,
-`hatvalues`, and `cooks.distance` for the influence diagnostics.
+`hatvalues`, `cooks.distance`, and `influence.measures` for the influence
+diagnostics and Cook's distance threshold. The golden fixture also checks the
+threshold flags on an outlier example against the same base R functions.

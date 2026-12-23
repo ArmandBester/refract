@@ -888,6 +888,13 @@ _Last updated: 2026-12-24_
   Cook's distance per valid pair, checked against base R `rstandard`,
   `hatvalues`, and `cooks.distance`, and shown in the result view. Undefined
   values (zero residual standard error or leverage 1) return `null` with a note.
+  Influence guidance flags pairs when |standardized residual| > 2 or Cook's
+  distance > `F(0.5; 2, n - 2)` (base R `influence.measures`), echoes both
+  thresholds, and lists flagged pairs in the result and graph notes. The
+  regression graph now has a standardized residual plot with ±2 threshold lines
+  and a Cook's distance plot with its threshold line. The golden fixture checks
+  thresholds and flags (including an outlier example) against base R
+  `influence.measures`.
   Documentation: `docs/stats/simple-linear-regression.md`, `docs/graphs/xy.md`.
 
 ## Next
