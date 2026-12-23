@@ -6,6 +6,7 @@ import {
   exportXyGraph,
   getXyGraphSettings,
   saveXyGraphSettings,
+  type NonlinearEquation,
   type XyGraphParams,
   type XyGraphType,
 } from "../api/client";
@@ -21,11 +22,16 @@ import {
 } from "./graphDefaults";
 import GraphExportControls from "./GraphExportControls";
 import GraphStyleControls from "./GraphStyleControls";
+import {
+  NONLINEAR_EQUATION_OPTIONS,
+  nonlinearEquationLabel,
+} from "./nonlinearEquations";
 import PlotlyChart from "./PlotlyChart";
 
 const DEFAULT_PARAMS: XyGraphParams = {
   graph_type: "scatter",
   confidence_level: 0.95,
+  equation: null,
   style: DEFAULT_XY_STYLE,
 };
 
@@ -35,6 +41,7 @@ const SETTINGS_SAVE_FALLBACK = "The graph settings could not be saved.";
 function graphTypeLabel(graphType: XyGraphType): string {
   if (graphType === "line") return "line graph";
   if (graphType === "regression") return "regression graph";
+  if (graphType === "nonlinear") return "nonlinear curve";
   return "scatter plot";
 }
 
@@ -89,6 +96,9 @@ function XyGraphPanelContent({
   const [graphType, setGraphType] = useState<XyGraphType>(
     initialParams.graph_type,
   );
+  const [equation, setEquation] = useState<NonlinearEquation>(
+    initialParams.equation ?? "one_phase_decay",
+  );
   const [applied, setApplied] = useState<XyGraphParams>(initialParams);
   const [confidenceDraft, setConfidenceDraft] = useState(() =>
     confidencePercentDraft(initialParams.confidence_level),
@@ -113,7 +123,7 @@ function XyGraphPanelContent({
       return;
     }
     let confidenceLevel = applied.confidence_level;
-    if (graphType === "regression") {
+    if (graphType === "regression" || graphType === "nonlinear") {
       const confidencePercent = Number(confidenceDraft);
       if (
         !Number.isFinite(confidencePercent) ||
@@ -128,6 +138,7 @@ function XyGraphPanelContent({
     const nextParams: XyGraphParams = {
       graph_type: graphType,
       confidence_level: confidenceLevel,
+      equation: graphType === "nonlinear" ? equation : null,
       style: parsedStyle.style,
     };
     setFormError(null);
@@ -157,9 +168,11 @@ function XyGraphPanelContent({
           <p className="muted">
             Built on the server from the saved table as a Plotly figure. Points keep
             table row order; rows with missing or non-numeric X or Y are skipped, and
-            line graphs break at those rows. Regression graphs need one Y column and
+            line graphs break at those rows.             Regression graphs need one Y column and
             show the fitted line, confidence and prediction bands, a standardized
             residual plot, and a Cook's distance plot with threshold lines.
+            Nonlinear curves need one Y column and one selected equation, and draw
+            observed points with the fitted curve.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Updating graph…</span>}
@@ -179,9 +192,28 @@ function XyGraphPanelContent({
               <option value="scatter">Scatter plot</option>
               <option value="line">Line graph</option>
               <option value="regression">Regression graph</option>
+              <option value="nonlinear">Nonlinear curve</option>
             </select>
           </div>
-          {graphType === "regression" && (
+          {graphType === "nonlinear" && (
+            <div>
+              <label htmlFor="xy-equation">Equation</label>
+              <select
+                id="xy-equation"
+                value={equation}
+                onChange={(event) =>
+                  setEquation(event.target.value as NonlinearEquation)
+                }
+              >
+                {NONLINEAR_EQUATION_OPTIONS.map((option) => (
+                  <option key={option.key} value={option.key}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {(graphType === "regression" || graphType === "nonlinear") && (
             <div>
               <label htmlFor="xy-confidence">Confidence level (%)</label>
               <input
@@ -223,6 +255,10 @@ function XyGraphPanelContent({
             {data.x_column_title}; row order preserved.
             {data.params.graph_type === "regression" &&
               ` Confidence level ${formatPercent(data.params.confidence_level)} for bands; diagnostic plots with threshold lines below.`}
+            {data.params.graph_type === "nonlinear" &&
+              ` Equation: ${nonlinearEquationLabel(
+                data.params.equation ?? "linear",
+              )}; confidence level ${formatPercent(data.params.confidence_level)}.`}
           </p>
           <PlotlyChart figure={data.figure} />
           <GraphExportControls

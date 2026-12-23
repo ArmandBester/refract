@@ -1,0 +1,172 @@
+"""Pure computation for one-click nonlinear regression."""
+
+from __future__ import annotations
+
+import numpy as np
+
+from app.stats.column_data import cell_at, classify_cell
+from app.stats.common import shapiro_wilk, sign_runs_test
+from app.stats.nonlinear_regression_checks import build_checks
+from app.stats.nonlinear_regression_fit import NonlinearFit, fit_nonlinear
+from app.stats.nonlinear_regression_models import (
+    NonlinearCurvePoint,
+    NonlinearFitResult,
+    NonlinearParameterResult,
+    NonlinearRegressionDiagnostics,
+    NonlinearRegressionInput,
+    NonlinearRegressionInputError,
+    NonlinearRegressionParams,
+    NonlinearRegressionResult,
+    NonlinearRegressionYResult,
+)
+
+
+def _fit_result(fit: NonlinearFit) -> NonlinearFitResult:
+    return NonlinearFitResult(
+        available=fit.available,
+        equation=fit.equation,
+        equation_label=fit.equation_label,
+        formula=fit.formula,
+        n=fit.n,
+        parameter_count=fit.parameter_count,
+        residual_degrees_of_freedom=fit.residual_degrees_of_freedom,
+        initial_values=fit.initial_values or {},
+        parameters=[
+            NonlinearParameterResult(
+                name=parameter.name,
+                estimate=parameter.estimate,
+                standard_error=parameter.standard_error,
+                t=parameter.t,
+                p_value=parameter.p_value,
+                ci_lower=parameter.ci_lower,
+                ci_upper=parameter.ci_upper,
+            )
+            for parameter in fit.parameters
+        ],
+        r_squared=fit.r_squared,
+        adjusted_r_squared=fit.adjusted_r_squared,
+        residual_standard_error=fit.residual_standard_error,
+        residuals=list(fit.residuals),
+        curve=[NonlinearCurvePoint(x=x, y=y) for x, y in fit.curve],
+        note=fit.note,
+    )
+
+
+def compute_nonlinear_regression(
+    data: NonlinearRegressionInput,
+    params: NonlinearRegressionParams,
+) -> NonlinearRegressionResult:
+    if data.kind != "xy":
+        raise NonlinearRegressionInputError("Nonlinear regression is supported for XY tables.")
+    if not data.columns:
+        raise NonlinearRegressionInputError("The table has no columns.")
+    if any(column.role not in {"x", "y"} for column in data.columns):
+        raise NonlinearRegressionInputError("XY tables only allow x and y columns.")
+
+    x_indices = [i for i, c in enumerate(data.columns) if c.role == "x"]
+    y_indices = [i for i, c in enumerate(data.columns) if c.role == "y"]
+    if len(x_indices) != 1:
+        raise NonlinearRegressionInputError(
+            f"Nonlinear regression requires exactly one X column; this table has {len(x_indices)}."
+        )
+    if not y_indices:
+        raise NonlinearRegressionInputError("Nonlinear regression requires at least one Y column.")
+
+    x_index = x_indices[0]
+    x_title = data.columns[x_index].title
+    y_results: list[NonlinearRegressionYResult] = []
+    for y_index in y_indices:
+        y_title = data.columns[y_index].title
+        pairs: list[tuple[float, float]] = []
+        missing_pairs = 0
+        non_numeric_pairs = 0
+        for row in data.rows:
+            x_kind, x_value = classify_cell(cell_at(row, x_index))
+            y_kind, y_value = classify_cell(cell_at(row, y_index))
+            if (
+                x_kind == "value"
+                and y_kind == "value"
+                and x_value is not None
+                and y_value is not None
+            ):
+                pairs.append((x_value, y_value))
+            elif x_kind == "non_numeric" or y_kind == "non_numeric":
+                non_numeric_pairs += 1
+            else:
+                missing_pairs += 1
+
+        xs = np.asarray([pair[0] for pair in pairs], dtype=float)
+        ys = np.asarray([pair[1] for pair in pairs], dtype=float)
+        fit = fit_nonlinear(
+            xs,
+            ys,
+            params.equation,
+            params.confidence_level,
+            params.initial_values,
+        )
+        residuals_list = list(fit.residuals) if fit.available else []
+        shapiro_stat = None
+        shapiro_p = None
+        if len(residuals_list) >= 3:
+            normality = shapiro_wilk(np.asarray(residuals_list, dtype=float))
+            if normality.available:
+                shapiro_stat = normality.statistic
+                shapiro_p = normality.p_value
+        runs_test = sign_runs_test(residuals_list)
+        notes: list[str] = []
+        if fit.note:
+            notes.append(fit.note)
+        y_results.append(
+            NonlinearRegressionYResult(
+                column_index=y_index,
+                title=y_title,
+                n_pairs=len(pairs),
+                missing_pairs=missing_pairs,
+                non_numeric_pairs=non_numeric_pairs,
+                x_title=x_title,
+                fit=_fit_result(fit),
+                diagnostics=NonlinearRegressionDiagnostics(
+                    shapiro_wilk_statistic=shapiro_stat,
+                    shapiro_wilk_p_value=shapiro_p,
+                    runs=runs_test.runs,
+                    expected_runs=runs_test.expected_runs,
+                    runs_z=runs_test.runs_z,
+                    runs_p_value=runs_test.p_value,
+                    residuals=residuals_list,
+                ),
+                notes=notes,
+            )
+        )
+
+    checks = build_checks(y_results, params)
+    return NonlinearRegressionResult(
+        table_id=data.table_id,
+        table_name=data.table_name,
+        kind=data.kind,
+        params=params,
+        x_column_index=x_index,
+        x_column_title=x_title,
+        y_results=y_results,
+        checks=checks,
+        summary=_summary(y_results),
+    )
+
+
+def _summary(y_results: list[NonlinearRegressionYResult]) -> str:
+    parts: list[str] = []
+    for yr in y_results:
+        fit = yr.fit
+        if fit.available and fit.r_squared is not None:
+            parts.append(
+                f"{yr.title}: {fit.equation_label}, R squared = {fit.r_squared:.4g} "
+                f"(n = {yr.n_pairs})."
+            )
+        elif fit.available:
+            parts.append(f"{yr.title}: {fit.equation_label} (n = {yr.n_pairs}).")
+        else:
+            reason = f": {fit.note}" if fit.note else "."
+            parts.append(f"{yr.title}: not available (n = {yr.n_pairs}){reason}")
+    return " ".join(parts)
+
+
+__all__ = ["compute_nonlinear_regression"]

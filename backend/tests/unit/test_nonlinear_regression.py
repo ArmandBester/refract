@@ -1,0 +1,283 @@
+from __future__ import annotations
+
+import json
+import math
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+from pydantic import ValidationError
+
+from app.stats.nonlinear_regression import compute_nonlinear_regression
+from app.stats.nonlinear_regression_equations import EQUATION_KEYS, EQUATIONS
+from app.stats.nonlinear_regression_models import (
+    NonlinearRegressionInput,
+    NonlinearRegressionInputError,
+    NonlinearRegressionParams,
+    NonlinearRegressionResult,
+)
+
+
+def make_input(
+    rows: list[list[str | None]],
+    *,
+    kind: str = "xy",
+    x_title: str = "X",
+    y_titles: list[str] | None = None,
+) -> NonlinearRegressionInput:
+    columns = [{"title": x_title, "role": "x"}]
+    columns.extend({"title": title, "role": "y"} for title in (y_titles or ["Y"]))
+    return NonlinearRegressionInput(
+        table_id=1,
+        table_name="Test",
+        kind=kind,
+        columns=columns,
+        rows=rows,
+    )
+
+
+def compute(rows: list[list[str | None]], **params: object) -> NonlinearRegressionResult:
+    return compute_nonlinear_regression(
+        make_input(rows),
+        NonlinearRegressionParams(**params),  # type: ignore[arg-type]
+    )
+
+
+def test_all_equations_recover_clean_parameters_with_auto_starts() -> None:
+    cases: dict[str, tuple[list[list[str | None]], dict[str, float]]] = {
+        "linear": (
+            [[str(x), str(2.0 + 3.0 * x)] for x in range(1, 7)],
+            {"Intercept": 2.0, "Slope": 3.0},
+        ),
+        "exponential_growth": (
+            [[str(x), str(1.5 * math.exp(0.4 * x))] for x in range(0, 7)],
+            {"Y0": 1.5, "k": 0.4},
+        ),
+        "one_phase_decay": (
+            [[str(x), str(2.0 + 8.0 * math.exp(-0.5 * x))] for x in range(0, 9)],
+            {"Plateau": 2.0, "Span": 8.0, "k": 0.5},
+        ),
+        "michaelis_menten": (
+            [[str(x), str(100.0 * x / (5.0 + x))] for x in [1, 2, 4, 8, 16, 32, 64]],
+            {"Vmax": 100.0, "Km": 5.0},
+        ),
+        "four_parameter_logistic": (
+            [
+                [str(x / 2), str(10.0 + 90.0 / (1.0 + 10.0 ** (-(x / 2) * 1.2)))]
+                for x in range(-4, 5)
+            ],
+            {"Bottom": 10.0, "Top": 100.0, "LogEC50": 0.0, "HillSlope": 1.2},
+        ),
+        "gaussian": (
+            [
+                [str(x), str(2.0 + 8.0 * math.exp(-0.5 * ((x - 1.0) / 2.0) ** 2))]
+                for x in range(-4, 7)
+            ],
+            {"Baseline": 2.0, "Amplitude": 8.0, "Mean": 1.0, "SD": 2.0},
+        ),
+    }
+    assert set(cases) == set(EQUATION_KEYS)
+    for equation, (rows, truth) in cases.items():
+        result = compute(rows, equation=equation)
+        fit = result.y_results[0].fit
+        assert fit.available, equation
+        assert fit.equation == equation
+        assert fit.equation_label == EQUATIONS[equation].label
+        assert fit.parameter_count == len(EQUATIONS[equation].parameters)
+        assert fit.residual_degrees_of_freedom == len(rows) - fit.parameter_count
+        assert fit.r_squared == pytest.approx(1.0, abs=1e-8)
+        assert fit.residual_standard_error == pytest.approx(0.0, abs=1e-5)
+        assert [param.name for param in fit.parameters] == list(truth)
+        for param in fit.parameters:
+            assert param.estimate == pytest.approx(truth[param.name], rel=1e-4, abs=1e-5)
+        assert set(fit.initial_values) == set(truth)
+        assert len(fit.curve) == 100
+        assert all(math.isfinite(point.y) for point in fit.curve)
+        assert "R squared" in result.summary
+
+
+def test_explicit_initial_values_are_echoed_and_validated() -> None:
+    rows = [[str(x), str(2.0 + 3.0 * x)] for x in range(1, 7)]
+    starts = {"Intercept": 0.0, "Slope": 1.0}
+    result = compute(rows, equation="linear", initial_values=starts)
+    assert result.params.initial_values == starts
+    assert result.y_results[0].fit.initial_values == starts
+    assert result.y_results[0].fit.available is True
+
+    with pytest.raises(ValidationError, match="name every parameter"):
+        NonlinearRegressionParams(equation="linear", initial_values={"Intercept": 0.0})
+    with pytest.raises(ValidationError, match="finite"):
+        NonlinearRegressionParams(
+            equation="linear",
+            initial_values={"Intercept": float("inf"), "Slope": 1.0},
+        )
+
+
+def test_missing_and_non_numeric_pairs_are_counted_per_y() -> None:
+    inp = NonlinearRegressionInput(
+        table_id=1,
+        table_name="Test",
+        kind="xy",
+        columns=[
+            {"title": "X", "role": "x"},
+            {"title": "Y1", "role": "y"},
+            {"title": "Y2", "role": "y"},
+        ],
+        rows=[
+            ["1", "2", "5"],
+            ["", "2", "5"],
+            ["2", "x", "5"],
+            ["3", "4", ""],
+            ["4", "6", "bad"],
+            ["5", "8", "10"],
+            ["6", "10", "12"],
+        ],
+    )
+    result = compute_nonlinear_regression(inp, NonlinearRegressionParams(equation="linear"))
+    y1, y2 = result.y_results
+    assert y1.n_pairs == 5
+    assert y1.missing_pairs == 1
+    assert y1.non_numeric_pairs == 1
+    assert y2.n_pairs == 4
+    assert y2.missing_pairs == 2
+    assert y2.non_numeric_pairs == 1
+    assert y1.fit.available is True
+    assert y2.fit.available is True
+
+
+def test_safe_failures_return_notes_not_exceptions() -> None:
+    too_few = compute(
+        [["1", "2"], ["2", "3"], ["3", "4"], ["4", "5"]],
+        equation="gaussian",
+    )
+    fit = too_few.y_results[0].fit
+    assert fit.available is False
+    assert fit.note is not None and "At least 5 paired observations" in fit.note
+    assert fit.parameters == []
+    assert "not available" in too_few.summary
+
+    zero_x = compute(
+        [["1", "2"], ["1", "3"], ["1", "4"], ["1", "5"], ["1", "6"]],
+        equation="linear",
+    )
+    zero_fit = zero_x.y_results[0].fit
+    assert zero_fit.available is False
+    assert zero_fit.note is not None and "zero variance" in zero_fit.note
+
+    extreme = compute(
+        [
+            ["1e300", "1e300"],
+            ["-1e300", "-1e300"],
+            ["5e299", "5e299"],
+            ["2e299", "2e299"],
+            ["3e299", "3e299"],
+        ],
+        equation="exponential_growth",
+    )
+    json.dumps(extreme.model_dump(), allow_nan=False)
+
+
+def test_alpha_and_confidence_level_are_echoed_and_used() -> None:
+    rows = [[str(x), str(2.0 + 3.0 * x + (0.1 if x % 2 else -0.1))] for x in range(1, 10)]
+    low = compute(rows, equation="linear", alpha=0.05, confidence_level=0.8)
+    high = compute(rows, equation="linear", alpha=0.5, confidence_level=0.99)
+    assert low.params.equation == "linear"
+    assert low.params.alpha == 0.05
+    assert high.params.alpha == 0.5
+    assert low.params.confidence_level == 0.8
+    assert high.params.confidence_level == 0.99
+    assert {check.name for check in low.checks} == {
+        "Y: residual normality",
+        "Y: residual independence",
+    }
+    assert all("alpha = 0.5" in check.detail for check in high.checks)
+    narrow = low.y_results[0].fit.parameters[0]
+    wide = high.y_results[0].fit.parameters[0]
+    assert narrow.estimate == pytest.approx(wide.estimate)
+    assert (wide.ci_upper or 0) - (wide.ci_lower or 0) > (
+        (narrow.ci_upper or 0) - (narrow.ci_lower or 0)
+    )
+
+
+def test_rejects_wrong_table_roles_and_x_counts() -> None:
+    with pytest.raises(NonlinearRegressionInputError, match="XY tables"):
+        compute_nonlinear_regression(
+            make_input([["1", "2"]], kind="column"),
+            NonlinearRegressionParams(),
+        )
+    with pytest.raises(NonlinearRegressionInputError, match="only allow x and y"):
+        compute_nonlinear_regression(
+            NonlinearRegressionInput(
+                table_id=1,
+                table_name="Bad",
+                kind="xy",
+                columns=[{"title": "A", "role": "value"}],
+                rows=[["1"]],
+            ),
+            NonlinearRegressionParams(),
+        )
+    with pytest.raises(NonlinearRegressionInputError, match="exactly one X"):
+        compute_nonlinear_regression(
+            NonlinearRegressionInput(
+                table_id=1,
+                table_name="Bad",
+                kind="xy",
+                columns=[
+                    {"title": "X1", "role": "x"},
+                    {"title": "X2", "role": "x"},
+                    {"title": "Y", "role": "y"},
+                ],
+                rows=[["1", "2", "3"]],
+            ),
+            NonlinearRegressionParams(),
+        )
+    with pytest.raises(NonlinearRegressionInputError, match="at least one Y"):
+        compute_nonlinear_regression(
+            NonlinearRegressionInput(
+                table_id=1,
+                table_name="Bad",
+                kind="xy",
+                columns=[{"title": "X", "role": "x"}],
+                rows=[["1"]],
+            ),
+            NonlinearRegressionParams(),
+        )
+
+
+def test_default_params_are_echoed_and_json_safe() -> None:
+    rows = [[str(x), str(2.0 + 8.0 * math.exp(-0.5 * x))] for x in range(0, 9)]
+    result = compute_nonlinear_regression(make_input(rows), NonlinearRegressionParams())
+    assert result.params == NonlinearRegressionParams()
+    assert result.params.equation == "one_phase_decay"
+    assert result.params.confidence_level == 0.95
+    assert result.params.alpha == 0.05
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+FLOATS = st.floats(
+    min_value=-20,
+    max_value=20,
+    allow_nan=False,
+    allow_infinity=False,
+    allow_subnormal=False,
+)
+
+
+@settings(max_examples=15, deadline=None)
+@given(
+    values=st.lists(FLOATS, min_size=5, max_size=10),
+    second=st.lists(FLOATS, min_size=5, max_size=10),
+)
+def test_outputs_stay_json_safe_and_row_order_does_not_change_fit(
+    values: list[float], second: list[float]
+) -> None:
+    size = min(len(values), len(second))
+    rows = [[str(i + 1), str(second[i])] for i in range(size)]
+    forward = compute(rows, equation="linear").y_results[0]
+    backward = compute(list(reversed(rows)), equation="linear").y_results[0]
+    json.dumps(forward.model_dump(), allow_nan=False)
+    if not (forward.fit.available and backward.fit.available):
+        return
+    assert forward.fit.r_squared == pytest.approx(backward.fit.r_squared, rel=1e-6, abs=1e-8)
+    for got, want in zip(forward.fit.parameters, backward.fit.parameters, strict=True):
+        assert got.estimate == pytest.approx(want.estimate, rel=1e-6, abs=1e-8)

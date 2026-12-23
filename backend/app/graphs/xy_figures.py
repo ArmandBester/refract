@@ -18,6 +18,7 @@ from app.graphs.common import (
 )
 from app.graphs.models import FigurePayload, GraphSeriesResult, XyGraphParams
 from app.graphs.scene import XySeriesScene
+from app.stats.nonlinear_regression_fit import fit_nonlinear
 from app.stats.simple_linear_regression_bands import (
     REGRESSION_BAND_GRID_POINTS,
     compute_regression_bands,
@@ -332,10 +333,78 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
     )
 
 
+def _build_nonlinear_figure(scene: XySeriesScene, params: XyGraphParams) -> BuiltXyFigure:
+    style = params.style
+    notes = _row_notes(scene)
+
+    def unavailable(note: str) -> BuiltXyFigure:
+        return BuiltXyFigure(
+            figure=serialize_figure(go.Figure(), continuous_layout(style)),
+            series=[_series_result(scene, available=False, note=note, notes=notes)],
+            notes=["No series could be plotted for this graph."],
+        )
+
+    equation = params.equation
+    if equation is None:
+        return unavailable("Nonlinear graphs require an equation.")
+    points = scene.points
+    if not points:
+        return unavailable("No numeric X-Y pairs")
+    observed_x = [point[0] for point in points]
+    observed_y = [point[1] for point in points]
+    fit = fit_nonlinear(
+        np.asarray(observed_x, dtype=float),
+        np.asarray(observed_y, dtype=float),
+        equation,
+        params.confidence_level,
+    )
+    if not fit.available:
+        return unavailable(fit.note or "Curve fit is not available.")
+
+    curve_x = [point[0] for point in fit.curve]
+    curve_y = [point[1] for point in fit.curve]
+    figure = go.Figure()
+    figure.add_trace(
+        go.Scatter(
+            x=curve_x,
+            y=curve_y,
+            mode="lines",
+            name=f"Fitted {fit.equation_label}",
+            line={"color": style.color, "width": style.line_width},
+            hovertemplate="Fitted curve<br>X: %{x}<br>Y: %{y}<extra></extra>",
+        )
+    )
+    figure.add_trace(
+        go.Scatter(
+            x=observed_x,
+            y=observed_y,
+            mode="markers",
+            name=scene.title,
+            marker={
+                "color": style.color,
+                "size": style.point_size,
+                "symbol": style.point_shape,
+            },
+            hovertemplate=(
+                f"{escape_text(scene.title)}<br>X: %{{x}}<br>Y: %{{y}}<extra></extra>"
+            ),
+        )
+    )
+    layout = continuous_layout(style, showlegend=True)
+    graph_notes = [f"Curve fit: {fit.note}"] if fit.note else []
+    return BuiltXyFigure(
+        figure=serialize_figure(figure, layout),
+        series=[_series_result(scene, available=True, notes=notes)],
+        notes=graph_notes,
+    )
+
+
 def build_xy_figure(scenes: list[XySeriesScene], params: XyGraphParams) -> BuiltXyFigure:
-    """Build a scatter, line, or regression figure from row-ordered XY series scenes."""
+    """Build a scatter, line, regression, or nonlinear figure from XY scenes."""
     if params.graph_type == "regression":
         return _build_regression_figure(scenes[0], params)
+    if params.graph_type == "nonlinear":
+        return _build_nonlinear_figure(scenes[0], params)
     style = params.style
     show_legend = len(scenes) > 1
     figure = go.Figure()

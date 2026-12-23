@@ -2508,7 +2508,15 @@ export function computeColumnGraph(
   });
 }
 
-export type XyGraphType = "scatter" | "line" | "regression";
+export type NonlinearEquation =
+  | "linear"
+  | "exponential_growth"
+  | "one_phase_decay"
+  | "michaelis_menten"
+  | "four_parameter_logistic"
+  | "gaussian";
+
+export type XyGraphType = "scatter" | "line" | "regression" | "nonlinear";
 
 export interface XyGraphStyle extends GraphStyle {
   line_width: number;
@@ -2517,6 +2525,7 @@ export interface XyGraphStyle extends GraphStyle {
 export interface XyGraphParams {
   graph_type: XyGraphType;
   confidence_level: number;
+  equation?: NonlinearEquation | null;
   style: XyGraphStyle;
 }
 
@@ -3120,6 +3129,80 @@ export function computeMultipleLinearRegression(
 ): Promise<MultipleLinearRegressionResult> {
   return apiFetch<MultipleLinearRegressionResult>(
     `/api/tables/${tableId}/analyses/multiple-linear-regression`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
+export interface NonlinearRegressionParams {
+  equation: NonlinearEquation;
+  confidence_level: number;
+  alpha: number;
+  initial_values?: Record<string, number> | null;
+}
+
+export interface NonlinearRegressionResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: NonlinearRegressionParams;
+  x_column_index: number;
+  x_column_title: string;
+  y_results: {
+    column_index: number;
+    title: string;
+    n_pairs: number;
+    missing_pairs: number;
+    non_numeric_pairs: number;
+    x_title: string;
+    fit: {
+      available: boolean;
+      equation: NonlinearEquation;
+      equation_label: string;
+      formula: string;
+      n: number;
+      parameter_count: number;
+      residual_degrees_of_freedom: number | null;
+      initial_values: Record<string, number>;
+      parameters: {
+        name: string;
+        estimate: number | null;
+        standard_error: number | null;
+        t: number | null;
+        p_value: number | null;
+        ci_lower: number | null;
+        ci_upper: number | null;
+      }[];
+      r_squared: number | null;
+      adjusted_r_squared: number | null;
+      residual_standard_error: number | null;
+      residuals: number[];
+      curve: { x: number; y: number }[];
+      note?: string | null;
+    };
+    diagnostics: {
+      shapiro_wilk_statistic: number | null;
+      shapiro_wilk_p_value: number | null;
+      runs: number | null;
+      expected_runs: number | null;
+      runs_z: number | null;
+      runs_p_value: number | null;
+      residuals: number[];
+    };
+    notes: string[];
+  }[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeNonlinearRegression(
+  tableId: number | string,
+  params: NonlinearRegressionParams,
+): Promise<NonlinearRegressionResult> {
+  return apiFetch<NonlinearRegressionResult>(
+    `/api/tables/${tableId}/analyses/nonlinear-regression`,
     {
       method: "POST",
       body: JSON.stringify(params),

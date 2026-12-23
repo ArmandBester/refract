@@ -235,6 +235,51 @@ def test_regression_graph_requires_one_y_and_available_fit() -> None:
     assert zero_x.series[0].note == "X has zero variance; regression is undefined."
 
 
+def test_nonlinear_graph_draws_fitted_curve_and_reports_safe_failures() -> None:
+    result = run_xy(
+        [("X", "x"), ("Y", "y")],
+        [["1", "4.2"], ["2", "5.9"], ["3", "7.5"], ["4", "9.4"], ["5", "11.0"]],
+        graph_type="nonlinear",
+        equation="linear",
+        confidence_level=0.9,
+    )
+    assert result.params.equation == "linear"
+    assert result.series[0].available is True
+    names = [trace.get("name") for trace in result.figure.data]
+    assert names == ["Fitted straight line", "Y"]
+    curve = result.figure.data[0]
+    assert curve["mode"] == "lines"
+    assert len(curve["x"]) == 100
+    assert curve["x"][0] == 1.0
+    assert curve["x"][-1] == 5.0
+    assert curve["line"] == {"color": "#2f6f9f", "width": 2.0}
+    assert result.figure.layout["showlegend"] is True
+    assert result.figure.layout["template"] == {}
+    json.dumps(result.model_dump(), allow_nan=False)
+
+    too_few = run_xy(
+        [("X", "x"), ("Y", "y")],
+        [["1", "2"], ["2", "4"]],
+        graph_type="nonlinear",
+        equation="linear",
+    )
+    assert too_few.series[0].available is False
+    assert too_few.series[0].note is not None
+    assert "At least 3 paired observations" in too_few.series[0].note
+    assert too_few.figure.data == []
+    assert too_few.notes == ["No series could be plotted for this graph."]
+
+    with pytest.raises(GraphInputError, match="exactly one Y column"):
+        run_xy(
+            [("X", "x"), ("Y1", "y"), ("Y2", "y")],
+            [["1", "2", "3"], ["2", "4", "5"]],
+            graph_type="nonlinear",
+            equation="linear",
+        )
+    with pytest.raises(ValidationError, match="require an equation"):
+        XyGraphParams(graph_type="nonlinear")
+
+
 def test_invalid_inputs_and_params_are_rejected() -> None:
     with pytest.raises(GraphInputError, match="XY graphs are supported for XY tables"):
         compute_xy_graph(

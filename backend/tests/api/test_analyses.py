@@ -4231,3 +4231,120 @@ def test_multiple_linear_regression_endpoint(app_factory) -> None:
             f"/api/tables/{non_xy['id']}/analyses/multiple-linear-regression"
         )
         assert non_xy_response.status_code == 422
+
+
+def test_nonlinear_regression_endpoint(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            kind="xy",
+            columns=[
+                {"title": "Time", "role": "x", "group": None},
+                {"title": "Signal", "role": "y", "group": None},
+            ],
+            rows=[
+                ["0", "10.0"],
+                ["1", "7.0"],
+                ["2", "5.3"],
+                ["3", "4.0"],
+                ["4", "3.4"],
+                ["5", "2.8"],
+                ["6", "2.6"],
+                ["7", "2.3"],
+                ["8", "2.3"],
+            ],
+        )
+        response = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json={"equation": "one_phase_decay", "confidence_level": 0.9, "alpha": 0.01},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["params"] == {
+            "equation": "one_phase_decay",
+            "confidence_level": 0.9,
+            "alpha": 0.01,
+            "initial_values": None,
+        }
+        assert data["x_column_index"] == 0
+        assert data["x_column_title"] == "Time"
+        result = data["y_results"][0]
+        assert result["title"] == "Signal"
+        assert result["n_pairs"] == 9
+        fit = result["fit"]
+        assert fit["available"] is True
+        assert fit["equation_label"] == "one-phase decay"
+        assert fit["parameter_count"] == 3
+        assert fit["residual_degrees_of_freedom"] == 6
+        assert [param["name"] for param in fit["parameters"]] == [
+            "Plateau",
+            "Span",
+            "k",
+        ]
+        assert set(fit["initial_values"]) == {"Plateau", "Span", "k"}
+        assert all(
+            param["ci_lower"] < param["estimate"] < param["ci_upper"]
+            for param in fit["parameters"]
+        )
+        assert len(fit["curve"]) == 100
+        assert len(result["diagnostics"]["residuals"]) == 9
+        checks = {check["name"]: check for check in data["checks"]}
+        assert "Signal: residual normality" in checks
+        assert "Signal: residual independence" in checks
+        assert "alpha = 0.01" in checks["Signal: residual normality"]["detail"]
+        assert "one-phase decay" in data["summary"]
+
+        explicit = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json={
+                "equation": "one_phase_decay",
+                "initial_values": {"Plateau": 2.0, "Span": 8.0, "k": 0.4},
+            },
+        )
+        assert explicit.status_code == 200
+        assert explicit.json()["y_results"][0]["fit"]["initial_values"] == {
+            "Plateau": 2.0,
+            "Span": 8.0,
+            "k": 0.4,
+        }
+
+        original_plateau = fit["parameters"][0]["estimate"]
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={"updates": [{"row": 0, "col": 1, "value": "20.0"}]},
+        )
+        assert edited.status_code == 200
+        recomputed = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json={"equation": "one_phase_decay"},
+        ).json()
+        assert (
+            recomputed["y_results"][0]["fit"]["parameters"][0]["estimate"]
+            != original_plateau
+        )
+
+        for payload in (
+            {"equation": "unknown"},
+            {"confidence_level": 1.0},
+            {"alpha": 0.0},
+            {"equation": "linear", "initial_values": {"Intercept": 0.0}},
+        ):
+            invalid = client.post(
+                f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+                json=payload,
+            )
+            assert invalid.status_code == 422, payload
+
+        non_xy = _create_table(
+            client,
+            project_id,
+            kind="column",
+            columns=[{"title": "A", "role": "value", "group": None}],
+            rows=[["1"], ["2"]],
+        )
+        non_xy_response = client.post(
+            f"/api/tables/{non_xy['id']}/analyses/nonlinear-regression"
+        )
+        assert non_xy_response.status_code == 422

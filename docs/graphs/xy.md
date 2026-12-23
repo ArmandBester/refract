@@ -26,8 +26,9 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 
 | Parameter | Default | Choices | Meaning |
 | --- | --- | --- | --- |
-| `graph_type` | `"scatter"` | `"scatter"`, `"line"`, `"regression"` | Scatter draws markers only; line draws markers connected in row order; regression draws a fitted line with bands and a residual plot |
-| `confidence_level` | `0.95` | `0 < x < 1` | Confidence level for regression confidence and prediction bands; echoed for all XY graph types |
+| `graph_type` | `"scatter"` | `"scatter"`, `"line"`, `"regression"`, `"nonlinear"` | Scatter draws markers only; line draws markers connected in row order; regression draws a fitted line with bands and a residual plot; nonlinear draws observed points with a fitted curve |
+| `confidence_level` | `0.95` | `0 < x < 1` | Confidence level for regression bands and parameter confidence intervals; echoed for all XY graph types |
+| `equation` | `null` | equation key or `null` | Required when `graph_type` is `"nonlinear"`; selects the curve equation from `docs/stats/nonlinear-regression.md`. Echoed for all XY graph types |
 | `style` | see below | `XyGraphStyle` | Explicit display style |
 
 `XyGraphStyle` has the shared `GraphStyle` fields plus one XY field:
@@ -118,6 +119,17 @@ Reference: base R `lm` and `predict(fit, interval = "confidence")` /
   view.
 - Confidence level is explicit in `XyGraphParams` and echoed in `result.params`.
 
+### Nonlinear curve graph (`nonlinear`)
+
+Reference: base R `nls`; see `docs/stats/nonlinear-regression.md`.
+
+- Requires exactly one Y column and an explicit `equation`; zero or multiple Y columns return 422, and a missing equation returns 422.
+- Uses the shared backend nonlinear regression fit on the valid X-Y pairs. The result echoes `equation` in `result.params`.
+- When the fit is available, the figure draws the fitted curve (`lines`, 100 grid points over the observed X range, named `Fitted <equation label>`) and the observed points (`markers`, named with the Y column title).
+- When the fit is unavailable (too few pairs, zero X variance, non-convergence, or non-finite results), the series is unavailable with the fit's plain-language note, no traces are emitted, and table notes say `No series could be plotted for this graph.`
+- The curve uses the explicit style color, line width, point shape, and point size.
+- No confidence or prediction bands and no residual subplots for nonlinear graphs yet.
+
 ## Figure JSON and style
 
 The figure is built with `plotly.graph_objects` and serialized with
@@ -162,7 +174,9 @@ each save revision and form submit and renders the returned figure with
   linear regression instead of this graph panel.
 - No sorting or curve joining; line graphs connect points in table row order and break
   at skipped rows. No jitter or smoothing. Regression graphs support one Y column and
-  straight-line fits only; nonlinear curve fitting is a later slice.
+  straight-line fits only. Nonlinear curve graphs support one Y column, one fixed
+  equation, and the fitted curve with observed points only; bands and residual panels
+  are not shown yet.
 - All Y series share the single explicit style color; per-series colors and custom
   legend styling are not supported yet.
 - Core/style settings persist per table on **Update graph** (ADR 0007).

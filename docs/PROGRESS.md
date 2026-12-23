@@ -917,18 +917,35 @@ _Last updated: 2026-12-24_
   helpers are reused by simple and multiple regression; the XY graph panel is
   hidden on tables with more than one X column because XY graphs require one X.
 
+- Slice 40: One-click nonlinear regression core on XY tables with one X column.
+  Backend adds `app/stats/nonlinear_regression*.py` with six equations (linear,
+  exponential growth, one-phase decay, Michaelis-Menten, four-parameter logistic,
+  Gaussian), deterministic data-based starting values or explicit
+  `initial_values`, parameter tables (estimate, SE, t, p, Wald confidence
+  interval), R squared, adjusted R squared, residual standard error, residuals,
+  a 100-point fitted curve, Shapiro-Wilk and runs diagnostics, assumption checks,
+  and plain-language summaries. Explicit options `equation`, `confidence_level`,
+  `alpha`, and optional `initial_values` are echoed; failed fits return
+  `available = false` with safe-failure notes. Endpoint `POST
+  /api/tables/{table_id}/analyses/nonlinear-regression`; services expose
+  `table_to_nonlinear_regression_input` and `nonlinear_regression_table`. The XY
+  graph family gains a `nonlinear` graph type with an explicit `equation` field
+  that draws observed points and the fitted curve. Golden fixture
+  `backend/tests/golden/nonlinear_regression/` compares all six equations against
+  base R 4.6.2 `nls` and `summary(nls)`, with golden, unit, Hypothesis, and API
+  tests. Frontend adds `NonlinearRegressionPanel.tsx`,
+  `NonlinearRegressionResultView.tsx`, and equation options, plus a nonlinear
+  graph type with an equation selector in `XyGraphPanel.tsx`. Documentation:
+  `docs/stats/nonlinear-regression.md`, `docs/graphs/xy.md`.
+
 ## Next
 
-1. Phase 2 work is complete through slice 35: two-group tests, multiple t tests
-   and volcano plots, ordinary/Welch/Brown-Forsythe one-way ANOVA,
-   Kruskal-Wallis, Dunn, Tukey HSD, Games-Howell, Dunnett, Tamhane T2, Friedman,
-   Nemenyi, two-way ANOVA, one-way repeated-measures ANOVA, repeated-measures
-   two-way ANOVA (mixed design), repeated-measures simple-effects post-hoc
-   tests, repeated-measures post-hoc pairwise tests, the Fisher LSD,
-   Holm-Sidak, Dunnett T3, and Newman-Keuls post-hoc comparisons, and the
-   post-test for trend, plus significance brackets/stars on Column and Grouped
-   graphs. Next Phase 2 slice: mixed-model handling of missing
-   repeated measures (or pick from `docs/playbook/roadmap.md`).
+1. Phase 2 work is complete through slice 37 (including the repeated-measures
+   mixed model), and Phase 3 has started with simple linear regression and
+   correlation (slice 38), multiple linear regression (slice 39), and the
+   one-click nonlinear regression core (slice 40). Next Phase 3 slice: expand
+   the equation library, add nonlinear curve confidence bands and residual
+   panels, or pick the next roadmap item from `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 

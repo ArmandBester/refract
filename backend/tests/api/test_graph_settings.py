@@ -98,6 +98,7 @@ def _custom_payloads() -> dict[str, dict]:
         "xy": {
             "graph_type": "line",
             "confidence_level": 0.9,
+            "equation": None,
             "style": {**style, "line_width": 3.5},
         },
         "grouped": {

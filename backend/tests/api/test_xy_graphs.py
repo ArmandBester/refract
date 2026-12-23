@@ -55,6 +55,7 @@ def test_xy_graph_defaults_echo_and_preserve_row_order(app_factory) -> None:
         assert result["params"] == {
             "graph_type": "scatter",
             "confidence_level": 0.95,
+            "equation": None,
             "style": {
                 "color": "#2f6f9f",
                 "background_color": "#ffffff",
@@ -191,6 +192,86 @@ def test_xy_regression_graph_endpoint(app_factory) -> None:
         multi_response = client.post(
             f"/api/tables/{multi_y['id']}/graphs/xy",
             json={"graph_type": "regression"},
+        )
+        assert multi_response.status_code == 422
+        assert "exactly one Y column" in multi_response.json()["detail"]
+
+
+def test_xy_nonlinear_graph_endpoint(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Y", "role": "y", "group": None},
+            ],
+            rows=[
+                ["1", "4.2"],
+                ["2", "5.9"],
+                ["3", "7.5"],
+                ["4", "9.4"],
+                ["5", "11.0"],
+                ["6", "12.8"],
+            ],
+        )
+        response = client.post(
+            f"/api/tables/{table['id']}/graphs/xy",
+            json={"graph_type": "nonlinear", "equation": "linear"},
+        )
+        assert response.status_code == 200
+        result = response.json()
+        assert result["params"]["graph_type"] == "nonlinear"
+        assert result["params"]["equation"] == "linear"
+        assert result["series"][0]["available"] is True
+        traces = result["figure"]["data"]
+        assert traces[0]["name"] == "Fitted straight line"
+        assert traces[0]["mode"] == "lines"
+        assert len(traces[0]["x"]) == 100
+        assert traces[1]["name"] == "Y"
+        assert traces[1]["mode"] == "markers"
+        assert "NaN" not in response.text
+
+        missing_equation = client.post(
+            f"/api/tables/{table['id']}/graphs/xy",
+            json={"graph_type": "nonlinear"},
+        )
+        assert missing_equation.status_code == 422
+
+        too_few = _create_table(
+            client,
+            project_id,
+            name="Too few",
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Y", "role": "y", "group": None},
+            ],
+            rows=[["1", "2"], ["2", "4"]],
+        )
+        failed = client.post(
+            f"/api/tables/{too_few['id']}/graphs/xy",
+            json={"graph_type": "nonlinear", "equation": "linear"},
+        )
+        assert failed.status_code == 200
+        assert failed.json()["series"][0]["available"] is False
+        assert "At least 3 paired observations" in failed.json()["series"][0]["note"]
+        assert failed.json()["figure"]["data"] == []
+
+        multi_y = _create_table(
+            client,
+            project_id,
+            name="Multi Y",
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Y1", "role": "y", "group": None},
+                {"title": "Y2", "role": "y", "group": None},
+            ],
+            rows=[["1", "2", "3"], ["2", "4", "5"], ["3", "6", "7"]],
+        )
+        multi_response = client.post(
+            f"/api/tables/{multi_y['id']}/graphs/xy",
+            json={"graph_type": "nonlinear", "equation": "linear"},
         )
         assert multi_response.status_code == 422
         assert "exactly one Y column" in multi_response.json()["detail"]

@@ -70,6 +70,10 @@ def compute_xy_graph(data: XyGraphInput, params: XyGraphParams) -> XyGraphResult
         raise GraphInputError(
             f"Regression graphs require exactly one Y column; this table has {len(y_indices)}."
         )
+    if params.graph_type == "nonlinear" and len(y_indices) != 1:
+        raise GraphInputError(
+            f"Nonlinear graphs require exactly one Y column; this table has {len(y_indices)}."
+        )
 
     x_index = x_indices[0]
     x_title = _title(data.columns[x_index], x_index)

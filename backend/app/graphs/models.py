@@ -8,11 +8,12 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.graphs.bracket_models import PosthocBracketSource
 from app.stats.multiple_t_models import MultipleTGroupOption, MultipleTParams
+from app.stats.nonlinear_regression_equations import NonlinearEquation
 
 ColumnGraphType = Literal[
     "dot", "bar", "box", "violin", "qq", "histogram", "effect-size", "rank-interval"
 ]
-XyGraphType = Literal["scatter", "line", "regression"]
+XyGraphType = Literal["scatter", "line", "regression", "nonlinear"]
 GroupedGraphType = Literal["bar", "effect-size", "rank-interval"]
 VolcanoEffectMetric = Literal["mean_difference", "cohens_d"]
 VolcanoPValueType = Literal["raw", "adjusted"]
@@ -122,11 +123,18 @@ class ColumnGraphParams(BaseModel):
 
 
 class XyGraphParams(BaseModel):
-    """Explicit options for XY scatter, line, and regression graphs."""
+    """Explicit options for XY scatter, line, regression, and nonlinear graphs."""
 
     graph_type: XyGraphType = "scatter"
     confidence_level: float = Field(default=0.95, gt=0.0, lt=1.0)
+    equation: NonlinearEquation | None = None
     style: XyGraphStyle = Field(default_factory=XyGraphStyle)
+
+    @model_validator(mode="after")
+    def _validate_equation(self) -> XyGraphParams:
+        if self.graph_type == "nonlinear" and self.equation is None:
+            raise ValueError("Nonlinear graphs require an equation.")
+        return self
 
 
 class GroupedGraphParams(BaseModel):

@@ -72,6 +72,11 @@ from app.stats.newman_keuls import (
     NewmanKeulsParams,
     NewmanKeulsResult,
 )
+from app.stats.nonlinear_regression_models import (
+    NonlinearRegressionInputError,
+    NonlinearRegressionParams,
+    NonlinearRegressionResult,
+)
 from app.stats.one_sample import (
     OneSampleInputError,
     OneSampleParams,
@@ -224,6 +229,26 @@ def multiple_linear_regression_analysis(
     try:
         return analysis_service.multiple_linear_regression_table(table, resolved)
     except MultipleLinearRegressionInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/nonlinear-regression",
+    response_model=NonlinearRegressionResult,
+)
+def nonlinear_regression_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: NonlinearRegressionParams | None = Body(default=None),
+) -> NonlinearRegressionResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else NonlinearRegressionParams()
+    try:
+        return analysis_service.nonlinear_regression_table(table, resolved)
+    except NonlinearRegressionInputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
