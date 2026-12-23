@@ -3941,7 +3941,11 @@ def test_repeated_measures_mixed_model_endpoint_defaults_validation_and_recomput
         assert explicit.status_code == 200
         assert explicit.json()["params"] == {"alpha": 0.01, "adjustment": "holm"}
 
-        for payload in ({"alpha": 0.0}, {"alpha": 1.0}):
+        for payload in (
+            {"alpha": 0.0},
+            {"alpha": 1.0},
+            {"adjustment": "tukey"},
+        ):
             invalid = client.post(
                 f"/api/tables/{table['id']}/analyses/repeated-measures-mixed-model",
                 json=payload,

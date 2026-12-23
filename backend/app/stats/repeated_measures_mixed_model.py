@@ -346,7 +346,7 @@ def compute_repeated_measures_mixed_model(
 
     fixed_effects: list[RepeatedMeasuresMixedModelFixedEffect] = []
     emm_estimates: list[float] = []
-    emm_ses: list[float] = []
+    emm_cov = np.zeros((num_conditions, num_conditions), dtype=float)
     df_fixed = float(max(observations - num_subjects - num_conditions + 1, 1))
     if full_success:
         # Estimated marginal means: condition 0 is the intercept, others add
@@ -354,17 +354,15 @@ def compute_repeated_measures_mixed_model(
         emm_estimates.append(float(full_beta[0]))
         for condition in range(1, num_conditions):
             emm_estimates.append(float(full_beta[0] + full_beta[condition]))
+        # Covariance of EMMs = A * Cov(beta) * A^T.
+        transform = np.zeros((num_conditions, num_conditions), dtype=float)
+        transform[0, 0] = 1.0
+        for condition in range(1, num_conditions):
+            transform[condition, 0] = 1.0
+            transform[condition, condition] = 1.0
+        emm_cov = transform @ full_cov_beta @ transform.T
         for condition in range(num_conditions):
-            if condition == 0:
-                variance = float(full_cov_beta[0, 0])
-            else:
-                variance = float(
-                    full_cov_beta[0, 0]
-                    + full_cov_beta[condition, condition]
-                    + 2.0 * full_cov_beta[0, condition]
-                )
-            se = math.sqrt(max(variance, 0.0))
-            emm_ses.append(se)
+            se = math.sqrt(max(float(emm_cov[condition, condition]), 0.0))
             estimate = _finite_or_none(emm_estimates[condition] * scale)
             se_scaled = _finite_or_none(se * scale)
             t_value = None
@@ -394,29 +392,8 @@ def compute_repeated_measures_mixed_model(
         contrast_rows: list[dict[str, float]] = []
         for i, j in pairs:
             difference = emm_estimates[j] - emm_estimates[i]
-            variance = float(
-                full_cov_beta[i, i]
-                if i == 0
-                else full_cov_beta[0, 0] + full_cov_beta[i, i] + 2.0 * full_cov_beta[0, i]
-            )
-            # Use covariance between EMMs directly when possible.
-            var_i = (
-                float(full_cov_beta[0, 0])
-                if i == 0
-                else float(full_cov_beta[0, 0] + full_cov_beta[i, i] + 2.0 * full_cov_beta[0, i])
-            )
-            var_j = (
-                float(full_cov_beta[0, 0])
-                if j == 0
-                else float(full_cov_beta[0, 0] + full_cov_beta[j, j] + 2.0 * full_cov_beta[0, j])
-            )
-            cov_ij = float(
-                full_cov_beta[0, 0]
-                + (full_cov_beta[i, j] if i != 0 and j != 0 else 0.0)
-                + (full_cov_beta[0, j] if i == 0 else 0.0)
-                + (full_cov_beta[0, i] if j == 0 else 0.0)
-            )
-            se = math.sqrt(max(var_i + var_j - 2.0 * cov_ij, 0.0))
+            variance = float(emm_cov[i, i] + emm_cov[j, j] - 2.0 * emm_cov[i, j])
+            se = math.sqrt(max(variance, 0.0))
             t_value = difference / se if se > 0 else 0.0
             p_value = float(2.0 * stats.t.sf(abs(t_value), df_fixed))
             raw_p_values.append(p_value)

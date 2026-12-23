@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from app.stats.common import AssumptionCheck, NormalityTest
@@ -19,7 +21,7 @@ class RepeatedMeasuresMixedModelColumn(BaseModel):
 
 class RepeatedMeasuresMixedModelParams(BaseModel):
     alpha: float = Field(default=0.05, gt=0.0, lt=1.0)
-    adjustment: str = Field(default="holm")
+    adjustment: Literal["holm", "bonferroni"] = Field(default="holm")
 
 
 class RepeatedMeasuresMixedModelInput(BaseModel):
