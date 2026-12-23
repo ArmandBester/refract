@@ -30,6 +30,7 @@ from app.stats.repeated_measures_mixed_model_models import (
     RepeatedMeasuresMixedModelInput,
     RepeatedMeasuresMixedModelInputError,
     RepeatedMeasuresMixedModelLikelihoodRatio,
+    RepeatedMeasuresMixedModelMissingnessPattern,
     RepeatedMeasuresMixedModelOmnibus,
     RepeatedMeasuresMixedModelParams,
     RepeatedMeasuresMixedModelResidual,
@@ -288,6 +289,33 @@ def compute_repeated_measures_mixed_model(
                 notes=notes,
             )
         )
+
+    # Missing-data patterns (blank cells only).
+    missingness_by_subject: list[int] = [0 for _ in data.rows]
+    missingness_by_condition: list[int] = [0 for _ in range(num_conditions)]
+    missingness_pattern_counts: dict[tuple[int, ...], int] = {}
+    for row_index, row in enumerate(data.rows):
+        missing_conditions: list[int] = []
+        for condition_index, group in enumerate(groups):
+            raw = row[group.column_index] if group.column_index < len(row) else None
+            if raw is None or (isinstance(raw, str) and raw.strip() == ""):
+                missingness_by_subject[row_index] += 1
+                missingness_by_condition[condition_index] += 1
+                missing_conditions.append(condition_index)
+        pattern = tuple(missing_conditions)
+        missingness_pattern_counts[pattern] = (
+            missingness_pattern_counts.get(pattern, 0) + 1
+        )
+    missingness_patterns = [
+        RepeatedMeasuresMixedModelMissingnessPattern(
+            missing_conditions=[groups[index].title for index in pattern],
+            subjects=count,
+        )
+        for pattern, count in sorted(
+            missingness_pattern_counts.items(),
+            key=lambda item: (-item[1], item[0]),
+        )
+    ]
 
     # Build observed-cell arrays.
     subject_indices_list: list[int] = []
@@ -593,6 +621,9 @@ def compute_repeated_measures_mixed_model(
         subject_random_effects=subject_random_effects,
         residual_normality=residual_normality,
         residual_homogeneity=residual_homogeneity,
+        missingness_by_subject=missingness_by_subject,
+        missingness_by_condition=missingness_by_condition,
+        missingness_patterns=missingness_patterns,
         variance_components=variance_components,
         residual_variance=residual_variance,
         residual_sd=residual_sd,

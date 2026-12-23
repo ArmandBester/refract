@@ -214,6 +214,15 @@ def test_repeated_measures_mixed_model_golden_against_r() -> None:
             label=f"{label}.residual_homogeneity.p_value",
         )
 
+        assert result.missingness_by_subject == case["missingness_by_subject"]
+        assert result.missingness_by_condition == case["missingness_by_condition"]
+        assert len(result.missingness_patterns) == len(case["missingness_patterns"])
+        for got_pattern, want_pattern in zip(
+            result.missingness_patterns, case["missingness_patterns"], strict=True
+        ):
+            assert got_pattern.missing_conditions == want_pattern["missing_conditions"]
+            assert got_pattern.subjects == want_pattern["subjects"]
+
         assert result.checks
         assert result.summary
         import json as _json

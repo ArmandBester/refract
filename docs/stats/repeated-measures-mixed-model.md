@@ -49,6 +49,8 @@ All options are echoed in the result.
   residual. Subject random effects are reported per subject.
 - Residual normality is checked with Shapiro-Wilk.
 - Residual variance by condition is checked with Bartlett's test.
+- Missing data patterns are reported by subject and by condition, including the
+  number of subjects with each pattern of missing conditions.
 - Influence checks report Cook's distance and the largest standardized residual
   for each subject. A subject is flagged when Cook's distance exceeds
   `4 / subjects` or the largest standardized residual exceeds `2`.

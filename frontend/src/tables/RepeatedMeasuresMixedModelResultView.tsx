@@ -59,6 +59,29 @@ export default function RepeatedMeasuresMixedModelResultView({
         </p>
       </section>
       <section>
+        <h4>Missing data patterns</h4>
+        <p>
+          Missing by subject: {result.missingness_by_subject.join(", ")}; missing by
+          condition: {result.missingness_by_condition.join(", ")}
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Missing conditions</th>
+              <th>Subjects</th>
+            </tr>
+          </thead>
+          <tbody>
+            {result.missingness_patterns.map((item, index) => (
+              <tr key={index}>
+                <td>{item.missing_conditions.join(", ") || "None"}</td>
+                <td>{item.subjects}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      <section>
         <h4>Subject random effects (BLUPs)</h4>
         <table>
           <thead>

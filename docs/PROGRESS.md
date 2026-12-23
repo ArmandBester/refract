@@ -984,7 +984,8 @@ _Last updated: 2026-12-24_
   standard errors and tests, pairwise contrasts with Holm or Bonferroni
   adjustment and confidence intervals,   residuals, per-subject influence checks (Cook's distance and largest standardized
   residual), conditional residuals, subject random effects (BLUPs), residual normality
-  (Shapiro-Wilk), and residual variance by condition (Bartlett). A residual plot is
+  (Shapiro-Wilk), residual variance by condition (Bartlett), and missing-data patterns
+  by subject and condition. A residual plot is
   built in Python as a Plotly figure. Golden fixture
   `backend/tests/golden/repeated_measures_mixed_model/` covers the LRT, variances,
   EMMs, contrasts, conditional residuals, BLUPs, normality, and homogeneity against

@@ -81,6 +81,11 @@ class RepeatedMeasuresMixedModelSubjectEffect(BaseModel):
     random_effect: float | None = None
 
 
+class RepeatedMeasuresMixedModelMissingnessPattern(BaseModel):
+    missing_conditions: list[str] = Field(default_factory=list)
+    subjects: int
+
+
 class RepeatedMeasuresMixedModelInfluence(BaseModel):
     subject: int
     cook_distance: float | None = None
@@ -161,6 +166,11 @@ class RepeatedMeasuresMixedModelResult(BaseModel):
     )
     residual_normality: NormalityTest
     residual_homogeneity: BartlettResult
+    missingness_by_subject: list[int] = Field(default_factory=list)
+    missingness_by_condition: list[int] = Field(default_factory=list)
+    missingness_patterns: list[RepeatedMeasuresMixedModelMissingnessPattern] = Field(
+        default_factory=list
+    )
     residual_plot: dict[str, Any] | None = None
     checks: list[AssumptionCheck]
     summary: str
@@ -178,6 +188,7 @@ __all__ = [
     "RepeatedMeasuresMixedModelInput",
     "RepeatedMeasuresMixedModelInputError",
     "RepeatedMeasuresMixedModelLikelihoodRatio",
+    "RepeatedMeasuresMixedModelMissingnessPattern",
     "RepeatedMeasuresMixedModelOmnibus",
     "RepeatedMeasuresMixedModelParams",
     "RepeatedMeasuresMixedModelResult",

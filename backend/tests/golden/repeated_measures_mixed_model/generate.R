@@ -154,6 +154,31 @@ residual_homogeneity_stat <- as.numeric(bt$statistic)
 residual_homogeneity_df <- as.numeric(bt$parameter)
 residual_homogeneity_p <- as.numeric(bt$p.value)
 
+missing_by_subject <- as.integer(rowSums(is.na(rows)))
+missing_by_condition <- as.integer(colSums(is.na(rows)))
+pattern_keys <- character(0)
+pattern_counts <- integer(0)
+for (subj in seq_len(nrow(rows))) {
+  miss_cond <- conditions[which(is.na(rows[subj, ]))]
+  key <- paste(miss_cond, collapse = "\u0001")
+  idx <- match(key, pattern_keys)
+  if (is.na(idx)) {
+    pattern_keys <- c(pattern_keys, key)
+    pattern_counts <- c(pattern_counts, 1L)
+  } else {
+    pattern_counts[idx] <- pattern_counts[idx] + 1L
+  }
+}
+ord <- order(-pattern_counts, pattern_keys)
+missingness_patterns_json <- paste(vapply(ord, function(i) {
+  miss_cond <- if (pattern_keys[i] == "") character(0) else strsplit(pattern_keys[i], "\u0001", fixed = TRUE)[[1]]
+  sprintf(
+    '{"missing_conditions": [%s], "subjects": %d}',
+    paste(vapply(miss_cond, function(x) sprintf('"%s"', x), character(1)), collapse = ", "),
+    pattern_counts[i]
+  )
+}, character(1)), collapse = ", ")
+
 json <- sprintf(
 '{
   "cases": [
@@ -186,7 +211,10 @@ json <- sprintf(
       "influence": [%s],
       "subject_random_effects": [%s],
       "residual_normality": {"available": true, "statistic": %.17g, "p_value": %.17g},
-      "residual_homogeneity": {"available": true, "statistic": %.17g, "df": %d, "p_value": %.17g}
+      "residual_homogeneity": {"available": true, "statistic": %.17g, "df": %d, "p_value": %.17g},
+      "missingness_by_subject": [%s],
+      "missingness_by_condition": [%s],
+      "missingness_patterns": [%s]
     }
   ]
 }',
@@ -199,7 +227,10 @@ json <- sprintf(
   nrow(rows), subj_obs, k, obs, miss, subject_var, residual_var, lrt, k - 1L, pval,
   emm_json, contrasts_json, residuals_json, influence_json, subject_random_effects_json,
   residual_normality_stat, residual_normality_p,
-  residual_homogeneity_stat, residual_homogeneity_df, residual_homogeneity_p
+  residual_homogeneity_stat, residual_homogeneity_df, residual_homogeneity_p,
+  paste(missing_by_subject, collapse = ", "),
+  paste(missing_by_condition, collapse = ", "),
+  missingness_patterns_json
 )
 
 writeLines(json, "backend/tests/golden/repeated_measures_mixed_model/expected.json")
