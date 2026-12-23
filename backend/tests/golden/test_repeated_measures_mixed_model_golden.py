@@ -214,6 +214,21 @@ def test_repeated_measures_mixed_model_golden_against_r() -> None:
             label=f"{label}.residual_homogeneity.p_value",
         )
 
+        want_rate_test = case["missingness_rate_test"]
+        assert result.missingness_rate_test.available == want_rate_test["available"]
+        _assert_close(
+            result.missingness_rate_test.statistic,
+            want_rate_test.get("statistic"),
+            label=f"{label}.missingness_rate_test.statistic",
+        )
+        if want_rate_test.get("df") is not None:
+            assert result.missingness_rate_test.df == want_rate_test["df"]
+        _assert_close(
+            result.missingness_rate_test.p_value,
+            want_rate_test.get("p_value"),
+            label=f"{label}.missingness_rate_test.p_value",
+        )
+
         assert result.missingness_by_subject == case["missingness_by_subject"]
         assert result.missingness_by_condition == case["missingness_by_condition"]
         assert len(result.missingness_patterns) == len(case["missingness_patterns"])

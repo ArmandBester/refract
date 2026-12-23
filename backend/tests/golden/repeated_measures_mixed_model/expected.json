@@ -32,7 +32,8 @@
       "residual_homogeneity": {"available": true, "statistic": 7.8587520888186084, "df": 3, "p_value": 0.049022877453236989},
       "missingness_by_subject": [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0],
       "missingness_by_condition": [4, 0, 0, 0],
-      "missingness_patterns": [{"missing_conditions": [], "subjects": 8}, {"missing_conditions": ["a"], "subjects": 4}]
+      "missingness_patterns": [{"missing_conditions": [], "subjects": 8}, {"missing_conditions": ["a"], "subjects": 4}],
+      "missingness_rate_test": {"available": true, "statistic": 13.090909090909092, "df": 3, "p_value": 0.0044440774099931231}
     }
   ]
 }

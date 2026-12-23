@@ -31,6 +31,7 @@ from app.stats.repeated_measures_mixed_model_models import (
     RepeatedMeasuresMixedModelInputError,
     RepeatedMeasuresMixedModelLikelihoodRatio,
     RepeatedMeasuresMixedModelMissingnessPattern,
+    RepeatedMeasuresMixedModelMissingnessRateTest,
     RepeatedMeasuresMixedModelOmnibus,
     RepeatedMeasuresMixedModelParams,
     RepeatedMeasuresMixedModelResidual,
@@ -316,6 +317,53 @@ def compute_repeated_measures_mixed_model(
             key=lambda item: (-item[1], item[0]),
         )
     ]
+
+    total_rows = len(data.rows)
+    missing_total = sum(missingness_by_condition)
+    observed_total = total_rows * num_conditions - missing_total
+    if num_conditions < 2 or total_rows == 0:
+        missingness_rate_test = (
+            RepeatedMeasuresMixedModelMissingnessRateTest(
+                available=False,
+                note="At least two conditions and one subject are required.",
+            )
+        )
+    elif missing_total == 0:
+        missingness_rate_test = (
+            RepeatedMeasuresMixedModelMissingnessRateTest(
+                available=False,
+                note="No missing cells were observed.",
+            )
+        )
+    elif observed_total == 0:
+        missingness_rate_test = (
+            RepeatedMeasuresMixedModelMissingnessRateTest(
+                available=False,
+                note="No observed cells were available.",
+            )
+        )
+    else:
+        contingency = np.asarray(
+            [
+                missingness_by_condition,
+                [total_rows - count for count in missingness_by_condition],
+            ],
+            dtype=float,
+        )
+        chi2_statistic, p_value, dof, _expected = stats.chi2_contingency(
+            contingency, correction=False
+        )
+        chi2_value = float(np.asarray(chi2_statistic).item())
+        pvalue = float(np.asarray(p_value).item())
+        dof_value = int(np.asarray(dof).item())
+        missingness_rate_test = (
+            RepeatedMeasuresMixedModelMissingnessRateTest(
+                available=True,
+                statistic=_finite_or_none(chi2_value),
+                df=dof_value,
+                p_value=_finite_or_none(pvalue),
+            )
+        )
 
     # Build observed-cell arrays.
     subject_indices_list: list[int] = []
@@ -624,6 +672,7 @@ def compute_repeated_measures_mixed_model(
         missingness_by_subject=missingness_by_subject,
         missingness_by_condition=missingness_by_condition,
         missingness_patterns=missingness_patterns,
+        missingness_rate_test=missingness_rate_test,
         variance_components=variance_components,
         residual_variance=residual_variance,
         residual_sd=residual_sd,

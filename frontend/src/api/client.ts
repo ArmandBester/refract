@@ -1068,6 +1068,13 @@ export interface RepeatedMeasuresMixedModelResult {
     missing_conditions: string[];
     subjects: number;
   }[];
+  missingness_rate_test: {
+    available: boolean;
+    statistic: number | null;
+    df: number | null;
+    p_value: number | null;
+    note?: string | null;
+  };
   influence: {
     subject: number;
     cook_distance: number | null;

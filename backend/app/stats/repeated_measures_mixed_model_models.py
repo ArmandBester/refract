@@ -86,6 +86,14 @@ class RepeatedMeasuresMixedModelMissingnessPattern(BaseModel):
     subjects: int
 
 
+class RepeatedMeasuresMixedModelMissingnessRateTest(BaseModel):
+    available: bool
+    statistic: float | None = None
+    df: int | None = None
+    p_value: float | None = None
+    note: str | None = None
+
+
 class RepeatedMeasuresMixedModelInfluence(BaseModel):
     subject: int
     cook_distance: float | None = None
@@ -171,6 +179,7 @@ class RepeatedMeasuresMixedModelResult(BaseModel):
     missingness_patterns: list[RepeatedMeasuresMixedModelMissingnessPattern] = Field(
         default_factory=list
     )
+    missingness_rate_test: RepeatedMeasuresMixedModelMissingnessRateTest
     residual_plot: dict[str, Any] | None = None
     checks: list[AssumptionCheck]
     summary: str
@@ -189,6 +198,7 @@ __all__ = [
     "RepeatedMeasuresMixedModelInputError",
     "RepeatedMeasuresMixedModelLikelihoodRatio",
     "RepeatedMeasuresMixedModelMissingnessPattern",
+    "RepeatedMeasuresMixedModelMissingnessRateTest",
     "RepeatedMeasuresMixedModelOmnibus",
     "RepeatedMeasuresMixedModelParams",
     "RepeatedMeasuresMixedModelResult",

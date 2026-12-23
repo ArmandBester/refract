@@ -137,6 +137,33 @@ def _residual_homogeneity_check(result: RepeatedMeasuresMixedModelResult) -> Ass
     )
 
 
+def _missingness_rate_check(result: RepeatedMeasuresMixedModelResult) -> AssumptionCheck:
+    test = result.missingness_rate_test
+    if not test.available or test.p_value is None:
+        return AssumptionCheck(
+            name="Missing data by condition",
+            status="not_applicable",
+            detail=test.note or "The missing-cell rate comparison is not available.",
+        )
+    if test.p_value < result.params.alpha:
+        return AssumptionCheck(
+            name="Missing data by condition",
+            status="warning",
+            detail=(
+                f"Missing-cell rates differed by condition at alpha = "
+                f"{result.params.alpha} (p = {test.p_value:.6g})."
+            ),
+        )
+    return AssumptionCheck(
+        name="Missing data by condition",
+        status="passed",
+        detail=(
+            f"No evidence that missing-cell rates differed by condition at alpha = "
+            f"{result.params.alpha} (p = {test.p_value:.6g})."
+        ),
+    )
+
+
 def _diagnostics_check(result: RepeatedMeasuresMixedModelResult) -> AssumptionCheck:
     flagged = [item.subject for item in result.influence if item.flagged]
     if flagged:
@@ -175,6 +202,7 @@ def build_checks(result: RepeatedMeasuresMixedModelResult) -> list[AssumptionChe
         _random_effect_check(result),
         _residual_normality_check(result),
         _residual_homogeneity_check(result),
+        _missingness_rate_check(result),
         _diagnostics_check(result),
         _design_check(result),
     ]
