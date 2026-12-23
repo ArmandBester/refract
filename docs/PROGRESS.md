@@ -982,9 +982,9 @@ _Last updated: 2026-12-24_
   modules `app/stats/repeated_measures_mixed_model*.py`. The result includes the
   likelihood-ratio test, variance components, estimated marginal means with
   standard errors and tests, pairwise contrasts with Holm or Bonferroni
-  adjustment and confidence intervals, residuals, and per-subject influence
-  checks (Cook's distance and largest standardized residual). A residual plot is
-  built in Python as a Plotly figure. Golden fixture
+  adjustment and confidence intervals, residuals, and per-subject   influence checks (Cook's distance and largest standardized residual), conditional
+  residuals, and subject random effects (BLUPs). A residual plot is built in Python as a
+  Plotly figure. Golden fixture
   `backend/tests/golden/repeated_measures_mixed_model/` covers the LRT, variances,
   EMMs, and contrasts against R `nlme`; frontend panel and result view show the
   results, residual plot, and influence table. Golden, unit, Hypothesis, API tests
