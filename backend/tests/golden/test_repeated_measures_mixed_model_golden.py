@@ -139,7 +139,13 @@ def test_repeated_measures_mixed_model_golden_against_r() -> None:
             assert got_residual.condition == want_residual["condition"], (
                 f"{label}: residual condition"
             )
-            for field in ("fitted", "residual", "standardized_residual"):
+            for field in (
+                "fitted",
+                "residual",
+                "standardized_residual",
+                "conditional_residual",
+                "standardized_conditional_residual",
+            ):
                 _assert_close(
                     getattr(got_residual, field),
                     want_residual[field],
@@ -164,6 +170,22 @@ def test_repeated_measures_mixed_model_golden_against_r() -> None:
                 )
             assert got_influence.flagged == want_influence_item["flagged"], (
                 f"{label}: influence flagged"
+            )
+
+        want_effects = case.get("subject_random_effects", [])
+        assert len(result.subject_random_effects) == len(want_effects), (
+            f"{label}: subject_random_effects length"
+        )
+        for got_effect, want_effect in zip(
+            result.subject_random_effects, want_effects, strict=True
+        ):
+            assert got_effect.subject == want_effect["subject"], (
+                f"{label}: subject_random_effect subject"
+            )
+            _assert_close(
+                got_effect.random_effect,
+                want_effect["random_effect"],
+                label=f"{label}.subject_random_effect.{want_effect['subject']}.random_effect",
             )
 
         assert result.checks

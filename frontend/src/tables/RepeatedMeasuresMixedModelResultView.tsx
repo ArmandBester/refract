@@ -29,6 +29,25 @@ export default function RepeatedMeasuresMixedModelResultView({
         </section>
       )}
       <section>
+        <h4>Subject random effects (BLUPs)</h4>
+        <table>
+          <thead>
+            <tr>
+              <th>Subject</th>
+              <th>Random effect</th>
+            </tr>
+          </thead>
+          <tbody>
+            {result.subject_random_effects.map((item) => (
+              <tr key={item.subject}>
+                <td>{item.subject}</td>
+                <td>{item.random_effect?.toFixed(4) ?? "NA"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      <section>
         <h4>Influence checks</h4>
         <table>
           <thead>

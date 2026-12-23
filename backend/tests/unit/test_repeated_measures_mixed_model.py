@@ -244,14 +244,21 @@ def test_residuals_and_influence_are_reported_and_finite() -> None:
         assert residual.fitted is not None
         assert residual.residual is not None
         assert residual.standardized_residual is not None
+        assert residual.conditional_residual is not None
+        assert residual.standardized_conditional_residual is not None
         assert residual.standardized_residual == pytest.approx(
             residual.residual / result.residual_sd, rel=1e-9, abs=1e-12
+        )
+        assert residual.standardized_conditional_residual == pytest.approx(
+            residual.conditional_residual / result.residual_sd, rel=1e-9, abs=1e-12
         )
     for item in result.influence:
         assert item.cook_distance is not None
         assert item.max_abs_residual is not None
-    assert any(check.name == "Influence checks" for check in result.checks)
+    assert result.subject_random_effects
+    assert len(result.subject_random_effects) == result.rows.subjects
     json.dumps(result.model_dump(), allow_nan=False)
+    assert any(check.name == "Influence checks" for check in result.checks)
 
 
 def test_extreme_subject_flags_influence() -> None:

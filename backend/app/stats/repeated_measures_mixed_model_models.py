@@ -73,6 +73,13 @@ class RepeatedMeasuresMixedModelResidual(BaseModel):
     fitted: float | None = None
     residual: float | None = None
     standardized_residual: float | None = None
+    conditional_residual: float | None = None
+    standardized_conditional_residual: float | None = None
+
+
+class RepeatedMeasuresMixedModelSubjectEffect(BaseModel):
+    subject: int
+    random_effect: float | None = None
 
 
 class RepeatedMeasuresMixedModelInfluence(BaseModel):
@@ -150,6 +157,9 @@ class RepeatedMeasuresMixedModelResult(BaseModel):
     contrasts: list[RepeatedMeasuresMixedModelContrast] = Field(default_factory=list)
     residuals: list[RepeatedMeasuresMixedModelResidual] = Field(default_factory=list)
     influence: list[RepeatedMeasuresMixedModelInfluence] = Field(default_factory=list)
+    subject_random_effects: list[RepeatedMeasuresMixedModelSubjectEffect] = Field(
+        default_factory=list
+    )
     residual_plot: dict[str, Any] | None = None
     checks: list[AssumptionCheck]
     summary: str
@@ -160,6 +170,7 @@ __all__ = [
     "RepeatedMeasuresMixedModelContrast",
     "RepeatedMeasuresMixedModelInfluence",
     "RepeatedMeasuresMixedModelResidual",
+    "RepeatedMeasuresMixedModelSubjectEffect",
     "RepeatedMeasuresMixedModelFixedEffect",
     "RepeatedMeasuresMixedModelGroupOption",
     "RepeatedMeasuresMixedModelGroupSummary",

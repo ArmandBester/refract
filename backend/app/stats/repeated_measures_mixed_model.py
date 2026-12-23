@@ -35,6 +35,7 @@ from app.stats.repeated_measures_mixed_model_models import (
     RepeatedMeasuresMixedModelResidual,
     RepeatedMeasuresMixedModelResult,
     RepeatedMeasuresMixedModelRows,
+    RepeatedMeasuresMixedModelSubjectEffect,
     RepeatedMeasuresMixedModelVarianceComponent,
 )
 from app.stats.repeated_measures_mixed_model_summary import summarize_repeated_measures_mixed_model
@@ -51,6 +52,7 @@ __all__ = [
     "RepeatedMeasuresMixedModelParams",
     "RepeatedMeasuresMixedModelResult",
     "RepeatedMeasuresMixedModelRows",
+    "RepeatedMeasuresMixedModelSubjectEffect",
     "RepeatedMeasuresMixedModelVarianceComponent",
     "compute_repeated_measures_mixed_model",
 ]
@@ -446,6 +448,7 @@ def compute_repeated_measures_mixed_model(
     # Residuals and subject influence diagnostics.
     residuals: list[RepeatedMeasuresMixedModelResidual] = []
     influence: list[RepeatedMeasuresMixedModelInfluence] = []
+    subject_random_effects: list[RepeatedMeasuresMixedModelSubjectEffect] = []
     if full_success:
         design_transform = _fixed_effect_transform(num_conditions)
         flag_threshold = 4.0 / max(num_subjects, 1)
@@ -461,6 +464,13 @@ def compute_repeated_measures_mixed_model(
             design = design_transform[subject_conditions]
             fitted = design @ full_beta
             scaled_residuals = subject_values - fitted
+            denominator = full_sigma2 + count * full_tau2
+            random_effect_scaled = (
+                full_tau2 * float(np.sum(scaled_residuals)) / denominator
+                if denominator != 0.0
+                else 0.0
+            )
+            conditional_residuals = scaled_residuals - random_effect_scaled
             try:
                 solved_residuals = np.linalg.solve(covariance, scaled_residuals)
             except np.linalg.LinAlgError:
@@ -483,6 +493,12 @@ def compute_repeated_measures_mixed_model(
                     if residual_sd is not None and residual_sd > 0
                     else None
                 )
+                conditional_original = float(conditional_residuals[index] * scale)
+                standardized_conditional = (
+                    conditional_original / residual_sd
+                    if residual_sd is not None and residual_sd > 0
+                    else None
+                )
                 if standardized is not None:
                     max_abs_standardized = max(max_abs_standardized, abs(standardized))
                 residuals.append(
@@ -492,6 +508,10 @@ def compute_repeated_measures_mixed_model(
                         fitted=_finite_or_none(float(fitted[index] * scale)),
                         residual=_finite_or_none(residual_original),
                         standardized_residual=_finite_or_none(standardized),
+                        conditional_residual=_finite_or_none(conditional_original),
+                        standardized_conditional_residual=_finite_or_none(
+                            standardized_conditional
+                        ),
                     )
                 )
             influence.append(
@@ -500,6 +520,12 @@ def compute_repeated_measures_mixed_model(
                     cook_distance=_finite_or_none(cook),
                     max_abs_residual=_finite_or_none(max_abs_standardized),
                     flagged=bool(cook > flag_threshold or max_abs_standardized > 2.0),
+                )
+            )
+            subject_random_effects.append(
+                RepeatedMeasuresMixedModelSubjectEffect(
+                    subject=int(observed_subject_ids[subject]) + 1,
+                    random_effect=_finite_or_none(random_effect_scaled * scale),
                 )
             )
 
@@ -548,6 +574,7 @@ def compute_repeated_measures_mixed_model(
         contrasts=contrasts,
         residuals=residuals,
         influence=influence,
+        subject_random_effects=subject_random_effects,
         variance_components=variance_components,
         residual_variance=residual_variance,
         residual_sd=residual_sd,

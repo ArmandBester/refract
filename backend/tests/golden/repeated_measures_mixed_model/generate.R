@@ -78,17 +78,21 @@ contrasts_json <- paste(vapply(seq_along(pairs), function(n) {
 residual_var_original <- residual_var
 residual_sd_original <- sqrt(residual_var_original)
 residuals_json <- character()
+re_values <- ranef(m1)
 for (subj in seq_len(nrow(rows))) {
   vals <- as.numeric(rows[subj, ])
   obs_cond <- which(!is.na(vals))
   if (length(obs_cond) == 0) next
+  re_val <- as.numeric(re_values[as.character(subj), 1])
   for (ci in obs_cond) {
     fitted_val <- emm[ci]
     resid_val <- vals[ci] - fitted_val
     std_resid <- resid_val / residual_sd_original
+    cond_resid <- resid_val - re_val
+    std_cond_resid <- cond_resid / residual_sd_original
     residuals_json <- c(residuals_json, sprintf(
-      '{"subject": %d, "condition": "%s", "fitted": %.17g, "residual": %.17g, "standardized_residual": %.17g}',
-      subj, conditions[ci], fitted_val, resid_val, std_resid
+      '{"subject": %d, "condition": "%s", "fitted": %.17g, "residual": %.17g, "standardized_residual": %.17g, "conditional_residual": %.17g, "standardized_conditional_residual": %.17g}',
+      subj, conditions[ci], fitted_val, resid_val, std_resid, cond_resid, std_cond_resid
     ))
   }
 }
@@ -129,6 +133,15 @@ for (subj in observed_subjects) {
 }
 influence_json <- paste(influence_json, collapse = ", ")
 
+subject_random_effects_json <- character()
+for (subj in rownames(re_values)) {
+  subject_random_effects_json <- c(subject_random_effects_json, sprintf(
+    '{"subject": %d, "random_effect": %.17g}',
+    as.integer(subj), as.numeric(re_values[subj, 1])
+  ))
+}
+subject_random_effects_json <- paste(subject_random_effects_json, collapse = ", ")
+
 json <- sprintf(
 '{
   "cases": [
@@ -158,7 +171,8 @@ json <- sprintf(
       "fixed_effects": [%s],
       "contrasts": [%s],
       "residuals": [%s],
-      "influence": [%s]
+      "influence": [%s],
+      "subject_random_effects": [%s]
     }
   ]
 }',
@@ -169,7 +183,7 @@ json <- sprintf(
     sprintf('{"group_index": %d, "title": "%s", "column_index": %d}', i - 1L, conditions[i], i - 1L)
   }, character(1)), collapse = ", "),
   nrow(rows), subj_obs, k, obs, miss, subject_var, residual_var, lrt, k - 1L, pval,
-  emm_json, contrasts_json, residuals_json, influence_json
+  emm_json, contrasts_json, residuals_json, influence_json, subject_random_effects_json
 )
 
 writeLines(json, "backend/tests/golden/repeated_measures_mixed_model/expected.json")
