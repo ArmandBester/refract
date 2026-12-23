@@ -32,6 +32,7 @@ import TukeyHsdPanel from "./TukeyHsdPanel";
 import TrendTestPanel from "./TrendTestPanel";
 import NewmanKeulsPanel from "./NewmanKeulsPanel";
 import VolcanoPanel from "./VolcanoPanel";
+import SimpleLinearRegressionPanel from "./SimpleLinearRegressionPanel";
 import XyGraphPanel from "./XyGraphPanel";
 
 const KIND_LABELS = {
@@ -102,7 +103,10 @@ export default function TablePage() {
           <RoutPanel tableId={table.id} revision={revision} />
         </>
       ) : table.kind === "xy" ? (
-        <XyGraphPanel tableId={table.id} revision={revision} />
+        <>
+          <SimpleLinearRegressionPanel tableId={table.id} revision={revision} />
+          <XyGraphPanel tableId={table.id} revision={revision} />
+        </>
       ) : (
         <>
           <GroupedGraphPanel tableId={table.id} revision={revision} />

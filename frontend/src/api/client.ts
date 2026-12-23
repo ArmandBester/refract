@@ -2942,3 +2942,82 @@ export function clearVolcanoGraphSettings(
     { method: "DELETE" },
   );
 }
+
+export interface SimpleLinearRegressionParams {
+  confidence_level: number;
+}
+
+export interface SimpleLinearRegressionResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: SimpleLinearRegressionParams;
+  x_column_index: number;
+  x_column_title: string;
+  y_results: {
+    column_index: number;
+    title: string;
+    n_pairs: number;
+    missing_pairs: number;
+    non_numeric_pairs: number;
+    x_title: string;
+    correlation: {
+      n: number;
+      pearson_r: number | null;
+      pearson_p_value: number | null;
+      pearson_ci_lower: number | null;
+      pearson_ci_upper: number | null;
+      spearman_rho: number | null;
+      spearman_p_value: number | null;
+      note?: string | null;
+    };
+    regression: {
+      available: boolean;
+      n: number;
+      slope: number | null;
+      intercept: number | null;
+      slope_standard_error: number | null;
+      intercept_standard_error: number | null;
+      slope_t: number | null;
+      slope_p_value: number | null;
+      intercept_t: number | null;
+      intercept_p_value: number | null;
+      slope_ci_lower: number | null;
+      slope_ci_upper: number | null;
+      intercept_ci_lower: number | null;
+      intercept_ci_upper: number | null;
+      r_squared: number | null;
+      adjusted_r_squared: number | null;
+      residual_standard_error: number | null;
+      f_statistic: number | null;
+      f_p_value: number | null;
+      residual_degrees_of_freedom: number | null;
+      note?: string | null;
+    };
+    diagnostics: {
+      shapiro_wilk_statistic: number | null;
+      shapiro_wilk_p_value: number | null;
+      runs: number | null;
+      expected_runs: number | null;
+      runs_z: number | null;
+      runs_p_value: number | null;
+      residuals: number[];
+    };
+    notes: string[];
+  }[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeSimpleLinearRegression(
+  tableId: number | string,
+  params: SimpleLinearRegressionParams,
+): Promise<SimpleLinearRegressionResult> {
+  return apiFetch<SimpleLinearRegressionResult>(
+    `/api/tables/${tableId}/analyses/simple-linear-regression`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}

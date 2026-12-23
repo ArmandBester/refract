@@ -869,6 +869,13 @@ _Last updated: 2026-12-24_
   committed `expected.json`, and golden test. Documentation:
   `docs/stats/repeated-measures-posthoc.md`, ADR 0004, `README.md`, and this log.
 
+- Slice 38: Simple linear regression and correlation on XY tables. Backend adds
+  `app/stats/simple_linear_regression*.py`; endpoint `POST
+  /api/tables/{table_id}/analyses/simple-linear-regression`; frontend adds
+  `SimpleLinearRegressionPanel.tsx` on XY table pages. Golden fixture
+  `backend/tests/golden/simple_linear_regression/` with base R generator and one
+  case. Documentation: `docs/stats/simple-linear-regression.md`.
+
 ## Next
 
 1. Phase 2 work is complete through slice 35: two-group tests, multiple t tests

@@ -103,6 +103,11 @@ from app.stats.repeated_measures_two_way_anova import (
     RepeatedMeasuresTwoWayAnovaResult,
 )
 from app.stats.rout import RoutInputError, RoutParams, RoutResult
+from app.stats.simple_linear_regression import SimpleLinearRegressionInputError
+from app.stats.simple_linear_regression_models import (
+    SimpleLinearRegressionParams,
+    SimpleLinearRegressionResult,
+)
 from app.stats.tamhane_t2 import (
     TamhaneT2InputError,
     TamhaneT2Params,
@@ -174,6 +179,26 @@ def one_sample_analysis(
     try:
         return analysis_service.one_sample_table(table, resolved)
     except OneSampleInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/simple-linear-regression",
+    response_model=SimpleLinearRegressionResult,
+)
+def simple_linear_regression_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: SimpleLinearRegressionParams | None = Body(default=None),
+) -> SimpleLinearRegressionResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else SimpleLinearRegressionParams()
+    try:
+        return analysis_service.simple_linear_regression_table(table, resolved)
+    except SimpleLinearRegressionInputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc

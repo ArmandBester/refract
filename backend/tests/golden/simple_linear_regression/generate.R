@@ -1,0 +1,117 @@
+#!/usr/bin/env Rscript
+suppressPackageStartupMessages({})
+
+args <- commandArgs(trailingOnly = FALSE)
+# no args
+
+input_path <- "backend/tests/golden/simple_linear_regression/input.csv"
+out_path <- "backend/tests/golden/simple_linear_regression/expected.json"
+
+rows <- read.csv(input_path)
+x <- as.numeric(rows[[1]])
+y <- as.numeric(rows[[2]])
+ok <- is.finite(x) & is.finite(y)
+x <- x[ok]
+y <- y[ok]
+n <- length(x)
+
+fit <- lm(y ~ x)
+s <- summary(fit)
+coef <- coef(s)
+slope <- unname(coef["x", "Estimate"])
+intercept <- unname(coef["(Intercept)", "Estimate"])
+slope_se <- unname(coef["x", "Std. Error"])
+intercept_se <- unname(coef["(Intercept)", "Std. Error"])
+slope_t <- unname(coef["x", "t value"])
+slope_p <- unname(coef["x", "Pr(>|t|)"])
+intercept_t <- unname(coef["(Intercept)", "t value"])
+intercept_p <- unname(coef["(Intercept)", "Pr(>|t|)"])
+r2 <- unname(s$r.squared)
+adj_r2 <- unname(s$adj.r.squared)
+rse <- unname(s$sigma)
+f_stat <- unname(s$fstatistic[1])
+f_df1 <- unname(s$fstatistic[2])
+f_df2 <- unname(s$fstatistic[3])
+f_p <- pf(f_stat, f_df1, f_df2, lower.tail = FALSE)
+ci <- confint(fit, level = 0.95)
+slope_ci <- ci["x", ]
+intercept_ci <- ci["(Intercept)", ]
+
+pearson <- cor.test(x, y, method = "pearson")
+spearman <- cor.test(x, y, method = "spearman")
+
+# Shapiro-Wilk on residuals.
+sh <- shapiro.test(residuals(fit))
+
+# Runs test (simple sign-based) not in base R; skip p? Compute basic.
+# Python computes; R not needed for golden? Include null.
+
+residuals_json <- paste(sprintf("%.17g", residuals(fit)), collapse = ", ")
+
+case_json <- sprintf(
+  '{
+    "params": {"confidence_level": 0.95},
+    "x_column_index": 0,
+    "x_column_title": "X",
+    "y_results": [
+      {
+        "column_index": 1,
+        "title": "Y",
+        "n_pairs": %d,
+        "missing_pairs": %d,
+        "non_numeric_pairs": %d,
+        "x_title": "X",
+        "correlation": {
+          "n": %d,
+          "pearson_r": %.17g,
+          "pearson_p_value": %.17g,
+          "pearson_ci_lower": %.17g,
+          "pearson_ci_upper": %.17g,
+          "spearman_rho": %.17g,
+          "spearman_p_value": %.17g
+        },
+        "regression": {
+          "available": true,
+          "n": %d,
+          "slope": %.17g,
+          "intercept": %.17g,
+          "slope_standard_error": %.17g,
+          "intercept_standard_error": %.17g,
+          "slope_t": %.17g,
+          "slope_p_value": %.17g,
+          "intercept_t": %.17g,
+          "intercept_p_value": %.17g,
+          "slope_ci_lower": %.17g,
+          "slope_ci_upper": %.17g,
+          "intercept_ci_lower": %.17g,
+          "intercept_ci_upper": %.17g,
+          "r_squared": %.17g,
+          "adjusted_r_squared": %.17g,
+          "residual_standard_error": %.17g,
+          "f_statistic": %.17g,
+          "f_p_value": %.17g,
+          "residual_degrees_of_freedom": %d
+        },
+        "diagnostics": {
+          "shapiro_wilk_statistic": %.17g,
+          "shapiro_wilk_p_value": %.17g,
+          "residuals": [%s]
+        }
+      }
+    ]
+  }',
+  n, 0, 0,
+  n, as.numeric(pearson$estimate), as.numeric(pearson$p.value),
+  as.numeric(pearson$conf.int[1]), as.numeric(pearson$conf.int[2]),
+  as.numeric(spearman$estimate), as.numeric(spearman$p.value),
+  n, slope, intercept, slope_se, intercept_se, slope_t, slope_p, intercept_t, intercept_p,
+  as.numeric(slope_ci[1]), as.numeric(slope_ci[2]),
+  as.numeric(intercept_ci[1]), as.numeric(intercept_ci[2]),
+  r2, adj_r2, rse, f_stat, f_p, as.integer(f_df2),
+  as.numeric(sh$statistic), as.numeric(sh$p.value),
+  residuals_json
+)
+
+expected <- sprintf('{\n  "cases": [\n    %s\n  ]\n}\n', case_json)
+writeLines(expected, out_path)
+cat("wrote", out_path, "\n")

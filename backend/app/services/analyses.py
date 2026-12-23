@@ -136,6 +136,15 @@ from app.stats.repeated_measures_two_way_anova import (
     compute_repeated_measures_two_way_anova,
 )
 from app.stats.rout import RoutInput, RoutParams, RoutResult, compute_rout
+from app.stats.simple_linear_regression import (
+    compute_simple_linear_regression,
+)
+from app.stats.simple_linear_regression_models import (
+    SimpleLinearRegressionColumn,
+    SimpleLinearRegressionInput,
+    SimpleLinearRegressionParams,
+    SimpleLinearRegressionResult,
+)
 from app.stats.tamhane_t2 import (
     TamhaneT2Column,
     TamhaneT2Input,
@@ -819,6 +828,34 @@ def table_to_rout_input(table: DataTable) -> RoutInput:
         column_titles=_column_titles(table),
         rows=table.rows,
     )
+
+
+def table_to_simple_linear_regression_input(
+    table: DataTable,
+) -> SimpleLinearRegressionInput:
+    columns: list[SimpleLinearRegressionColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        columns.append(
+            SimpleLinearRegressionColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+            )
+        )
+    return SimpleLinearRegressionInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def simple_linear_regression_table(
+    table: DataTable, params: SimpleLinearRegressionParams
+) -> SimpleLinearRegressionResult:
+    """Run simple linear regression and correlation on a table snapshot."""
+    return compute_simple_linear_regression(table_to_simple_linear_regression_input(table), params)
 
 
 def rout_table(table: DataTable, params: RoutParams) -> RoutResult:
