@@ -28,12 +28,58 @@ k <- length(conditions)
 lrt <- as.numeric(a$`L.Ratio`[2])
 pval <- as.numeric(a$`p-value`[2])
 
+# Estimated marginal means and pairwise contrasts from fixed effects and vcov.
+b <- fixef(m1)
+V <- vcov(m1)
+df <- obs - subj_obs - k + 1
+A <- diag(k)
+A[2:k, 1] <- 1
+emm <- as.numeric(A %*% b)
+C <- A %*% V %*% t(A)
+ses <- sqrt(diag(C))
+t_emm <- emm / ses
+p_emm <- 2 * pt(-abs(t_emm), df)
+
+emm_json <- paste(vapply(seq_len(k), function(i) {
+  sprintf(
+    '{"term": "%s", "estimate": %.17g, "standard_error": %.17g, "df": %.17g, "statistic": %.17g, "p_value": %.17g}',
+    conditions[i], emm[i], ses[i], df, t_emm[i], p_emm[i]
+  )
+}, character(1)), collapse = ", ")
+
+pairs <- list()
+pv <- numeric(0)
+idx <- 1
+for (i in 1:(k - 1)) {
+  for (j in (i + 1):k) {
+    d <- emm[j] - emm[i]
+    se <- sqrt(C[i, i] + C[j, j] - 2 * C[i, j])
+    t <- d / se
+    p <- 2 * pt(-abs(t), df)
+    pairs[[idx]] <- list(i = i, j = j, d = d, se = se, t = t, p = p)
+    pv <- c(pv, p)
+    idx <- idx + 1
+  }
+}
+padj <- p.adjust(pv, method = "holm")
+crit <- qt(1 - 0.05 / 2, df)
+contrasts_json <- paste(vapply(seq_along(pairs), function(n) {
+  r <- pairs[[n]]
+  margin <- crit * r$se
+  sprintf(
+    '{"group_a": "%s", "group_b": "%s", "estimate": %.17g, "standard_error": %.17g, "df": %.17g, "statistic": %.17g, "p_value": %.17g, "p_adjusted": %.17g, "ci_lower": %.17g, "ci_upper": %.17g, "rejected": %s}',
+    conditions[r$i], conditions[r$j], r$d, r$se, df, r$t, r$p, padj[n],
+    r$d - margin, r$d + margin,
+    ifelse(padj[n] < 0.05, "true", "false")
+  )
+}, character(1)), collapse = ", ")
+
 json <- sprintf(
 '{
   "cases": [
     {
       "name": "all_conditions",
-      "params": {"alpha": 0.05},
+      "params": {"alpha": 0.05, "adjustment": "holm"},
       "expected_kind": "grouped",
       "input_columns": [%s],
       "groups": [%s],
@@ -53,20 +99,21 @@ json <- sprintf(
         "statistic": %.17g,
         "df": %d,
         "p_value": %.17g
-      }
+      },
+      "fixed_effects": [%s],
+      "contrasts": [%s]
     }
   ]
 }',
   paste(vapply(seq_along(conditions), function(i) {
     sprintf('{"source_index": %d, "title": "%s", "group": "%s"}', i - 1L, conditions[i], conditions[i])
-  }, character(1)), collapse = ","),
+  }, character(1)), collapse = ", "),
   paste(vapply(seq_along(conditions), function(i) {
     sprintf('{"group_index": %d, "title": "%s", "column_index": %d}', i - 1L, conditions[i], i - 1L)
-  }, character(1)), collapse = ","),
-  nrow(rows), subj_obs, k, obs, miss, subject_var, residual_var, lrt, k - 1L, pval
+  }, character(1)), collapse = ", "),
+  nrow(rows), subj_obs, k, obs, miss, subject_var, residual_var, lrt, k - 1L, pval,
+  emm_json, contrasts_json
 )
 
 writeLines(json, "backend/tests/golden/repeated_measures_mixed_model/expected.json")
 cat("wrote expected.json\n")
-EOF
-Rscript backend/tests/golden/repeated_measures_mixed_model/generate.R

@@ -99,6 +99,39 @@ def test_repeated_measures_mixed_model_golden_against_r() -> None:
             result.likelihood_ratio.p_value, want_lrt["p_value"], label=f"{label}.lrt.p_value"
         )
 
+        want_effects = case["fixed_effects"]
+        assert len(result.fixed_effects) == len(want_effects), f"{label}: fixed_effects length"
+        for got_effect, want_effect in zip(result.fixed_effects, want_effects, strict=True):
+            assert got_effect.term == want_effect["term"], f"{label}: effect term"
+            for field in ("estimate", "standard_error", "df", "statistic", "p_value"):
+                _assert_close(
+                    getattr(got_effect, field),
+                    want_effect[field],
+                    label=f"{label}.effect.{want_effect['term']}.{field}",
+                )
+
+        want_contrasts = case["contrasts"]
+        assert len(result.contrasts) == len(want_contrasts), f"{label}: contrasts length"
+        for got_contrast, want_contrast in zip(result.contrasts, want_contrasts, strict=True):
+            assert got_contrast.group_a == want_contrast["group_a"], f"{label}: contrast group_a"
+            assert got_contrast.group_b == want_contrast["group_b"], f"{label}: contrast group_b"
+            for field in (
+                "estimate",
+                "standard_error",
+                "df",
+                "statistic",
+                "p_value",
+                "p_adjusted",
+                "ci_lower",
+                "ci_upper",
+            ):
+                _assert_close(
+                    getattr(got_contrast, field),
+                    want_contrast[field],
+                    label=f"{label}.contrast.{want_contrast['group_a']}-{want_contrast['group_b']}.{field}",
+                )
+            assert got_contrast.rejected == want_contrast["rejected"], f"{label}: contrast rejected"
+
         assert result.checks
         assert result.summary
         import json as _json
