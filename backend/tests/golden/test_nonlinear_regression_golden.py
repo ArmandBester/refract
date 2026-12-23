@@ -3,6 +3,12 @@ import json
 import math
 from pathlib import Path
 
+from app.graphs.models import (
+    GraphColumnSpec,
+    XyGraphInput,
+    XyGraphParams,
+)
+from app.graphs.xy import compute_xy_graph
 from app.stats.nonlinear_regression import compute_nonlinear_regression
 from app.stats.nonlinear_regression_models import (
     NonlinearRegressionColumn,
@@ -251,3 +257,73 @@ def test_nonlinear_regression_global_golden_against_r_nls() -> None:
             _assert_close(got.r_squared, want["r_squared"], label="y_r_squared")
             _assert_curve(got.curve, want["curve"])
             _assert_diagnostics(got.diagnostics, want["diagnostics"])
+
+
+def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
+    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    with (GOLDEN_DIR / "input_global.csv").open(newline="", encoding="utf-8") as handle:
+        csv_rows = list(csv.reader(handle))
+    header = csv_rows[0]
+    rows = [[cell if cell != "" else None for cell in row] for row in csv_rows[1:]]
+    graph_data = XyGraphInput(
+        table_id=1,
+        table_name="golden global",
+        kind="xy",
+        columns=[
+            GraphColumnSpec(title=title, role="x" if title == "X" else "y")
+            for title in header
+        ],
+        rows=rows,
+    )
+    for case in expected["global_cases"]:
+        params = case["params"]
+        result = compute_xy_graph(
+            graph_data,
+            XyGraphParams(
+                graph_type="nonlinear",
+                confidence_level=params["confidence_level"],
+                equation=params["equation"],
+                initial_values=params["initial_values"],
+                fixed_values=params["fixed_values"],
+                bounds=params["bounds"],
+                shared_parameters=params["shared_parameters"],
+            ),
+        )
+        assert result.params.shared_parameters == params["shared_parameters"]
+        assert len(result.series) == len(case["global_y_results"])
+        assert len(result.figure.data) == len(case["global_y_results"]) * 2
+        for y_index, (got_series, want_y) in enumerate(
+            zip(result.series, case["global_y_results"], strict=True), start=1
+        ):
+            assert got_series.column_index == want_y["column_index"]
+            assert got_series.title == want_y["title"]
+            assert got_series.n == want_y["n_pairs"]
+            assert got_series.missing == want_y["missing_pairs"]
+            assert got_series.non_numeric == want_y["non_numeric_pairs"]
+            assert got_series.available is True
+            curve_trace = result.figure.data[(y_index - 1) * 2]
+            point_trace = result.figure.data[(y_index - 1) * 2 + 1]
+            assert curve_trace["name"] == (
+                f"Fitted {want_y['title']}: {case['global_fit']['equation_label']}"
+            )
+            assert point_trace["name"] == want_y["title"]
+            assert curve_trace["mode"] == "lines"
+            assert point_trace["mode"] == "markers"
+            assert len(curve_trace["x"]) == len(want_y["curve"])
+            for got_x, got_y, want_point in zip(
+                curve_trace["x"], curve_trace["y"], want_y["curve"], strict=True
+            ):
+                _assert_close(got_x, want_point["x"], label="curve.x")
+                _assert_close(got_y, want_point["y"], label="curve.y")
+            expected_points = [
+                (float(row[0]), float(row[y_index]))
+                for row in rows
+                if row[0] is not None and row[y_index] is not None
+            ]
+            assert len(point_trace["x"]) == len(expected_points)
+            for got_x, got_y, want_point in zip(
+                point_trace["x"], point_trace["y"], expected_points, strict=True
+            ):
+                _assert_close(got_x, want_point[0], label="point.x")
+                _assert_close(got_y, want_point[1], label="point.y")
+        json.dumps(result.model_dump(), allow_nan=False)

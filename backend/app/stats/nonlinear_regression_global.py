@@ -11,11 +11,13 @@ from scipy.optimize import least_squares
 from app.stats.common import ResidualDiagnostics, shapiro_wilk, sign_runs_test
 from app.stats.nonlinear_regression_equations import (
     EQUATIONS,
+    NonlinearEquation,
     default_initial_values,
     evaluate_equation,
 )
 from app.stats.nonlinear_regression_fit import CURVE_GRID_POINTS, near_bound
 from app.stats.nonlinear_regression_global_helpers import (
+    GlobalFitComputation,
     YSeriesData,
     build_checks,
     global_summary,
@@ -37,18 +39,21 @@ class _NonFiniteModel(Exception):
     """Raised internally when a trial parameter set gives a non-finite curve."""
 
 
-def compute_global_nonlinear(
-    data: NonlinearRegressionInput,
-    params: NonlinearRegressionParams,
-    x_index: int,
+def fit_global_nonlinear(
+    equation: NonlinearEquation,
+    confidence_level: float,
+    initial_values: dict[str, float] | None,
+    fixed_values: dict[str, float] | None,
+    bounds: dict[str, NonlinearParameterBounds] | None,
+    shared_parameters: list[str],
     x_title: str,
     series: list[YSeriesData],
-) -> NonlinearRegressionResult:
+) -> GlobalFitComputation:
     """Fit shared and per-Y parameter groups across multiple Y columns."""
-    definition = EQUATIONS[params.equation]
+    definition = EQUATIONS[equation]
     all_names = definition.parameters
-    fixed = dict(params.fixed_values or {})
-    shared_set = set(params.shared_parameters or [])
+    fixed = dict(fixed_values or {})
+    shared_set = set(shared_parameters)
     shared_names = [name for name in all_names if name in shared_set]
     per_y_names = [
         name for name in all_names if name not in fixed and name not in shared_set
@@ -68,8 +73,8 @@ def compute_global_nonlinear(
 
     def fail(
         note: str,
-        initial_values: dict[str, float] | None = None,
-    ) -> NonlinearRegressionResult:
+        start_echo: dict[str, float] | None = None,
+    ) -> GlobalFitComputation:
         y_results = [
             NonlinearGlobalYResult(
                 column_index=item.column_index,
@@ -91,22 +96,10 @@ def compute_global_nonlinear(
             y_count=len(series),
             parameter_count=len(all_names),
             fitted_parameter_count=fitted_count,
-            initial_values=initial_values or {},
+            initial_values=start_echo or {},
             note=note,
         )
-        return NonlinearRegressionResult(
-            table_id=data.table_id,
-            table_name=data.table_name,
-            kind=data.kind,
-            params=params,
-            x_column_index=x_index,
-            x_column_title=x_title,
-            y_results=[],
-            global_fit=fit,
-            global_y_results=y_results,
-            checks=build_checks(y_results, params.alpha, None),
-            summary=global_summary(fit, shared_names),
-        )
+        return GlobalFitComputation(fit=fit, y_results=y_results)
 
     empty_titles = [item.title for item in series if item.n_pairs == 0]
     if empty_titles:
@@ -123,26 +116,22 @@ def compute_global_nonlinear(
     if float(pooled_x.min()) == float(pooled_x.max()):
         return fail("X has zero variance; curve fitting is undefined.")
 
-    if params.initial_values is not None:
-        shared_start = {name: params.initial_values[name] for name in shared_names}
+    if initial_values is not None:
+        shared_start = {name: initial_values[name] for name in shared_names}
         per_y_start = [
-            {name: params.initial_values[name] for name in per_y_names}
+            {name: initial_values[name] for name in per_y_names}
             for _ in series
         ]
     else:
         pooled_y = np.concatenate([item.ys for item in series])
-        automatic_shared = default_initial_values(
-            params.equation, pooled_x, pooled_y
-        )
+        automatic_shared = default_initial_values(equation, pooled_x, pooled_y)
         shared_start = {name: automatic_shared[name] for name in shared_names}
         per_y_start = []
         for item in series:
-            automatic = default_initial_values(
-                params.equation, item.xs, item.ys
-            )
+            automatic = default_initial_values(equation, item.xs, item.ys)
             per_y_start.append({name: automatic[name] for name in per_y_names})
 
-    bound_map: dict[str, NonlinearParameterBounds] = dict(params.bounds or {})
+    bound_map: dict[str, NonlinearParameterBounds] = dict(bounds or {})
     lower_bounds = np.empty(fitted_count, dtype=float)
     upper_bounds = np.empty(fitted_count, dtype=float)
     theta0 = np.empty(fitted_count, dtype=float)
@@ -165,7 +154,7 @@ def compute_global_nonlinear(
     if outside_labels:
         prefix = (
             "Automatic starting values lie outside the parameter bounds"
-            if params.initial_values is None
+            if initial_values is None
             else "Starting values lie outside the parameter bounds"
         )
         return fail(
@@ -197,7 +186,7 @@ def compute_global_nonlinear(
                     values[name] = float(theta[shared_index[name]])
                 else:
                     values[name] = float(theta[per_y_index[(y_index, name)]])
-            predicted = evaluate_equation(params.equation, item.xs, values)
+            predicted = evaluate_equation(equation, item.xs, values)
             if not bool(np.all(np.isfinite(predicted))):
                 raise _NonFiniteModel
             residual_parts.append(np.asarray(item.ys - predicted, dtype=float))
@@ -295,7 +284,7 @@ def compute_global_nonlinear(
         note = f"{note} {bound_note}" if note else bound_note
 
     t_critical = (
-        float(stats.t.ppf((1.0 + params.confidence_level) / 2.0, df))
+        float(stats.t.ppf((1.0 + confidence_level) / 2.0, df))
         if standard_errors is not None
         else 0.0
     )
@@ -338,7 +327,7 @@ def compute_global_nonlinear(
         grid = np.linspace(
             float(item.xs.min()), float(item.xs.max()), CURVE_GRID_POINTS
         )
-        curve_predicted = evaluate_equation(params.equation, grid, values)
+        curve_predicted = evaluate_equation(equation, grid, values)
         if bool(np.all(np.isfinite(curve_predicted))):
             curve = [
                 NonlinearCurvePoint(x=float(grid_x), y=float(grid_y))
@@ -422,6 +411,34 @@ def compute_global_nonlinear(
         residual_standard_error=residual_se,
         note=note,
     )
+    return GlobalFitComputation(
+        fit=fit,
+        y_results=global_y_results,
+        pooled_normality=pooled_normality,
+    )
+
+
+def compute_global_nonlinear(
+    data: NonlinearRegressionInput,
+    params: NonlinearRegressionParams,
+    x_index: int,
+    x_title: str,
+    series: list[YSeriesData],
+) -> NonlinearRegressionResult:
+    """Return the analysis result for a shared-parameter global fit."""
+    definition = EQUATIONS[params.equation]
+    shared_set = set(params.shared_parameters or [])
+    shared_names = [name for name in definition.parameters if name in shared_set]
+    computation = fit_global_nonlinear(
+        equation=params.equation,
+        confidence_level=params.confidence_level,
+        initial_values=params.initial_values,
+        fixed_values=params.fixed_values,
+        bounds=params.bounds,
+        shared_parameters=params.shared_parameters or [],
+        x_title=x_title,
+        series=series,
+    )
     return NonlinearRegressionResult(
         table_id=data.table_id,
         table_name=data.table_name,
@@ -430,11 +447,13 @@ def compute_global_nonlinear(
         x_column_index=x_index,
         x_column_title=x_title,
         y_results=[],
-        global_fit=fit,
-        global_y_results=global_y_results,
-        checks=build_checks(global_y_results, params.alpha, pooled_normality),
-        summary=global_summary(fit, shared_names),
+        global_fit=computation.fit,
+        global_y_results=computation.y_results,
+        checks=build_checks(
+            computation.y_results, params.alpha, computation.pooled_normality
+        ),
+        summary=global_summary(computation.fit, shared_names),
     )
 
 
-__all__ = ["compute_global_nonlinear"]
+__all__ = ["compute_global_nonlinear", "fit_global_nonlinear"]

@@ -32,9 +32,10 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `initial_values` | `null` | object or `null` | Optional explicit starting values for free parameters of a nonlinear equation |
 | `fixed_values` | `null` | object or `null` | Optional fixed parameter values for a nonlinear equation |
 | `bounds` | `null` | object or `null` | Optional `{lower, upper}` bounds for free parameters of a nonlinear equation |
+| `shared_parameters` | `null` | list of names or `null` | Optional non-fixed equation parameter names to fit as one shared value across all Y columns |
 | `style` | see below | `XyGraphStyle` | Explicit display style |
 
-`initial_values`, `fixed_values`, and `bounds` are rejected for non-nonlinear graph types. They follow the validation rules in `docs/stats/nonlinear-regression.md`.
+`initial_values`, `fixed_values`, `bounds`, and `shared_parameters` are rejected for non-nonlinear graph types. They follow the validation rules in `docs/stats/nonlinear-regression.md`. When `shared_parameters` is non-empty, the graph requires at least two Y columns; without shared parameters, a nonlinear graph still requires exactly one Y column.
 
 `XyGraphStyle` has the shared `GraphStyle` fields plus one XY field:
 
@@ -128,12 +129,13 @@ Reference: base R `lm` and `predict(fit, interval = "confidence")` /
 
 Reference: base R `nls`; see `docs/stats/nonlinear-regression.md`.
 
-- Requires exactly one Y column and an explicit `equation`; zero or multiple Y columns return 422, and a missing equation returns 422.
-- Uses the shared backend nonlinear regression fit on the valid X-Y pairs, including optional `initial_values`, `fixed_values`, and `bounds`. The result echoes these params.
-- When the fit is available, the figure draws the fitted curve (`lines`, 100 grid points over the observed X range, named `Fitted <equation label>`) and the observed points (`markers`, named with the Y column title).
-- When the fit is unavailable (too few pairs, zero X variance, automatic starts outside bounds, non-convergence, or non-finite results), the series is unavailable with the fit's plain-language note, no traces are emitted, and table notes say `No series could be plotted for this graph.`
-- Bound notes from the fit, including a note when an estimate is at a bound, appear in graph notes.
-- The curve uses the explicit style color, line width, point shape, and point size.
+- Without shared parameters, requires exactly one Y column and an explicit `equation`; zero or multiple Y columns return 422, and a missing equation returns 422. With non-empty `shared_parameters`, requires at least two Y columns and uses the shared-parameter global fit.
+- Uses the shared backend nonlinear regression fit on the valid X-Y pairs, including optional `initial_values`, `fixed_values`, `bounds`, and `shared_parameters`. The result echoes these params.
+- For a single-Y fit that is available, the figure draws the fitted curve (`lines`, 100 grid points over the observed X range, named `Fitted <equation label>`) and the observed points (`markers`, named with the Y column title).
+- For a global fit that is available, each Y column in table order draws its fitted curve (`lines`, 100 grid points over that Y column's observed X range, named `Fitted <Y title>: <equation label>`) and then its observed points (`markers`, named with the Y column title).
+- When the fit is unavailable (too few pairs, zero X variance, automatic starts outside bounds, non-convergence, or non-finite results), the series is unavailable with the fit's plain-language note. For a global fit, every Y series is unavailable with the same joint note. No traces are emitted, and table notes say `No series could be plotted for this graph.`
+- Bound notes from the fit, including a note when an estimate is at a bound, appear in graph notes. For a global fit, bound labels include the Y column title for unshared parameters.
+- The curves and points use the explicit style color, line width, point shape, and point size. All Y series still share one explicit color.
 - No confidence or prediction bands and no residual subplots for nonlinear graphs yet.
 
 ## Figure JSON and style
@@ -169,8 +171,11 @@ hidden and only the notes are shown.
   standardized residuals, and Cook's distance against base R `predict`,
   `rstandard`, and `cooks.distance` on the shared simple-regression fixture. It
   also checks the influence thresholds and flags against base R
-  `influence.measures`, including an outlier example. The pairing/missing rules
-  and scatter/line graphs are covered by unit and API tests above.
+  `influence.measures`, including an outlier example. The nonlinear graph golden
+  test in `backend/tests/golden/test_nonlinear_regression_golden.py` checks global
+  curve and observed-point traces against the R `nls` `global_cases` fixture. The
+  pairing/missing rules and scatter/line graphs are covered by unit and API tests
+  above.
 - **Not validated in a browser:** Plotly.js rendering/layout is not screenshot-tested
   in this environment.
 
@@ -181,9 +186,10 @@ hidden and only the notes are shown.
   linear regression instead of this graph panel.
 - No sorting or curve joining; line graphs connect points in table row order and break
   at skipped rows. No jitter or smoothing. Regression graphs support one Y column and
-  straight-line fits only. Nonlinear curve graphs support one Y column, one fixed
-  equation, and the fitted curve with observed points only; bands and residual panels
-  are not shown yet.
+  straight-line fits only. Nonlinear curve graphs support one fixed equation and the
+  fitted curve with observed points: one Y column for separate fits, or at least two Y
+  columns when `shared_parameters` is set. Bands and residual panels are not shown
+  yet.
 - All Y series share the single explicit style color; per-series colors and custom
   legend styling are not supported yet.
 - Core/style settings persist per table on **Update graph** (ADR 0007).

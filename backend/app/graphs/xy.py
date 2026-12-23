@@ -66,11 +66,20 @@ def compute_xy_graph(data: XyGraphInput, params: XyGraphParams) -> XyGraphResult
         )
     if not y_indices:
         raise GraphInputError("XY graphs require at least one Y column.")
-    if params.graph_type in {"regression", "nonlinear"} and len(y_indices) != 1:
-        label = "Regression" if params.graph_type == "regression" else "Nonlinear"
+    if params.graph_type == "regression" and len(y_indices) != 1:
         raise GraphInputError(
-            f"{label} graphs require exactly one Y column; this table has {len(y_indices)}."
+            f"Regression graphs require exactly one Y column; this table has {len(y_indices)}."
         )
+    if params.graph_type == "nonlinear":
+        if params.shared_parameters:
+            if len(y_indices) < 2:
+                raise GraphInputError(
+                    "Shared parameters require at least two Y columns."
+                )
+        elif len(y_indices) != 1:
+            raise GraphInputError(
+                f"Nonlinear graphs require exactly one Y column; this table has {len(y_indices)}."
+            )
 
     x_index = x_indices[0]
     x_title = _title(data.columns[x_index], x_index)
@@ -78,7 +87,7 @@ def compute_xy_graph(data: XyGraphInput, params: XyGraphParams) -> XyGraphResult
         _series_scene(data, x_index, y_index, _title(data.columns[y_index], y_index))
         for y_index in y_indices
     ]
-    built = build_xy_figure(scenes, params)
+    built = build_xy_figure(scenes, params, x_title)
     return XyGraphResult(
         table_id=data.table_id,
         table_name=data.table_name,

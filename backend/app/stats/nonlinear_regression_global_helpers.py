@@ -27,6 +27,13 @@ class YSeriesData:
     non_numeric_pairs: int
 
 
+@dataclass(frozen=True)
+class GlobalFitComputation:
+    fit: NonlinearGlobalFitResult
+    y_results: list[NonlinearGlobalYResult]
+    pooled_normality: NormalityTest | None = None
+
+
 def build_checks(
     y_results: list[NonlinearGlobalYResult],
     alpha: float,
@@ -127,6 +134,7 @@ def parameter_result(
 
 
 __all__ = [
+    "GlobalFitComputation",
     "YSeriesData",
     "build_checks",
     "global_summary",

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -16,8 +15,15 @@ from app.graphs.common import (
     serialize_figure,
     style_layout,
 )
-from app.graphs.models import FigurePayload, GraphSeriesResult, XyGraphParams
+from app.graphs.models import GraphSeriesResult, XyGraphParams
 from app.graphs.scene import XySeriesScene
+from app.graphs.xy_figure_common import (
+    BuiltXyFigure,
+    row_notes,
+    series_result,
+    unavailable_figure,
+)
+from app.graphs.xy_nonlinear_global import build_nonlinear_global_figure
 from app.stats.nonlinear_regression_fit import fit_nonlinear
 from app.stats.simple_linear_regression_bands import (
     REGRESSION_BAND_GRID_POINTS,
@@ -29,43 +35,6 @@ from app.stats.simple_linear_regression_influence import (
 )
 
 __all__ = ["BuiltXyFigure", "build_xy_figure"]
-
-
-@dataclass(frozen=True)
-class BuiltXyFigure:
-    figure: FigurePayload
-    series: list[GraphSeriesResult]
-    notes: list[str]
-
-
-def _row_notes(scene: XySeriesScene) -> list[str]:
-    notes: list[str] = []
-    if scene.missing:
-        notes.append(f"{scene.missing} row(s) with missing X or Y were ignored.")
-    if scene.non_numeric:
-        notes.append(
-            f"{scene.non_numeric} row(s) with non-numeric or non-finite X or Y were ignored."
-        )
-    return notes
-
-
-def _series_result(
-    scene: XySeriesScene,
-    *,
-    available: bool,
-    note: str | None = None,
-    notes: list[str],
-) -> GraphSeriesResult:
-    return GraphSeriesResult(
-        column_index=scene.column_index,
-        title=scene.title,
-        n=len(scene.points),
-        missing=scene.missing,
-        non_numeric=scene.non_numeric,
-        available=available,
-        note=note,
-        notes=notes,
-    )
 
 
 def _line_coordinates(
@@ -133,26 +102,20 @@ def _add_band(
     )
 
 
-def _unavailable_figure(scene: XySeriesScene, params: XyGraphParams, note: str) -> BuiltXyFigure:
-    return BuiltXyFigure(
-        figure=serialize_figure(go.Figure(), continuous_layout(params.style)),
-        series=[_series_result(scene, available=False, note=note, notes=_row_notes(scene))],
-        notes=["No series could be plotted for this graph."],
-    )
-
-
 def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> BuiltXyFigure:
     style = params.style
-    notes = _row_notes(scene)
+    notes = row_notes(scene)
     points = scene.points
 
     if not points:
-        return _unavailable_figure(scene, params, "No numeric X-Y pairs")
+        return unavailable_figure([scene], params, "No numeric X-Y pairs")
     bands = compute_regression_bands(
         points, params.confidence_level, REGRESSION_BAND_GRID_POINTS
     )
     if not bands.available or bands.slope is None or bands.intercept is None:
-        return _unavailable_figure(scene, params, bands.note or "Regression is not available.")
+        return unavailable_figure(
+            [scene], params, bands.note or "Regression is not available."
+        )
 
     observed_x = [point[0] for point in points]
     observed_y = [point[1] for point in points]
@@ -329,20 +292,22 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
     )
     return BuiltXyFigure(
         figure=serialize_figure(figure, layout),
-        series=[_series_result(scene, available=True, notes=notes)],
+        series=[series_result(scene, available=True, notes=notes)],
         notes=graph_notes,
     )
 
 
 def _build_nonlinear_figure(scene: XySeriesScene, params: XyGraphParams) -> BuiltXyFigure:
     style = params.style
-    notes = _row_notes(scene)
+    notes = row_notes(scene)
     equation = params.equation
     if equation is None:
-        return _unavailable_figure(scene, params, "Nonlinear graphs require an equation.")
+        return unavailable_figure(
+            [scene], params, "Nonlinear graphs require an equation."
+        )
     points = scene.points
     if not points:
-        return _unavailable_figure(scene, params, "No numeric X-Y pairs")
+        return unavailable_figure([scene], params, "No numeric X-Y pairs")
     observed_x = [point[0] for point in points]
     observed_y = [point[1] for point in points]
     fit = fit_nonlinear(
@@ -355,7 +320,9 @@ def _build_nonlinear_figure(scene: XySeriesScene, params: XyGraphParams) -> Buil
         params.bounds,
     )
     if not fit.available:
-        return _unavailable_figure(scene, params, fit.note or "Curve fit is not available.")
+        return unavailable_figure(
+            [scene], params, fit.note or "Curve fit is not available."
+        )
 
     curve_x = [point[0] for point in fit.curve]
     curve_y = [point[1] for point in fit.curve]
@@ -390,16 +357,20 @@ def _build_nonlinear_figure(scene: XySeriesScene, params: XyGraphParams) -> Buil
     graph_notes = [f"Curve fit: {fit.note}"] if fit.note else []
     return BuiltXyFigure(
         figure=serialize_figure(figure, layout),
-        series=[_series_result(scene, available=True, notes=notes)],
+        series=[series_result(scene, available=True, notes=notes)],
         notes=graph_notes,
     )
 
 
-def build_xy_figure(scenes: list[XySeriesScene], params: XyGraphParams) -> BuiltXyFigure:
+def build_xy_figure(
+    scenes: list[XySeriesScene], params: XyGraphParams, x_title: str
+) -> BuiltXyFigure:
     """Build a scatter, line, regression, or nonlinear figure from XY scenes."""
     if params.graph_type == "regression":
         return _build_regression_figure(scenes[0], params)
     if params.graph_type == "nonlinear":
+        if params.shared_parameters:
+            return build_nonlinear_global_figure(scenes, params, x_title)
         return _build_nonlinear_figure(scenes[0], params)
     style = params.style
     show_legend = len(scenes) > 1
@@ -407,11 +378,11 @@ def build_xy_figure(scenes: list[XySeriesScene], params: XyGraphParams) -> Built
     results: list[GraphSeriesResult] = []
 
     for scene in scenes:
-        notes = _row_notes(scene)
+        notes = row_notes(scene)
         points = scene.points
         if not points:
             results.append(
-                _series_result(
+                series_result(
                     scene,
                     available=False,
                     note="No numeric X-Y pairs",
@@ -446,7 +417,7 @@ def build_xy_figure(scenes: list[XySeriesScene], params: XyGraphParams) -> Built
         if params.graph_type == "line":
             trace_args["line"] = {"color": style.color, "width": style.line_width}
         figure.add_trace(go.Scatter(**trace_args))
-        results.append(_series_result(scene, available=True, notes=notes))
+        results.append(series_result(scene, available=True, notes=notes))
 
     payload = serialize_figure(figure, continuous_layout(style, showlegend=show_legend))
     source_notes = (

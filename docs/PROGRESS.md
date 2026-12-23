@@ -972,16 +972,32 @@ _Last updated: 2026-12-24_
   renders global and per-Y results in `NonlinearRegressionResultView.tsx`.
   Documentation: `docs/stats/nonlinear-regression.md`.
 
+- Slice 43: XY graph support for shared-parameter global nonlinear fits. The
+  global fit core is separated from the analysis result wrapper so graphs reuse
+  the same calculation without analysis checks. `XyGraphParams` adds optional
+  `shared_parameters` with analysis-equivalent validation and settings
+  persistence; separate nonlinear graphs still require one Y column, while
+  shared fits require at least two. Global nonlinear graphs draw one fitted
+  curve and its observed points per Y column in table order, use
+  `Fitted <Y title>: <equation label>` curve names, share the single explicit
+  style, and report joint failure notes on every Y series. Frontend
+  `XyGraphPanel.tsx` adds shared controls, clears them on equation change, sends
+  and restores ordered `shared_parameters`, and shows them in the options line.
+  Golden test compares plotted curves and points against the R `nls` global
+  fixture curves; unit, API, and settings tests cover traces, counts, notes,
+  failures, validation, recomputation, and JSON safety. Documentation:
+  `docs/graphs/xy.md`, `docs/stats/nonlinear-regression.md`.
+
 ## Next
 
 1. Phase 2 work is complete through slice 37 (including the repeated-measures
    mixed model), and Phase 3 has started with simple linear regression and
    correlation (slice 38), multiple linear regression (slice 39), one-click
    nonlinear regression (slice 40), nonlinear fixed parameters and bounds
-   (slice 41), and shared-parameter global fits across Y columns (slice 42).
-   Next Phase 3 slice: graph support for global fits, nonlinear confidence
-   bands, residual panels, or pick the next roadmap item from
-   `docs/playbook/roadmap.md`.
+   (slice 41), shared-parameter global fits across Y columns (slice 42), and XY
+   graph support for global nonlinear fits (slice 43). Next Phase 3 slice:
+   nonlinear confidence bands, residual panels, per-series graph colors, or pick
+   the next roadmap item from `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 

@@ -29,6 +29,7 @@ import {
   nonlinearConstraintDraftsFromParams,
   nonlinearConstraintSummary,
   nonlinearEquationLabel,
+  nonlinearParameterNames,
   parseNonlinearConstraintDrafts,
   type NonlinearConstraintDrafts,
 } from "./nonlinearEquations";
@@ -41,6 +42,7 @@ const DEFAULT_PARAMS: XyGraphParams = {
   initial_values: null,
   fixed_values: null,
   bounds: null,
+  shared_parameters: null,
   style: DEFAULT_XY_STYLE,
 };
 
@@ -118,6 +120,9 @@ function XyGraphPanelContent({
         initialParams,
       ),
     );
+  const [sharedParameters, setSharedParameters] = useState<string[]>(
+    initialParams.shared_parameters ?? [],
+  );
   const [applied, setApplied] = useState<XyGraphParams>(initialParams);
   const [confidenceDraft, setConfidenceDraft] = useState(() =>
     confidencePercentDraft(initialParams.confidence_level),
@@ -156,6 +161,7 @@ function XyGraphPanelContent({
     }
     let fixedValues: Record<string, number> | null = null;
     let bounds: XyGraphParams["bounds"] = null;
+    let shared: string[] | null = null;
     if (graphType === "nonlinear") {
       const constraints = parseNonlinearConstraintDrafts(equation, constraintDrafts);
       if (constraints.error !== null) {
@@ -164,6 +170,11 @@ function XyGraphPanelContent({
       }
       fixedValues = constraints.fixed_values;
       bounds = constraints.bounds;
+      const selectedShared = nonlinearParameterNames(equation).filter(
+        (name) =>
+          sharedParameters.includes(name) && !constraints.fixed_values?.[name],
+      );
+      shared = selectedShared.length > 0 ? selectedShared : null;
     }
     const nextParams: XyGraphParams = {
       graph_type: graphType,
@@ -172,6 +183,7 @@ function XyGraphPanelContent({
       initial_values: graphType === "nonlinear" ? initialValues : null,
       fixed_values: fixedValues,
       bounds,
+      shared_parameters: shared,
       style: parsedStyle.style,
     };
     setFormError(null);
@@ -195,6 +207,9 @@ function XyGraphPanelContent({
   const constraintSummary = data
     ? nonlinearConstraintSummary(data.params.fixed_values, data.params.bounds)
     : "";
+  const sharedSummary = data?.params.shared_parameters?.length
+    ? `shared ${data.params.shared_parameters.join(", ")}`
+    : "";
 
   return (
     <section className="card graph-panel">
@@ -204,12 +219,12 @@ function XyGraphPanelContent({
           <p className="muted">
             Built on the server from the saved table as a Plotly figure. Points keep
             table row order; rows with missing or non-numeric X or Y are skipped, and
-            line graphs break at those rows.             Regression graphs need one Y column and
+            line graphs break at those rows. Regression graphs need one Y column and
             show the fitted line, confidence and prediction bands, a standardized
             residual plot, and a Cook's distance plot with threshold lines.
-            Nonlinear curves need one Y column and one selected equation, and draw
-            observed points with the fitted curve. Fixed values and bounds are
-            optional.
+            Nonlinear curves use one selected equation and draw observed points
+            with the fitted curve. Shared parameters fit all Y columns together.
+            Fixed values and bounds are optional.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Updating graph…</span>}
@@ -243,6 +258,7 @@ function XyGraphPanelContent({
                   setEquation(next);
                   setInitialValues(null);
                   setConstraintDrafts(emptyNonlinearConstraintDrafts(next));
+                  setSharedParameters([]);
                 }}
               >
                 {NONLINEAR_EQUATION_OPTIONS.map((option) => (
@@ -274,6 +290,8 @@ function XyGraphPanelContent({
             equation={equation}
             drafts={constraintDrafts}
             onChange={setConstraintDrafts}
+            sharedParameters={sharedParameters}
+            onSharedChange={setSharedParameters}
           />
         )}
         <GraphStyleControls
@@ -307,8 +325,8 @@ function XyGraphPanelContent({
               ` Equation: ${nonlinearEquationLabel(
                 data.params.equation ?? "linear",
               )}; confidence level ${formatPercent(data.params.confidence_level)}.${
-                constraintSummary ? ` ${constraintSummary}.` : ""
-              }`}
+                sharedSummary ? ` ${sharedSummary}.` : ""
+              }${constraintSummary ? ` ${constraintSummary}.` : ""}`}
           </p>
           {data.figure.data.length > 0 && (
             <>

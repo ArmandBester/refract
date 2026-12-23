@@ -296,6 +296,91 @@ def test_nonlinear_graph_draws_fitted_curve_and_reports_safe_failures() -> None:
         XyGraphParams(graph_type="nonlinear")
 
 
+def test_global_nonlinear_graph_draws_curve_and_points_for_each_y() -> None:
+    result = run_xy(
+        [("X", "x"), ("Y1", "y"), ("Y2", "y")],
+        [
+            ["1", "5", "8"],
+            ["2", "8", "11"],
+            ["3", "11", "14"],
+            ["4", "14", ""],
+            ["5", "17", "20"],
+        ],
+        graph_type="nonlinear",
+        equation="linear",
+        shared_parameters=["Slope"],
+    )
+    assert result.params.shared_parameters == ["Slope"]
+    assert [
+        (series.title, series.n, series.missing, series.non_numeric)
+        for series in result.series
+    ] == [
+        ("Y1", 5, 0, 0),
+        ("Y2", 4, 1, 0),
+    ]
+    assert [series.available for series in result.series] == [True, True]
+    assert [trace.get("name") for trace in result.figure.data] == [
+        "Fitted Y1: straight line",
+        "Y1",
+        "Fitted Y2: straight line",
+        "Y2",
+    ]
+    y1_curve, y1_points, y2_curve, y2_points = result.figure.data
+    assert y1_curve["mode"] == "lines"
+    assert y2_curve["mode"] == "lines"
+    assert len(y1_curve["x"]) == 100
+    assert len(y2_curve["x"]) == 100
+    assert y1_curve["x"][0] == 1.0
+    assert y1_curve["x"][-1] == 5.0
+    assert y1_curve["line"] == {"color": "#2f6f9f", "width": 2.0}
+    assert y1_points["x"] == [1.0, 2.0, 3.0, 4.0, 5.0]
+    assert y1_points["y"] == [5.0, 8.0, 11.0, 14.0, 17.0]
+    assert y2_points["x"] == [1.0, 2.0, 3.0, 5.0]
+    assert y2_points["y"] == [8.0, 11.0, 14.0, 20.0]
+    assert y1_points["mode"] == "markers"
+    assert y2_points["mode"] == "markers"
+    assert result.figure.layout["showlegend"] is True
+    assert result.figure.layout["template"] == {}
+    json.dumps(result.model_dump(), allow_nan=False)
+
+    failed = run_xy(
+        [("X", "x"), ("Y1", "y"), ("Y2", "y")],
+        [["1", "2", ""], ["2", "3", ""], ["3", "4", ""]],
+        graph_type="nonlinear",
+        equation="linear",
+        shared_parameters=["Slope"],
+    )
+    assert [series.available for series in failed.series] == [False, False]
+    assert all(
+        series.note and "at least one valid X-Y pair" in series.note
+        for series in failed.series
+    )
+    assert failed.figure.data == []
+    assert failed.notes == ["No series could be plotted for this graph."]
+
+    active = run_xy(
+        [("X", "x"), ("Y1", "y"), ("Y2", "y")],
+        [["1", "5", "8"], ["2", "8", "11"], ["3", "11", "14"]],
+        graph_type="nonlinear",
+        equation="linear",
+        shared_parameters=["Slope"],
+        initial_values={"Intercept": 2.0, "Slope": 11.0},
+        bounds={"Slope": {"lower": 10.0}},
+    )
+    assert active.series[0].available is True
+    assert active.notes
+    assert "lower bound" in " ".join(active.notes)
+
+    with pytest.raises(GraphInputError, match="at least two Y columns"):
+        run_xy(
+            [("X", "x"), ("Y", "y")],
+            [["1", "2"], ["2", "5"], ["3", "8"]],
+            graph_type="nonlinear",
+            equation="linear",
+            shared_parameters=["Slope"],
+        )
+
+
 def test_invalid_inputs_and_params_are_rejected() -> None:
     with pytest.raises(GraphInputError, match="XY graphs are supported for XY tables"):
         compute_xy_graph(
@@ -350,6 +435,23 @@ def test_invalid_inputs_and_params_are_rejected() -> None:
             "bounds": {"Slope": {"lower": 2.0, "upper": 1.0}},
         },
         {"graph_type": "line", "fixed_values": {"Slope": 1.0}},
+        {
+            "graph_type": "nonlinear",
+            "equation": "linear",
+            "shared_parameters": ["Bad"],
+        },
+        {
+            "graph_type": "nonlinear",
+            "equation": "linear",
+            "shared_parameters": ["Slope", "Slope"],
+        },
+        {
+            "graph_type": "nonlinear",
+            "equation": "linear",
+            "fixed_values": {"Slope": 1.0},
+            "shared_parameters": ["Slope"],
+        },
+        {"graph_type": "line", "shared_parameters": ["Slope"]},
     ):
         with pytest.raises(ValidationError):
             XyGraphParams(**params)  # type: ignore[arg-type]

@@ -75,7 +75,7 @@ Failed fits return `available = false` with a plain-language note. No stack trac
 
 ## XY graph
 
-The XY graph family has a `nonlinear` graph type. It requires one Y column, an explicit `equation`, and one X column. It accepts the same optional `initial_values`, `fixed_values`, and `bounds` options and uses the same fit computation. Failed fits draw no traces and show the safe-failure note. See `docs/graphs/xy.md`.
+The XY graph family has a `nonlinear` graph type. Without shared parameters it requires one Y column, an explicit `equation`, and one X column. With `shared_parameters` it requires at least two Y columns and uses the global fit. It accepts the same optional `initial_values`, `fixed_values`, `bounds`, and `shared_parameters` options and uses the same fit computation. A global graph draws a fitted curve and observed points for each Y column in table order. Failed fits draw no traces and show the safe-failure note. See `docs/graphs/xy.md`.
 
 ## Validation and reference
 
@@ -85,7 +85,6 @@ The golden fixture lives in `backend/tests/golden/nonlinear_regression/` and cov
 
 ## Known limitations
 
-- No graph support for shared-parameter global fits yet; the global fit is shown in the analysis panel only.
 - No weighting, robust fitting, outlier identification, model comparison, profile-likelihood intervals, confidence or prediction bands, or interpolation of unknown X values yet.
 - No user-defined equations yet; equations are fixed backend definitions.
-- The XY graph shows the fitted curve and observed points only; residual panels are not added for nonlinear graphs yet.
+- The XY graph shows fitted curves and observed points only; residual panels, bands, and per-series colors are not added for nonlinear graphs yet.

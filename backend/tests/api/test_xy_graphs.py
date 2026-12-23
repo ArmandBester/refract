@@ -59,6 +59,7 @@ def test_xy_graph_defaults_echo_and_preserve_row_order(app_factory) -> None:
             "initial_values": None,
             "fixed_values": None,
             "bounds": None,
+            "shared_parameters": None,
             "style": {
                 "color": "#2f6f9f",
                 "background_color": "#ffffff",
@@ -299,6 +300,89 @@ def test_xy_nonlinear_graph_endpoint(app_factory) -> None:
         assert "exactly one Y column" in multi_response.json()["detail"]
 
 
+def test_xy_global_nonlinear_graph_endpoint(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Global curves",
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Y1", "role": "y", "group": None},
+                {"title": "Y2", "role": "y", "group": None},
+            ],
+            rows=[
+                ["1", "5.0", "8.0"],
+                ["2", "8.0", "11.0"],
+                ["3", "11.0", "14.0"],
+                ["4", "14.0", "17.0"],
+                ["5", "17.0", "20.0"],
+                ["6", "20.0", "23.0"],
+            ],
+        )
+        payload = {
+            "graph_type": "nonlinear",
+            "equation": "linear",
+            "shared_parameters": ["Slope"],
+            "initial_values": {"Intercept": 1.0, "Slope": 1.0},
+        }
+        response = client.post(
+            f"/api/tables/{table['id']}/graphs/xy",
+            json=payload,
+        )
+        assert response.status_code == 200
+        result = response.json()
+        assert result["params"]["shared_parameters"] == ["Slope"]
+        assert result["params"]["initial_values"] == {"Intercept": 1.0, "Slope": 1.0}
+        assert [series["title"] for series in result["series"]] == ["Y1", "Y2"]
+        assert [series["available"] for series in result["series"]] == [True, True]
+        assert [series["n"] for series in result["series"]] == [6, 6]
+        traces = result["figure"]["data"]
+        assert [trace["name"] for trace in traces] == [
+            "Fitted Y1: straight line",
+            "Y1",
+            "Fitted Y2: straight line",
+            "Y2",
+        ]
+        assert traces[0]["mode"] == "lines"
+        assert len(traces[0]["x"]) == 100
+        assert traces[1]["x"] == [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+        assert traces[1]["y"] == [5.0, 8.0, 11.0, 14.0, 17.0, 20.0]
+        assert "NaN" not in response.text
+
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={"updates": [{"row": 0, "col": 1, "value": "9.0"}]},
+        )
+        assert edited.status_code == 200
+        recomputed = client.post(
+            f"/api/tables/{table['id']}/graphs/xy",
+            json=payload,
+        )
+        assert recomputed.status_code == 200
+        new_traces = recomputed.json()["figure"]["data"]
+        assert new_traces[1]["y"][0] == 9.0
+        assert new_traces[1]["y"] != traces[1]["y"]
+
+        single_y = _create_table(
+            client,
+            project_id,
+            name="Single global Y",
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Y", "role": "y", "group": None},
+            ],
+            rows=[["1", "2.0"], ["2", "5.0"], ["3", "8.0"]],
+        )
+        single_response = client.post(
+            f"/api/tables/{single_y['id']}/graphs/xy",
+            json={"graph_type": "nonlinear", "equation": "linear", "shared_parameters": ["Slope"]},
+        )
+        assert single_response.status_code == 422
+        assert "at least two Y columns" in single_response.json()["detail"]
+
+
 def test_xy_graph_rejects_invalid_params_and_non_xy_tables(app_factory) -> None:
     with app_factory("single_user") as client:
         project_id = _create_project(client)
@@ -332,6 +416,26 @@ def test_xy_graph_rejects_invalid_params_and_non_xy_tables(app_factory) -> None:
             {
                 "graph_type": "line",
                 "fixed_values": {"Slope": 1.0},
+            },
+            {
+                "graph_type": "nonlinear",
+                "equation": "linear",
+                "shared_parameters": ["Bad"],
+            },
+            {
+                "graph_type": "nonlinear",
+                "equation": "linear",
+                "shared_parameters": ["Slope", "Slope"],
+            },
+            {
+                "graph_type": "nonlinear",
+                "equation": "linear",
+                "fixed_values": {"Slope": 1.0},
+                "shared_parameters": ["Slope"],
+            },
+            {
+                "graph_type": "line",
+                "shared_parameters": ["Slope"],
             },
         ):
             response = client.post(f"/api/tables/{table['id']}/graphs/xy", json=payload)

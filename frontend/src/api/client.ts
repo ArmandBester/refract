@@ -2534,6 +2534,7 @@ export interface XyGraphParams {
   initial_values?: Record<string, number> | null;
   fixed_values?: Record<string, number> | null;
   bounds?: Record<string, NonlinearParameterBounds> | null;
+  shared_parameters?: string[] | null;
   style: XyGraphStyle;
 }
 

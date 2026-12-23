@@ -13,6 +13,7 @@ from app.stats.nonlinear_regression_models import (
     NonlinearParameterBounds,
     validate_initial_values,
     validate_nonlinear_constraints,
+    validate_shared_parameters,
 )
 
 ColumnGraphType = Literal[
@@ -136,6 +137,7 @@ class XyGraphParams(BaseModel):
     initial_values: dict[str, float] | None = None
     fixed_values: dict[str, float] | None = None
     bounds: dict[str, NonlinearParameterBounds] | None = None
+    shared_parameters: list[str] | None = None
     style: XyGraphStyle = Field(default_factory=XyGraphStyle)
 
     @model_validator(mode="after")
@@ -147,15 +149,19 @@ class XyGraphParams(BaseModel):
                 self.initial_values is not None
                 or self.fixed_values is not None
                 or self.bounds is not None
+                or self.shared_parameters is not None
             ):
                 raise ValueError(
-                    "Initial values, fixed values, and bounds are only available "
-                    "for nonlinear graphs."
+                    "Initial values, fixed values, bounds, and shared parameters "
+                    "are only available for nonlinear graphs."
                 )
             return self
         if self.equation is not None:
             validate_nonlinear_constraints(
                 self.equation, self.fixed_values, self.bounds
+            )
+            validate_shared_parameters(
+                self.equation, self.shared_parameters, self.fixed_values
             )
             validate_initial_values(
                 self.equation,
