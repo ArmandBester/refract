@@ -3,7 +3,8 @@
 #   Rscript backend/tests/golden/repeated_measures_mixed_model/generate.R
 library(nlme)
 
-input_path <- "backend/tests/golden/repeated_measures_mixed_model/input.csv"
+make_case <- function(input_path, case_name, input_file) {
+
 rows <- read.csv(input_path, check.names = FALSE)
 subjects <- seq_len(nrow(rows))
 conditions <- colnames(rows)
@@ -194,9 +195,8 @@ if (length(conditions) >= 2 && sum(missing_by_condition) > 0 && sum(observed_by_
 
 json <- sprintf(
 '{
-  "cases": [
-    {
-      "name": "all_conditions",
+      "name": "%s",
+      "input_file": "%s",
       "params": {"alpha": 0.05, "adjustment": "holm"},
       "expected_kind": "grouped",
       "input_columns": [%s],
@@ -229,9 +229,9 @@ json <- sprintf(
       "missingness_by_condition": [%s],
       "missingness_patterns": [%s],
       "missingness_rate_test": %s
-    }
-  ]
-}',
+    }',
+  case_name,
+  input_file,
   paste(vapply(seq_along(conditions), function(i) {
     sprintf('{"source_index": %d, "title": "%s", "group": "%s"}', i - 1L, conditions[i], conditions[i])
   }, character(1)), collapse = ", "),
@@ -247,6 +247,23 @@ json <- sprintf(
   missingness_patterns_json,
   missingness_rate_json
 )
+}
 
+
+cases <- c(
+  make_case(
+    "backend/tests/golden/repeated_measures_mixed_model/input.csv",
+    "all_conditions",
+    "input.csv"
+  ),
+  make_case(
+    "backend/tests/golden/repeated_measures_mixed_model/input_missing_rate.csv",
+    "missing_rate_available",
+    "input_missing_rate.csv"
+  )
+)
+
+json <- sprintf('{\n  "cases": [\n    %s\n  ]\n}', paste(cases, collapse = ",\n    "))
 writeLines(json, "backend/tests/golden/repeated_measures_mixed_model/expected.json")
 cat("wrote expected.json\n")
+

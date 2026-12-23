@@ -16,8 +16,8 @@ from app.stats.repeated_measures_mixed_model import (
 GOLDEN_DIR = Path(__file__).parent / "repeated_measures_mixed_model"
 
 
-def _load_input() -> list[list[str | None]]:
-    with (GOLDEN_DIR / "input.csv").open(newline="", encoding="utf-8") as handle:
+def _load_input(filename: str = "input.csv") -> list[list[str | None]]:
+    with (GOLDEN_DIR / filename).open(newline="", encoding="utf-8") as handle:
         rows = list(csv.reader(handle))
     return [[cell if cell != "" else None for cell in row] for row in rows[1:]]
 
@@ -53,11 +53,11 @@ def _build_input(
 
 
 def test_repeated_measures_mixed_model_golden_against_r() -> None:
-    rows = _load_input()
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
     assert len(expected["cases"]) >= 1
 
     for case in expected["cases"]:
+        rows = _load_input(str(case.get("input_file", "input.csv")))
         params = RepeatedMeasuresMixedModelParams(**case["params"])
         result = compute_repeated_measures_mixed_model(_build_input(case, rows), params)
         label = case["name"]
