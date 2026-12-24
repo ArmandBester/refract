@@ -47,6 +47,7 @@ export default function SavedAnalysesSection({
   });
   const job = jobQuery.data ?? null;
   const jobRunning = job?.status === "running";
+  const cancelPending = cancelling || job?.cancel_requested === true;
   const lastRefreshedJob = useRef<SavedAnalysisRecomputeJob | null>(null);
 
   useEffect(() => {
@@ -198,9 +199,9 @@ export default function SavedAnalysesSection({
                 type="button"
                 className="secondary"
                 onClick={() => void handleCancel()}
-                disabled={cancelling || job.cancel_requested}
+                disabled={cancelPending}
               >
-                {cancelling || job.cancel_requested ? "Cancelling…" : "Cancel recompute"}
+                {cancelPending ? "Cancelling…" : "Cancel recompute"}
               </button>
             </p>
           )}
