@@ -556,6 +556,132 @@ def test_bulk_recompute_uses_table_state_from_job_start(app_factory, monkeypatch
             assert detail["result"]["columns"][0]["mean"] == 5.0
 
 
+def test_bulk_recompute_does_not_overwrite_concurrent_single_recompute(
+    app_factory, monkeypatch
+) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _column_table(client, project_id)
+        table_id = table["id"]
+        first = _save(
+            client,
+            table_id,
+            {
+                "analysis_key": "descriptive",
+                "title": "Summary A",
+                "params": {"confidence_level": 0.95, "frequency_bins": 10, "alpha": 0.05},
+            },
+        )
+        second = _save(
+            client,
+            table_id,
+            {
+                "analysis_key": "descriptive",
+                "title": "Summary B",
+                "params": {"confidence_level": 0.95, "frequency_bins": 10, "alpha": 0.05},
+            },
+        )
+        edited = client.patch(
+            f"/api/tables/{table_id}/cells",
+            json={"updates": [{"row": 0, "col": 0, "value": "10"}]},
+        )
+        assert edited.status_code == 200
+        started, release = _gate_first_analysis(monkeypatch)
+
+        started_response = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
+        assert started_response.status_code == 202
+        try:
+            assert started.wait(timeout=5)
+            edited_again = client.patch(
+                f"/api/tables/{table_id}/cells",
+                json={"updates": [{"row": 0, "col": 0, "value": "16"}]},
+            )
+            assert edited_again.status_code == 200
+            concurrent = client.post(f"/api/saved-analyses/{second['id']}/recompute")
+            assert concurrent.status_code == 200
+            assert concurrent.json()["stale"] is False
+        finally:
+            release.set()
+
+        finished = _wait_recompute_job(client, table_id)
+        assert finished["status"] == "completed"
+        assert finished["processed"] == 2
+        assert finished["recomputed"] == 1
+        assert finished["failed"] == 1
+        by_id = {item["id"]: item for item in finished["items"]}
+        assert by_id[first["id"]]["status"] == "recomputed"
+        assert by_id[second["id"]]["status"] == "failed"
+        assert by_id[second["id"]]["error"] == (
+            "Saved analysis changed after the bulk recompute started; it was not overwritten."
+        )
+        first_detail = client.get(f"/api/saved-analyses/{first['id']}").json()
+        assert first_detail["result"]["columns"][0]["mean"] == 5.0
+        second_detail = client.get(f"/api/saved-analyses/{second['id']}").json()
+        assert second_detail["result"]["columns"][0]["mean"] == 7.0
+        assert second_detail["stale"] is False
+
+        undone = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale/undo")
+        assert undone.status_code == 200
+        assert undone.json()["restored"] == 1
+        assert client.get(f"/api/saved-analyses/{second['id']}").json()["result"]["columns"][
+            0
+        ]["mean"] == 7.0
+
+
+def test_bulk_recompute_skips_renamed_and_deleted_saved_analyses(
+    app_factory, monkeypatch
+) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _column_table(client, project_id)
+        table_id = table["id"]
+        saved_ids = [
+            _save(
+                client,
+                table_id,
+                {
+                    "analysis_key": "descriptive",
+                    "title": title,
+                    "params": {"confidence_level": 0.95, "frequency_bins": 10, "alpha": 0.05},
+                },
+            )["id"]
+            for title in ("Summary A", "Summary B", "Summary C")
+        ]
+        edited = client.patch(
+            f"/api/tables/{table_id}/cells",
+            json={"updates": [{"row": 0, "col": 0, "value": "10"}]},
+        )
+        assert edited.status_code == 200
+        started, release = _gate_first_analysis(monkeypatch)
+
+        started_response = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
+        assert started_response.status_code == 202
+        try:
+            assert started.wait(timeout=5)
+            renamed = client.patch(
+                f"/api/saved-analyses/{saved_ids[1]}", json={"title": "Renamed during job"}
+            )
+            assert renamed.status_code == 200
+            deleted = client.delete(f"/api/saved-analyses/{saved_ids[2]}")
+            assert deleted.status_code == 204
+        finally:
+            release.set()
+
+        finished = _wait_recompute_job(client, table_id)
+        assert finished["status"] == "completed"
+        assert finished["processed"] == 3
+        assert finished["recomputed"] == 1
+        assert finished["failed"] == 2
+        by_id = {item["id"]: item for item in finished["items"]}
+        assert by_id[saved_ids[0]]["status"] == "recomputed"
+        assert by_id[saved_ids[1]]["status"] == "failed"
+        assert by_id[saved_ids[2]]["status"] == "failed"
+        renamed_detail = client.get(f"/api/saved-analyses/{saved_ids[1]}").json()
+        assert renamed_detail["title"] == "Renamed during job"
+        assert renamed_detail["result"]["columns"][0]["mean"] == 2.0
+        assert client.get(f"/api/saved-analyses/{saved_ids[2]}").status_code == 404
+
+
 def test_restart_marks_running_recompute_job_as_interrupted(tmp_path: Path) -> None:
     url = f"sqlite:///{tmp_path / 'restart.db'}"
     engine = create_engine_from_url(url)

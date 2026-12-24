@@ -25,9 +25,14 @@ the reusable process-pool and Server-Sent Events infrastructure is not built yet
   the app lifespan. The worker opens its own database session, copies the table state when
   the job starts, and recomputes one stale result at a time against that copy. Saved results
   and fingerprints use the copied state, so edits made during the run leave those results
-  stale against the current table. The worker commits each saved result and job progress,
-  and stores each successful undo snapshot as it goes. Unexpected worker errors mark the job `failed` and keep committed
-  progress. Shutdown waits for active workers before disposing the database engine.
+  stale against the current table. Each saved analysis has an integer version that changes
+  on rename, pin, single recompute, and undo. The worker records versions when the job
+  starts and writes a saved result only if the row still exists with the same version, so a
+  concurrent change, rename, delete, or single recompute is never overwritten; that item is
+  reported as failed with a conflict message. The worker commits each saved result and job
+  progress, and stores each successful undo snapshot as it goes. Unexpected worker errors
+  mark the job `failed` and keep committed progress. Shutdown waits for active workers
+  before disposing the database engine.
 - **Progress:** `GET /api/tables/{table_id}/saved-analyses/recompute-stale` returns the
   current job (404 when none exists). The frontend polls this route every 500 ms while the
   status is `running`, shows processed counts and finished items, and refreshes the saved

@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, select, update
 from sqlalchemy.orm import Session
 
 from app.api.schemas import (
@@ -23,6 +23,9 @@ from app.services.analysis_inputs import analysis_input_fingerprint
 from app.services.analysis_registry import ANALYSIS_SPECS, AnalysisSpec
 
 MAX_SAVED_ANALYSES = 50
+_CHANGED_DURING_JOB = (
+    "Saved analysis changed after the bulk recompute started; it was not overwritten."
+)
 
 
 class SavedAnalysisError(ValueError):
@@ -120,6 +123,7 @@ def create_saved_analysis(
         table_fingerprint=input_fingerprint(table, payload.analysis_key, params_resolved),
         pinned=payload.pinned,
         pinned_at=now if payload.pinned else None,
+        version=1,
     )
     db.add(saved)
     db.commit()
@@ -130,17 +134,22 @@ def create_saved_analysis(
 def update_saved_analysis(
     db: Session, saved: SavedAnalysis, payload: SavedAnalysisUpdate
 ) -> SavedAnalysis:
+    changed = False
     if payload.title is not None:
         title = payload.title.strip()
         if not title:
             raise SavedAnalysisError("Title cannot be blank.")
         saved.title = title
+        changed = True
     if payload.pinned is not None:
         if payload.pinned and not saved.pinned:
             saved.pinned_at = datetime.now(UTC)
         elif not payload.pinned:
             saved.pinned_at = None
         saved.pinned = payload.pinned
+        changed = True
+    if changed:
+        saved.version += 1
     db.commit()
     db.refresh(saved)
     return saved
@@ -155,6 +164,7 @@ def recompute_saved_analysis(db: Session, saved: SavedAnalysis) -> SavedAnalysis
     saved.result = result_payload
     saved.summary = summary
     saved.table_fingerprint = input_fingerprint(table, saved.analysis_key, params_resolved)
+    saved.version += 1
     db.commit()
     db.refresh(saved)
     return saved
@@ -236,8 +246,21 @@ def _item_payload(
     }
 
 
+def _failed_item(
+    saved: SavedAnalysis, previous_summary: str, error: str
+) -> dict[str, Any]:
+    return _item_payload(
+        saved,
+        status="failed",
+        stale=True,
+        changed_sections=[],
+        previous_summary=previous_summary,
+        error=error,
+    )
+
+
 def _recompute_one(
-    db: Session, table: DataTable, saved: SavedAnalysis
+    db: Session, table: DataTable, saved: SavedAnalysis, expected_version: int
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
     previous_summary = saved.summary
     previous_result = saved.result
@@ -247,30 +270,42 @@ def _recompute_one(
         "summary": previous_summary,
         "table_fingerprint": saved.table_fingerprint,
     }
+    current = db.scalar(
+        select(SavedAnalysis)
+        .where(SavedAnalysis.id == saved.id)
+        .execution_options(populate_existing=True)
+    )
+    if current is None or current.version != expected_version:
+        return _failed_item(saved, previous_summary, _CHANGED_DURING_JOB), None
+    saved = current
     try:
         _, params_resolved, result_payload, summary = _run_analysis(
             table, saved.analysis_key, saved.params
         )
     except SavedAnalysisError as exc:
-        item = _item_payload(
-            saved,
-            status="failed",
-            stale=True,
-            changed_sections=[],
-            previous_summary=previous_summary,
-            error=str(exc),
-        )
-        return item, None
+        return _failed_item(saved, previous_summary, str(exc)), None
     changed_sections = sorted(
         key
         for key in set(previous_result) | set(result_payload)
         if previous_result.get(key) != result_payload.get(key)
     )
-    saved.params = params_resolved
-    saved.result = result_payload
-    saved.summary = summary
-    saved.table_fingerprint = input_fingerprint(table, saved.analysis_key, params_resolved)
+    fingerprint = input_fingerprint(table, saved.analysis_key, params_resolved)
+    saved_id = db.scalar(
+        update(SavedAnalysis)
+        .where(SavedAnalysis.id == saved.id, SavedAnalysis.version == expected_version)
+        .values(
+            params=params_resolved,
+            result=result_payload,
+            summary=summary,
+            table_fingerprint=fingerprint,
+            version=expected_version + 1,
+        )
+        .returning(SavedAnalysis.id)
+        .execution_options(synchronize_session=False)
+    )
     db.commit()
+    if saved_id is None:
+        return _failed_item(saved, previous_summary, _CHANGED_DURING_JOB), None
     db.refresh(saved)
     item = _item_payload(
         saved,
@@ -300,11 +335,12 @@ def run_recompute_job(db: Session, table_id: int) -> None:
         return
     table = _table_snapshot(table)
     stale = _stale_saved_analyses(db, table)
+    expected_versions = {saved.id: saved.version for saved in stale}
     job.total_stale = len(stale)
     db.commit()
     undo_entries: list[dict[str, Any]] = []
     for saved in stale:
-        item, undo_entry = _recompute_one(db, table, saved)
+        item, undo_entry = _recompute_one(db, table, saved, expected_versions[saved.id])
         if undo_entry is not None:
             undo_entries.append(undo_entry)
         job.items = [*job.items, item]
@@ -353,6 +389,7 @@ def undo_recompute_batch(db: Session, table: DataTable, batch: SavedAnalysisReco
         saved.result = entry["result"]
         saved.summary = entry["summary"]
         saved.table_fingerprint = entry["table_fingerprint"]
+        saved.version += 1
         restored += 1
     job = get_recompute_job(db, table.id)
     if job is not None:
