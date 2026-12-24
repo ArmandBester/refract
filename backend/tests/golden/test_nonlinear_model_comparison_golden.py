@@ -4,6 +4,7 @@ import math
 from pathlib import Path
 
 from app.graphs.nonlinear_fit_plots import build_model_comparison_plot
+from app.graphs.nonlinear_residual_plots import build_comparison_residual_plot
 from app.stats.nonlinear_model_comparison import compute_nonlinear_model_comparison
 from app.stats.nonlinear_model_comparison_models import (
     NonlinearModelComparisonParams,
@@ -102,6 +103,33 @@ def _assert_model(got, want) -> None:
     else:
         assert got.note is None or "AICc" not in got.note
     _assert_points(got.curve, want["curve"], "curve")
+    _assert_residual_points(got.residual_points, want["residual_points"], "residual_points")
+
+
+def _assert_residual_points(got_points, want_points, label: str) -> None:
+    assert len(got_points) == len(want_points), label
+    for index, (got_point, want_point) in enumerate(
+        zip(got_points, want_points, strict=True)
+    ):
+        _assert_close(got_point.x, want_point["x"], label=f"{label}.x[{index}]")
+        _assert_close(
+            got_point.fitted,
+            want_point["fitted"],
+            label=f"{label}.fitted[{index}]",
+            atol=1e-5,
+        )
+        _assert_close(
+            got_point.residual,
+            want_point["residual"],
+            label=f"{label}.residual[{index}]",
+            atol=1e-5,
+        )
+        _assert_close(
+            got_point.standardized_residual,
+            want_point["standardized_residual"],
+            label=f"{label}.standardized_residual[{index}]",
+            atol=1e-3,
+        )
 
 
 def test_nonlinear_model_comparison_golden_against_r_nls() -> None:
@@ -212,6 +240,90 @@ def test_nonlinear_model_comparison_plot_golden_against_r_nls() -> None:
             assert plot.layout["xaxis2"]["title"]["text"] == "X"
         else:
             assert plot.layout["xaxis"]["title"]["text"] == "X"
+        assert plot.layout["showlegend"] is True
+        assert plot.layout["template"] == {}
+        json.dumps(plot.model_dump(), allow_nan=False)
+
+
+def test_nonlinear_model_comparison_residual_plot_golden_against_r_nls() -> None:
+    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    inputs: dict[str, NonlinearRegressionInput] = {}
+    for case in expected["cases"]:
+        if case["input"] not in inputs:
+            inputs[case["input"]] = _load_input(case["input"])
+        result = compute_nonlinear_model_comparison(
+            inputs[case["input"]], NonlinearModelComparisonParams(**case["params"])
+        )
+        plot = build_comparison_residual_plot(result)
+        assert plot is not None
+        assert plot.layout["title"]["text"] == "Nonlinear model comparison residuals"
+        y_results = case["y_results"]
+        series = []
+        for want in y_results:
+            panel_series = []
+            if want["model_a"]["residual_points"]:
+                panel_series.append(
+                    (
+                        f"Model A: {want['model_a']['equation_label']}",
+                        "#2f6f9f",
+                        want["model_a"]["residual_points"],
+                    )
+                )
+            if want["model_b"]["residual_points"]:
+                panel_series.append(
+                    (
+                        f"Model B: {want['model_b']['equation_label']}",
+                        "#b23a48",
+                        want["model_b"]["residual_points"],
+                    )
+                )
+            series.append(panel_series)
+        assert len(plot.data) == sum(2 * len(panel_series) for panel_series in series)
+        offset = 0
+        for panel_series in series:
+            for name, color, want_points in panel_series:
+                trace = plot.data[offset]
+                assert trace["name"] == name
+                assert trace["mode"] == "markers"
+                assert trace["marker"]["color"] == color
+                assert len(trace["x"]) == len(want_points)
+                for index, want_point in enumerate(want_points):
+                    _assert_close(trace["x"][index], want_point["x"], label="res.x")
+                    _assert_close(
+                        trace["y"][index],
+                        want_point["standardized_residual"],
+                        label="res.y",
+                        atol=1e-3,
+                    )
+                offset += 1
+            for name, color, want_points in panel_series:
+                trace = plot.data[offset]
+                assert trace["name"] == name
+                assert trace["mode"] == "markers"
+                assert trace["marker"]["color"] == color
+                for index, want_point in enumerate(want_points):
+                    _assert_close(trace["x"][index], want_point["fitted"], label="res.fitted")
+                    _assert_close(
+                        trace["y"][index],
+                        want_point["standardized_residual"],
+                        label="res.y",
+                        atol=1e-3,
+                    )
+                offset += 1
+        rows = len(y_results)
+        left_bottom = (rows - 1) * 2 + 1
+        right_bottom = left_bottom + 1
+        left_key = "xaxis" if left_bottom == 1 else f"xaxis{left_bottom}"
+        right_key = "xaxis" if right_bottom == 1 else f"xaxis{right_bottom}"
+        assert plot.layout[left_key]["title"]["text"] == "X"
+        assert plot.layout[right_key]["title"]["text"] == "Fitted value"
+        for panel_index in range(rows):
+            left_y = panel_index * 2 + 1
+            right_y = left_y + 1
+            left_y_key = "yaxis" if left_y == 1 else f"yaxis{left_y}"
+            right_y_key = "yaxis" if right_y == 1 else f"yaxis{right_y}"
+            assert plot.layout[left_y_key]["title"]["text"] == "Standardized residual"
+            assert plot.layout[right_y_key]["title"]["text"] == "Standardized residual"
         assert plot.layout["showlegend"] is True
         assert plot.layout["template"] == {}
         json.dumps(plot.model_dump(), allow_nan=False)

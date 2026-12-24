@@ -9,7 +9,7 @@ X/Y pairs are excluded per Y column and counted in `n_pairs`, `missing_pairs`,
 and `non_numeric_pairs`. Rows with an undefined weight under the shared
 `weight_by` choice are excluded and counted in `weighted_out_pairs`.
 
-Confidence bands, interpolation, and residual plots are not part of this analysis. Each fitted model reports its observed points and fitted curve for the result plot.
+Confidence bands and interpolation are not part of this analysis. Each fitted model reports its observed points, fitted curve, and residual points for the result plots.
 
 ## Parameters
 
@@ -81,7 +81,7 @@ fitted parameter count, and `df = N - P`. For each model the result reports:
 - `note`: fit failure, fixed/bound/weight notes, and AICc notes. A fit at a
   bound keeps its usual Wald interval and adds a note.
 - `y_results`: per-Y counts, resolved per-Y starts, per-Y free parameter table,
-  per-Y R squared, and weighted residual diagnostics.
+  per-Y `curve`, per-Y `residual_points` (observed `x`, `fitted`, raw `residual = y - fitted`, and `standardized_residual = sqrt(w) * residual / residual_standard_error` using the model's pooled residual standard error), per-Y R squared, and weighted residual diagnostics.
 
 ### AICc comparison and nested F test
 
@@ -107,6 +107,17 @@ with explicit colors). A failed model is omitted from its panel. The plot is
 `null` when no model has a curve. The plotted values use `result.observations`
 and the per-Y curves returned in the model results.
 
+### Residual plot
+
+`result.residual_plot` is a Plotly figure built in Python with one row per Y
+column and two panels per row. The left panel plots standardized residuals
+against observed X; the right panel plots standardized residuals against fitted
+values. Both models are overlaid in the same two panels per Y column with their
+curve colors (model A `#2f6f9f`, model B `#b23a48`). Each panel has a dashed
+zero line. A failed model is omitted; the plot is `null` when no model has
+residual points. The plotted values are the `standardized_residual` values of
+the per-Y `residual_points`.
+
 ### Checks and summary
 
 Assumption checks per model: per-Y residual normality (Shapiro-Wilk) and
@@ -125,9 +136,11 @@ long data frame with a group indicator for per-Y parameters, fits with base R
 pooled F p-value with `pf`. Seven cases cover nested shared-slope versus
 separate-slope models in both directions, non-nested different equations,
 bounded and fixed specifications, weighted comparison with excluded rows,
-missing pairs, and AICc unavailable for small `N`. R computes per-Y observations
-and fitted curves with `predict`; golden tests compare the result fields and the
-result plot traces against those values.
+missing pairs, and AICc unavailable for small `N`. R computes per-Y observations,
+fitted curves with `predict`, and residual points from the fitted values, raw
+residuals, weights, and pooled residual standard error; golden tests compare the
+result fields, the result plot traces, and the residual plot traces against
+those values.
 
 Known differences and conventions:
 

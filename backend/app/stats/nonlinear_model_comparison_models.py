@@ -12,6 +12,7 @@ from app.stats.nonlinear_regression_models import (
     NonlinearCurvePoint,
     NonlinearParameterBounds,
     NonlinearParameterResult,
+    NonlinearResidualPoint,
     validate_initial_values,
     validate_nonlinear_constraints,
 )
@@ -80,6 +81,7 @@ class NonlinearModelComparisonFit(BaseModel):
     initial_values: dict[str, float] = Field(default_factory=dict)
     parameters: list[NonlinearParameterResult] = Field(default_factory=list)
     curve: list[NonlinearCurvePoint] = Field(default_factory=list)
+    residual_points: list[NonlinearResidualPoint] = Field(default_factory=list)
     rss: float | None = None
     r_squared: float | None = None
     adjusted_r_squared: float | None = None
@@ -134,6 +136,7 @@ class NonlinearModelComparisonResult(BaseModel):
     checks: list[AssumptionCheck]
     summary: str
     plot: dict[str, Any] | None = None
+    residual_plot: dict[str, Any] | None = None
 
 
 __all__ = [

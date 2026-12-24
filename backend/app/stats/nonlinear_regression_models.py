@@ -298,6 +298,7 @@ class NonlinearRegressionResult(BaseModel):
     checks: list[AssumptionCheck]
     summary: str
     global_plot: dict[str, Any] | None = None
+    residual_plot: dict[str, Any] | None = None
 
 
 __all__ = [

@@ -136,6 +136,20 @@ points_json <- function(xs, ys) {
   )
 }
 
+json_residual_points <- function(x, y, residuals_values, weights, residual_se) {
+  if (length(x) == 0) return("[]")
+  fitted <- y - residuals_values
+  diagnostic <- sqrt(weights) * residuals_values
+  standardized <- if (residual_se > 0) diagnostic / residual_se else diagnostic * 0
+  paste(
+    sprintf(
+      '{"x": %.17g, "fitted": %.17g, "residual": %.17g, "standardized_residual": %.17g}',
+      x, fitted, residuals_values, standardized
+    ),
+    collapse = ", "
+  )
+}
+
 json_number_map <- function(values, empty = "null") {
   if (is.null(values) || length(values) == 0) return(empty)
   inner <- paste(
@@ -303,6 +317,9 @@ fit_model <- function(spec, x, y, weights) {
   r_squared <- 1 - rss / tss
   adjusted_r_squared <- 1 - (1 - r_squared) * (n - 1) / df
   residual_se <- sqrt(rss / df)
+  residual_points_json <- json_residual_points(
+    x, y, residuals_values, weights, residual_se
+  )
   k <- fitted_count + 1
   if (!is.null(fit)) {
     aic <- as.numeric(AIC(fit))
@@ -329,6 +346,7 @@ fit_model <- function(spec, x, y, weights) {
     initial_values_json = json_number_map(full_start, "{}"),
     parameter_json = parameter_json,
     curve_json = curve_json,
+    residual_points_json = residual_points_json,
     rss = rss,
     r_squared = r_squared,
     adjusted_r_squared = adjusted_r_squared,
@@ -352,6 +370,7 @@ model_json <- function(model, indent) {
     indent, sprintf('  "initial_values": %s,\n', model$initial_values_json),
     indent, sprintf('  "parameters": [%s],\n', model$parameter_json),
     indent, sprintf('  "curve": %s,\n', model$curve_json),
+    indent, sprintf('  "residual_points": [%s],\n', model$residual_points_json),
     indent, sprintf('  "rss": %.17g,\n', model$rss),
     indent, sprintf('  "r_squared": %.17g,\n', model$r_squared),
     indent, sprintf('  "adjusted_r_squared": %.17g,\n', model$adjusted_r_squared),

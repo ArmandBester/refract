@@ -3197,6 +3197,13 @@ export interface NonlinearCurvePoint {
   y: number;
 }
 
+export interface NonlinearResidualPoint {
+  x: number;
+  fitted: number;
+  residual: number;
+  standardized_residual: number;
+}
+
 export interface NonlinearInterpolationResult {
   target_y: number;
   x: number;
@@ -3219,6 +3226,7 @@ export interface NonlinearFitResult {
   adjusted_r_squared: number | null;
   residual_standard_error: number | null;
   curve: NonlinearCurvePoint[];
+  residual_points: NonlinearResidualPoint[];
   interpolations: NonlinearInterpolationResult[];
   note?: string | null;
 }
@@ -3265,6 +3273,7 @@ export interface NonlinearGlobalYResult {
   parameters: NonlinearParameterResult[];
   r_squared: number | null;
   curve: NonlinearCurvePoint[];
+  residual_points: NonlinearResidualPoint[];
   interpolations: NonlinearInterpolationResult[];
   diagnostics: NonlinearDiagnostics;
 }
@@ -3282,6 +3291,7 @@ export interface NonlinearRegressionResult {
   checks: AssumptionCheck[];
   summary: string;
   global_plot: FigurePayload | null;
+  residual_plot: FigurePayload | null;
 }
 
 export function computeNonlinearRegression(
@@ -3328,6 +3338,7 @@ export interface NonlinearModelComparisonFit {
   initial_values: Record<string, number>;
   parameters: NonlinearParameterResult[];
   curve: NonlinearCurvePoint[];
+  residual_points: NonlinearResidualPoint[];
   rss: number | null;
   r_squared: number | null;
   adjusted_r_squared: number | null;
@@ -3382,6 +3393,7 @@ export interface NonlinearModelComparisonResult {
   checks: AssumptionCheck[];
   summary: string;
   plot: FigurePayload | null;
+  residual_plot: FigurePayload | null;
 }
 
 export function computeNonlinearModelComparison(
@@ -3425,6 +3437,7 @@ export interface GlobalComparisonYResult {
   initial_values: Record<string, number>;
   parameters: NonlinearParameterResult[];
   curve: NonlinearCurvePoint[];
+  residual_points: NonlinearResidualPoint[];
   r_squared: number | null;
   diagnostics: NonlinearDiagnostics;
 }
@@ -3472,6 +3485,7 @@ export interface GlobalNonlinearModelComparisonResult {
   checks: AssumptionCheck[];
   summary: string;
   plot: FigurePayload | null;
+  residual_plot: FigurePayload | null;
 }
 
 export function computeGlobalNonlinearModelComparison(

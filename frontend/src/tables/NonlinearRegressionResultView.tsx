@@ -289,6 +289,17 @@ export default function NonlinearRegressionResultView({
             </div>
           )}
 
+          {result.residual_plot && (
+            <div>
+              <h3>Residual plots</h3>
+              <p className="muted">
+                Standardized residuals against X and against fitted values for each Y
+                column.
+              </p>
+              <PlotlyChart figure={result.residual_plot} />
+            </div>
+          )}
+
           {result.global_y_results.map((yr) => (
             <section key={yr.column_index} className="descriptive-column">
               <h3>
@@ -327,6 +338,16 @@ export default function NonlinearRegressionResultView({
             </section>
           ))}
         </>
+      )}
+
+      {!result.global_fit && result.residual_plot && (
+        <div>
+          <h3>Residual plots</h3>
+          <p className="muted">
+            Standardized residuals against X and against fitted values for each Y column.
+          </p>
+          <PlotlyChart figure={result.residual_plot} />
+        </div>
       )}
 
       {result.y_results.map((yr) => {

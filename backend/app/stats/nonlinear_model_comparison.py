@@ -25,6 +25,7 @@ from app.stats.nonlinear_regression_models import (
     NonlinearCurvePoint,
     NonlinearParameterResult,
     NonlinearRegressionInput,
+    NonlinearResidualPoint,
 )
 from app.stats.nonlinear_regression_weights import apply_weights
 from app.stats.regression_checks import residual_assumption_checks
@@ -73,6 +74,15 @@ def _fit_result(fit: NonlinearFit, sum_log_weights: float) -> NonlinearModelComp
         initial_values=fit.initial_values or {},
         parameters=_parameter_results(fit),
         curve=[NonlinearCurvePoint(x=x, y=y) for x, y in fit.curve],
+        residual_points=[
+            NonlinearResidualPoint(
+                x=point.x,
+                fitted=point.fitted,
+                residual=point.residual,
+                standardized_residual=point.standardized_residual,
+            )
+            for point in fit.residual_points
+        ],
         rss=rss,
         r_squared=fit.r_squared,
         adjusted_r_squared=fit.adjusted_r_squared,

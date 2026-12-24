@@ -1106,6 +1106,30 @@ _Last updated: 2026-12-24_
   `docs/stats/nonlinear-model-comparison.md`,
   `docs/stats/global-nonlinear-model-comparison.md`.
 
+### Phase 3 — Nonlinear residual plots (slice 51)
+
+- Added `residual_points` to nonlinear model comparison fit results and to
+global comparison per-Y results. Nonlinear regression fits already exposed
+them. Each point holds observed `x`, `fitted`, raw `residual`, and
+`standardized_residual`.
+- Added `backend/app/graphs/nonlinear_residual_plots.py`, which builds
+Plotly figures in Python. Each Y column gets one row with two panels:
+standardized residuals against X and against fitted values, with a dashed zero
+line. Model comparison plots overlay model A and model B in the same two panels
+with their curve colors. Failed models are omitted. Results carry the figure in
+`residual_plot`; the service layer attaches it like the fit plots.
+- R golden generators for both comparison fixtures now emit residual points from
+`nls` fitted values, raw residuals, weights, and residual standard error, and
+the regenerated `expected.json` files are checked by golden tests for fields,
+bars, and residual plot traces. Nonlinear regression golden tests also check
+the residual plot traces against R values. Unit and API tests cover trace
+structure, colors, legend, failed-model omission, `null` plots, and option
+echo.
+- Frontend result views render the residual figure with `PlotlyChart`, and
+`client.ts` types include `residual_plot` and `residual_points`. Docs updated:
+`docs/stats/nonlinear-regression.md`, `docs/stats/nonlinear-model-comparison.md`,
+`docs/stats/global-nonlinear-model-comparison.md`.
+
 ## Next
 
 1. Phase 2 work is complete through slice 37 (including the repeated-measures
@@ -1118,8 +1142,9 @@ _Last updated: 2026-12-24_
    (slice 45), nonlinear interpolation of unknown X values (slice 46), and
    weighted nonlinear regression (slice 47), nonlinear model comparison
    (slice 48), global nonlinear model comparison (slice 49), and result plots
-   for global nonlinear fits and model comparisons (slice 50). Next Phase 3
-   slice: pick the next roadmap item from `docs/playbook/roadmap.md`.
+   for global nonlinear fits and model comparisons (slice 50), and residual plots
+   for nonlinear fits and model comparisons (slice 51). Next Phase 3 slice: pick
+   the next roadmap item from `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 

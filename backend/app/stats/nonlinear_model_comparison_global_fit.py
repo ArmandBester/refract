@@ -35,7 +35,9 @@ from app.stats.nonlinear_regression_models import (
     NonlinearCurvePoint,
     NonlinearParameterBounds,
     NonlinearParameterResult,
+    NonlinearResidualPoint,
 )
+from app.stats.nonlinear_regression_uncertainty import residual_points as build_residual_points
 from app.stats.nonlinear_regression_weights import (
     WeightChoice,
     apply_weights,
@@ -342,6 +344,15 @@ def fit_global_comparison_model(
         residuals_list = [float(value) for value in weighted_residuals]
         normality = shapiro_wilk(np.asarray(residuals_list, dtype=float))
         runs_test = sign_runs_test(residuals_list)
+        y_residual_points = list(
+            build_residual_points(
+                prepared[y_index][1].xs,
+                prepared[y_index][1].ys,
+                raw_y_residuals[y_index],
+                residual_se,
+                diagnostic_residuals=weighted_residuals,
+            )
+        )
         _, group_r2 = weighted_fit_stats(weighted.ys, raw_y_residuals[y_index], weighted.weights)
         global_y_results.append(
             GlobalComparisonYResult(
@@ -364,6 +375,15 @@ def fit_global_comparison_model(
                     for name in per_y_names
                 ],
                 curve=curves[y_index],
+                residual_points=[
+                    NonlinearResidualPoint(
+                        x=point.x,
+                        fitted=point.fitted,
+                        residual=point.residual,
+                        standardized_residual=point.standardized_residual,
+                    )
+                    for point in y_residual_points
+                ],
                 r_squared=group_r2,
                 diagnostics=ResidualDiagnostics(
                     shapiro_wilk_statistic=(normality.statistic if normality.available else None),

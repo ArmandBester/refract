@@ -4289,6 +4289,9 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
         assert "Signal: residual independence" in checks
         assert "alpha = 0.01" in checks["Signal: residual normality"]["detail"]
         assert "one-phase decay" in data["summary"]
+        assert data["residual_plot"] is not None
+        assert data["residual_plot"]["layout"]["title"]["text"] == "Residuals: one-phase decay"
+        assert len(data["residual_plot"]["data"]) == 2
 
         interpolated = client.post(
             f"/api/tables/{table['id']}/analyses/nonlinear-regression",
@@ -4484,6 +4487,9 @@ def test_nonlinear_regression_global_endpoint(app_factory) -> None:
             "Global nonlinear fit: straight line"
         )
         assert len(data["global_plot"]["data"]) == 8
+        assert data["residual_plot"] is not None
+        assert data["residual_plot"]["layout"]["title"]["text"] == "Residuals: straight line"
+        assert len(data["residual_plot"]["data"]) == 4
         assert (
             data["global_y_results"][0]["curve"][0]["y"]
             != data["global_y_results"][1]["curve"][0]["y"]
@@ -4688,6 +4694,13 @@ def test_nonlinear_model_comparison_endpoint(app_factory) -> None:
         }
         assert "alpha = 0.01" in checks["Signal (model A): residual normality"]["detail"]
         assert "AICc" in data["summary"]
+        assert len(model_a["residual_points"]) == 10
+        assert len(model_b["residual_points"]) == 10
+        assert data["residual_plot"] is not None
+        assert data["residual_plot"]["layout"]["title"]["text"] == (
+            "Nonlinear model comparison residuals"
+        )
+        assert len(data["residual_plot"]["data"]) == 4
         assert "Extra sum-of-squares" in data["summary"]
         assert data["plot"] is not None
         assert data["plot"]["layout"]["title"]["text"] == "Nonlinear model comparison"
@@ -4958,6 +4971,13 @@ def test_global_nonlinear_model_comparison_endpoint(app_factory) -> None:
         )
         assert len(result["plot"]["data"]) == 6
         assert len(result["model_b"]["y_results"][0]["curve"]) == 100
+        assert len(result["model_b"]["y_results"][0]["residual_points"]) == 8
+        assert len(result["model_a"]["y_results"][0]["residual_points"]) == 8
+        assert result["residual_plot"] is not None
+        assert result["residual_plot"]["layout"]["title"]["text"] == (
+            "Global nonlinear model comparison residuals"
+        )
+        assert len(result["residual_plot"]["data"]) == 8
         assert len(result["observations"][0]["points"]) == 8
 
         original_aicc = result["model_b"]["aicc"]

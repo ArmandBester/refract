@@ -94,6 +94,17 @@ export default function NonlinearModelComparisonResultView({
         </div>
       )}
 
+      {result.residual_plot && (
+        <div>
+          <h3>Residual plots</h3>
+          <p className="muted">
+            Standardized residuals of both models against X and against fitted values for
+            each Y column.
+          </p>
+          <PlotlyChart figure={result.residual_plot} />
+        </div>
+      )}
+
       {result.y_results.map((yr) => (
         <section key={yr.column_index} className="descriptive-column">
           <h3>

@@ -9,6 +9,7 @@ from app.graphs.models import (
     XyGraphParams,
 )
 from app.graphs.nonlinear_fit_plots import build_global_fit_plot
+from app.graphs.nonlinear_residual_plots import build_fit_residual_plot
 from app.graphs.xy import compute_xy_graph
 from app.stats.nonlinear_regression import compute_nonlinear_regression
 from app.stats.nonlinear_regression_models import (
@@ -391,6 +392,90 @@ def test_nonlinear_regression_global_golden_against_r_nls() -> None:
         rows = len(case["global_y_results"])
         assert plot.layout[f"xaxis{rows}"]["title"]["text"] == "X"
         json.dumps(plot.model_dump(), allow_nan=False)
+
+
+def _assert_residual_plot(plot, x_title: str, panels) -> None:
+    assert plot.layout["showlegend"] is True
+    assert plot.layout["template"] == {}
+    assert len(plot.data) == 2 * len(panels)
+    for panel_index, want_points in enumerate(panels):
+        left = plot.data[panel_index * 2]
+        right = plot.data[panel_index * 2 + 1]
+        for trace in (left, right):
+            assert trace["name"] == "Residuals"
+            assert trace["mode"] == "markers"
+            assert trace["marker"]["color"] == "#2f6f9f"
+        assert len(left["x"]) == len(want_points)
+        for index, want_point in enumerate(want_points):
+            _assert_close(left["x"][index], want_point["x"], label="res.x")
+            _assert_close(
+                left["y"][index],
+                want_point["standardized_residual"],
+                label="res.y",
+                atol=1e-3,
+            )
+            _assert_close(right["x"][index], want_point["fitted"], label="res.fitted")
+            _assert_close(
+                right["y"][index],
+                want_point["standardized_residual"],
+                label="res.y",
+                atol=1e-3,
+            )
+    rows = len(panels)
+    left_bottom = (rows - 1) * 2 + 1
+    right_bottom = left_bottom + 1
+    left_key = "xaxis" if left_bottom == 1 else f"xaxis{left_bottom}"
+    right_key = "xaxis" if right_bottom == 1 else f"xaxis{right_bottom}"
+    assert plot.layout[left_key]["title"]["text"] == x_title
+    assert plot.layout[right_key]["title"]["text"] == "Fitted value"
+    for panel_index in range(rows):
+        left_y = panel_index * 2 + 1
+        right_y = left_y + 1
+        left_y_key = "yaxis" if left_y == 1 else f"yaxis{left_y}"
+        right_y_key = "yaxis" if right_y == 1 else f"yaxis{right_y}"
+        assert plot.layout[left_y_key]["title"]["text"] == "Standardized residual"
+        assert plot.layout[right_y_key]["title"]["text"] == "Standardized residual"
+    json.dumps(plot.model_dump(), allow_nan=False)
+
+
+def test_nonlinear_regression_residual_plot_golden_against_r_nls() -> None:
+    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    for case in expected["cases"]:
+        params = NonlinearRegressionParams(**case["params"])
+        data = NonlinearRegressionInput(
+            table_id=1,
+            table_name="golden",
+            kind="xy",
+            columns=[
+                NonlinearRegressionColumn(title="X", role="x"),
+                NonlinearRegressionColumn(title="Y", role="y"),
+            ],
+            rows=_load_input(case["input"]),
+        )
+        result = compute_nonlinear_regression(data, params)
+        plot = build_fit_residual_plot(result)
+        assert plot is not None
+        assert plot.layout["title"]["text"] == (
+            f"Residuals: {case['y_results'][0]['fit']['equation_label']}"
+        )
+        _assert_residual_plot(
+            plot,
+            case["x_column_title"],
+            [want["fit"]["residual_points"] for want in case["y_results"]],
+        )
+    for case in expected["global_cases"]:
+        params = NonlinearRegressionParams(**case["params"])
+        result = compute_nonlinear_regression(_load_global_input(), params)
+        plot = build_fit_residual_plot(result)
+        assert plot is not None
+        assert plot.layout["title"]["text"] == (
+            f"Residuals: {case['global_fit']['equation_label']}"
+        )
+        _assert_residual_plot(
+            plot,
+            case["x_column_title"],
+            [want["residual_points"] for want in case["global_y_results"]],
+        )
 
 
 def _assert_curve_points(trace, want_curve) -> None:
