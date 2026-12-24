@@ -1261,9 +1261,14 @@ panel and trace counts. Result views update their residual plot caption.
   expand, rename, pin/unpin, recompute, and delete actions, and a key-to-result-view registry.
   Save controls are wired into every analysis panel. Every backend analysis key has a full
   saved-card result view, including one-sample and ROUT results.
+- Added table-level bulk stale recompute: `POST
+  /api/tables/{table_id}/saved-analyses/recompute-stale` recomputes all stale saved analyses,
+  returns per-item status, changed top-level result sections, previous and new summaries,
+  and keeps the old snapshot for failed items. The saved section shows a button when stale
+  cards exist and a summary of changed, unchanged, and failed results after the call.
 - Tests: unit tests for the registry and fingerprint; API tests for CRUD, staleness, recompute,
-  failed recompute, pinned order, validation, limits, cascade delete, authentication, and
-  multi-user ownership. Docs: ADR 0008 and ADR 0004 update.
+  failed recompute, bulk stale recompute, pinned order, validation, limits, cascade delete,
+  authentication, and multi-user ownership. Docs: ADR 0008 and ADR 0004 update.
 
 ## Next
 

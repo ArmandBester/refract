@@ -1,6 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 
-import { ApiError, listSavedAnalyses } from "../api/client";
+import {
+  ApiError,
+  listSavedAnalyses,
+  recomputeStaleSavedAnalyses,
+  type SavedAnalysisRecomputeStaleResult,
+} from "../api/client";
 import SavedResultCard from "./SavedResultCard";
 
 function errorText(error: unknown): string {
@@ -15,6 +21,11 @@ export default function SavedAnalysesSection({
   tableId: number;
   revision: number;
 }) {
+  const queryClient = useQueryClient();
+  const [pending, setPending] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [result, setResult] = useState<SavedAnalysisRecomputeStaleResult | null>(null);
+
   const listQuery = useQuery({
     queryKey: ["saved-analyses", tableId, revision],
     queryFn: () => listSavedAnalyses(tableId),
@@ -34,9 +45,67 @@ export default function SavedAnalysesSection({
 
   const pinned = items.filter((item) => item.pinned);
   const unpinned = items.filter((item) => !item.pinned);
+  const staleCount = items.filter((item) => item.stale).length;
+
+  const handleRecomputeStale = async () => {
+    setPending(true);
+    setActionError(null);
+    try {
+      const response = await recomputeStaleSavedAnalyses(tableId);
+      setResult(response);
+      await queryClient.invalidateQueries({ queryKey: ["saved-analyses", tableId] });
+      await queryClient.invalidateQueries({ queryKey: ["saved-analysis"] });
+    } catch (error) {
+      setActionError(
+        error instanceof ApiError ? error.message : "Stale results could not be recomputed.",
+      );
+    } finally {
+      setPending(false);
+    }
+  };
 
   return (
     <section className="saved-analyses-section">
+      {staleCount > 0 && (
+        <div className="saved-recompute-toolbar">
+          <button type="button" onClick={() => void handleRecomputeStale()} disabled={pending}>
+            {pending
+              ? "Recomputing…"
+              : `Recompute ${staleCount} changed result${staleCount === 1 ? "" : "s"}`}
+          </button>
+          <span className="muted">
+            Updates every stale saved result at once. Old results stay if a recompute fails.
+          </span>
+        </div>
+      )}
+      {actionError && <p className="error">{actionError}</p>}
+      {result && (
+        <div className="saved-recompute-summary" role="status">
+          <p>
+            <strong>Bulk recompute finished.</strong> {result.recomputed} of {result.total_stale}{" "}
+            recomputed, {result.failed} failed, {result.changed} changed.
+          </p>
+          <ul>
+            {result.items.map((item) => (
+              <li key={item.id}>
+                <strong>{item.title}</strong>:{" "}
+                {item.status === "failed" ? (
+                  <>
+                    failed ({item.error}). The old result was kept.
+                  </>
+                ) : item.changed ? (
+                  <>
+                    changed in {item.changed_sections.join(", ") || "the result"}. Previous summary:{" "}
+                    {item.previous_summary} New summary: {item.summary}
+                  </>
+                ) : (
+                  "recomputed with no change to the result."
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {pinned.length > 0 && (
         <div className="saved-analyses-group">
           <h2>Pinned results</h2>

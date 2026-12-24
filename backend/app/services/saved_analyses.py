@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import case, func, select
@@ -21,6 +22,16 @@ MAX_SAVED_ANALYSES = 50
 
 class SavedAnalysisError(ValueError):
     """Raised when saved analysis input or limits are invalid."""
+
+
+@dataclass
+class BulkRecomputeOutcome:
+    saved: SavedAnalysis
+    status: Literal["recomputed", "failed"]
+    previous_summary: str
+    changed_sections: list[str]
+    error: str | None
+    stale: bool
 
 
 def table_fingerprint(table: DataTable) -> str:
@@ -145,6 +156,54 @@ def recompute_saved_analysis(db: Session, saved: SavedAnalysis) -> SavedAnalysis
     db.commit()
     db.refresh(saved)
     return saved
+
+
+def recompute_stale_saved_analyses(db: Session, table: DataTable) -> list[BulkRecomputeOutcome]:
+    fingerprint = table_fingerprint(table)
+    outcomes: list[BulkRecomputeOutcome] = []
+    for saved in list_saved_analyses(db, table):
+        if saved.table_fingerprint == fingerprint:
+            continue
+        previous_summary = saved.summary
+        previous_result = saved.result
+        try:
+            _, params_resolved, result_payload, summary = _run_analysis(
+                table, saved.analysis_key, saved.params
+            )
+        except SavedAnalysisError as exc:
+            outcomes.append(
+                BulkRecomputeOutcome(
+                    saved=saved,
+                    status="failed",
+                    previous_summary=previous_summary,
+                    changed_sections=[],
+                    error=str(exc),
+                    stale=True,
+                )
+            )
+            continue
+        changed_sections = sorted(
+            key
+            for key in set(previous_result) | set(result_payload)
+            if previous_result.get(key) != result_payload.get(key)
+        )
+        saved.params = params_resolved
+        saved.result = result_payload
+        saved.summary = summary
+        saved.table_fingerprint = fingerprint
+        db.commit()
+        db.refresh(saved)
+        outcomes.append(
+            BulkRecomputeOutcome(
+                saved=saved,
+                status="recomputed",
+                previous_summary=previous_summary,
+                changed_sections=changed_sections,
+                error=None,
+                stale=False,
+            )
+        )
+    return outcomes
 
 
 def delete_saved_analysis(db: Session, saved: SavedAnalysis) -> None:

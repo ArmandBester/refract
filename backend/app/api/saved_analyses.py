@@ -7,6 +7,8 @@ from app.api.deps import CurrentUser, DbDep
 from app.api.schemas import (
     SavedAnalysisCreate,
     SavedAnalysisDetailOut,
+    SavedAnalysisRecomputeItemOut,
+    SavedAnalysisRecomputeStaleOut,
     SavedAnalysisSummaryOut,
     SavedAnalysisUpdate,
 )
@@ -92,6 +94,41 @@ def create_saved_analysis(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
     return _summary(saved, service.table_fingerprint(table))
+
+
+@router.post(
+    "/api/tables/{table_id}/saved-analyses/recompute-stale",
+    response_model=SavedAnalysisRecomputeStaleOut,
+)
+def recompute_stale_saved_analyses(
+    table_id: int, current_user: CurrentUser, db: DbDep
+) -> SavedAnalysisRecomputeStaleOut:
+    table = _get_owned_table(current_user, db, table_id)
+    outcomes = service.recompute_stale_saved_analyses(db, table)
+    items = [
+        SavedAnalysisRecomputeItemOut(
+            id=outcome.saved.id,
+            title=outcome.saved.title,
+            analysis_key=outcome.saved.analysis_key,
+            analysis_label=_label(outcome.saved.analysis_key),
+            status=outcome.status,
+            stale=outcome.stale,
+            changed=bool(outcome.changed_sections),
+            changed_sections=outcome.changed_sections,
+            previous_summary=outcome.previous_summary,
+            summary=outcome.saved.summary,
+            error=outcome.error,
+        )
+        for outcome in outcomes
+    ]
+    return SavedAnalysisRecomputeStaleOut(
+        table_id=table.id,
+        total_stale=len(items),
+        recomputed=sum(1 for item in items if item.status == "recomputed"),
+        failed=sum(1 for item in items if item.status == "failed"),
+        changed=sum(1 for item in items if item.changed),
+        items=items,
+    )
 
 
 @router.get("/api/saved-analyses/{saved_id}", response_model=SavedAnalysisDetailOut)

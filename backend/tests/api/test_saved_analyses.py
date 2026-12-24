@@ -232,6 +232,95 @@ def test_saved_analysis_failed_recompute_keeps_old_snapshot(app_factory) -> None
         assert after["stale"] is True
 
 
+def test_bulk_recompute_updates_stale_and_keeps_failed_snapshot(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _column_table(client, project_id)
+        table_id = table["id"]
+        descriptive = _save(
+            client,
+            table_id,
+            {
+                "analysis_key": "descriptive",
+                "title": "Summary",
+                "params": {"confidence_level": 0.95, "frequency_bins": 10, "alpha": 0.05},
+            },
+        )
+        anova = _save(
+            client,
+            table_id,
+            {
+                "analysis_key": "one-way-anova",
+                "title": "ANOVA",
+                "params": {"test": "ordinary", "alpha": 0.05},
+            },
+        )
+        anova_before = client.get(f"/api/saved-analyses/{anova['id']}").json()
+
+        edited = client.patch(
+            f"/api/tables/{table_id}/cells",
+            json={"updates": [{"row": 0, "col": 0, "value": "10"}]},
+        )
+        assert edited.status_code == 200
+        narrowed = client.patch(
+            f"/api/tables/{table_id}",
+            json={"columns": [{"title": "Only", "role": "value", "group": None}]},
+        )
+        assert narrowed.status_code == 200
+        fresh = _save(
+            client,
+            table_id,
+            {
+                "analysis_key": "descriptive",
+                "title": "Fresh",
+                "params": {"confidence_level": 0.95, "frequency_bins": 10, "alpha": 0.05},
+            },
+        )
+        fresh_before = client.get(f"/api/saved-analyses/{fresh['id']}").json()
+
+        bulk = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
+        assert bulk.status_code == 200
+        body = bulk.json()
+        assert body["table_id"] == table_id
+        assert body["total_stale"] == 2
+        assert body["recomputed"] == 1
+        assert body["failed"] == 1
+        assert body["changed"] == 1
+        by_id = {item["id"]: item for item in body["items"]}
+        assert set(by_id) == {descriptive["id"], anova["id"]}
+
+        ok_item = by_id[descriptive["id"]]
+        assert ok_item["status"] == "recomputed"
+        assert ok_item["stale"] is False
+        assert ok_item["changed"] is True
+        assert "columns" in ok_item["changed_sections"]
+        assert ok_item["previous_summary"] != ok_item["summary"]
+        assert ok_item["error"] is None
+        ok_detail = client.get(f"/api/saved-analyses/{descriptive['id']}").json()
+        assert ok_detail["stale"] is False
+        assert len(ok_detail["result"]["columns"]) == 1
+        assert ok_detail["result"]["columns"][0]["mean"] == 5.0
+
+        failed_item = by_id[anova["id"]]
+        assert failed_item["status"] == "failed"
+        assert failed_item["stale"] is True
+        assert failed_item["changed"] is False
+        assert failed_item["changed_sections"] == []
+        assert failed_item["error"]
+        anova_after = client.get(f"/api/saved-analyses/{anova['id']}").json()
+        assert anova_after["result"] == anova_before["result"]
+        assert anova_after["summary"] == anova_before["summary"]
+        assert anova_after["stale"] is True
+
+        fresh_after = client.get(f"/api/saved-analyses/{fresh['id']}").json()
+        assert fresh_after == fresh_before
+
+        second = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
+        assert second.status_code == 200
+        assert second.json()["total_stale"] == 1
+        assert second.json()["failed"] == 1
+
+
 def test_saved_analysis_pinned_order_and_table_cascade(app_factory) -> None:
     with app_factory("single_user") as client:
         project_id = _create_project(client)
@@ -265,6 +354,7 @@ def test_saved_analysis_requires_owner_in_multi_user_mode(app_factory) -> None:
     with app_factory("multi_user") as client:
         assert client.get("/api/tables/1/saved-analyses").status_code == 401
         assert client.get("/api/saved-analyses/1").status_code == 401
+        assert client.post("/api/tables/1/saved-analyses/recompute-stale").status_code == 401
 
         client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
         client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
@@ -284,6 +374,10 @@ def test_saved_analysis_requires_owner_in_multi_user_mode(app_factory) -> None:
         client.post("/api/auth/register", json={"username": "bob", "password": "password123"})
         client.post("/api/auth/login", json={"username": "bob", "password": "password123"})
         assert client.get(f"/api/tables/{table['id']}/saved-analyses").status_code == 404
+        assert (
+            client.post(f"/api/tables/{table['id']}/saved-analyses/recompute-stale").status_code
+            == 404
+        )
         assert client.get(f"/api/saved-analyses/{saved_id}").status_code == 404
         assert (
             client.patch(f"/api/saved-analyses/{saved_id}", json={"pinned": True}).status_code

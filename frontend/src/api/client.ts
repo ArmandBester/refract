@@ -3640,3 +3640,35 @@ export function recomputeSavedAnalysis(id: number): Promise<SavedAnalysisSummary
 export function deleteSavedAnalysis(id: number): Promise<void> {
   return apiFetch<void>(`/api/saved-analyses/${id}`, { method: "DELETE" });
 }
+
+export interface SavedAnalysisRecomputeItem {
+  id: number;
+  title: string;
+  analysis_key: string;
+  analysis_label: string;
+  status: "recomputed" | "failed";
+  stale: boolean;
+  changed: boolean;
+  changed_sections: string[];
+  previous_summary: string;
+  summary: string;
+  error: string | null;
+}
+
+export interface SavedAnalysisRecomputeStaleResult {
+  table_id: number;
+  total_stale: number;
+  recomputed: number;
+  failed: number;
+  changed: number;
+  items: SavedAnalysisRecomputeItem[];
+}
+
+export function recomputeStaleSavedAnalyses(
+  tableId: number | string,
+): Promise<SavedAnalysisRecomputeStaleResult> {
+  return apiFetch<SavedAnalysisRecomputeStaleResult>(
+    `/api/tables/${tableId}/saved-analyses/recompute-stale`,
+    { method: "POST" },
+  );
+}

@@ -156,3 +156,26 @@ class SavedAnalysisSummaryOut(BaseModel):
 class SavedAnalysisDetailOut(SavedAnalysisSummaryOut):
     params: dict[str, Any]
     result: dict[str, Any]
+
+
+class SavedAnalysisRecomputeItemOut(BaseModel):
+    id: int
+    title: str
+    analysis_key: str
+    analysis_label: str
+    status: Literal["recomputed", "failed"]
+    stale: bool
+    changed: bool
+    changed_sections: list[str]
+    previous_summary: str
+    summary: str
+    error: str | None
+
+
+class SavedAnalysisRecomputeStaleOut(BaseModel):
+    table_id: int
+    total_stale: int
+    recomputed: int
+    failed: int
+    changed: int
+    items: list[SavedAnalysisRecomputeItemOut]

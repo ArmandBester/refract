@@ -44,6 +44,11 @@ changing the compute layer or adding background jobs.
   - `PATCH /api/saved-analyses/{id}` updates `title` or `pinned` and returns the summary.
   - `POST /api/saved-analyses/{id}/recompute` recomputes with stored params on the current
     table and returns the summary.
+  - `POST /api/tables/{table_id}/saved-analyses/recompute-stale` recomputes every stale saved
+    analysis for the table in one request. It returns counts plus an item list with status,
+    stale flag, changed flag, changed top-level result sections, previous and new summary,
+    and the error message for failures. A failed item keeps its old snapshot and stays stale;
+    other items still recompute.
   - `DELETE /api/saved-analyses/{id}` returns 204.
   - Missing or unowned tables/records return 404; invalid keys, params, analysis input, blank
     titles, or the record limit return 422.
@@ -56,6 +61,10 @@ changing the compute layer or adding background jobs.
   not auto-recomputed.
 - **Panel coverage:** save controls are wired into every analysis panel. Every backend
   analysis key has a registered full result view, including one-sample and ROUT results.
+- **Bulk stale recompute:** when a table has stale cards, the saved section shows a button
+  to recompute all stale cards. After the call, it refreshes the list and expanded details,
+  and shows a summary: how many results were recomputed, failed, or changed, which result
+  sections changed, and the previous and new summary text for each changed card.
 
 ## Consequences
 
