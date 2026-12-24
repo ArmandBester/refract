@@ -33,7 +33,7 @@ class BulkRecomputeOutcome:
     stale: bool
 
 
-def input_fingerprint(table: DataTable, analysis_key: str, params: Any) -> str:
+def input_fingerprint(table: DataTable, analysis_key: str, params: dict[str, Any]) -> str:
     return analysis_input_fingerprint(table.kind, table.columns, table.rows, analysis_key, params)
 
 

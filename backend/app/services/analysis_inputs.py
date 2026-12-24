@@ -20,19 +20,11 @@ class _GroupedColumn:
     group: str | None
 
 
-def _two_group_column_indices(
-    kind: str, columns: TableColumns, params: dict[str, Any]
-) -> set[int] | None:
-    if kind not in {"column", "grouped"}:
-        return None
-    try:
-        group_a = int(params.get("group_a", 0))
-        group_b = int(params.get("group_b", 1))
-    except (TypeError, ValueError):
-        return None
+def _two_group_columns(kind: str, columns: TableColumns, params: dict[str, Any]) -> list[int]:
+    all_columns = list(range(len(columns)))
     if kind == "column":
-        groups: list[tuple[int, ...]] = [(index,) for index in range(len(columns))]
-    else:
+        groups: list[tuple[int, ...]] = [(index,) for index in all_columns]
+    elif kind == "grouped":
         grouped_columns = [
             _GroupedColumn(
                 title=column_title(column, index),
@@ -41,9 +33,15 @@ def _two_group_column_indices(
             for index, column in enumerate(columns)
         ]
         groups = [group.column_indices for group in resolve_grouped_columns(grouped_columns)]
+    else:
+        return all_columns
+    group_a = params.get("group_a", 0)
+    group_b = params.get("group_b", 1)
+    if not (isinstance(group_a, int) and isinstance(group_b, int)):
+        return all_columns
     if not (0 <= group_a < len(groups) and 0 <= group_b < len(groups)):
-        return None
-    return set(groups[group_a]) | set(groups[group_b])
+        return all_columns
+    return sorted(set(groups[group_a]) | set(groups[group_b]))
 
 
 def full_table_fingerprint(kind: str, columns: TableColumns, rows: TableRows) -> str:
@@ -67,8 +65,7 @@ def analysis_input_fingerprint(
     fingerprint because most result views echo the column list.
     """
     if analysis_key == "two-group":
-        selected = _two_group_column_indices(kind, columns, params)
-        if selected is not None:
-            ordered = sorted(selected)
-            rows = [[row[index] if index < len(row) else None for index in ordered] for row in rows]
+        indices = _two_group_columns(kind, columns, params)
+        if len(indices) < len(columns):
+            rows = [[row[index] if index < len(row) else None for index in indices] for row in rows]
     return full_table_fingerprint(kind, columns, rows)
