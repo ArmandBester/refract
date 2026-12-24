@@ -73,11 +73,13 @@ cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy
 cd frontend && pnpm lint && pnpm build
 ```
 
-Postgres-backed saved-analysis API tests run when `REFRACT_TEST_DATABASE_URL` points to a test
-database, for example `postgresql+psycopg://refract:refract@127.0.0.1:5432/refract_test`.
+The saved-analysis API test module also runs against Postgres when
+`REFRACT_TEST_DATABASE_URL` points to a test database, for example
+`postgresql+psycopg://refract:refract@127.0.0.1:5432/refract_test`.
 The URL must use PostgreSQL and the database name must end in `_test`.
-They are skipped when the variable is not set. Set `REFRACT_REQUIRE_POSTGRES_TESTS=1`
-to fail when the URL is missing or any Postgres test is skipped; CI sets this flag.
+Postgres cases are skipped when the variable is not set. Set
+`REFRACT_REQUIRE_POSTGRES_TESTS=1` to fail when the URL is missing or any Postgres test is
+skipped; CI sets this flag.
 
 Graph export tests and local exports require Chrome or Chromium on the machine; the
 Docker image includes it. See `docs/graphs/export.md`.

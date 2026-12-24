@@ -3,35 +3,17 @@ from __future__ import annotations
 import os
 import threading
 import time
-from collections.abc import Iterator
-from pathlib import Path
-from uuid import uuid4
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager
 
 import pytest
-from alembic import command
-from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
-from sqlalchemy.engine import make_url
 
 import app.api.saved_analyses as saved_api
 import app.services.saved_analyses as saved_service
-from app.core.config import Settings
-from app.main import create_app
 from app.models import DataTable
 
-BACKEND_DIR = Path(__file__).resolve().parents[2]
 POSTGRES_TEST_URL = os.environ.get("REFRACT_TEST_DATABASE_URL")
-if POSTGRES_TEST_URL:
-    url = make_url(POSTGRES_TEST_URL)
-    if url.get_backend_name() != "postgresql":
-        raise RuntimeError("REFRACT_TEST_DATABASE_URL must use PostgreSQL")
-    if not (url.database or "").endswith("_test"):
-        raise RuntimeError("REFRACT_TEST_DATABASE_URL database name must end in _test")
-elif os.environ.get("REFRACT_REQUIRE_POSTGRES_TESTS") == "1":
-    raise RuntimeError(
-        "REFRACT_TEST_DATABASE_URL must be set when REFRACT_REQUIRE_POSTGRES_TESTS=1"
-    )
 
 pytestmark = [
     pytest.mark.postgres,
@@ -42,28 +24,11 @@ pytestmark = [
 
 
 @pytest.fixture
-def postgres_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
-    assert POSTGRES_TEST_URL is not None
-    schema = f"test_{uuid4().hex}"
-    admin_engine = create_engine(POSTGRES_TEST_URL, isolation_level="AUTOCOMMIT")
-    with admin_engine.connect() as connection:
-        connection.execute(text(f'CREATE SCHEMA "{schema}"'))
-    separator = "&" if "?" in POSTGRES_TEST_URL else "?"
-    url = f"{POSTGRES_TEST_URL}{separator}options=-csearch_path%3D{schema}"
-    try:
-        monkeypatch.setenv("DATABASE_URL", url)
-        config = Config(str(BACKEND_DIR / "alembic.ini"))
-        config.set_main_option("script_location", str(BACKEND_DIR / "migrations"))
-        command.upgrade(config, "head")
-        settings = Settings(
-            auth_mode="single_user", database_url=url, static_dir=str(tmp_path / "static")
-        )
-        with TestClient(create_app(settings)) as client:
-            yield client
-    finally:
-        with admin_engine.connect() as connection:
-            connection.execute(text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))
-        admin_engine.dispose()
+def postgres_client(
+    postgres_app_factory: Callable[..., AbstractContextManager[TestClient]],
+) -> Iterator[TestClient]:
+    with postgres_app_factory("single_user") as client:
+        yield client
 
 
 def _create_project(client: TestClient) -> int:

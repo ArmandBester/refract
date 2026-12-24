@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import os
 import threading
 import time
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 import app.api.saved_analyses as saved_api
@@ -13,6 +15,24 @@ from app.db.base import Base
 from app.db.session import create_engine_from_url, make_session_factory
 from app.main import create_app
 from app.models import DataTable, SavedAnalysis, SavedAnalysisRecomputeJob
+
+
+@pytest.fixture(params=["sqlite", pytest.param("postgres", marks=pytest.mark.postgres)])
+def app_factory(request: pytest.FixtureRequest, sqlite_app_factory, postgres_app_factory):
+    if request.param == "sqlite":
+        return sqlite_app_factory
+    if not os.environ.get("REFRACT_TEST_DATABASE_URL"):
+        pytest.skip("Set REFRACT_TEST_DATABASE_URL to run Postgres tests")
+    return postgres_app_factory
+
+
+@pytest.fixture(params=["sqlite", pytest.param("postgres", marks=pytest.mark.postgres)])
+def restart_database_url(request: pytest.FixtureRequest, tmp_path: Path) -> str:
+    if request.param == "sqlite":
+        return f"sqlite:///{tmp_path / 'restart.db'}"
+    if not os.environ.get("REFRACT_TEST_DATABASE_URL"):
+        pytest.skip("Set REFRACT_TEST_DATABASE_URL to run Postgres tests")
+    return str(request.getfixturevalue("postgres_database_url"))
 
 
 def _create_project(client, name: str = "Saved analyses") -> int:
@@ -971,8 +991,10 @@ def test_cancel_bulk_recompute_stops_before_next_item(app_factory, monkeypatch) 
         assert {item["id"] for item in completed["items"]} == set(saved_ids)
 
 
-def test_restart_marks_running_recompute_job_as_interrupted(tmp_path: Path) -> None:
-    url = f"sqlite:///{tmp_path / 'restart.db'}"
+def test_restart_marks_running_recompute_job_as_interrupted(
+    tmp_path: Path, restart_database_url: str
+) -> None:
+    url = restart_database_url
     engine = create_engine_from_url(url)
     Base.metadata.create_all(engine)
     engine.dispose()
