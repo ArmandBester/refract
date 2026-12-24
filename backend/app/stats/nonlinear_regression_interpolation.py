@@ -44,8 +44,14 @@ def _find_roots(
     delta = curve - target
     roots: list[float] = []
     for x_value, value in zip(grid, delta, strict=True):
-        if math.isfinite(float(value)) and float(value) == 0.0:
+        if value == 0.0:
             roots.append(float(x_value))
+
+    def residual(x_value: float) -> float:
+        return float(
+            _evaluate(function, np.asarray([x_value], dtype=float), theta)[0]
+        ) - target
+
     for index in range(grid.size - 1):
         left = float(delta[index])
         right = float(delta[index + 1])
@@ -53,20 +59,17 @@ def _find_roots(
             continue
         if left == 0.0 or right == 0.0 or left * right >= 0.0:
             continue
-        lower = float(grid[index])
-        upper = float(grid[index + 1])
-
-        def residual(x_value: float) -> float:
-            return float(
-                _evaluate(function, np.asarray([x_value], dtype=float), theta)[0]
-            ) - target
-
         try:
-            root = brentq(residual, lower, upper, xtol=ROOT_TOLERANCE)
+            root = brentq(
+                residual,
+                float(grid[index]),
+                float(grid[index + 1]),
+                xtol=ROOT_TOLERANCE,
+            )
         except (ValueError, RuntimeError, FloatingPointError):
             continue
         if math.isfinite(root):
-            roots.append(float(root))
+            roots.append(root)
     roots.sort()
     unique: list[float] = []
     for root in roots:
@@ -100,7 +103,7 @@ def _interpolation_interval(
             return None, None
         if not bool(np.all(np.isfinite(gradient))):
             return None, None
-        variance = float((gradient @ covariance @ gradient.T)[0, 0])
+        variance = float(gradient[0] @ covariance @ gradient[0])
         if not math.isfinite(variance):
             return None, None
         width = t_critical * math.sqrt(max(variance, 0.0)) / abs(slope)

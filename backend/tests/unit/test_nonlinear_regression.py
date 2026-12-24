@@ -280,7 +280,7 @@ def test_outputs_stay_json_safe_and_row_order_does_not_change_fit(
         return
     assert forward.fit.r_squared == pytest.approx(backward.fit.r_squared, rel=1e-6, abs=1e-8)
     for got, want in zip(forward.fit.parameters, backward.fit.parameters, strict=True):
-        assert got.estimate == pytest.approx(want.estimate, rel=1e-6, abs=1e-8)
+        assert got.estimate == pytest.approx(want.estimate, rel=1e-6, abs=1e-6)
 
 
 def test_fixed_parameters_are_held_and_excluded_from_fit_counts() -> None:

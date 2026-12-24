@@ -24,6 +24,7 @@ from app.stats.nonlinear_regression_uncertainty import (
     BandPoint,
     ResidualPoint,
     confidence_band_points,
+    curve_function,
 )
 from app.stats.nonlinear_regression_uncertainty import residual_points as build_residual_points
 
@@ -392,18 +393,9 @@ def fit_nonlinear(
     interpolation_points: tuple[InterpolationPoint, ...] = ()
     if interpolation_y:
         theta_free = np.asarray([values[name] for name in free_names], dtype=float)
-
-        def interpolation_curve(
-            x_values: np.ndarray, theta_vector: np.ndarray
-        ) -> np.ndarray:
-            trial = dict(values)
-            for name, value in zip(free_names, theta_vector, strict=True):
-                trial[name] = float(value)
-            return evaluate_equation(equation, x_values, trial)
-
         interpolation_points = tuple(
             interpolate_curve(
-                interpolation_curve,
+                curve_function(equation, values, free_names),
                 float(xs.min()),
                 float(xs.max()),
                 theta_free,

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 
 import numpy as np
 
@@ -102,6 +103,22 @@ def band_points_for_function(
     return band_points_from_gradient(grid, curve, gradient, covariance, t_critical)
 
 
+def curve_function(
+    equation: NonlinearEquation,
+    values: dict[str, float],
+    free_names: list[str],
+) -> Callable[[np.ndarray, np.ndarray], np.ndarray]:
+    """Return a curve evaluator with free parameters replaced by theta."""
+
+    def evaluate(xs: np.ndarray, theta_vector: np.ndarray) -> np.ndarray:
+        trial = dict(values)
+        for name, value in zip(free_names, theta_vector, strict=True):
+            trial[name] = float(value)
+        return evaluate_equation(equation, xs, trial)
+
+    return evaluate
+
+
 def confidence_band_points(
     equation: NonlinearEquation,
     grid: np.ndarray,
@@ -115,15 +132,9 @@ def confidence_band_points(
     if covariance is None or not free_names:
         return []
     theta = np.asarray([values[name] for name in free_names], dtype=float)
-
-    def evaluate(theta_vector: np.ndarray) -> np.ndarray:
-        trial = dict(values)
-        for name, value in zip(free_names, theta_vector, strict=True):
-            trial[name] = float(value)
-        return evaluate_equation(equation, grid, trial)
-
+    evaluate = curve_function(equation, values, free_names)
     return band_points_for_function(
-        evaluate, grid, curve, theta, covariance, t_critical
+        partial(evaluate, grid), grid, curve, theta, covariance, t_critical
     )
 
 
@@ -154,6 +165,7 @@ __all__ = [
     "band_points_for_function",
     "band_points_from_gradient",
     "confidence_band_points",
+    "curve_function",
     "numeric_jacobian",
     "residual_points",
 ]

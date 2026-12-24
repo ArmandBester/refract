@@ -11,7 +11,6 @@ import NonlinearConstraintControls from "./NonlinearConstraintControls";
 import {
   NONLINEAR_EQUATION_OPTIONS,
   emptyNonlinearConstraintDrafts,
-  interpolationTargetsDraft,
   parseInterpolationTargets,
   parseNonlinearConstraintDrafts,
   selectedNonlinearSharedParameters,
@@ -23,7 +22,6 @@ const DEFAULT_PARAMS: NonlinearRegressionParams = {
   equation: "one_phase_decay",
   confidence_level: 0.95,
   alpha: 0.05,
-  interpolation_y: null,
 };
 
 function errorMessage(error: unknown): string {
@@ -53,9 +51,7 @@ export default function NonlinearRegressionPanel({
       emptyNonlinearConstraintDrafts(DEFAULT_PARAMS.equation),
     );
   const [sharedParameters, setSharedParameters] = useState<string[]>([]);
-  const [interpolationDraft, setInterpolationDraft] = useState(() =>
-    interpolationTargetsDraft(DEFAULT_PARAMS.interpolation_y),
-  );
+  const [interpolationDraft, setInterpolationDraft] = useState("");
   const [applied, setApplied] = useState<NonlinearRegressionParams>(DEFAULT_PARAMS);
   const [formError, setFormError] = useState<string | null>(null);
 
