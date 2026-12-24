@@ -7,6 +7,7 @@ import {
   type FriedmanParams,
 } from "../api/client";
 import FriedmanResultView from "./FriedmanResultView";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 
 const DEFAULT_PARAMS: FriedmanParams = {
   alpha: 0.05,
@@ -81,7 +82,16 @@ export default function FriedmanPanel({
       {resultQuery.isError && <p className="error">{errorMessage(resultQuery.error)}</p>}
       {resultQuery.isLoading && <p>Computing Friedman…</p>}
 
-      {resultQuery.data && <FriedmanResultView result={resultQuery.data} />}
+      {resultQuery.data && (
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="friedman"
+            params={resultQuery.data.params}
+          />
+          <FriedmanResultView result={resultQuery.data} />
+        </>
+      )}
     </section>
   );
 }

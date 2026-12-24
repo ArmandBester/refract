@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 
 import { ApiError, computeDunnett, type DunnettParams } from "../api/client";
 import DunnettResultView from "./DunnettResultView";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 
 const DEFAULT_PARAMS: DunnettParams = {
   alpha: 0.05,
@@ -142,7 +143,16 @@ export default function DunnettPanel({
       {resultQuery.isError && <p className="error">{errorMessage(resultQuery.error)}</p>}
       {resultQuery.isLoading && <p>Computing Dunnett…</p>}
 
-      {resultQuery.data && <DunnettResultView result={resultQuery.data} />}
+      {resultQuery.data && (
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="dunnett"
+            params={resultQuery.data.params}
+          />
+          <DunnettResultView result={resultQuery.data} />
+        </>
+      )}
     </section>
   );
 }

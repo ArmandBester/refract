@@ -19,6 +19,7 @@ import {
   type NonlinearConstraintDrafts,
 } from "./nonlinearEquations";
 import NonlinearRegressionResultView from "./NonlinearRegressionResultView";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 
 const DEFAULT_PARAMS: NonlinearRegressionParams = {
   equation: "one_phase_decay",
@@ -215,7 +216,14 @@ export default function NonlinearRegressionPanel({
       {resultQuery.isLoading && <p>Computing nonlinear regression…</p>}
 
       {resultQuery.data && (
-        <NonlinearRegressionResultView result={resultQuery.data} />
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="nonlinear-regression"
+            params={resultQuery.data.params}
+          />
+          <NonlinearRegressionResultView result={resultQuery.data} />
+        </>
       )}
     </section>
   );

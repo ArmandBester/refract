@@ -11,6 +11,7 @@ import {
   type MultipleTTest,
 } from "../api/client";
 import MultipleTTestResultView from "./MultipleTTestResultView";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 
 const DEFAULT_PARAMS: MultipleTParams = {
   test: "student_t",
@@ -227,7 +228,16 @@ export default function MultipleTTestPanel({
       {resultQuery.isError && <p className="error">{errorMessage(resultQuery.error)}</p>}
       {resultQuery.isLoading && <p>Computing multiple t tests…</p>}
 
-      {resultQuery.data && <MultipleTTestResultView result={resultQuery.data} />}
+      {resultQuery.data && (
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="multiple-t-tests"
+            params={resultQuery.data.params}
+          />
+          <MultipleTTestResultView result={resultQuery.data} />
+        </>
+      )}
     </section>
   );
 }

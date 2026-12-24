@@ -8,6 +8,7 @@ import {
   type DunnPosthocParams,
 } from "../api/client";
 import DunnPosthocResultView from "./DunnPosthocResultView";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 
 const DEFAULT_PARAMS: DunnPosthocParams = {
   alpha: 0.05,
@@ -133,7 +134,16 @@ export default function DunnPosthocPanel({
       {resultQuery.isError && <p className="error">{errorMessage(resultQuery.error)}</p>}
       {resultQuery.isLoading && <p>Computing Dunn post-hoc comparisons…</p>}
 
-      {resultQuery.data && <DunnPosthocResultView result={resultQuery.data} />}
+      {resultQuery.data && (
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="dunn-posthoc"
+            params={resultQuery.data.params}
+          />
+          <DunnPosthocResultView result={resultQuery.data} />
+        </>
+      )}
     </section>
   );
 }

@@ -7,6 +7,7 @@ import {
   type NemenyiParams,
 } from "../api/client";
 import NemenyiResultView from "./NemenyiResultView";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 
 const DEFAULT_PARAMS: NemenyiParams = {
   alpha: 0.05,
@@ -101,7 +102,16 @@ export default function NemenyiPanel({
       {resultQuery.isError && <p className="error">{errorMessage(resultQuery.error)}</p>}
       {resultQuery.isLoading && <p>Computing Nemenyi comparisons…</p>}
 
-      {resultQuery.data && <NemenyiResultView result={resultQuery.data} />}
+      {resultQuery.data && (
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="nemenyi"
+            params={resultQuery.data.params}
+          />
+          <NemenyiResultView result={resultQuery.data} />
+        </>
+      )}
     </section>
   );
 }

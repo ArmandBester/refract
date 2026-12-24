@@ -1259,9 +1259,8 @@ panel and trace counts. Result views update their residual plot caption.
   failed recomputes return 422 and keep the previous snapshot.
 - Added frontend client calls, a shared `SaveAnalysisControl`, saved/pinned cards section with
   expand, rename, pin/unpin, recompute, and delete actions, and a key-to-result-view registry.
-  Save controls are wired into descriptive statistics, one-way ANOVA, simple linear regression,
-  and the repeated-measures mixed model. Inline-only one-sample/ROUT results fall back to the
-  summary in saved cards.
+  Save controls are wired into every analysis panel. Every backend analysis key has a full
+  saved-card result view, including one-sample and ROUT results.
 - Tests: unit tests for the registry and fingerprint; API tests for CRUD, staleness, recompute,
   failed recompute, pinned order, validation, limits, cascade delete, authentication, and
   multi-user ownership. Docs: ADR 0008 and ADR 0004 update.

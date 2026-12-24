@@ -9,6 +9,7 @@ import {
   type RepeatedMeasuresPosthocParams,
 } from "../api/client";
 import RepeatedMeasuresPosthocResultView from "./RepeatedMeasuresPosthocResultView";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 
 const DEFAULT_PARAMS: RepeatedMeasuresPosthocParams = {
   alternative: "two-sided",
@@ -157,7 +158,16 @@ export default function RepeatedMeasuresPosthocPanel({
       {resultQuery.isError && <p className="error">{errorMessage(resultQuery.error)}</p>}
       {resultQuery.isLoading && <p>Computing repeated-measures post-hoc tests…</p>}
 
-      {resultQuery.data && <RepeatedMeasuresPosthocResultView result={resultQuery.data} />}
+      {resultQuery.data && (
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="repeated-measures-posthoc"
+            params={resultQuery.data.params}
+          />
+          <RepeatedMeasuresPosthocResultView result={resultQuery.data} />
+        </>
+      )}
     </section>
   );
 }

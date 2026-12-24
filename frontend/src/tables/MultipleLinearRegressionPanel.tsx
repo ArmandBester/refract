@@ -7,6 +7,7 @@ import {
   type MultipleLinearRegressionParams,
 } from "../api/client";
 import MultipleLinearRegressionResultView from "./MultipleLinearRegressionResultView";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 
 const DEFAULT_PARAMS: MultipleLinearRegressionParams = {
   confidence_level: 0.95,
@@ -113,7 +114,14 @@ export default function MultipleLinearRegressionPanel({
       {resultQuery.isLoading && <p>Computing multiple linear regression…</p>}
 
       {resultQuery.data && (
-        <MultipleLinearRegressionResultView result={resultQuery.data} />
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="multiple-linear-regression"
+            params={resultQuery.data.params}
+          />
+          <MultipleLinearRegressionResultView result={resultQuery.data} />
+        </>
       )}
     </section>
   );

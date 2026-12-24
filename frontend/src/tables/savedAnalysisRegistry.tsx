@@ -17,12 +17,14 @@ import type {
   NewmanKeulsResult,
   NonlinearModelComparisonResult,
   NonlinearRegressionResult,
+  OneSampleResult,
   OneWayAnovaResult,
   RepeatedMeasuresAnovaResult,
   RepeatedMeasuresMixedModelResult,
   RepeatedMeasuresPosthocResult,
   RepeatedMeasuresSimpleEffectsResult,
   RepeatedMeasuresTwoWayAnovaResult,
+  RoutResult,
   SimpleLinearRegressionResult,
   TamhaneT2Result,
   TrendTestResult,
@@ -46,12 +48,14 @@ import NemenyiResultView from "./NemenyiResultView";
 import NewmanKeulsResultView from "./NewmanKeulsResultView";
 import NonlinearModelComparisonResultView from "./NonlinearModelComparisonResultView";
 import NonlinearRegressionResultView from "./NonlinearRegressionResultView";
+import OneSampleResultView from "./OneSampleResultView";
 import OneWayAnovaResultView from "./OneWayAnovaResultView";
 import RepeatedMeasuresAnovaResultView from "./RepeatedMeasuresAnovaResultView";
 import RepeatedMeasuresMixedModelResultView from "./RepeatedMeasuresMixedModelResultView";
 import RepeatedMeasuresPosthocResultView from "./RepeatedMeasuresPosthocResultView";
 import RepeatedMeasuresSimpleEffectsResultView from "./RepeatedMeasuresSimpleEffectsResultView";
 import RepeatedMeasuresTwoWayAnovaResultView from "./RepeatedMeasuresTwoWayAnovaResultView";
+import RoutResultView from "./RoutResultView";
 import SimpleLinearRegressionResultView from "./SimpleLinearRegressionResultView";
 import TamhaneT2ResultView from "./TamhaneT2ResultView";
 import TrendTestResultView from "./TrendTestResultView";
@@ -61,6 +65,8 @@ import TwoWayAnovaResultView from "./TwoWayAnovaResultView";
 
 const VIEWS: Record<string, (result: unknown) => ReactNode> = {
   descriptive: (result) => <DescriptiveResultView result={result as DescriptiveResult} />,
+  "one-sample": (result) => <OneSampleResultView result={result as OneSampleResult} />,
+  rout: (result) => <RoutResultView result={result as RoutResult} />,
   "two-group": (result) => <TwoGroupResultView result={result as TwoGroupResult} />,
   "multiple-t-tests": (result) => (
     <MultipleTTestResultView result={result as MultipleTResult} />

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 
 import { ApiError, computeNewmanKeuls, type NewmanKeulsParams } from "../api/client";
 import NewmanKeulsResultView from "./NewmanKeulsResultView";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 
 const DEFAULT_PARAMS: NewmanKeulsParams = {
   alpha: 0.05,
@@ -99,7 +100,16 @@ export default function NewmanKeulsPanel({
       {resultQuery.isError && <p className="error">{errorMessage(resultQuery.error)}</p>}
       {resultQuery.isLoading && <p>Computing Newman-Keuls…</p>}
 
-      {resultQuery.data && <NewmanKeulsResultView result={resultQuery.data} />}
+      {resultQuery.data && (
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="newman-keuls"
+            params={resultQuery.data.params}
+          />
+          <NewmanKeulsResultView result={resultQuery.data} />
+        </>
+      )}
     </section>
   );
 }

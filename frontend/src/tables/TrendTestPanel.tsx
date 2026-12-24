@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
 import { ApiError, computeTrendTest, type TrendTestParams } from "../api/client";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 import TrendTestResultView from "./TrendTestResultView";
 
 const DEFAULT_PARAMS: TrendTestParams = {
@@ -100,7 +101,16 @@ export default function TrendTestPanel({
       {resultQuery.isError && <p className="error">{errorMessage(resultQuery.error)}</p>}
       {resultQuery.isLoading && <p>Computing trend test…</p>}
 
-      {resultQuery.data && <TrendTestResultView result={resultQuery.data} />}
+      {resultQuery.data && (
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="trend-test"
+            params={resultQuery.data.params}
+          />
+          <TrendTestResultView result={resultQuery.data} />
+        </>
+      )}
     </section>
   );
 }

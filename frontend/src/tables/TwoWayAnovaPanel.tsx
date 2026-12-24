@@ -6,6 +6,7 @@ import {
   computeTwoWayAnova,
   type TwoWayAnovaParams,
 } from "../api/client";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 import TwoWayAnovaResultView from "./TwoWayAnovaResultView";
 
 const DEFAULT_PARAMS: TwoWayAnovaParams = {
@@ -78,7 +79,16 @@ export default function TwoWayAnovaPanel({
       {resultQuery.isError && <p className="error">{errorMessage(resultQuery.error)}</p>}
       {resultQuery.isLoading && <p>Computing two-way ANOVA…</p>}
 
-      {resultQuery.data && <TwoWayAnovaResultView result={resultQuery.data} />}
+      {resultQuery.data && (
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="two-way-anova"
+            params={resultQuery.data.params}
+          />
+          <TwoWayAnovaResultView result={resultQuery.data} />
+        </>
+      )}
     </section>
   );
 }

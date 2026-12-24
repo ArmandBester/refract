@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 
 import { ApiError, computeDunnettT3, type DunnettT3Params } from "../api/client";
 import DunnettT3ResultView from "./DunnettT3ResultView";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 
 const DEFAULT_PARAMS: DunnettT3Params = {
   alpha: 0.05,
@@ -100,7 +101,16 @@ export default function DunnettT3Panel({
       {resultQuery.isError && <p className="error">{errorMessage(resultQuery.error)}</p>}
       {resultQuery.isLoading && <p>Computing Dunnett T3…</p>}
 
-      {resultQuery.data && <DunnettT3ResultView result={resultQuery.data} />}
+      {resultQuery.data && (
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="dunnett-t3"
+            params={resultQuery.data.params}
+          />
+          <DunnettT3ResultView result={resultQuery.data} />
+        </>
+      )}
     </section>
   );
 }

@@ -9,6 +9,7 @@ import {
   type SimpleEffectErrorTerm,
 } from "../api/client";
 import RepeatedMeasuresSimpleEffectsResultView from "./RepeatedMeasuresSimpleEffectsResultView";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 
 const DEFAULT_PARAMS: RepeatedMeasuresSimpleEffectsParams = {
   adjustment: "holm",
@@ -160,7 +161,14 @@ export default function RepeatedMeasuresSimpleEffectsPanel({
       {resultQuery.isLoading && <p>Computing repeated-measures simple effects…</p>}
 
       {resultQuery.data && (
-        <RepeatedMeasuresSimpleEffectsResultView result={resultQuery.data} />
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="repeated-measures-simple-effects"
+            params={resultQuery.data.params}
+          />
+          <RepeatedMeasuresSimpleEffectsResultView result={resultQuery.data} />
+        </>
       )}
     </section>
   );

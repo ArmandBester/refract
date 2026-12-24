@@ -54,9 +54,8 @@ changing the compute layer or adding background jobs.
   existing result view through a frontend key registry. Unsupported keys show a safe fallback
   message instead of crashing. Table saves refresh the list so stale badges update; results are
   not auto-recomputed.
-- **Initial panel coverage:** save controls are wired into descriptive statistics, one-way
-  ANOVA, simple linear regression, and the repeated-measures mixed model. Backend save support
-  covers every analysis key; more panels will be wired in follow-up work.
+- **Panel coverage:** save controls are wired into every analysis panel. Every backend
+  analysis key has a registered full result view, including one-sample and ROUT results.
 
 ## Consequences
 
@@ -64,7 +63,5 @@ changing the compute layer or adding background jobs.
   adding golden fixtures.
 - Saved snapshots add storage proportional to result JSON; list queries avoid loading the large
   `result` column. There is no separate result cache or background invalidation yet.
-- Saved results for inline-only analyses (`one-sample` and `rout`) show the summary fallback in
-  saved cards until dedicated result views are extracted.
 - The table fingerprint helper can later support content-hash caching and background
   recomputation.

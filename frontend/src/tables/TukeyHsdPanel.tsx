@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
 import { ApiError, computeTukeyHsd, type TukeyHsdParams } from "../api/client";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 import TukeyHsdResultView from "./TukeyHsdResultView";
 
 const DEFAULT_PARAMS: TukeyHsdParams = {
@@ -99,7 +100,16 @@ export default function TukeyHsdPanel({
       {resultQuery.isError && <p className="error">{errorMessage(resultQuery.error)}</p>}
       {resultQuery.isLoading && <p>Computing Tukey HSD…</p>}
 
-      {resultQuery.data && <TukeyHsdResultView result={resultQuery.data} />}
+      {resultQuery.data && (
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="tukey-hsd"
+            params={resultQuery.data.params}
+          />
+          <TukeyHsdResultView result={resultQuery.data} />
+        </>
+      )}
     </section>
   );
 }

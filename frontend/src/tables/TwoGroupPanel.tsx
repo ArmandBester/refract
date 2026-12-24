@@ -8,6 +8,7 @@ import {
   type TwoGroupParams,
   type TwoGroupTest,
 } from "../api/client";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 import TwoGroupResultView from "./TwoGroupResultView";
 
 const DEFAULT_PARAMS: TwoGroupParams = {
@@ -230,7 +231,16 @@ export default function TwoGroupPanel({
       {resultQuery.isError && <p className="error">{errorMessage(resultQuery.error)}</p>}
       {resultQuery.isLoading && <p>Computing two-group comparison…</p>}
 
-      {resultQuery.data && <TwoGroupResultView result={resultQuery.data} />}
+      {resultQuery.data && (
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="two-group"
+            params={resultQuery.data.params}
+          />
+          <TwoGroupResultView result={resultQuery.data} />
+        </>
+      )}
     </section>
   );
 }

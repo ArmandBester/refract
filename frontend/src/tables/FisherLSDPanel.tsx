@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 
 import { ApiError, computeFisherLSD, type FisherLSDParams } from "../api/client";
 import FisherLSDResultView from "./FisherLSDResultView";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 
 const DEFAULT_PARAMS: FisherLSDParams = {
   alpha: 0.05,
@@ -99,7 +100,16 @@ export default function FisherLSDPanel({
       {resultQuery.isError && <p className="error">{errorMessage(resultQuery.error)}</p>}
       {resultQuery.isLoading && <p>Computing Fisher LSD…</p>}
 
-      {resultQuery.data && <FisherLSDResultView result={resultQuery.data} />}
+      {resultQuery.data && (
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="fisher-lsd"
+            params={resultQuery.data.params}
+          />
+          <FisherLSDResultView result={resultQuery.data} />
+        </>
+      )}
     </section>
   );
 }

@@ -7,6 +7,7 @@ import {
   type RepeatedMeasuresTwoWayAnovaParams,
 } from "../api/client";
 import RepeatedMeasuresTwoWayAnovaResultView from "./RepeatedMeasuresTwoWayAnovaResultView";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 
 const DEFAULT_PARAMS: RepeatedMeasuresTwoWayAnovaParams = {
   alpha: 0.05,
@@ -82,7 +83,14 @@ export default function RepeatedMeasuresTwoWayAnovaPanel({
       {resultQuery.isLoading && <p>Computing repeated-measures two-way ANOVA…</p>}
 
       {resultQuery.data && (
-        <RepeatedMeasuresTwoWayAnovaResultView result={resultQuery.data} />
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="repeated-measures-two-way-anova"
+            params={resultQuery.data.params}
+          />
+          <RepeatedMeasuresTwoWayAnovaResultView result={resultQuery.data} />
+        </>
       )}
     </section>
   );

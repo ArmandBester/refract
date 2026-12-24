@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
 import { ApiError, computeTamhaneT2, type TamhaneT2Params } from "../api/client";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 import TamhaneT2ResultView from "./TamhaneT2ResultView";
 
 const DEFAULT_PARAMS: TamhaneT2Params = {
@@ -100,7 +101,16 @@ export default function TamhaneT2Panel({
       {resultQuery.isError && <p className="error">{errorMessage(resultQuery.error)}</p>}
       {resultQuery.isLoading && <p>Computing Tamhane T2…</p>}
 
-      {resultQuery.data && <TamhaneT2ResultView result={resultQuery.data} />}
+      {resultQuery.data && (
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="tamhane-t2"
+            params={resultQuery.data.params}
+          />
+          <TamhaneT2ResultView result={resultQuery.data} />
+        </>
+      )}
     </section>
   );
 }

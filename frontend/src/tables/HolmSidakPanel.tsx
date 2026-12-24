@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 
 import { ApiError, computeHolmSidak, type HolmSidakParams } from "../api/client";
 import HolmSidakResultView from "./HolmSidakResultView";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 
 const DEFAULT_PARAMS: HolmSidakParams = {
   alpha: 0.05,
@@ -100,7 +101,16 @@ export default function HolmSidakPanel({
       {resultQuery.isError && <p className="error">{errorMessage(resultQuery.error)}</p>}
       {resultQuery.isLoading && <p>Computing Holm-Sidak…</p>}
 
-      {resultQuery.data && <HolmSidakResultView result={resultQuery.data} />}
+      {resultQuery.data && (
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="holm-sidak"
+            params={resultQuery.data.params}
+          />
+          <HolmSidakResultView result={resultQuery.data} />
+        </>
+      )}
     </section>
   );
 }

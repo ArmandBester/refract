@@ -21,6 +21,7 @@ import {
   type NonlinearConstraintDrafts,
 } from "./nonlinearEquations";
 import NonlinearModelComparisonResultView from "./NonlinearModelComparisonResultView";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 
 const DEFAULT_PARAMS: NonlinearModelComparisonParams = {
   model_a: { equation: "one_phase_decay" },
@@ -299,7 +300,14 @@ export default function NonlinearModelComparisonPanel({
       {resultQuery.isLoading && <p>Computing model comparison…</p>}
 
       {resultQuery.data && (
-        <NonlinearModelComparisonResultView result={resultQuery.data} />
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="nonlinear-model-comparison"
+            params={resultQuery.data.params}
+          />
+          <NonlinearModelComparisonResultView result={resultQuery.data} />
+        </>
       )}
     </section>
   );

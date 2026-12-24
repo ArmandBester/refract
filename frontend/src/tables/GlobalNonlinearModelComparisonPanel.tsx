@@ -10,6 +10,7 @@ import {
   type NonlinearWeightBy,
 } from "../api/client";
 import GlobalNonlinearModelComparisonResultView from "./GlobalNonlinearModelComparisonResultView";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 import NonlinearConstraintControls from "./NonlinearConstraintControls";
 import {
   NONLINEAR_EQUATION_OPTIONS,
@@ -351,7 +352,14 @@ export default function GlobalNonlinearModelComparisonPanel({
       {resultQuery.isLoading && <p>Computing global model comparison…</p>}
 
       {resultQuery.data && (
-        <GlobalNonlinearModelComparisonResultView result={resultQuery.data} />
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="global-nonlinear-model-comparison"
+            params={resultQuery.data.params}
+          />
+          <GlobalNonlinearModelComparisonResultView result={resultQuery.data} />
+        </>
       )}
     </section>
   );

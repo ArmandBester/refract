@@ -7,6 +7,7 @@ import {
   type KruskalWallisParams,
 } from "../api/client";
 import KruskalWallisResultView from "./KruskalWallisResultView";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 
 const DEFAULT_PARAMS: KruskalWallisParams = {
   alpha: 0.05,
@@ -80,7 +81,16 @@ export default function KruskalWallisPanel({
       {resultQuery.isError && <p className="error">{errorMessage(resultQuery.error)}</p>}
       {resultQuery.isLoading && <p>Computing Kruskal-Wallis…</p>}
 
-      {resultQuery.data && <KruskalWallisResultView result={resultQuery.data} />}
+      {resultQuery.data && (
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="kruskal-wallis"
+            params={resultQuery.data.params}
+          />
+          <KruskalWallisResultView result={resultQuery.data} />
+        </>
+      )}
     </section>
   );
 }

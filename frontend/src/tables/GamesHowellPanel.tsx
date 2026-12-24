@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 
 import { ApiError, computeGamesHowell, type GamesHowellParams } from "../api/client";
 import GamesHowellResultView from "./GamesHowellResultView";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 
 const DEFAULT_PARAMS: GamesHowellParams = {
   alpha: 0.05,
@@ -100,7 +101,16 @@ export default function GamesHowellPanel({
       {resultQuery.isError && <p className="error">{errorMessage(resultQuery.error)}</p>}
       {resultQuery.isLoading && <p>Computing Games-Howell…</p>}
 
-      {resultQuery.data && <GamesHowellResultView result={resultQuery.data} />}
+      {resultQuery.data && (
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="games-howell"
+            params={resultQuery.data.params}
+          />
+          <GamesHowellResultView result={resultQuery.data} />
+        </>
+      )}
     </section>
   );
 }
