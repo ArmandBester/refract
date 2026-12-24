@@ -56,11 +56,13 @@ def series_result(
     )
 
 
-def resolve_series_style(style: XyGraphStyle, index: int) -> XySeriesStyle:
+def resolve_series_style(
+    style: XyGraphStyle, index: int
+) -> XySeriesStyle | XyGraphStyle:
     """Return the explicit style for a zero-based series index."""
     if style.series_styles:
         return style.series_styles[index % len(style.series_styles)]
-    return XySeriesStyle(color=style.color, point_shape=style.point_shape)
+    return style
 
 
 def band_label(confidence_level: float) -> str:

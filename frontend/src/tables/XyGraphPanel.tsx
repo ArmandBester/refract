@@ -233,26 +233,21 @@ function XyGraphPanelContent({
     data?.params.shared_parameters,
   );
   const seriesItems = data?.series ?? [];
-  const sharedSeriesDraft: XySeriesStyleDraft = {
-    color: styleDraft.color,
-    point_shape: styleDraft.point_shape,
-  };
-  const seriesDraftAt = (index: number): XySeriesStyleDraft => {
-    if (seriesStyleDrafts.length === 0) return sharedSeriesDraft;
-    return seriesStyleDrafts[index % seriesStyleDrafts.length];
-  };
+  const seriesDraftAt = (
+    drafts: XySeriesStyleDraft[],
+    index: number,
+  ): XySeriesStyleDraft =>
+    drafts.length === 0
+      ? { color: styleDraft.color, point_shape: styleDraft.point_shape }
+      : drafts[index % drafts.length];
   const updateSeriesDraft = (
     index: number,
     changes: Partial<XySeriesStyleDraft>,
   ) => {
     setSeriesStyleDrafts((current) => {
-      const next = seriesItems.map((_, itemIndex) => {
-        const draft =
-          current.length === 0
-            ? sharedSeriesDraft
-            : current[itemIndex % current.length];
-        return { ...draft };
-      });
+      const next = seriesItems.map((_, itemIndex) => ({
+        ...seriesDraftAt(current, itemIndex),
+      }));
       next[index] = { ...next[index], ...changes };
       return next;
     });
@@ -364,7 +359,7 @@ function XyGraphPanelContent({
             </p>
             <div className="series-style-list">
               {seriesItems.map((series, index) => {
-                const draft = seriesDraftAt(index);
+                const draft = seriesDraftAt(seriesStyleDrafts, index);
                 const pickerValue = isValidHexColor(draft.color)
                   ? draft.color
                   : "#000000";
