@@ -8,6 +8,42 @@ x_names <- c("X1", "X2")
 y_names <- c("Y1", "Y2")
 confidence_level <- 0.95
 
+json_residual_guides <- function(standardized) {
+  finite_index <- which(is.finite(standardized))
+  order_json <- if (length(finite_index) == 0) {
+    "[]"
+  } else {
+    paste0(
+      "[",
+      paste(
+        sprintf(
+          '{"order": %d, "standardized_residual": %.17g}',
+          finite_index, standardized[finite_index]
+        ),
+        collapse = ", "
+      ),
+      "]"
+    )
+  }
+  qq_values <- sort(standardized[finite_index])
+  qq_json <- if (length(qq_values) == 0) {
+    "[]"
+  } else {
+    paste0(
+      "[",
+      paste(
+        sprintf(
+          '{"theoretical": %.17g, "standardized_residual": %.17g}',
+          qnorm(ppoints(length(qq_values))), qq_values
+        ),
+        collapse = ", "
+      ),
+      "]"
+    )
+  }
+  list(order = order_json, qq = qq_json)
+}
+
 y_entries <- character(length(y_names))
 for (i in seq_along(y_names)) {
   y_name <- y_names[i]
@@ -51,6 +87,26 @@ for (i in seq_along(y_names)) {
   f_p <- pf(f_stat, f_df1, f_df2, lower.tail = FALSE)
   residuals_json <- paste(sprintf("%.17g", residuals_values), collapse = ", ")
 
+  fitted_values <- fitted(fit)
+  leverage_values <- hatvalues(fit)
+  standardized_values <- rstandard(fit)
+  residual_points_json <- paste(
+    vapply(
+      seq_len(nrow(rows)),
+      function(index) {
+        std <- standardized_values[index]
+        std_json <- if (is.na(std)) "null" else sprintf("%.17g", std)
+        sprintf(
+          '{"fitted": %.17g, "leverage": %.17g, "residual": %.17g, "standardized_residual": %s}',
+          fitted_values[index], leverage_values[index], residuals_values[index], std_json
+        )
+      },
+      character(1)
+    ),
+    collapse = ", "
+  )
+  residual_guides <- json_residual_guides(standardized_values)
+
   y_entries[i] <- sprintf(
     '{
         "column_index": %d,
@@ -78,7 +134,10 @@ for (i in seq_along(y_names)) {
           "runs_z": %.17g,
           "runs_p_value": %.17g,
           "residuals": [%s]
-        }
+        },
+        "residual_points": [%s],
+        "residual_order": %s,
+        "normal_qq": %s
       }',
     i + 1, y_name, nrow(rows), nrow(rows), length(x_names),
     as.integer(f_df2),
@@ -87,7 +146,10 @@ for (i in seq_along(y_names)) {
     coef_json,
     as.numeric(sh$statistic), as.numeric(sh$p.value),
     as.integer(runs), expected_runs, runs_z, runs_p,
-    residuals_json
+    residuals_json,
+    residual_points_json,
+    residual_guides$order,
+    residual_guides$qq
   )
 }
 

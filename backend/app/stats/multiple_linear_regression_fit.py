@@ -33,7 +33,10 @@ class MultipleLinearFit:
     f_statistic: float | None = None
     f_p_value: float | None = None
     coefficients: tuple[FittedCoefficient, ...] = ()
+    fitted: tuple[float, ...] = ()
+    leverage: tuple[float, ...] = ()
     residuals: tuple[float, ...] = ()
+    standardized_residuals: tuple[float | None, ...] = ()
     note: str | None = None
 
 
@@ -53,7 +56,10 @@ def _all_finite(fit: MultipleLinearFit) -> bool:
         fit.residual_standard_error,
         fit.f_statistic,
         fit.f_p_value,
+        *fit.fitted,
+        *fit.leverage,
         *fit.residuals,
+        *fit.standardized_residuals,
     ]
     for coefficient in fit.coefficients:
         values.extend(
@@ -116,6 +122,17 @@ def fit_multiple_linear(
     slopes = slope_scaled * (y_scale / x_scales)
     intercept = y_mean - float(np.dot(slopes, x_means))
     residuals = residual_scaled * y_scale
+    residual_se = residual_root_scaled * y_scale
+    fitted = response - residuals
+    leverage = 1.0 / n + np.sum(u * u, axis=1)
+    standardized_residuals: list[float | None] = []
+    for residual_value, h_value in zip(residuals, leverage, strict=True):
+        if residual_se > 0.0 and float(h_value) < 1.0:
+            standardized_residuals.append(
+                float(residual_value) / (residual_se * math.sqrt(1.0 - float(h_value)))
+            )
+        else:
+            standardized_residuals.append(None)
     t_critical = float(stats.t.ppf((1.0 + confidence_level) / 2.0, df))
 
     mean_scaled = x_means / x_scales
@@ -161,11 +178,14 @@ def fit_multiple_linear(
         residual_degrees_of_freedom=df,
         r_squared=r_squared,
         adjusted_r_squared=adjusted_r_squared,
-        residual_standard_error=residual_root_scaled * y_scale,
+        residual_standard_error=residual_se,
         f_statistic=f_statistic,
         f_p_value=f_p_value,
         coefficients=tuple(coefficients),
+        fitted=tuple(float(value) for value in fitted),
+        leverage=tuple(float(value) for value in leverage),
         residuals=tuple(float(value) for value in residuals),
+        standardized_residuals=tuple(standardized_residuals),
     )
     if not _all_finite(fit):
         return _unavailable("The model could not be computed within floating-point limits.", n, k)

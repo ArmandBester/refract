@@ -17,6 +17,8 @@ Both options are explicit and echoed in `result.params`.
 - A coefficient table with the intercept and each predictor: estimate, standard error, t statistic, p-value, and confidence interval at `confidence_level`.
 - R squared, adjusted R squared, residual standard error, overall F statistic, F p-value, and residual degrees of freedom (`n - k - 1`).
 - Residual diagnostics: Shapiro-Wilk normality, a sign-based runs test, and residuals in valid-pair order. A valid pair is one row with all predictors and Y numeric.
+- `residual_points`: one point per fitted row with `fitted`, predictor `leverage` (`hatvalues`), raw `residual`, and `standardized_residual` (`rstandard`: residual divided by `s * sqrt(1 - h)`). The standardized value is `null` when residual standard error is zero or leverage is 1. The list is empty when the fit is not available.
+- `residual_plot`: a Plotly figure built in Python for an available fit, with one 2 × 2 block of panels per Y column. The panels show standardized residuals against leverage, fitted values, observation order, and normal theoretical quantiles (normal Q-Q). The three residual panels have a dashed zero line; the normal Q-Q panel has a dashed `y = x` reference line. Observation order uses the fitted-point position (1 to n), so a skipped point leaves a gap. Points with a `null` standardized residual are omitted. The figure is `null` when no point can be plotted.
 - Assumption checks for each Y: residual normality and residual independence, using the explicit `alpha`.
 
 ## Edge cases
@@ -30,4 +32,4 @@ Both options are explicit and echoed in `result.params`.
 
 ## Reference
 
-Values are checked against base R 4.6.2 `lm(y ~ X1 + X2)` and `summary` for coefficients, standard errors, t statistics, p-values, R squared, adjusted R squared, residual standard error, and F; `confint` for coefficient confidence intervals; `shapiro.test` for residual normality; and the same base R sign-based runs-test formula used for simple linear regression. The golden fixture covers two predictors and two Y columns with one case in `backend/tests/golden/multiple_linear_regression/`.
+Values are checked against base R 4.6.2 `lm(y ~ X1 + X2)` and `summary` for coefficients, standard errors, t statistics, p-values, R squared, adjusted R squared, residual standard error, and F; `confint` for coefficient confidence intervals; `shapiro.test` for residual normality; the same base R sign-based runs-test formula used for simple linear regression; and `fitted`, `hatvalues`, `residuals`, and `rstandard` for the residual points. The normal Q-Q theoretical quantiles use base R `qnorm(ppoints(m))` (`a = 3/8` for `m <= 10`, else `a = 1/2`), and the golden test compares the residual order and Q-Q coordinates. The golden fixture covers two predictors and two Y columns with one case in `backend/tests/golden/multiple_linear_regression/`.

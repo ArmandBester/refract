@@ -3107,6 +3107,13 @@ export interface MultipleLinearRegressionParams {
   alpha: number;
 }
 
+export interface MultipleLinearResidualPoint {
+  fitted: number;
+  leverage: number;
+  residual: number;
+  standardized_residual: number | null;
+}
+
 export interface MultipleLinearRegressionResult {
   table_id: number;
   table_name: string;
@@ -3150,9 +3157,11 @@ export interface MultipleLinearRegressionResult {
       runs_p_value: number | null;
       residuals: number[];
     };
+    residual_points: MultipleLinearResidualPoint[];
   }[];
   checks: AssumptionCheck[];
   summary: string;
+  residual_plot: FigurePayload | null;
 }
 
 export function computeMultipleLinearRegression(

@@ -4163,6 +4163,23 @@ def test_multiple_linear_regression_endpoint(app_factory) -> None:
             for coef in regression["coefficients"]
         )
         assert len(result["diagnostics"]["residuals"]) == 10
+        assert len(result["residual_points"]) == 10
+        assert all(0.0 < point["leverage"] < 1.0 for point in result["residual_points"])
+        assert result["residual_points"][0]["standardized_residual"] is not None
+        residual_plot = data["residual_plot"]
+        assert residual_plot is not None
+        assert residual_plot["layout"]["title"]["text"] == ("Residuals: multiple linear regression")
+        assert len(residual_plot["data"]) == 4
+        assert [annotation["text"] for annotation in residual_plot["layout"]["annotations"]] == [
+            "Response<br>residual vs leverage",
+            "Response<br>residual vs fitted",
+            "Response<br>residual vs order",
+            "Response<br>normal Q-Q",
+        ]
+        assert residual_plot["layout"]["xaxis"]["title"]["text"] == "Leverage"
+        assert residual_plot["data"][0]["x"] == pytest.approx(
+            [point["leverage"] for point in result["residual_points"]]
+        )
         checks = {check["name"]: check for check in data["checks"]}
         assert "Response: residual normality" in checks
         assert "Response: residual independence" in checks

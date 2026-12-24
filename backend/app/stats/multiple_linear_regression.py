@@ -20,6 +20,7 @@ from app.stats.multiple_linear_regression_models import (
     MultipleLinearRegressionParams,
     MultipleLinearRegressionResult,
     MultipleLinearRegressionYResult,
+    MultipleLinearResidualPoint,
 )
 
 
@@ -114,6 +115,25 @@ def compute_multiple_linear_regression(
                 shapiro_p = normality.p_value
         runs_test = sign_runs_test(residuals_list)
         coefficients = _coefficient_results(fit.coefficients, terms) if fit.available else []
+        residual_points = (
+            [
+                MultipleLinearResidualPoint(
+                    fitted=fitted,
+                    leverage=leverage,
+                    residual=residual,
+                    standardized_residual=standardized,
+                )
+                for fitted, leverage, residual, standardized in zip(
+                    fit.fitted,
+                    fit.leverage,
+                    fit.residuals,
+                    fit.standardized_residuals,
+                    strict=True,
+                )
+            ]
+            if fit.available
+            else []
+        )
         y_results.append(
             MultipleLinearRegressionYResult(
                 column_index=y_index,
@@ -143,6 +163,7 @@ def compute_multiple_linear_regression(
                     runs_p_value=runs_test.p_value,
                     residuals=residuals_list,
                 ),
+                residual_points=residual_points,
             )
         )
 

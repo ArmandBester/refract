@@ -13,6 +13,7 @@ from app.graphs.residual_plots import (
     build_comparison_residual_plot,
     build_fit_residual_plot,
     build_global_comparison_residual_plot,
+    build_multiple_linear_residual_plot,
     build_simple_linear_residual_plot,
 )
 from app.models import DataTable
@@ -928,9 +929,10 @@ def multiple_linear_regression_table(
     table: DataTable, params: MultipleLinearRegressionParams
 ) -> MultipleLinearRegressionResult:
     """Run multiple linear regression on a table snapshot."""
-    return compute_multiple_linear_regression(
+    result = compute_multiple_linear_regression(
         table_to_multiple_linear_regression_input(table), params
     )
+    return _with_plots(result, {"residual_plot": build_multiple_linear_residual_plot(result)})
 
 
 def table_to_nonlinear_regression_input(

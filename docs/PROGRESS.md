@@ -1151,6 +1151,28 @@ simple linear residual plot and endpoint.
 residual figure with `PlotlyChart`. Docs updated:
 `docs/stats/simple-linear-regression.md`.
 
+### Phase 3 — Multiple linear regression residual plots (slice 54)
+
+- Extended `MultipleLinearFit` and `MultipleLinearRegressionYResult` with
+`residual_points`: `fitted`, predictor `leverage` from the existing SVD
+(`hatvalues`), raw `residual`, and `standardized_residual` (`rstandard`:
+residual divided by `s * sqrt(1 - h)`, `null` when residual SE is zero or
+leverage is 1). Results add `residual_plot`, built in Python and attached in
+`services/analyses.py`.
+- Extended the shared residual plot builder in
+`backend/app/graphs/residual_plots.py` so the first panel can use a different
+label, axis title, and hover label. The new
+`build_multiple_linear_residual_plot` uses a 2 × 2 block per Y column:
+residual vs leverage, residual vs fitted, residual vs order, and normal Q-Q.
+- R golden generator emits `residual_points` from `fitted`, `hatvalues`,
+`residuals`, and `rstandard`, and emits `residual_order` and `normal_qq` from
+base R `qnorm(ppoints)`. The golden test checks the point values and uses the
+shared residual plot checks for traces and layout. Unit and API tests cover the
+leverage panel, null standardized residuals, order gaps, and option echo.
+- Frontend `client.ts` types and `MultipleLinearRegressionResultView` render the
+residual figure with `PlotlyChart`. Docs updated:
+`docs/stats/multiple-linear-regression.md`.
+
 ### Phase 3 — Residual order and normal Q-Q plots (slice 53)
 
 - Extended the shared residual plot builder in
@@ -1186,8 +1208,9 @@ panel and trace counts. Result views update their residual plot caption.
    weighted nonlinear regression (slice 47), nonlinear model comparison
    (slice 48), global nonlinear model comparison (slice 49), and result plots
    for global nonlinear fits and model comparisons (slice 50), residual plots
-   for nonlinear fits and model comparisons (slice 51), and residual plots    for simple linear regression (slice 52), and residual order and normal Q-Q
-   plots for those regression analyses (slice 53). Next Phase 3 slice: pick the
+   for nonlinear fits and model comparisons (slice 51), and residual plots    for simple linear regression (slice 52), residual order and normal Q-Q
+   plots for those regression analyses (slice 53), and multiple linear
+   regression residual plots (slice 54). Next Phase 3 slice: pick the
    next roadmap item from `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.

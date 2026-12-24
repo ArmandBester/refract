@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 from app.stats.common import AssumptionCheck
@@ -63,6 +65,13 @@ class MultipleLinearRegressionDiagnostics(BaseModel):
     residuals: list[float] = Field(default_factory=list)
 
 
+class MultipleLinearResidualPoint(BaseModel):
+    fitted: float
+    leverage: float
+    residual: float
+    standardized_residual: float | None = None
+
+
 class MultipleLinearRegressionYResult(BaseModel):
     column_index: int
     title: str
@@ -71,6 +80,7 @@ class MultipleLinearRegressionYResult(BaseModel):
     non_numeric_rows: int
     regression: MultipleLinearRegressionFitResult
     diagnostics: MultipleLinearRegressionDiagnostics
+    residual_points: list[MultipleLinearResidualPoint] = Field(default_factory=list)
 
 
 class MultipleLinearRegressionResult(BaseModel):
@@ -83,6 +93,7 @@ class MultipleLinearRegressionResult(BaseModel):
     y_results: list[MultipleLinearRegressionYResult]
     checks: list[AssumptionCheck]
     summary: str
+    residual_plot: dict[str, Any] | None = None
 
 
 __all__ = [
@@ -93,6 +104,7 @@ __all__ = [
     "MultipleLinearRegressionInput",
     "MultipleLinearRegressionInputError",
     "MultipleLinearRegressionParams",
+    "MultipleLinearResidualPoint",
     "MultipleLinearRegressionResult",
     "MultipleLinearRegressionYResult",
 ]

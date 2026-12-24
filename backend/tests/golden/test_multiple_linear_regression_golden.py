@@ -3,11 +3,17 @@ import json
 import math
 from pathlib import Path
 
+from app.graphs.residual_plots import build_multiple_linear_residual_plot
 from app.stats.multiple_linear_regression import compute_multiple_linear_regression
 from app.stats.multiple_linear_regression_models import (
     MultipleLinearRegressionColumn,
     MultipleLinearRegressionInput,
     MultipleLinearRegressionParams,
+)
+from tests.golden.residual_plot_checks import (
+    assert_order_trace,
+    assert_qq_trace,
+    assert_residual_plot_layout,
 )
 
 GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden" / "multiple_linear_regression"
@@ -118,3 +124,86 @@ def test_multiple_linear_regression_golden() -> None:
             assert len(diag.residuals) == len(want_diag["residuals"])
             for actual, expected_value in zip(diag.residuals, want_diag["residuals"], strict=True):
                 _assert_close(actual, expected_value, label="residual")
+            assert len(got.residual_points) == len(want["residual_points"])
+            for got_point, want_point in zip(
+                got.residual_points, want["residual_points"], strict=True
+            ):
+                _assert_close(got_point.fitted, want_point["fitted"], label="point.fitted")
+                _assert_close(got_point.leverage, want_point["leverage"], label="point.leverage")
+                _assert_close(got_point.residual, want_point["residual"], label="point.residual")
+                _assert_close(
+                    got_point.standardized_residual,
+                    want_point["standardized_residual"],
+                    label="point.standardized_residual",
+                )
+
+
+def test_multiple_linear_regression_residual_plot_golden_against_r_lm() -> None:
+    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    case = expected["cases"][0]
+    rows = _load_input()
+    result = compute_multiple_linear_regression(
+        MultipleLinearRegressionInput(
+            table_id=1,
+            table_name="golden",
+            kind="xy",
+            columns=[
+                MultipleLinearRegressionColumn(title="X1", role="x"),
+                MultipleLinearRegressionColumn(title="X2", role="x"),
+                MultipleLinearRegressionColumn(title="Y1", role="y"),
+                MultipleLinearRegressionColumn(title="Y2", role="y"),
+            ],
+            rows=rows,
+        ),
+        MultipleLinearRegressionParams(**case["params"]),
+    )
+    plot = build_multiple_linear_residual_plot(result)
+    assert plot is not None
+    assert plot.layout["title"]["text"] == "Residuals: multiple linear regression"
+    annotations = [annotation["text"] for annotation in plot.layout["annotations"]]
+    assert annotations[:4] == [
+        "Y1<br>residual vs leverage",
+        "Y1<br>residual vs fitted",
+        "Y1<br>residual vs order",
+        "Y1<br>normal Q-Q",
+    ]
+    assert annotations[4:] == [
+        "Y2<br>residual vs leverage",
+        "Y2<br>residual vs fitted",
+        "Y2<br>residual vs order",
+        "Y2<br>normal Q-Q",
+    ]
+    assert len(plot.data) == 8
+    for panel_index, want_y in enumerate(case["y_results"]):
+        by_leverage, by_fitted, by_order, by_qq = plot.data[panel_index * 4 : panel_index * 4 + 4]
+        want_points = want_y["residual_points"]
+        for trace in (by_leverage, by_fitted, by_order, by_qq):
+            assert trace["name"] == "Residuals"
+            assert trace["mode"] == "markers"
+            assert trace["marker"]["color"] == "#2f6f9f"
+        assert len(by_leverage["x"]) == len(want_points)
+        for index, want_point in enumerate(want_points):
+            _assert_close(
+                by_leverage["x"][index],
+                want_point["leverage"],
+                label="res.leverage",
+            )
+            _assert_close(
+                by_leverage["y"][index],
+                want_point["standardized_residual"],
+                label="res.y",
+                atol=1e-3,
+            )
+            _assert_close(by_fitted["x"][index], want_point["fitted"], label="res.fitted")
+            _assert_close(
+                by_fitted["y"][index],
+                want_point["standardized_residual"],
+                label="res.y",
+                atol=1e-3,
+            )
+        assert_order_trace(by_order, want_y["residual_order"])
+        assert_qq_trace(by_qq, want_y["normal_qq"])
+        assert "Leverage: %{x}" in by_leverage["hovertemplate"]
+        assert "Observation order" in by_order["hovertemplate"]
+        assert "Theoretical normal quantile" in by_qq["hovertemplate"]
+    assert_residual_plot_layout(plot, "Leverage", 2)

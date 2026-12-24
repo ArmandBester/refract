@@ -13,6 +13,7 @@ from app.graphs.common import escape_text, serialize_figure, style_layout
 from app.graphs.models import FigurePayload, GraphStyle
 from app.graphs.nonlinear_fit_plots import MODEL_A_COLOR, MODEL_B_COLOR, OBSERVED_POINT_SIZE
 from app.stats.common import ResidualPoint
+from app.stats.multiple_linear_regression_models import MultipleLinearRegressionResult
 from app.stats.nonlinear_model_comparison_global_models import (
     GlobalNonlinearModelComparisonResult,
 )
@@ -125,13 +126,17 @@ def _build_figure(
     title: str,
     x_title: str,
     panels: Sequence[_Panel],
+    *,
+    first_panel_label: str = "residual vs X",
+    first_x_label: str = "X",
 ) -> FigurePayload | None:
     visible_panels = [panel for panel in panels if panel.series]
     if not visible_panels:
         return None
     block_count = len(visible_panels)
     panel_labels = [escape_text(panel.title) for panel in visible_panels]
-    subplot_titles = [f"{label}<br>{suffix}" for label in panel_labels for suffix in PANEL_LABELS]
+    panel_suffixes = (first_panel_label, *PANEL_LABELS[1:])
+    subplot_titles = [f"{label}<br>{suffix}" for label in panel_labels for suffix in panel_suffixes]
     figure = make_subplots(
         rows=2 * block_count,
         cols=2,
@@ -161,7 +166,7 @@ def _build_figure(
                 series,
                 [point.x for point in series.points],
                 y_values,
-                "X",
+                first_x_label,
                 row=top_row,
                 col=1,
                 panel_label=panel_label,
@@ -366,10 +371,43 @@ def build_simple_linear_residual_plot(
     return _build_figure("Residuals: simple linear regression", result.x_column_title, panels)
 
 
+def build_multiple_linear_residual_plot(
+    result: MultipleLinearRegressionResult,
+) -> FigurePayload | None:
+    """Plot multiple linear regression standardized residual diagnostics per Y column."""
+    panels = [
+        _Panel(
+            title=yr.title,
+            series=_series(
+                "Residuals",
+                [
+                    ResidualPoint(
+                        x=point.leverage,
+                        fitted=point.fitted,
+                        residual=point.residual,
+                        standardized_residual=point.standardized_residual,
+                    )
+                    for point in yr.residual_points
+                ],
+                MODEL_A_COLOR,
+            ),
+        )
+        for yr in result.y_results
+    ]
+    return _build_figure(
+        "Residuals: multiple linear regression",
+        "Leverage",
+        panels,
+        first_panel_label="residual vs leverage",
+        first_x_label="Leverage",
+    )
+
+
 __all__ = [
     "build_comparison_residual_plot",
     "build_fit_residual_plot",
     "build_global_comparison_residual_plot",
+    "build_multiple_linear_residual_plot",
     "build_simple_linear_residual_plot",
     "normal_qq_points",
 ]
