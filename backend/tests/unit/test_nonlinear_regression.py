@@ -370,9 +370,7 @@ def test_confidence_band_and_residual_points_for_separate_fit() -> None:
     for row, point, residual in zip(rows, fit.residual_points, residuals, strict=True):
         assert point.residual == pytest.approx(residual)
         assert point.fitted + point.residual == pytest.approx(float(row[1] or 0.0))
-        assert point.standardized_residual == pytest.approx(
-            residual / fit.residual_standard_error
-        )
+        assert point.standardized_residual == pytest.approx(residual / fit.residual_standard_error)
     assert [point.x for point in fit.residual_points] == [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
 
 
@@ -420,8 +418,7 @@ def test_interpolation_finds_roots_and_delta_method_intervals() -> None:
 
 def test_interpolation_returns_multiple_roots_sorted() -> None:
     rows = [
-        [str(x), str(2.0 + 8.0 * math.exp(-0.5 * ((x - 1.0) / 2.0) ** 2))]
-        for x in range(-4, 7)
+        [str(x), str(2.0 + 8.0 * math.exp(-0.5 * ((x - 1.0) / 2.0) ** 2))] for x in range(-4, 7)
     ]
     result = compute(rows, equation="gaussian", interpolation_y=[6.0])
     fit = result.y_results[0].fit
@@ -513,9 +510,7 @@ def test_weighted_fit_uses_weights_and_echoes_choice() -> None:
     unweighted = compute(rows, equation="linear", weight_by="none").y_results[0].fit
     default = compute(rows, equation="linear").y_results[0].fit
     assert unweighted.parameters == default.parameters
-    assert unweighted.parameters[1].estimate != pytest.approx(
-        fit.parameters[1].estimate, rel=1e-4
-    )
+    assert unweighted.parameters[1].estimate != pytest.approx(fit.parameters[1].estimate, rel=1e-4)
     json.dumps(result.model_dump(), allow_nan=False)
 
 
@@ -533,9 +528,7 @@ def test_weighted_invalid_rows_are_excluded_and_counted() -> None:
     assert "excluded" in y_result.fit.note
 
     negative = [[str(x), str(y)] for x, y in enumerate([-1.0, 2.0, 3.0, 4.0, 5.0, 6.0], start=1)]
-    inverse_y = compute(
-        negative, equation="linear", weight_by="inverse_y"
-    ).y_results[0]
+    inverse_y = compute(negative, equation="linear", weight_by="inverse_y").y_results[0]
     assert inverse_y.weighted_out_pairs == 1
     assert inverse_y.fit.n == 5
     assert inverse_y.fit.note is not None
@@ -596,28 +589,40 @@ def test_fixed_and_bound_validation_errors() -> None:
 
 def test_bounds_keep_wald_se_and_note_active_bound() -> None:
     rows = [[str(x), str(2.0 + 3.0 * x + (0.1 if x % 2 else -0.1))] for x in range(1, 10)]
-    unbounded = compute(
-        rows,
-        equation="linear",
-        initial_values={"Intercept": 0.0, "Slope": 1.0},
-    ).y_results[0].fit
-    interior = compute(
-        rows,
-        equation="linear",
-        initial_values={"Intercept": 0.0, "Slope": 1.0},
-        bounds={"Slope": {"lower": 1.0, "upper": 5.0}},
-    ).y_results[0].fit
+    unbounded = (
+        compute(
+            rows,
+            equation="linear",
+            initial_values={"Intercept": 0.0, "Slope": 1.0},
+        )
+        .y_results[0]
+        .fit
+    )
+    interior = (
+        compute(
+            rows,
+            equation="linear",
+            initial_values={"Intercept": 0.0, "Slope": 1.0},
+            bounds={"Slope": {"lower": 1.0, "upper": 5.0}},
+        )
+        .y_results[0]
+        .fit
+    )
     assert interior.available is True
     for got, want in zip(interior.parameters, unbounded.parameters, strict=True):
         assert got.estimate == pytest.approx(want.estimate, rel=1e-5, abs=1e-6)
     assert interior.note is None
 
-    active = compute(
-        rows,
-        equation="linear",
-        initial_values={"Intercept": 0.0, "Slope": 11.0},
-        bounds={"Slope": {"lower": 10.0}},
-    ).y_results[0].fit
+    active = (
+        compute(
+            rows,
+            equation="linear",
+            initial_values={"Intercept": 0.0, "Slope": 11.0},
+            bounds={"Slope": {"lower": 10.0}},
+        )
+        .y_results[0]
+        .fit
+    )
     assert active.available is True
     slope = active.parameters[1]
     assert slope.estimate == pytest.approx(10.0, abs=1e-5)
@@ -650,9 +655,7 @@ def test_automatic_start_outside_bounds_is_a_safe_failure() -> None:
         allow_subnormal=False,
     ),
 )
-def test_fixed_slope_stays_exact_and_json_safe(
-    values: list[float], slope: float
-) -> None:
+def test_fixed_slope_stays_exact_and_json_safe(values: list[float], slope: float) -> None:
     rows = [[str(i + 1), str(value)] for i, value in enumerate(values)]
     result = compute(rows, equation="linear", fixed_values={"Slope": slope})
     json.dumps(result.model_dump(), allow_nan=False)
@@ -664,7 +667,5 @@ def test_fixed_slope_stays_exact_and_json_safe(
     assert fit.parameters[1].fixed is True
     assert fit.parameters[1].estimate == slope
     assert fit.parameters[1].standard_error is None
-    expected = sum(
-        value - slope * (i + 1) for i, value in enumerate(values)
-    ) / len(values)
+    expected = sum(value - slope * (i + 1) for i, value in enumerate(values)) / len(values)
     assert fit.parameters[0].estimate == pytest.approx(expected, rel=1e-6, abs=1e-8)

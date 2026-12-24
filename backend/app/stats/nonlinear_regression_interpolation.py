@@ -48,9 +48,7 @@ def _find_roots(
             roots.append(float(x_value))
 
     def residual(x_value: float) -> float:
-        return float(
-            _evaluate(function, np.asarray([x_value], dtype=float), theta)[0]
-        ) - target
+        return float(_evaluate(function, np.asarray([x_value], dtype=float), theta)[0]) - target
 
     for index in range(grid.size - 1):
         left = float(delta[index])
@@ -94,9 +92,7 @@ def _interpolation_interval(
         minus = float(_evaluate(function, np.asarray([root - x_step]), theta)[0])
         slope = (plus - minus) / (2.0 * x_step)
         gradient = numeric_jacobian(
-            lambda vector: _evaluate(
-                function, np.asarray([root], dtype=float), vector
-            ),
+            lambda vector: _evaluate(function, np.asarray([root], dtype=float), vector),
             theta,
         )
         if not (math.isfinite(slope) and slope != 0.0):

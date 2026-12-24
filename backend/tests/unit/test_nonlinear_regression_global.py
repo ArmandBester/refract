@@ -173,9 +173,7 @@ def test_global_interpolation_uses_joint_fit_uncertainty() -> None:
         assert point.x == pytest.approx((10.0 - intercept) / 3.0, rel=1e-2, abs=1e-1)
         assert point.ci_lower is not None and point.ci_upper is not None
         assert point.ci_lower < point.x < point.ci_upper
-    no_targets = compute(
-        rows, equation="linear", shared_parameters=["Slope"]
-    )
+    no_targets = compute(rows, equation="linear", shared_parameters=["Slope"])
     assert no_targets.params.interpolation_y is None
     assert all(yr.interpolations == [] for yr in no_targets.global_y_results)
     json.dumps(result.model_dump(), allow_nan=False)
@@ -231,8 +229,7 @@ def test_weighted_global_fit_uses_joint_weights() -> None:
 
 def test_weighted_global_fit_excludes_invalid_rows_per_y() -> None:
     rows = [
-        [str(x), "0" if x == 1 else str(2.0 + 3.0 * x), str(5.0 + 3.0 * x)]
-        for x in range(1, 7)
+        [str(x), "0" if x == 1 else str(2.0 + 3.0 * x), str(5.0 + 3.0 * x)] for x in range(1, 7)
     ]
     result = compute(
         rows,
@@ -397,9 +394,7 @@ def test_global_column_order_does_not_change_shared_fit(
     assert forward_fit.parameters[0].estimate == pytest.approx(
         backward_fit.parameters[0].estimate, rel=1e-5, abs=1e-6
     )
-    assert forward_fit.r_squared == pytest.approx(
-        backward_fit.r_squared, rel=1e-5, abs=1e-6
-    )
+    assert forward_fit.r_squared == pytest.approx(backward_fit.r_squared, rel=1e-5, abs=1e-6)
     first_r2 = forward.global_y_results[0].r_squared
     second_r2 = backward.global_y_results[1].r_squared
     if first_r2 is not None and second_r2 is not None:

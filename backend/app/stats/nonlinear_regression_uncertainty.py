@@ -46,8 +46,7 @@ def numeric_jacobian(
         plus[column] += step
         minus[column] -= step
         jacobian[:, column] = (
-            np.asarray(function(plus), dtype=float)
-            - np.asarray(function(minus), dtype=float)
+            np.asarray(function(plus), dtype=float) - np.asarray(function(minus), dtype=float)
         ) / (2.0 * step)
     return jacobian
 
@@ -153,13 +152,9 @@ def residual_points(
             x=float(x_value),
             fitted=float(y_value - residual),
             residual=float(residual),
-            standardized_residual=(
-                float(diagnostic / residual_se) if residual_se > 0.0 else 0.0
-            ),
+            standardized_residual=(float(diagnostic / residual_se) if residual_se > 0.0 else 0.0),
         )
-        for x_value, y_value, residual, diagnostic in zip(
-            xs, ys, residuals, source, strict=True
-        )
+        for x_value, y_value, residual, diagnostic in zip(xs, ys, residuals, source, strict=True)
     ]
 
 

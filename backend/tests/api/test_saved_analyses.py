@@ -628,14 +628,13 @@ def test_bulk_recompute_does_not_overwrite_concurrent_single_recompute(
         assert undone.status_code == 200
         assert undone.json()["restored"] == 1
         assert undone.json()["skipped"] == 0
-        assert client.get(f"/api/saved-analyses/{second['id']}").json()["result"]["columns"][
-            0
-        ]["mean"] == 7.0
+        assert (
+            client.get(f"/api/saved-analyses/{second['id']}").json()["result"]["columns"][0]["mean"]
+            == 7.0
+        )
 
 
-def test_bulk_recompute_skips_renamed_and_deleted_saved_analyses(
-    app_factory, monkeypatch
-) -> None:
+def test_bulk_recompute_skips_renamed_and_deleted_saved_analyses(app_factory, monkeypatch) -> None:
     with app_factory("single_user") as client:
         project_id = _create_project(client)
         table = _column_table(client, project_id)
@@ -804,9 +803,7 @@ def test_bulk_recompute_only_one_worker_claims_job(app_factory, monkeypatch) -> 
         assert finished["recomputed"] == 2
 
 
-def test_two_simultaneous_recompute_requests_start_one_worker(
-    app_factory, monkeypatch
-) -> None:
+def test_two_simultaneous_recompute_requests_start_one_worker(app_factory, monkeypatch) -> None:
     with app_factory("single_user") as client:
         project_id = _create_project(client)
         table = _column_table(client, project_id)
@@ -844,9 +841,7 @@ def test_two_simultaneous_recompute_requests_start_one_worker(
         responses = []
 
         def send_request() -> None:
-            responses.append(
-                client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
-            )
+            responses.append(client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale"))
 
         threads = [threading.Thread(target=send_request) for _ in range(2)]
         for thread in threads:
@@ -930,9 +925,10 @@ def test_cancel_bulk_recompute_stops_before_next_item(app_factory, monkeypatch) 
             json={"updates": [{"row": 0, "col": 0, "value": "10"}]},
         )
         assert edited.status_code == 200
-        assert client.post(
-            f"/api/tables/{table_id}/saved-analyses/recompute-stale/cancel"
-        ).status_code == 404
+        assert (
+            client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale/cancel").status_code
+            == 404
+        )
         started, release = _gate_first_analysis(monkeypatch)
 
         started_response = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
@@ -940,9 +936,7 @@ def test_cancel_bulk_recompute_stops_before_next_item(app_factory, monkeypatch) 
         assert started_response.json()["cancel_requested"] is False
         try:
             assert started.wait(timeout=5)
-            cancelled = client.post(
-                f"/api/tables/{table_id}/saved-analyses/recompute-stale/cancel"
-            )
+            cancelled = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale/cancel")
             assert cancelled.status_code == 202
             assert cancelled.json()["status"] == "running"
             assert cancelled.json()["cancel_requested"] is True
@@ -963,9 +957,10 @@ def test_cancel_bulk_recompute_stops_before_next_item(app_factory, monkeypatch) 
         assert undone.status_code == 200
         assert undone.json()["restored"] == 1
         assert undone.json()["skipped"] == 0
-        assert client.post(
-            f"/api/tables/{table_id}/saved-analyses/recompute-stale/cancel"
-        ).status_code == 409
+        assert (
+            client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale/cancel").status_code
+            == 409
+        )
 
         restarted = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
         assert restarted.status_code == 202
@@ -1045,9 +1040,7 @@ def test_restart_marks_running_recompute_job_as_interrupted(tmp_path: Path) -> N
         assert body["error"] == "Interrupted by backend restart. Start the recompute again."
         assert body["processed"] == 1
 
-        other = client.get(
-            f"/api/tables/{other_table['id']}/saved-analyses/recompute-stale"
-        )
+        other = client.get(f"/api/tables/{other_table['id']}/saved-analyses/recompute-stale")
         assert other.status_code == 200
         assert other.json()["status"] == "completed"
 
@@ -1101,9 +1094,7 @@ def test_saved_analysis_requires_owner_in_multi_user_mode(app_factory) -> None:
         assert client.get("/api/saved-analyses/1").status_code == 401
         assert client.get("/api/tables/1/saved-analyses/recompute-stale").status_code == 401
         assert client.post("/api/tables/1/saved-analyses/recompute-stale").status_code == 401
-        assert (
-            client.post("/api/tables/1/saved-analyses/recompute-stale/cancel").status_code == 401
-        )
+        assert client.post("/api/tables/1/saved-analyses/recompute-stale/cancel").status_code == 401
         assert client.post("/api/tables/1/saved-analyses/recompute-stale/undo").status_code == 401
 
         client.post("/api/auth/register", json={"username": "alice", "password": "password123"})

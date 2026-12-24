@@ -117,9 +117,10 @@ def test_per_series_styles_apply_in_order_and_repeat() -> None:
         "#aa0000",
         "#00aa00",
     ]
-    assert [
-        item.point_shape for item in scatter.params.style.series_styles
-    ] == ["square", "diamond"]
+    assert [item.point_shape for item in scatter.params.style.series_styles] == [
+        "square",
+        "diamond",
+    ]
     traces = scatter.figure.data
     assert [trace["marker"]["color"] for trace in traces] == [
         "#aa0000",
@@ -476,8 +477,7 @@ def test_global_nonlinear_graph_draws_curve_and_points_for_each_y() -> None:
     )
     assert result.params.shared_parameters == ["Slope"]
     assert [
-        (series.title, series.n, series.missing, series.non_numeric)
-        for series in result.series
+        (series.title, series.n, series.missing, series.non_numeric) for series in result.series
     ] == [
         ("Y1", 5, 0, 0),
         ("Y2", 4, 1, 0),
@@ -516,15 +516,11 @@ def test_global_nonlinear_graph_draws_curve_and_points_for_each_y() -> None:
     assert y1_curve["line"] == {"color": "#2f6f9f", "width": 2.0}
     assert all(
         low <= fit <= high
-        for low, fit, high in zip(
-            y1_lower["y"], y1_curve["y"], y1_upper["y"], strict=True
-        )
+        for low, fit, high in zip(y1_lower["y"], y1_curve["y"], y1_upper["y"], strict=True)
     )
     assert all(
         low <= fit <= high
-        for low, fit, high in zip(
-            y2_lower["y"], y2_curve["y"], y2_upper["y"], strict=True
-        )
+        for low, fit, high in zip(y2_lower["y"], y2_curve["y"], y2_upper["y"], strict=True)
     )
     assert y1_points["x"] == [1.0, 2.0, 3.0, 4.0, 5.0]
     assert y1_points["y"] == [5.0, 8.0, 11.0, 14.0, 17.0]
@@ -552,8 +548,7 @@ def test_global_nonlinear_graph_draws_curve_and_points_for_each_y() -> None:
     )
     assert [series.available for series in failed.series] == [False, False]
     assert all(
-        series.note and "at least one valid X-Y pair" in series.note
-        for series in failed.series
+        series.note and "at least one valid X-Y pair" in series.note for series in failed.series
     )
     assert failed.figure.data == []
     assert failed.notes == ["No series could be plotted for this graph."]
@@ -670,24 +665,9 @@ def test_invalid_inputs_and_params_are_rejected() -> None:
         {"style": {"line_width": 0.1}},
         {"style": {"color": "red"}},
         {"style": {"point_size": 100}},
-        {
-            "style": {
-                "series_styles": [{"color": "red", "point_shape": "circle"}]
-            }
-        },
-        {
-            "style": {
-                "series_styles": [{"color": "#aa0000", "point_shape": "star"}]
-            }
-        },
-        {
-            "style": {
-                "series_styles": [
-                    {"color": "#aa0000", "point_shape": "circle"}
-                ]
-                * 51
-            }
-        },
+        {"style": {"series_styles": [{"color": "red", "point_shape": "circle"}]}},
+        {"style": {"series_styles": [{"color": "#aa0000", "point_shape": "star"}]}},
+        {"style": {"series_styles": [{"color": "#aa0000", "point_shape": "circle"}] * 51}},
         {"graph_type": "nonlinear", "equation": "linear", "fixed_values": {"Bad": 1.0}},
         {
             "graph_type": "nonlinear",

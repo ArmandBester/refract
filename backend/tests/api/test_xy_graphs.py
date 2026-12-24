@@ -111,9 +111,10 @@ def test_xy_graph_defaults_echo_and_preserve_row_order(app_factory) -> None:
             {"color": "#aa0000", "point_shape": "square"},
             {"color": "#00aa00", "point_shape": "diamond"},
         ]
-        assert [
-            trace["marker"]["color"] for trace in styled_result["figure"]["data"]
-        ] == ["#aa0000", "#00aa00"]
+        assert [trace["marker"]["color"] for trace in styled_result["figure"]["data"]] == [
+            "#aa0000",
+            "#00aa00",
+        ]
 
 
 def test_xy_graph_explicit_line_params_and_recompute_after_edit(app_factory) -> None:
@@ -193,17 +194,9 @@ def test_xy_regression_graph_endpoint(app_factory) -> None:
         assert traces[5]["name"] == "Y"
         assert traces[6]["name"] == "Standardized residuals"
         assert traces[7]["name"] == "Cook's distance"
-        assert (
-            result["figure"]["layout"]["yaxis2"]["title"]["text"]
-            == "Standardized residual"
-        )
-        assert (
-            result["figure"]["layout"]["yaxis3"]["title"]["text"]
-            == "Cook's distance"
-        )
-        assert any(
-            "Influence diagnostics:" in note for note in result["notes"]
-        )
+        assert result["figure"]["layout"]["yaxis2"]["title"]["text"] == "Standardized residual"
+        assert result["figure"]["layout"]["yaxis3"]["title"]["text"] == "Cook's distance"
+        assert any("Influence diagnostics:" in note for note in result["notes"])
         assert "NaN" not in response.text
 
         multi_y = _create_table(
@@ -262,9 +255,7 @@ def test_xy_nonlinear_graph_endpoint(app_factory) -> None:
         assert traces[3]["name"] == "Y"
         assert traces[3]["mode"] == "markers"
         assert traces[4]["name"] == "Standardized residuals"
-        assert result["figure"]["layout"]["yaxis2"]["title"]["text"] == (
-            "Standardized residual"
-        )
+        assert result["figure"]["layout"]["yaxis2"]["title"]["text"] == ("Standardized residual")
         assert "NaN" not in response.text
 
         interpolated = client.post(
@@ -318,9 +309,7 @@ def test_xy_nonlinear_graph_endpoint(app_factory) -> None:
         assert constrained.status_code == 200
         constrained_data = constrained.json()
         assert constrained_data["params"]["fixed_values"] == {"Intercept": 2.5}
-        assert constrained_data["params"]["bounds"] == {
-            "Slope": {"lower": 1.0, "upper": 2.0}
-        }
+        assert constrained_data["params"]["bounds"] == {"Slope": {"lower": 1.0, "upper": 2.0}}
         assert constrained_data["series"][0]["available"] is True
         assert constrained_data["figure"]["data"][2]["name"] == "Fitted straight line"
 
@@ -483,24 +472,9 @@ def test_xy_graph_rejects_invalid_params_and_non_xy_tables(app_factory) -> None:
             {"style": {"color": "red"}},
             {"style": {"font_size": 1}},
             {"style": {"point_size": 100}},
-            {
-                "style": {
-                    "series_styles": [{"color": "red", "point_shape": "circle"}]
-                }
-            },
-            {
-                "style": {
-                    "series_styles": [{"color": "#aa0000", "point_shape": "star"}]
-                }
-            },
-            {
-                "style": {
-                    "series_styles": [
-                        {"color": "#aa0000", "point_shape": "circle"}
-                    ]
-                    * 51
-                }
-            },
+            {"style": {"series_styles": [{"color": "red", "point_shape": "circle"}]}},
+            {"style": {"series_styles": [{"color": "#aa0000", "point_shape": "star"}]}},
+            {"style": {"series_styles": [{"color": "#aa0000", "point_shape": "circle"}] * 51}},
             {
                 "graph_type": "nonlinear",
                 "equation": "linear",

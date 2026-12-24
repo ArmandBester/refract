@@ -21,9 +21,7 @@ depends_on: str | Sequence[str] | None = None
 def upgrade() -> None:
     op.add_column(
         "saved_analysis_recompute_jobs",
-        sa.Column(
-            "cancel_requested", sa.Boolean(), server_default=sa.false(), nullable=False
-        ),
+        sa.Column("cancel_requested", sa.Boolean(), server_default=sa.false(), nullable=False),
     )
 
 

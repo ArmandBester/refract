@@ -74,13 +74,9 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
 
     if not points:
         return unavailable_figure([scene], params, "No numeric X-Y pairs")
-    bands = compute_regression_bands(
-        points, params.confidence_level, REGRESSION_BAND_GRID_POINTS
-    )
+    bands = compute_regression_bands(points, params.confidence_level, REGRESSION_BAND_GRID_POINTS)
     if not bands.available or bands.slope is None or bands.intercept is None:
-        return unavailable_figure(
-            [scene], params, bands.note or "Regression is not available."
-        )
+        return unavailable_figure([scene], params, bands.note or "Regression is not available.")
 
     observed_x = [point[0] for point in points]
     observed_y = [point[1] for point in points]
@@ -142,9 +138,7 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
             mode="markers",
             name=scene.title,
             marker=marker,
-            hovertemplate=(
-                f"{escape_text(scene.title)}<br>X: %{{x}}<br>Y: %{{y}}<extra></extra>"
-            ),
+            hovertemplate=(f"{escape_text(scene.title)}<br>X: %{{x}}<br>Y: %{{y}}<extra></extra>"),
         ),
         row=1,
         col=1,
@@ -167,10 +161,7 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
             mode="markers",
             name="Cook's distance",
             marker=marker,
-            hovertemplate=(
-                "Cook's distance<br>X: %{x}<br>Cook's distance: %{y}"
-                "<extra></extra>"
-            ),
+            hovertemplate=("Cook's distance<br>X: %{x}<br>Cook's distance: %{y}<extra></extra>"),
         ),
         row=3,
         col=1,
@@ -229,9 +220,7 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
         "title": {"text": "Cook's distance"},
     }
     layout["annotations"] = annotations
-    graph_notes = (
-        [f"Influence diagnostics: {influence.note}"] if influence.note else []
-    )
+    graph_notes = [f"Influence diagnostics: {influence.note}"] if influence.note else []
     return BuiltXyFigure(
         figure=serialize_figure(figure, layout),
         series=[series_result(scene, available=True, notes=notes)],
@@ -259,9 +248,7 @@ def _build_nonlinear_figure(scene: XySeriesScene, params: XyGraphParams) -> Buil
         params.weight_by,
     )
     if not fit.available:
-        return unavailable_figure(
-            [scene], params, fit.note or "Curve fit is not available."
-        )
+        return unavailable_figure([scene], params, fit.note or "Curve fit is not available.")
     if fit.weighted_out_pairs > 0:
         notes.append(weighted_out_note(fit.weighted_out_pairs))
 
@@ -302,9 +289,7 @@ def _build_nonlinear_figure(scene: XySeriesScene, params: XyGraphParams) -> Buil
     ):
         figure.add_trace(trace, row=1, col=1)
     residual_x = [point.x for point in fit.residual_points]
-    residual_y = [
-        point.standardized_residual for point in fit.residual_points
-    ]
+    residual_y = [point.standardized_residual for point in fit.residual_points]
     figure.add_trace(
         residual_trace(
             residual_x,

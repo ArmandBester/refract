@@ -303,9 +303,7 @@ def compute_repeated_measures_mixed_model(
                 missingness_by_condition[condition_index] += 1
                 missing_conditions.append(condition_index)
         pattern = tuple(missing_conditions)
-        missingness_pattern_counts[pattern] = (
-            missingness_pattern_counts.get(pattern, 0) + 1
-        )
+        missingness_pattern_counts[pattern] = missingness_pattern_counts.get(pattern, 0) + 1
     missingness_patterns = [
         RepeatedMeasuresMixedModelMissingnessPattern(
             missing_conditions=[groups[index].title for index in pattern],
@@ -505,9 +503,7 @@ def compute_repeated_measures_mixed_model(
                 else 0.0
             )
             conditional_residuals = scaled_residuals - random_effect_scaled
-            conditional_residuals_scaled.extend(
-                float(value) for value in conditional_residuals
-            )
+            conditional_residuals_scaled.extend(float(value) for value in conditional_residuals)
             for index, condition in enumerate(subject_conditions):
                 conditional_residuals_by_condition_scaled[int(condition)].append(
                     float(conditional_residuals[index])
@@ -519,9 +515,7 @@ def compute_repeated_measures_mixed_model(
             score = design.T @ solved_residuals
             delta = full_cov_beta @ score
             try:
-                cook = float(delta @ np.linalg.solve(full_cov_beta, delta)) / max(
-                    num_conditions, 1
-                )
+                cook = float(delta @ np.linalg.solve(full_cov_beta, delta)) / max(num_conditions, 1)
             except np.linalg.LinAlgError:
                 cook = 0.0
             max_abs_standardized = 0.0
@@ -563,14 +557,9 @@ def compute_repeated_measures_mixed_model(
             )
 
     if full_success:
-        residual_normality = shapiro_wilk(
-            np.asarray(conditional_residuals_scaled, dtype=float)
-        )
+        residual_normality = shapiro_wilk(np.asarray(conditional_residuals_scaled, dtype=float))
         residual_homogeneity = bartlett_homogeneity(
-            [
-                np.asarray(group, dtype=float)
-                for group in conditional_residuals_by_condition_scaled
-            ]
+            [np.asarray(group, dtype=float) for group in conditional_residuals_by_condition_scaled]
         )
 
     # Likelihood-ratio test.

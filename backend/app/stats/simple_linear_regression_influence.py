@@ -35,9 +35,7 @@ def compute_influence_diagnostics(
     points: list[InfluencePoint] = []
     standardized_flagged: list[int] = []
     cooks_flagged: list[int] = []
-    for index, (x, residual) in enumerate(
-        zip(xs, fit.residuals, strict=True), start=1
-    ):
+    for index, (x, residual) in enumerate(zip(xs, fit.residuals, strict=True), start=1):
         h = leverage_at(fit, float(x))
         standardized = None
         cooks = None
@@ -47,8 +45,7 @@ def compute_influence_diagnostics(
         elif h >= 1.0:
             unit_leverage = True
         standardized_is_flagged = (
-            standardized is not None
-            and abs(standardized) > STANDARDIZED_RESIDUAL_THRESHOLD
+            standardized is not None and abs(standardized) > STANDARDIZED_RESIDUAL_THRESHOLD
         )
         cooks_is_flagged = cooks is not None and cooks > cooks_threshold
         if standardized_is_flagged:
@@ -72,8 +69,7 @@ def compute_influence_diagnostics(
         )
     elif unit_leverage:
         note_parts.append(
-            "A point has leverage 1; its standardized residual and Cook's "
-            "distance are undefined."
+            "A point has leverage 1; its standardized residual and Cook's distance are undefined."
         )
     note_parts.append(
         f"Pairs are flagged when |standardized residual| > "
@@ -84,14 +80,10 @@ def compute_influence_diagnostics(
     flagged_parts: list[str] = []
     if standardized_flagged:
         flagged_parts.append(
-            "standardized residual "
-            + ", ".join(str(index) for index in standardized_flagged)
+            "standardized residual " + ", ".join(str(index) for index in standardized_flagged)
         )
     if cooks_flagged:
-        flagged_parts.append(
-            "Cook's distance "
-            + ", ".join(str(index) for index in cooks_flagged)
-        )
+        flagged_parts.append("Cook's distance " + ", ".join(str(index) for index in cooks_flagged))
     if flagged_parts:
         note_parts.append("Flagged pairs: " + "; ".join(flagged_parts) + ".")
     else:

@@ -70,9 +70,7 @@ def series_result(
     )
 
 
-def resolve_series_style(
-    style: XyGraphStyle, index: int
-) -> XySeriesStyle | XyGraphStyle:
+def resolve_series_style(style: XyGraphStyle, index: int) -> XySeriesStyle | XyGraphStyle:
     """Return the explicit style for a zero-based series index."""
     if style.series_styles:
         return style.series_styles[index % len(style.series_styles)]
@@ -146,8 +144,7 @@ def residual_trace(
             "symbol": resolved.point_shape,
         },
         hovertemplate=(
-            "Standardized residual<br>X: %{x}<br>"
-            "Standardized residual: %{y}<extra></extra>"
+            "Standardized residual<br>X: %{x}<br>Standardized residual: %{y}<extra></extra>"
         ),
     )
 
@@ -214,9 +211,7 @@ def curve_trace(
     )
 
 
-def point_trace(
-    scene: XySeriesScene, *, style: XyGraphStyle, series_index: int = 0
-) -> go.Scatter:
+def point_trace(scene: XySeriesScene, *, style: XyGraphStyle, series_index: int = 0) -> go.Scatter:
     points = scene.points
     resolved = resolve_series_style(style, series_index)
     return go.Scatter(
@@ -229,9 +224,7 @@ def point_trace(
             "size": style.point_size,
             "symbol": resolved.point_shape,
         },
-        hovertemplate=(
-            f"{escape_text(scene.title)}<br>X: %{{x}}<br>Y: %{{y}}<extra></extra>"
-        ),
+        hovertemplate=(f"{escape_text(scene.title)}<br>X: %{{x}}<br>Y: %{{y}}<extra></extra>"),
     )
 
 
@@ -250,12 +243,10 @@ def interpolation_traces(
     traces: list[go.Scatter] = []
     for target, points in groups.items():
         upper = [
-            point.ci_upper - point.x if point.ci_upper is not None else 0.0
-            for point in points
+            point.ci_upper - point.x if point.ci_upper is not None else 0.0 for point in points
         ]
         lower = [
-            point.x - point.ci_lower if point.ci_lower is not None else 0.0
-            for point in points
+            point.x - point.ci_lower if point.ci_lower is not None else 0.0 for point in points
         ]
         traces.append(
             go.Scatter(
@@ -279,8 +270,7 @@ def interpolation_traces(
                     "width": 0,
                 },
                 hovertemplate=(
-                    f"Interpolated X for Y = {target:g}<br>"
-                    "X: %{x}<br>Y: %{y}<extra></extra>"
+                    f"Interpolated X for Y = {target:g}<br>X: %{{x}}<br>Y: %{{y}}<extra></extra>"
                 ),
             )
         )

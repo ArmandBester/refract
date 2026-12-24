@@ -340,9 +340,7 @@ def test_xy_nonlinear_constraint_settings_roundtrip(app_factory) -> None:
         )
         assert saved.status_code == 200
         assert saved.json()["params"]["fixed_values"] == {"Intercept": 2.5}
-        assert saved.json()["params"]["bounds"] == {
-            "Slope": {"lower": 1.0, "upper": 2.0}
-        }
+        assert saved.json()["params"]["bounds"] == {"Slope": {"lower": 1.0, "upper": 2.0}}
         assert saved.json()["params"]["shared_parameters"] == ["Slope"]
         assert saved.json()["params"]["interpolation_y"] == [7.0]
         assert saved.json()["params"]["weight_by"] == "inverse_y_squared"

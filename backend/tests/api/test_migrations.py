@@ -28,8 +28,7 @@ def test_migrations_upgrade_fresh_database(tmp_path: Path, monkeypatch) -> None:
     table_columns = {column["name"] for column in inspector.get_columns("tables")}
     saved_columns = {column["name"] for column in inspector.get_columns("saved_analyses")}
     job_columns = {
-        column["name"]
-        for column in inspector.get_columns("saved_analysis_recompute_jobs")
+        column["name"] for column in inspector.get_columns("saved_analysis_recompute_jobs")
     }
     engine.dispose()
     assert {

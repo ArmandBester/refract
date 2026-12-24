@@ -105,9 +105,7 @@ def _unavailable(
 
 
 def near_bound(value: float, bound: float) -> bool:
-    return math.isfinite(bound) and abs(value - bound) <= BOUND_TOLERANCE * max(
-        1.0, abs(bound)
-    )
+    return math.isfinite(bound) and abs(value - bound) <= BOUND_TOLERANCE * max(1.0, abs(bound))
 
 
 def fit_nonlinear(
@@ -136,9 +134,7 @@ def fit_nonlinear(
     free_names = [name for name in parameter_names if name not in fixed]
     fitted_count = len(free_names)
     n = int(xs.size)
-    resolved_start: dict[str, float] = (
-        dict(initial_values) if initial_values is not None else {}
-    )
+    resolved_start: dict[str, float] = dict(initial_values) if initial_values is not None else {}
     if n < fitted_count + 1:
         return _unavailable(
             equation,
@@ -204,19 +200,14 @@ def fit_nonlinear(
         )
 
     start_echo = {
-        name: fixed[name] if name in fixed else resolved_start[name]
-        for name in parameter_names
+        name: fixed[name] if name in fixed else resolved_start[name] for name in parameter_names
     }
     theta0 = np.asarray([resolved_start[name] for name in free_names], dtype=float)
 
     def residual(theta: np.ndarray) -> np.ndarray:
-        free_values = {
-            name: float(value)
-            for name, value in zip(free_names, theta, strict=True)
-        }
+        free_values = {name: float(value) for name, value in zip(free_names, theta, strict=True)}
         values = {
-            name: fixed[name] if name in fixed else free_values[name]
-            for name in parameter_names
+            name: fixed[name] if name in fixed else free_values[name] for name in parameter_names
         }
         predicted = evaluate_equation(equation, xs, values)
         if not bool(np.all(np.isfinite(predicted))):
@@ -268,18 +259,12 @@ def fit_nonlinear(
                 start_echo,
                 weighted_out_pairs=weighted_out,
             )
-        free_values = {
-            name: float(value)
-            for name, value in zip(free_names, result.x, strict=True)
-        }
+        free_values = {name: float(value) for name, value in zip(free_names, result.x, strict=True)}
     else:
         free_values = {}
         note = "All parameters are fixed; no fitting was performed."
 
-    values = {
-        name: fixed[name] if name in fixed else free_values[name]
-        for name in parameter_names
-    }
+    values = {name: fixed[name] if name in fixed else free_values[name] for name in parameter_names}
     if not all(math.isfinite(value) for value in values.values()):
         return _unavailable(
             equation,
@@ -298,9 +283,7 @@ def fit_nonlinear(
     df = n - fitted_count
     sigma2 = rss / df
     residual_se = math.sqrt(sigma2)
-    adjusted_r_squared = (
-        1.0 - (1.0 - r_squared) * (n - 1) / df if r_squared is not None else None
-    )
+    adjusted_r_squared = 1.0 - (1.0 - r_squared) * (n - 1) / df if r_squared is not None else None
 
     standard_errors: list[float] | None = None
     covariance_matrix: np.ndarray | None = None
@@ -357,11 +340,7 @@ def fit_nonlinear(
                 FittedNonlinearParameter(name=name, estimate=estimate, fixed=True)
             )
             continue
-        standard_error = (
-            standard_errors[free_index[name]]
-            if standard_errors is not None
-            else None
-        )
+        standard_error = standard_errors[free_index[name]] if standard_errors is not None else None
         if standard_error is None:
             fitted_parameters.append(FittedNonlinearParameter(name=name, estimate=estimate))
         elif standard_error > 0.0:

@@ -173,12 +173,8 @@ class XyGraphParams(BaseModel):
                 )
             return self
         if self.equation is not None:
-            validate_nonlinear_constraints(
-                self.equation, self.fixed_values, self.bounds
-            )
-            validate_shared_parameters(
-                self.equation, self.shared_parameters, self.fixed_values
-            )
+            validate_nonlinear_constraints(self.equation, self.fixed_values, self.bounds)
+            validate_shared_parameters(self.equation, self.shared_parameters, self.fixed_values)
             validate_initial_values(
                 self.equation,
                 self.initial_values,

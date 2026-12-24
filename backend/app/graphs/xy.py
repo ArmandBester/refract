@@ -73,9 +73,7 @@ def compute_xy_graph(data: XyGraphInput, params: XyGraphParams) -> XyGraphResult
     if params.graph_type == "nonlinear":
         if params.shared_parameters:
             if len(y_indices) < 2:
-                raise GraphInputError(
-                    "Shared parameters require at least two Y columns."
-                )
+                raise GraphInputError("Shared parameters require at least two Y columns.")
         elif len(y_indices) != 1:
             raise GraphInputError(
                 f"Nonlinear graphs require exactly one Y column; this table has {len(y_indices)}."

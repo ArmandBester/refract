@@ -62,9 +62,7 @@ def build_nonlinear_global_figure(
     )
     fit = computation.fit
     if not fit.available:
-        return unavailable_figure(
-            scenes, params, fit.note or "Curve fit is not available."
-        )
+        return unavailable_figure(scenes, params, fit.note or "Curve fit is not available.")
 
     y_count = len(scenes)
     rows = 1 + y_count
@@ -123,9 +121,7 @@ def build_nonlinear_global_figure(
     ):
         row = series_index + 2
         residual_x = [point.x for point in y_result.residual_points]
-        residual_y = [
-            point.standardized_residual for point in y_result.residual_points
-        ]
+        residual_y = [point.standardized_residual for point in y_result.residual_points]
         figure.add_trace(
             residual_trace(
                 residual_x,
@@ -161,9 +157,7 @@ def build_nonlinear_global_figure(
     for index, scene in enumerate(scenes, start=2):
         layout[f"yaxis{index}"] = {
             "automargin": True,
-            "title": {
-                "text": f"Standardized residual: {escape_text(scene.title)}"
-            },
+            "title": {"text": f"Standardized residual: {escape_text(scene.title)}"},
         }
     layout[f"xaxis{rows}"] = {
         "automargin": True,

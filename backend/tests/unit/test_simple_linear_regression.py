@@ -115,9 +115,7 @@ def test_lack_of_fit_unavailable() -> None:
     assert not two_levels.lack_of_fit.available
     assert "three distinct X" in (two_levels.lack_of_fit.note or "")
 
-    zero_pure_error = yr(
-        [(1.0, 2.0), (1.0, 2.0), (2.0, 4.0), (2.0, 4.0), (3.0, 6.0), (3.0, 6.0)]
-    )
+    zero_pure_error = yr([(1.0, 2.0), (1.0, 2.0), (2.0, 4.0), (2.0, 4.0), (3.0, 6.0), (3.0, 6.0)])
     assert not zero_pure_error.lack_of_fit.available
     assert "Pure error is zero" in (zero_pure_error.lack_of_fit.note or "")
 
@@ -200,9 +198,7 @@ def test_prediction_at_x_with_intervals() -> None:
     pred = r.y_results[0].prediction
     assert pred is not None and pred.available
     reg = r.y_results[0].regression
-    assert pred.fitted == pytest.approx(
-        reg.intercept + reg.slope * 2.5, rel=1e-12
-    )
+    assert pred.fitted == pytest.approx(reg.intercept + reg.slope * 2.5, rel=1e-12)
     assert pred.confidence_lower is not None and pred.confidence_upper is not None
     assert pred.prediction_lower is not None and pred.prediction_upper is not None
     assert pred.confidence_lower < pred.fitted < pred.confidence_upper

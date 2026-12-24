@@ -117,9 +117,7 @@ def compute_global_nonlinear(
         y_results=[],
         global_fit=computation.fit,
         global_y_results=computation.y_results,
-        checks=build_checks(
-            computation.y_results, params.alpha, computation.pooled_normality
-        ),
+        checks=build_checks(computation.y_results, params.alpha, computation.pooled_normality),
         summary=global_summary(computation.fit, shared_names),
     )
 
@@ -144,9 +142,7 @@ def compute_nonlinear_regression(
     if not y_indices:
         raise NonlinearRegressionInputError("Nonlinear regression requires at least one Y column.")
     if params.shared_parameters and len(y_indices) < 2:
-        raise NonlinearRegressionInputError(
-            "Shared parameters require at least two Y columns."
-        )
+        raise NonlinearRegressionInputError("Shared parameters require at least two Y columns.")
 
     x_index = x_indices[0]
     x_title = data.columns[x_index].title
@@ -183,9 +179,7 @@ def compute_nonlinear_regression(
         )
 
     if params.shared_parameters:
-        return compute_global_nonlinear(
-            data, params, x_index, x_title, series
-        )
+        return compute_global_nonlinear(data, params, x_index, x_title, series)
 
     y_results: list[NonlinearRegressionYResult] = []
     for item in series:

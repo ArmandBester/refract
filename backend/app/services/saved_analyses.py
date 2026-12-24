@@ -297,12 +297,8 @@ def _not_recomputed_item(
     )
 
 
-def _skipped_item(
-    saved: SavedAnalysis, previous_summary: str, reason: str
-) -> dict[str, Any]:
-    return _not_recomputed_item(
-        saved, previous_summary, "skipped", _SKIP_MESSAGES[reason], reason
-    )
+def _skipped_item(saved: SavedAnalysis, previous_summary: str, reason: str) -> dict[str, Any]:
+    return _not_recomputed_item(saved, previous_summary, "skipped", _SKIP_MESSAGES[reason], reason)
 
 
 def _recompute_one(

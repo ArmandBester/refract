@@ -141,12 +141,8 @@ def compute_repeated_measures_posthoc(
     for comparison_index, (index_a, index_b) in enumerate(pairs):
         group_a = groups[index_a]
         group_b = groups[index_b]
-        values_a = dict(
-            zip(parsed[index_a].row_indices, parsed[index_a].values, strict=True)
-        )
-        values_b = dict(
-            zip(parsed[index_b].row_indices, parsed[index_b].values, strict=True)
-        )
+        values_a = dict(zip(parsed[index_a].row_indices, parsed[index_a].values, strict=True))
+        values_b = dict(zip(parsed[index_b].row_indices, parsed[index_b].values, strict=True))
 
         x_values: list[float] = []
         y_values: list[float] = []

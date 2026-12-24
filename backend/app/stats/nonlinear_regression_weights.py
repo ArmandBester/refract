@@ -31,9 +31,7 @@ def weighted_out_note(count: int) -> str:
     )
 
 
-def apply_weights(
-    choice: WeightChoice, xs: np.ndarray, ys: np.ndarray
-) -> WeightedRows:
+def apply_weights(choice: WeightChoice, xs: np.ndarray, ys: np.ndarray) -> WeightedRows:
     """Return rows with positive finite weights for the selected choice."""
     xs_array = np.asarray(xs, dtype=float)
     ys_array = np.asarray(ys, dtype=float)

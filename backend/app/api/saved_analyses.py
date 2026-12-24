@@ -62,9 +62,7 @@ def _summary(saved: SavedAnalysis, table: DataTable) -> SavedAnalysisSummaryOut:
 def _job_out(job: SavedAnalysisRecomputeJob) -> SavedAnalysisRecomputeJobOut:
     return SavedAnalysisRecomputeJobOut(
         table_id=job.table_id,
-        status=cast(
-            "Literal['running', 'completed', 'failed', 'cancelled']", job.status
-        ),
+        status=cast("Literal['running', 'completed', 'failed', 'cancelled']", job.status),
         total_stale=job.total_stale,
         processed=job.processed,
         recomputed=job.recomputed,
