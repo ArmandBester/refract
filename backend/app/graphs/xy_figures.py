@@ -24,6 +24,7 @@ from app.graphs.xy_figure_common import (
     point_trace,
     residual_threshold_shapes,
     residual_trace,
+    resolve_series_style,
     row_notes,
     series_result,
     unavailable_figure,
@@ -348,7 +349,7 @@ def build_xy_figure(
     figure = go.Figure()
     results: list[GraphSeriesResult] = []
 
-    for scene in scenes:
+    for series_index, scene in enumerate(scenes):
         notes = row_notes(scene)
         points = scene.points
         if not points:
@@ -362,6 +363,7 @@ def build_xy_figure(
             )
             continue
 
+        resolved = resolve_series_style(style, series_index)
         if params.graph_type == "line":
             xs, ys = _line_coordinates(scene.rows)
             mode = "lines+markers"
@@ -376,9 +378,9 @@ def build_xy_figure(
             "mode": mode,
             "name": scene.title,
             "marker": {
-                "color": style.color,
+                "color": resolved.color,
                 "size": style.point_size,
-                "symbol": style.point_shape,
+                "symbol": resolved.point_shape,
             },
             "showlegend": show_legend,
             "hovertemplate": (
@@ -386,7 +388,10 @@ def build_xy_figure(
             ),
         }
         if params.graph_type == "line":
-            trace_args["line"] = {"color": style.color, "width": style.line_width}
+            trace_args["line"] = {
+                "color": resolved.color,
+                "width": style.line_width,
+            }
         figure.add_trace(go.Scatter(**trace_args))
         results.append(series_result(scene, available=True, notes=notes))
 

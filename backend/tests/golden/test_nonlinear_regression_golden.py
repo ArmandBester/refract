@@ -309,6 +309,10 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
         ],
         rows=rows,
     )
+    series_styles = [
+        {"color": "#b22222", "point_shape": "square"},
+        {"color": "#228b22", "point_shape": "diamond"},
+    ]
     for case in expected["global_cases"]:
         params = case["params"]
         result = compute_xy_graph(
@@ -321,6 +325,7 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
                 fixed_values=params["fixed_values"],
                 bounds=params["bounds"],
                 shared_parameters=params["shared_parameters"],
+                style={"series_styles": series_styles},
             ),
         )
         assert result.params.shared_parameters == params["shared_parameters"]
@@ -347,6 +352,10 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
                 f"Fitted {want_y['title']}: {case['global_fit']['equation_label']}"
             )
             assert point_trace["name"] == want_y["title"]
+            expected_style = series_styles[(y_index - 1) % len(series_styles)]
+            assert curve_trace["line"]["color"] == expected_style["color"]
+            assert point_trace["marker"]["color"] == expected_style["color"]
+            assert point_trace["marker"]["symbol"] == expected_style["point_shape"]
             assert curve_trace["mode"] == "lines"
             assert point_trace["mode"] == "markers"
             assert len(curve_trace["x"]) == len(want_y["curve"])
@@ -385,6 +394,8 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
                 _assert_close(got_y, want_point[1], label="point.y")
             residual_trace = result.figure.data[y_count * 4 + y_index - 1]
             assert residual_trace["name"] == f"{want_y['title']}: standardized residuals"
+            assert residual_trace["marker"]["color"] == expected_style["color"]
+            assert residual_trace["marker"]["symbol"] == expected_style["point_shape"]
             for got_x, got_res, want_point in zip(
                 residual_trace["x"], residual_trace["y"], want_y["residual_points"], strict=True
             ):

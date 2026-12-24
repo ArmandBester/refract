@@ -1,13 +1,9 @@
 import type { GraphPointShape } from "../api/client";
-import { isValidHexColor, type GraphStyleDraft } from "./graphDefaults";
-
-const POINT_SHAPES: { value: GraphPointShape; label: string }[] = [
-  { value: "circle", label: "Circle" },
-  { value: "square", label: "Square" },
-  { value: "diamond", label: "Diamond" },
-  { value: "triangle-up", label: "Triangle up" },
-  { value: "cross", label: "Cross" },
-];
+import {
+  isValidHexColor,
+  POINT_SHAPES,
+  type GraphStyleDraft,
+} from "./graphDefaults";
 
 interface GraphStyleControlsProps {
   idPrefix: string;

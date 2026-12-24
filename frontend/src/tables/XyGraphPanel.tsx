@@ -16,8 +16,12 @@ import {
   DEFAULT_XY_STYLE,
   errorMessage,
   formatPercent,
+  isValidHexColor,
+  POINT_SHAPES,
   type GraphStyleDraft,
+  type XySeriesStyleDraft,
   parseXyGraphStyleDraft,
+  parseXySeriesStyleDrafts,
   styleToDraft,
 } from "./graphDefaults";
 import GraphExportControls from "./GraphExportControls";
@@ -131,6 +135,14 @@ function XyGraphPanelContent({
   const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
     styleToDraft(initialParams.style),
   );
+  const [seriesStyleDrafts, setSeriesStyleDrafts] = useState<
+    XySeriesStyleDraft[]
+  >(() =>
+    (initialParams.style.series_styles ?? []).map((seriesStyle) => ({
+      color: seriesStyle.color,
+      point_shape: seriesStyle.point_shape,
+    })),
+  );
   const [formError, setFormError] = useState<string | null>(null);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
@@ -145,6 +157,11 @@ function XyGraphPanelContent({
     const parsedStyle = parseXyGraphStyleDraft(styleDraft);
     if (parsedStyle.error !== null) {
       setFormError(parsedStyle.error);
+      return;
+    }
+    const parsedSeriesStyles = parseXySeriesStyleDrafts(seriesStyleDrafts);
+    if (parsedSeriesStyles.error !== null) {
+      setFormError(parsedSeriesStyles.error);
       return;
     }
     let confidenceLevel = applied.confidence_level;
@@ -186,7 +203,10 @@ function XyGraphPanelContent({
       fixed_values: fixedValues,
       bounds,
       shared_parameters: shared,
-      style: parsedStyle.style,
+      style: {
+        ...parsedStyle.style,
+        series_styles: parsedSeriesStyles.styles,
+      },
     };
     setFormError(null);
     setSettingsError(null);
@@ -212,6 +232,31 @@ function XyGraphPanelContent({
   const sharedSummary = nonlinearSharedSummary(
     data?.params.shared_parameters,
   );
+  const seriesItems = data?.series ?? [];
+  const sharedSeriesDraft: XySeriesStyleDraft = {
+    color: styleDraft.color,
+    point_shape: styleDraft.point_shape,
+  };
+  const seriesDraftAt = (index: number): XySeriesStyleDraft => {
+    if (seriesStyleDrafts.length === 0) return sharedSeriesDraft;
+    return seriesStyleDrafts[index % seriesStyleDrafts.length];
+  };
+  const updateSeriesDraft = (
+    index: number,
+    changes: Partial<XySeriesStyleDraft>,
+  ) => {
+    setSeriesStyleDrafts((current) => {
+      const next = seriesItems.map((_, itemIndex) => {
+        const draft =
+          current.length === 0
+            ? sharedSeriesDraft
+            : current[itemIndex % current.length];
+        return { ...draft };
+      });
+      next[index] = { ...next[index], ...changes };
+      return next;
+    });
+  };
 
   return (
     <section className="card graph-panel">
@@ -227,7 +272,9 @@ function XyGraphPanelContent({
             Nonlinear curves use one selected equation and draw observed points,
             the fitted curve, a confidence band, and a residual plot below. Shared
             parameters fit all Y columns together and draw one band and residual
-            panel per Y column. Fixed values and bounds are optional.
+            panel per Y column. Multi-Y graphs accept optional per-series colors
+            and point shapes in Y-column order. Fixed values and bounds are
+            optional.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Updating graph…</span>}
@@ -301,10 +348,84 @@ function XyGraphPanelContent({
           idPrefix="xy-graph"
           draft={styleDraft}
           onChange={setStyleDraft}
-          onReset={() => setStyleDraft(styleToDraft(DEFAULT_XY_STYLE))}
+          onReset={() => {
+            setStyleDraft(styleToDraft(DEFAULT_XY_STYLE));
+            setSeriesStyleDrafts([]);
+          }}
           showPointControls
           showLineWidth
         />
+        {seriesItems.length > 1 && (
+          <fieldset className="graph-style-controls">
+            <legend>Per-series style</legend>
+            <p className="muted">
+              Colors and point shapes apply in Y-column order. An empty list
+              uses the shared style.
+            </p>
+            <div className="series-style-list">
+              {seriesItems.map((series, index) => {
+                const draft = seriesDraftAt(index);
+                const pickerValue = isValidHexColor(draft.color)
+                  ? draft.color
+                  : "#000000";
+                return (
+                  <div className="series-style-row" key={series.column_index}>
+                    <span className="series-style-title">{series.title}</span>
+                    <div className="color-input-row">
+                      <input
+                        type="color"
+                        aria-label={`${series.title} color`}
+                        value={pickerValue}
+                        onChange={(event) =>
+                          updateSeriesDraft(index, {
+                            color: event.target.value,
+                          })
+                        }
+                      />
+                      <input
+                        type="text"
+                        aria-label={`${series.title} color hex value`}
+                        value={draft.color}
+                        maxLength={7}
+                        spellCheck={false}
+                        onChange={(event) =>
+                          updateSeriesDraft(index, {
+                            color: event.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <select
+                      aria-label={`${series.title} point shape`}
+                      value={draft.point_shape}
+                      onChange={(event) =>
+                        updateSeriesDraft(index, {
+                          point_shape: event.target
+                            .value as XySeriesStyleDraft["point_shape"],
+                        })
+                      }
+                    >
+                      {POINT_SHAPES.map((shape) => (
+                        <option key={shape.value} value={shape.value}>
+                          {shape.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="graph-style-actions">
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setSeriesStyleDrafts([])}
+              >
+                Reset to shared style
+              </button>
+            </div>
+          </fieldset>
+        )}
         <div className="graph-form-actions">
           <button type="submit" disabled={savingSettings}>
             {savingSettings ? "Saving settings…" : "Update graph"}
@@ -332,6 +453,8 @@ function XyGraphPanelContent({
               )} for bands; residual plots with threshold lines below.${
                 sharedSummary ? ` ${sharedSummary}.` : ""
               }${constraintSummary ? ` ${constraintSummary}.` : ""}`}
+            {data.params.style.series_styles.length > 0 &&
+              " Per-series colors and point shapes apply in Y-column order."}
           </p>
           {data.figure.data.length > 0 && (
             <>

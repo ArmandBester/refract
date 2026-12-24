@@ -37,7 +37,7 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 
 `initial_values`, `fixed_values`, `bounds`, and `shared_parameters` are rejected for non-nonlinear graph types. They follow the validation rules in `docs/stats/nonlinear-regression.md`. When `shared_parameters` is non-empty, the graph requires at least two Y columns; without shared parameters, a nonlinear graph still requires exactly one Y column.
 
-`XyGraphStyle` has the shared `GraphStyle` fields plus one XY field:
+`XyGraphStyle` has the shared `GraphStyle` fields plus two XY fields:
 
 | Field | Default | Constraints |
 | --- | --- | --- |
@@ -51,6 +51,7 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `point_shape` | `"circle"` | `circle`, `square`, `diamond`, `triangle-up`, `cross` |
 | `point_size` | `9.0` | `1 <= x <= 50` |
 | `line_width` | `2.0` | `0.5 <= x <= 10` (used by line graphs) |
+| `series_styles` | `[]` | up to 50 `{color, point_shape}` entries |
 
 The frontend sends explicit params and exposes these fields in its style inspector
 (including line width). Style changes apply on **Update graph**, which also persists the
@@ -59,6 +60,13 @@ full explicit params for that table via
 panel mounts (ADR 0007). **Reset style** restores the XY defaults in the draft and
 persists them on the next **Update graph**. `line_width` is echoed for scatter graphs
 but is not used there.
+
+`series_styles` gives explicit per-series colors and marker shapes. An empty list uses
+the shared `color` and `point_shape` for every series. Entries apply in Y-column table
+order and repeat in order when the list is shorter than the number of series. A
+single-series graph uses the first entry when the list is non-empty. Point size and line
+width stay shared. Each series color applies to its points, line, fitted curve,
+confidence band, and residual points; its shape applies to observed and residual points.
 
 ## Data preparation and row ordering
 
@@ -85,13 +93,14 @@ but is not used there.
 One trace per available Y column with mode `markers`, in table row order. Markers use
 the explicit color, shape, and size. A column with no numeric X-Y pairs is unavailable
 as described above. When more than one Y column exists, the layout shows a legend and
-each trace carries its Y column title; the same explicit style is applied to all
-series (no per-series palette yet).
+each trace carries its Y column title. Markers use the series color and point shape
+resolved from `series_styles`, or the shared style when the list is empty.
 
 ### Line graph (`line`)
 
-Same series and row-order rules, with mode `lines+markers` and line color `color` and
-width `line_width`. Points are connected **in table row order** (not sorted by X).
+Same series and row-order rules, with mode `lines+markers`. Each series uses its
+resolved color for the line and markers, the shared line width, and its resolved point
+shape. Points are connected **in table row order** (not sorted by X).
 Rows skipped because of missing or non-numeric X/Y break the line: an internal gap is
 represented by `null` coordinates in the emitted trace, and leading/trailing skipped
 rows are trimmed from the trace. Skipped rows still count in the per-series
@@ -136,7 +145,7 @@ Reference: base R `nls`; see `docs/stats/nonlinear-regression.md`.
 - Confidence bands use the fit's delta-method limits and display color with alpha `0.28`, the same fill as regression confidence bands. If the fit has no band points (all parameters fixed or singular covariance), the band traces are omitted and the fit note appears in graph notes. Residual panels are still drawn.
 - When the fit is unavailable (too few pairs, zero X variance, automatic starts outside bounds, non-convergence, or non-finite results), the series is unavailable with the fit's plain-language note. For a global fit, every Y series is unavailable with the same joint note. No traces are emitted, and table notes say `No series could be plotted for this graph.`
 - Bound notes from the fit, including a note when an estimate is at a bound, appear in graph notes. For a global fit, bound labels include the Y column title for unshared parameters.
-- The curves, bands, points, and residual markers use the explicit style color, line width, point shape, and point size. All Y series still share one explicit color. Nonlinear graphs do not draw prediction bands.
+- The curves, bands, points, and residual markers use the shared line width and point size plus the resolved per-series color and point shape. All traces for one Y series use that series style. Nonlinear graphs do not draw prediction bands.
 
 ## Figure JSON and style
 
@@ -159,9 +168,9 @@ hidden and only the notes are shown.
 - **Unit/property tests:** `backend/tests/unit/test_xy_graphs.py` covers row-order
   preservation for unsorted X values, multiple Y series and legend, missing/non-numeric
   pair classification and notes, scatter vs line gap behavior with edge trimming,
-  unavailable series/table notes, explicit style application and HTML escaping,
-  validation errors, extreme finite values, strict JSON, and Hypothesis row-order/JSON
-  checks.
+  unavailable series/table notes,   explicit style application and HTML escaping, per-series style order, repetition,
+  single-series fallback, and shared nonlinear trace styles, validation errors, extreme
+  finite values, strict JSON, and Hypothesis row-order/JSON checks.
 - **API tests:** `backend/tests/api/test_xy_graphs.py` covers defaults and explicit
   param echo, row order, line params, recomputation after cell edits, 422 validation
   (invalid params, multiple X columns, non-XY tables), 404 for missing tables, and
@@ -174,7 +183,7 @@ hidden and only the notes are shown.
   `influence.measures`, including an outlier example. The nonlinear graph golden
   test in `backend/tests/golden/test_nonlinear_regression_golden.py` checks global
   curve, confidence-band, and residual traces against the R `nls` `global_cases`
-  fixture. The nonlinear analysis golden test checks both band and residual point
+  fixture, including explicit per-series trace colors and shapes. The nonlinear analysis golden test checks both band and residual point
   values for all separate and global cases. The pairing/missing rules and
   scatter/line graphs are covered by unit and API tests above.
 - **Not validated in a browser:** Plotly.js rendering/layout is not screenshot-tested
@@ -191,8 +200,8 @@ hidden and only the notes are shown.
   fitted curve with observed points, confidence bands, and residual panels: one Y
   column for separate fits, or at least two Y columns when `shared_parameters` is
   set. Prediction bands are not shown for nonlinear graphs.
-- All Y series share the single explicit style color; per-series colors and custom
-  legend styling are not supported yet.
+- Per-series styles cover colors and point shapes only; per-series point sizes, line
+  widths, and custom legend styling are not supported yet.
 - Core/style settings persist per table on **Update graph** (ADR 0007).
 - PNG/SVG/PDF export and per-table saved export defaults are available via the export
   controls and `/graphs/xy/export`; see `docs/graphs/export.md`.

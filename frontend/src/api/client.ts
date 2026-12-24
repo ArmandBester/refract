@@ -2518,8 +2518,14 @@ export type NonlinearEquation =
 
 export type XyGraphType = "scatter" | "line" | "regression" | "nonlinear";
 
+export interface XySeriesStyle {
+  color: string;
+  point_shape: GraphPointShape;
+}
+
 export interface XyGraphStyle extends GraphStyle {
   line_width: number;
+  series_styles: XySeriesStyle[];
 }
 
 export interface NonlinearParameterBounds {

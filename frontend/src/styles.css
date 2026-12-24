@@ -404,6 +404,24 @@ h3 {
   min-width: 0;
 }
 
+.series-style-list {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.series-style-row {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) minmax(160px, 1.4fr) minmax(120px, 1fr);
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.series-style-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .graph-style-actions {
   display: flex;
   justify-content: flex-end;

@@ -14,6 +14,7 @@ from app.graphs.models import (
     GraphSeriesResult,
     XyGraphParams,
     XyGraphStyle,
+    XySeriesStyle,
 )
 from app.graphs.scene import XySeriesScene
 
@@ -53,6 +54,13 @@ def series_result(
         note=note,
         notes=notes,
     )
+
+
+def resolve_series_style(style: XyGraphStyle, index: int) -> XySeriesStyle:
+    """Return the explicit style for a zero-based series index."""
+    if style.series_styles:
+        return style.series_styles[index % len(style.series_styles)]
+    return XySeriesStyle(color=style.color, point_shape=style.point_shape)
 
 
 def band_label(confidence_level: float) -> str:
@@ -107,7 +115,9 @@ def residual_trace(
     name: str,
     style: XyGraphStyle,
     showlegend: bool = False,
+    series_index: int = 0,
 ) -> go.Scatter:
+    resolved = resolve_series_style(style, series_index)
     return go.Scatter(
         x=xs,
         y=ys,
@@ -115,9 +125,9 @@ def residual_trace(
         name=name,
         showlegend=showlegend,
         marker={
-            "color": style.color,
+            "color": resolved.color,
             "size": style.point_size,
-            "symbol": style.point_shape,
+            "symbol": resolved.point_shape,
         },
         hovertemplate=(
             "Standardized residual<br>X: %{x}<br>"
@@ -170,29 +180,38 @@ def residual_threshold_shapes(
 
 
 def curve_trace(
-    xs: list[float], ys: list[float], *, name: str, style: XyGraphStyle
+    xs: list[float],
+    ys: list[float],
+    *,
+    name: str,
+    style: XyGraphStyle,
+    series_index: int = 0,
 ) -> go.Scatter:
+    resolved = resolve_series_style(style, series_index)
     return go.Scatter(
         x=xs,
         y=ys,
         mode="lines",
         name=name,
-        line={"color": style.color, "width": style.line_width},
+        line={"color": resolved.color, "width": style.line_width},
         hovertemplate="Fitted curve<br>X: %{x}<br>Y: %{y}<extra></extra>",
     )
 
 
-def point_trace(scene: XySeriesScene, *, style: XyGraphStyle) -> go.Scatter:
+def point_trace(
+    scene: XySeriesScene, *, style: XyGraphStyle, series_index: int = 0
+) -> go.Scatter:
     points = scene.points
+    resolved = resolve_series_style(style, series_index)
     return go.Scatter(
         x=[point[0] for point in points],
         y=[point[1] for point in points],
         mode="markers",
         name=scene.title,
         marker={
-            "color": style.color,
+            "color": resolved.color,
             "size": style.point_size,
-            "symbol": style.point_shape,
+            "symbol": resolved.point_shape,
         },
         hovertemplate=(
             f"{escape_text(scene.title)}<br>X: %{{x}}<br>Y: %{{y}}<extra></extra>"
@@ -221,6 +240,7 @@ __all__ = [
     "point_trace",
     "residual_threshold_shapes",
     "residual_trace",
+    "resolve_series_style",
     "row_notes",
     "series_result",
     "unavailable_figure",

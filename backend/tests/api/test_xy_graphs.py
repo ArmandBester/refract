@@ -71,6 +71,7 @@ def test_xy_graph_defaults_echo_and_preserve_row_order(app_factory) -> None:
                 "point_shape": "circle",
                 "point_size": 9.0,
                 "line_width": 2.0,
+                "series_styles": [],
             },
         }
         assert result["x_column_index"] == 0
@@ -90,6 +91,27 @@ def test_xy_graph_defaults_echo_and_preserve_row_order(app_factory) -> None:
         assert result["series"][0]["missing"] == 1
         assert result["series"][1]["n"] == 4
         assert "NaN" not in response.text
+
+        styled = client.post(
+            f"/api/tables/{table['id']}/graphs/xy",
+            json={
+                "style": {
+                    "series_styles": [
+                        {"color": "#aa0000", "point_shape": "square"},
+                        {"color": "#00aa00", "point_shape": "diamond"},
+                    ]
+                }
+            },
+        )
+        assert styled.status_code == 200
+        styled_result = styled.json()
+        assert styled_result["params"]["style"]["series_styles"] == [
+            {"color": "#aa0000", "point_shape": "square"},
+            {"color": "#00aa00", "point_shape": "diamond"},
+        ]
+        assert [
+            trace["marker"]["color"] for trace in styled_result["figure"]["data"]
+        ] == ["#aa0000", "#00aa00"]
 
 
 def test_xy_graph_explicit_line_params_and_recompute_after_edit(app_factory) -> None:
@@ -421,6 +443,24 @@ def test_xy_graph_rejects_invalid_params_and_non_xy_tables(app_factory) -> None:
             {"style": {"color": "red"}},
             {"style": {"font_size": 1}},
             {"style": {"point_size": 100}},
+            {
+                "style": {
+                    "series_styles": [{"color": "red", "point_shape": "circle"}]
+                }
+            },
+            {
+                "style": {
+                    "series_styles": [{"color": "#aa0000", "point_shape": "star"}]
+                }
+            },
+            {
+                "style": {
+                    "series_styles": [
+                        {"color": "#aa0000", "point_shape": "circle"}
+                    ]
+                    * 51
+                }
+            },
             {
                 "graph_type": "nonlinear",
                 "equation": "linear",

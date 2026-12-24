@@ -18,6 +18,7 @@ from app.graphs.xy_figure_common import (
     point_trace,
     residual_threshold_shapes,
     residual_trace,
+    resolve_series_style,
     row_notes,
     series_result,
     unavailable_figure,
@@ -71,7 +72,10 @@ def build_nonlinear_global_figure(
         row_heights=[0.5] + [0.5 / y_count] * y_count,
     )
     level = band_label(params.confidence_level)
-    for scene, y_result in zip(scenes, computation.y_results, strict=True):
+    for series_index, (scene, y_result) in enumerate(
+        zip(scenes, computation.y_results, strict=True)
+    ):
+        resolved = resolve_series_style(style, series_index)
         grid_x = [point.x for point in y_result.curve]
         curve_y = [point.y for point in y_result.curve]
         if y_result.confidence_band:
@@ -81,7 +85,7 @@ def build_nonlinear_global_figure(
                 [point.lower for point in y_result.confidence_band],
                 [point.upper for point in y_result.confidence_band],
                 name=f"{level} confidence band: {escape_text(scene.title)}",
-                color=style.color,
+                color=resolved.color,
                 alpha=0.28,
             )
         figure.add_trace(
@@ -90,17 +94,23 @@ def build_nonlinear_global_figure(
                 curve_y,
                 name=f"Fitted {escape_text(scene.title)}: {fit.equation_label}",
                 style=style,
+                series_index=series_index,
             ),
             row=1,
             col=1,
         )
-        figure.add_trace(point_trace(scene, style=style), row=1, col=1)
+        figure.add_trace(
+            point_trace(scene, style=style, series_index=series_index),
+            row=1,
+            col=1,
+        )
 
     shapes: list[dict[str, Any]] = []
     annotations: list[dict[str, Any]] = []
-    for index, (scene, y_result) in enumerate(
-        zip(scenes, computation.y_results, strict=True), start=2
+    for series_index, (scene, y_result) in enumerate(
+        zip(scenes, computation.y_results, strict=True)
     ):
+        row = series_index + 2
         residual_x = [point.x for point in y_result.residual_points]
         residual_y = [
             point.standardized_residual for point in y_result.residual_points
@@ -111,12 +121,13 @@ def build_nonlinear_global_figure(
                 residual_y,
                 name=f"{escape_text(scene.title)}: standardized residuals",
                 style=style,
+                series_index=series_index,
             ),
-            row=index,
+            row=row,
             col=1,
         )
         row_shapes, row_annotations = residual_threshold_shapes(
-            min(residual_x), max(residual_x), f"x{index}", f"y{index}"
+            min(residual_x), max(residual_x), f"x{row}", f"y{row}"
         )
         shapes.extend(row_shapes)
         annotations.extend(row_annotations)

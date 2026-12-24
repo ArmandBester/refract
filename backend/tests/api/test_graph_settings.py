@@ -103,7 +103,14 @@ def _custom_payloads() -> dict[str, dict]:
             "fixed_values": None,
             "bounds": None,
             "shared_parameters": None,
-            "style": {**style, "line_width": 3.5},
+            "style": {
+                **style,
+                "line_width": 3.5,
+                "series_styles": [
+                    {"color": "#109020", "point_shape": "square"},
+                    {"color": "#aa3300", "point_shape": "diamond"},
+                ],
+            },
         },
         "grouped": {
             "graph_type": "bar",

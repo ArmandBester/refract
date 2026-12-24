@@ -24,7 +24,9 @@ and Grouped table graphs.
     Python.
   - `XyGraphParams` for XY tables (`graph_type` in `scatter`, `line`, `regression`;
     explicit `confidence_level` for regression bands; nested `XyGraphStyle`, which
-    adds explicit `line_width` and uses `"X"`/`"Y"` axis-title defaults).
+    adds explicit `line_width`, `series_styles` (ordered per-series colors and point
+    shapes with repetition for extra series), and uses `"X"`/`"Y"` axis-title
+    defaults).
   - `GroupedGraphParams` for Grouped tables (`graph_type = "bar"`, `bar_statistic`,
     `error_bar`, `confidence_level`, `show_labels`; nested `GroupedGraphStyle` with
     `"Groups"`/`"Value"` axis-title defaults).
@@ -93,8 +95,8 @@ and Grouped table graphs.
   unmount. `TablePage.tsx` renders the matching panel for each table kind. Core graph
   controls and a shared style inspector (`GraphStyleControls.tsx`, using draft/parsing
   helpers in `graphDefaults.ts`) are exposed for colors, background, fonts, client-side
-  validation, title/axis titles, point shape/size where markers are used, and XY line
-  width. **Update graph** applies and persists the explicit params for that table
+  validation, title/axis titles, point shape/size where markers are used, XY line
+  width, and per-series XY color/shape controls for multi-series graphs. **Update graph** applies and persists the explicit params for that table
   (ADR 0007); saved panel settings load on mount. Per-table export defaults are stored
   separately (ADR 0006).
 - **Dependencies:** Python `plotly` (MIT, plus `narwhals`, MIT), `kaleido` and its

@@ -70,12 +70,20 @@ class GraphStyle(BaseModel):
     point_size: float = Field(default=9.0, ge=1.0, le=50.0)
 
 
+class XySeriesStyle(BaseModel):
+    """Explicit color and marker shape for one XY series."""
+
+    color: str = Field(pattern=HexColor)
+    point_shape: PointShape
+
+
 class XyGraphStyle(GraphStyle):
     """Explicit style options for XY graphs."""
 
     x_axis_title: str = Field(default="X", max_length=200)
     y_axis_title: str = Field(default="Y", max_length=200)
     line_width: float = Field(default=2.0, ge=0.5, le=10.0)
+    series_styles: list[XySeriesStyle] = Field(default_factory=list, max_length=50)
 
 
 class GroupedGraphStyle(GraphStyle):
@@ -442,4 +450,5 @@ __all__ = [
     "XyGraphSettingsResult",
     "XyGraphStyle",
     "XyGraphType",
+    "XySeriesStyle",
 ]

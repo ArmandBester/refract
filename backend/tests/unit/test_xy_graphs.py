@@ -102,6 +102,56 @@ def test_multiple_series_classify_skipped_pairs_and_legend() -> None:
     assert len(empty.notes) == 2
 
 
+def test_per_series_styles_apply_in_order_and_repeat() -> None:
+    style = XyGraphStyle(
+        point_size=12.0,
+        series_styles=[
+            {"color": "#aa0000", "point_shape": "square"},
+            {"color": "#00aa00", "point_shape": "diamond"},
+        ],
+    )
+    columns = [("X", "x"), ("A", "y"), ("B", "y"), ("C", "y")]
+    rows = [["1", "10", "20", "30"], ["2", "11", "21", "31"]]
+    scatter = run_xy(columns, rows, style=style)
+    assert [item.color for item in scatter.params.style.series_styles] == [
+        "#aa0000",
+        "#00aa00",
+    ]
+    assert [
+        item.point_shape for item in scatter.params.style.series_styles
+    ] == ["square", "diamond"]
+    traces = scatter.figure.data
+    assert [trace["marker"]["color"] for trace in traces] == [
+        "#aa0000",
+        "#00aa00",
+        "#aa0000",
+    ]
+    assert [trace["marker"]["symbol"] for trace in traces] == [
+        "square",
+        "diamond",
+        "square",
+    ]
+    assert all(trace["marker"]["size"] == 12.0 for trace in traces)
+
+    line = run_xy(columns, rows, graph_type="line", style=style)
+    assert [trace["line"]["color"] for trace in line.figure.data] == [
+        "#aa0000",
+        "#00aa00",
+        "#aa0000",
+    ]
+    single = run_xy(
+        [("X", "x"), ("A", "y")],
+        [["1", "10"], ["2", "11"]],
+        style=style,
+    )
+    assert single.figure.data[0]["marker"] == {
+        "color": "#aa0000",
+        "size": 12.0,
+        "symbol": "square",
+    }
+    json.dumps(scatter.model_dump(), allow_nan=False)
+
+
 def test_line_breaks_on_internal_gaps_and_trims_edges() -> None:
     rows: list[list[str | None]] = [
         ["", "5"],
@@ -431,6 +481,48 @@ def test_global_nonlinear_graph_draws_curve_and_points_for_each_y() -> None:
         )
 
 
+def test_global_nonlinear_graph_uses_per_series_styles() -> None:
+    style = XyGraphStyle(
+        series_styles=[
+            {"color": "#aa0000", "point_shape": "square"},
+            {"color": "#00aa00", "point_shape": "diamond"},
+        ]
+    )
+    result = run_xy(
+        [("X", "x"), ("Y1", "y"), ("Y2", "y")],
+        [
+            ["1", "5", "8"],
+            ["2", "8", "11"],
+            ["3", "11", "14"],
+            ["4", "14", ""],
+            ["5", "17", "20"],
+        ],
+        graph_type="nonlinear",
+        equation="linear",
+        shared_parameters=["Slope"],
+        style=style,
+    )
+    traces = result.figure.data
+    assert traces[1]["fillcolor"] == "rgba(170,0,0,0.28)"
+    assert traces[2]["line"] == {"color": "#aa0000", "width": 2.0}
+    assert traces[3]["marker"] == {
+        "color": "#aa0000",
+        "size": 9.0,
+        "symbol": "square",
+    }
+    assert traces[8]["marker"] == {
+        "color": "#aa0000",
+        "size": 9.0,
+        "symbol": "square",
+    }
+    assert traces[5]["fillcolor"] == "rgba(0,170,0,0.28)"
+    assert traces[6]["line"]["color"] == "#00aa00"
+    assert traces[7]["marker"]["symbol"] == "diamond"
+    assert traces[9]["marker"]["color"] == "#00aa00"
+    assert traces[9]["marker"]["symbol"] == "diamond"
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
 def test_invalid_inputs_and_params_are_rejected() -> None:
     with pytest.raises(GraphInputError, match="XY graphs are supported for XY tables"):
         compute_xy_graph(
@@ -478,6 +570,24 @@ def test_invalid_inputs_and_params_are_rejected() -> None:
         {"style": {"line_width": 0.1}},
         {"style": {"color": "red"}},
         {"style": {"point_size": 100}},
+        {
+            "style": {
+                "series_styles": [{"color": "red", "point_shape": "circle"}]
+            }
+        },
+        {
+            "style": {
+                "series_styles": [{"color": "#aa0000", "point_shape": "star"}]
+            }
+        },
+        {
+            "style": {
+                "series_styles": [
+                    {"color": "#aa0000", "point_shape": "circle"}
+                ]
+                * 51
+            }
+        },
         {"graph_type": "nonlinear", "equation": "linear", "fixed_values": {"Bad": 1.0}},
         {
             "graph_type": "nonlinear",

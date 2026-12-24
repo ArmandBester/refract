@@ -4,7 +4,16 @@ import {
   type GraphStyle,
   type VolcanoGraphStyle,
   type XyGraphStyle,
+  type XySeriesStyle,
 } from "../api/client";
+
+export const POINT_SHAPES: { value: GraphPointShape; label: string }[] = [
+  { value: "circle", label: "Circle" },
+  { value: "square", label: "Square" },
+  { value: "diamond", label: "Diamond" },
+  { value: "triangle-up", label: "Triangle up" },
+  { value: "cross", label: "Cross" },
+];
 
 const BASE_STYLE: GraphStyle = {
   color: "#2f6f9f",
@@ -25,6 +34,7 @@ export const DEFAULT_XY_STYLE: XyGraphStyle = {
   x_axis_title: "X",
   y_axis_title: "Y",
   line_width: 2,
+  series_styles: [],
 };
 
 export const DEFAULT_GROUPED_STYLE: GraphStyle = {
@@ -40,6 +50,11 @@ export const DEFAULT_VOLCANO_STYLE: VolcanoGraphStyle = {
   down_color: "#2f6f9f",
   non_significant_color: "#9aa5b1",
 };
+
+export interface XySeriesStyleDraft {
+  color: string;
+  point_shape: GraphPointShape;
+}
 
 export interface GraphStyleDraft {
   color: string;
@@ -163,7 +178,33 @@ export function parseXyGraphStyleDraft(
     return { style: null, error: "Line width must be between 0.5 and 10." };
   }
   return {
-    style: { ...base.style, line_width: lineWidth },
+    style: { ...base.style, line_width: lineWidth, series_styles: [] },
+    error: null,
+  };
+}
+
+export function parseXySeriesStyleDrafts(
+  drafts: XySeriesStyleDraft[],
+): { styles: XySeriesStyle[]; error: null } | { styles: null; error: string } {
+  if (drafts.length > 50) {
+    return {
+      styles: null,
+      error: "Per-series styles must have 50 entries or fewer.",
+    };
+  }
+  for (const [index, draft] of drafts.entries()) {
+    if (!isValidHexColor(draft.color)) {
+      return {
+        styles: null,
+        error: `Series ${index + 1} color must be a six-digit hex color like #2f6f9f.`,
+      };
+    }
+  }
+  return {
+    styles: drafts.map((draft) => ({
+      color: draft.color,
+      point_shape: draft.point_shape,
+    })),
     error: null,
   };
 }

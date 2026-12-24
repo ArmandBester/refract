@@ -988,6 +988,17 @@ _Last updated: 2026-12-24_
   failures, validation, recomputation, and JSON safety. Documentation:
   `docs/graphs/xy.md`, `docs/stats/nonlinear-regression.md`.
 
+- Slice 45: Per-series colors and marker shapes for XY graphs. `XyGraphStyle` adds
+  explicit `series_styles` entries with `color` and `point_shape`, validated and
+  echoed; an empty list uses the shared style, entries apply in Y-column order, and
+  short lists repeat. Scatter and line graphs use the resolved style per series, and
+  shared nonlinear graphs use it for each Y's band, curve, points, and residual trace.
+  `XyGraphPanel.tsx` adds per-series color and shape controls with reset-to-shared;
+  settings persistence reuses the existing XY settings flow. Unit, API, settings, and
+  global nonlinear golden tests cover validation, order, repetition, single-series
+  fallback, settings roundtrip, and trace colors/shapes. Documentation:
+  `docs/graphs/xy.md`, `docs/adr/0005-graph-specs.md`.
+
 - Slice 44: Nonlinear confidence bands and residual plots for separate and
   shared-parameter fits. Results add `confidence_band` (delta method from the
   fit covariance and central-difference gradient) and `residual_points`
@@ -1013,8 +1024,9 @@ _Last updated: 2026-12-24_
    nonlinear regression (slice 40), nonlinear fixed parameters and bounds
    (slice 41), shared-parameter global fits across Y columns (slice 42), XY
    graph support for global nonlinear fits (slice 43), and nonlinear confidence
-   bands and residual plots (slice 44). Next Phase 3 slice: per-series graph
-   colors or pick the next roadmap item from `docs/playbook/roadmap.md`.
+   bands and residual plots (slice 44), and per-series XY colors and marker shapes
+   (slice 45). Next Phase 3 slice: nonlinear interpolation of unknown X values or
+   pick the next roadmap item from `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 
