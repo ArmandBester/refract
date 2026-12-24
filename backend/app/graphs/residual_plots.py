@@ -87,6 +87,40 @@ def normal_qq_points(values: Sequence[float]) -> list[tuple[float, float]]:
     ]
 
 
+def _add_trace(
+    figure: go.Figure,
+    series: _Series,
+    x_values: Sequence[float | int],
+    y_values: Sequence[float],
+    x_label: str,
+    *,
+    row: int,
+    col: int,
+    panel_label: str,
+    legend_names: set[str],
+) -> None:
+    figure.add_trace(
+        go.Scatter(
+            x=x_values,
+            y=y_values,
+            mode="markers",
+            name=series.name,
+            showlegend=series.name not in legend_names,
+            marker={
+                "color": series.color,
+                "size": OBSERVED_POINT_SIZE,
+                "symbol": "circle",
+            },
+            hovertemplate=(
+                f"{panel_label}<br>{x_label}: %{{x}}<br>{Y_TITLE}: %{{y}}<extra></extra>"
+            ),
+        ),
+        row=row,
+        col=col,
+    )
+    legend_names.add(series.name)
+
+
 def _build_figure(
     title: str,
     x_title: str,
@@ -96,14 +130,10 @@ def _build_figure(
     if not visible_panels:
         return None
     block_count = len(visible_panels)
-    rows = 2 * block_count
-    subplot_titles: list[str] = []
-    for panel in visible_panels:
-        panel_label = escape_text(panel.title)
-        for panel_suffix in PANEL_LABELS:
-            subplot_titles.append(f"{panel_label}<br>{panel_suffix}")
+    panel_labels = [escape_text(panel.title) for panel in visible_panels]
+    subplot_titles = [f"{label}<br>{suffix}" for label in panel_labels for suffix in PANEL_LABELS]
     figure = make_subplots(
-        rows=rows,
+        rows=2 * block_count,
         cols=2,
         subplot_titles=subplot_titles,
         horizontal_spacing=0.1,
@@ -112,100 +142,66 @@ def _build_figure(
     figure.update_annotations(font={"size": 11})
     legend_names: set[str] = set()
 
-    def add_points(
-        series: _Series,
-        x_values: list[float] | list[int],
-        y_values: list[float],
-        x_label: str,
-        row: int,
-        col: int,
-        panel_label: str,
-    ) -> None:
-        show_legend = series.name not in legend_names
-        legend_names.add(series.name)
-        figure.add_trace(
-            go.Scatter(
-                x=x_values,
-                y=y_values,
-                mode="markers",
-                name=series.name,
-                showlegend=show_legend,
-                marker={
-                    "color": series.color,
-                    "size": OBSERVED_POINT_SIZE,
-                    "symbol": "circle",
-                },
-                hovertemplate=(
-                    f"{panel_label}<br>{x_label}: %{{x}}<br>{Y_TITLE}: %{{y}}<extra></extra>"
-                ),
-            ),
-            row=row,
-            col=col,
-        )
-
     for panel_index, panel in enumerate(visible_panels):
-        panel_label = escape_text(panel.title)
+        panel_label = panel_labels[panel_index]
         top_row = panel_index * 2 + 1
         bottom_row = top_row + 1
-        standardized = [
-            [point.standardized_residual for point in series.points] for series in panel.series
+        series_data = [
+            (
+                series,
+                [point.standardized_residual for point in series.points],
+                normal_qq_points([point.standardized_residual for point in series.points]),
+            )
+            for series in panel.series
         ]
-        for series, y_values in zip(panel.series, standardized, strict=True):
-            add_points(
+
+        for series, y_values, _ in series_data:
+            _add_trace(
+                figure,
                 series,
                 [point.x for point in series.points],
                 y_values,
                 "X",
-                top_row,
-                1,
-                panel_label,
+                row=top_row,
+                col=1,
+                panel_label=panel_label,
+                legend_names=legend_names,
             )
-        for series, y_values in zip(panel.series, standardized, strict=True):
-            add_points(
+        for series, y_values, _ in series_data:
+            _add_trace(
+                figure,
                 series,
                 [point.fitted for point in series.points],
                 y_values,
                 FITTED_X_TITLE,
-                top_row,
-                2,
-                panel_label,
+                row=top_row,
+                col=2,
+                panel_label=panel_label,
+                legend_names=legend_names,
             )
-        for series, y_values in zip(panel.series, standardized, strict=True):
-            add_points(
+        for series, y_values, _ in series_data:
+            _add_trace(
+                figure,
                 series,
                 [point.order for point in series.points],
                 y_values,
                 ORDER_LABEL,
-                bottom_row,
-                1,
-                panel_label,
+                row=bottom_row,
+                col=1,
+                panel_label=panel_label,
+                legend_names=legend_names,
             )
-        for series in panel.series:
-            qq_points = normal_qq_points([point.standardized_residual for point in series.points])
-            qq_y = [value for _, value in qq_points]
-            if series.name not in legend_names:
-                legend_names.add(series.name)
-                show_legend = True
-            else:
-                show_legend = False
-            figure.add_trace(
-                go.Scatter(
-                    x=[theoretical for theoretical, _ in qq_points],
-                    y=qq_y,
-                    mode="markers",
-                    name=series.name,
-                    showlegend=show_legend,
-                    marker={
-                        "color": series.color,
-                        "size": OBSERVED_POINT_SIZE,
-                        "symbol": "circle",
-                    },
-                    hovertemplate=(
-                        f"{panel_label}<br>{QQ_LABEL}: %{{x}}<br>{Y_TITLE}: %{{y}}<extra></extra>"
-                    ),
-                ),
+        for series, _, qq_points in series_data:
+            _add_trace(
+                figure,
+                series,
+                [theoretical for theoretical, _ in qq_points],
+                [value for _, value in qq_points],
+                QQ_LABEL,
                 row=bottom_row,
                 col=2,
+                panel_label=panel_label,
+                legend_names=legend_names,
             )
         for col in (1, 2):
             figure.add_hline(
@@ -213,10 +209,10 @@ def _build_figure(
             )
         figure.add_hline(y=0.0, row=bottom_row, col=1, line_dash="dash", line_color=ZERO_LINE_COLOR)
         qq_values = [
-            value
-            for series in panel.series
-            for pair in normal_qq_points([point.standardized_residual for point in series.points])
-            for value in pair
+            coordinate
+            for _, _, qq_points in series_data
+            for pair in qq_points
+            for coordinate in pair
         ]
         lower = min(qq_values)
         upper = max(qq_values)
