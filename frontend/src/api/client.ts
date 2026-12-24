@@ -2541,6 +2541,7 @@ export interface XyGraphParams {
   fixed_values?: Record<string, number> | null;
   bounds?: Record<string, NonlinearParameterBounds> | null;
   shared_parameters?: string[] | null;
+  interpolation_y?: number[] | null;
   style: XyGraphStyle;
 }
 
@@ -3159,6 +3160,7 @@ export interface NonlinearRegressionParams {
   fixed_values?: Record<string, number> | null;
   bounds?: Record<string, NonlinearParameterBounds> | null;
   shared_parameters?: string[] | null;
+  interpolation_y?: number[] | null;
 }
 
 export interface NonlinearParameterResult {
@@ -3187,6 +3189,13 @@ export interface NonlinearCurvePoint {
   y: number;
 }
 
+export interface NonlinearInterpolationResult {
+  target_y: number;
+  x: number;
+  ci_lower: number | null;
+  ci_upper: number | null;
+}
+
 export interface NonlinearFitResult {
   available: boolean;
   equation: NonlinearEquation;
@@ -3202,6 +3211,7 @@ export interface NonlinearFitResult {
   adjusted_r_squared: number | null;
   residual_standard_error: number | null;
   curve: NonlinearCurvePoint[];
+  interpolations: NonlinearInterpolationResult[];
   note?: string | null;
 }
 
@@ -3245,6 +3255,7 @@ export interface NonlinearGlobalYResult {
   parameters: NonlinearParameterResult[];
   r_squared: number | null;
   curve: NonlinearCurvePoint[];
+  interpolations: NonlinearInterpolationResult[];
   diagnostics: NonlinearDiagnostics;
 }
 

@@ -15,6 +15,7 @@ from app.graphs.xy_figure_common import (
     add_band,
     band_label,
     curve_trace,
+    interpolation_traces,
     point_trace,
     residual_threshold_shapes,
     residual_trace,
@@ -55,6 +56,7 @@ def build_nonlinear_global_figure(
         shared_parameters=params.shared_parameters or [],
         x_title=x_title,
         series=[_global_series_data(scene) for scene in scenes],
+        interpolation_y=params.interpolation_y,
     )
     fit = computation.fit
     if not fit.available:
@@ -104,6 +106,13 @@ def build_nonlinear_global_figure(
             row=1,
             col=1,
         )
+        for trace in interpolation_traces(
+            y_result.interpolations,
+            style=style,
+            series_index=series_index,
+            name_prefix=f"Interpolated {escape_text(scene.title)}: Y = ",
+        ):
+            figure.add_trace(trace, row=1, col=1)
 
     shapes: list[dict[str, Any]] = []
     annotations: list[dict[str, Any]] = []

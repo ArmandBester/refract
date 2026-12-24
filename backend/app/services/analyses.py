@@ -82,13 +82,6 @@ from app.stats.multiple_t import (
     compute_multiple_t,
 )
 from app.stats.multiple_t_models import MultipleTColumn
-from app.stats.nonlinear_regression import compute_nonlinear_regression
-from app.stats.nonlinear_regression_models import (
-    NonlinearRegressionColumn,
-    NonlinearRegressionInput,
-    NonlinearRegressionParams,
-    NonlinearRegressionResult,
-)
 from app.stats.nemenyi import (
     NemenyiColumn,
     NemenyiInput,
@@ -102,6 +95,13 @@ from app.stats.newman_keuls import (
     NewmanKeulsParams,
     NewmanKeulsResult,
     compute_newman_keuls,
+)
+from app.stats.nonlinear_regression import compute_nonlinear_regression
+from app.stats.nonlinear_regression_models import (
+    NonlinearRegressionColumn,
+    NonlinearRegressionInput,
+    NonlinearRegressionParams,
+    NonlinearRegressionResult,
 )
 from app.stats.one_sample import (
     OneSampleInput,

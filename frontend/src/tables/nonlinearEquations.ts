@@ -178,6 +178,55 @@ export function selectedNonlinearSharedParameters(
   );
 }
 
+export const MAX_INTERPOLATION_TARGETS = 20;
+
+export function interpolationTargetsDraft(
+  targets?: number[] | null,
+): string {
+  return (targets ?? []).join(", ");
+}
+
+export function parseInterpolationTargets(text: string): {
+  values: number[] | null;
+  error: string | null;
+} {
+  const trimmed = text.trim();
+  if (trimmed === "") return { values: null, error: null };
+  const parts = trimmed.split(",").map((part) => part.trim());
+  if (parts.some((part) => part === "")) {
+    return {
+      values: null,
+      error: "Enter interpolation Y values as comma-separated numbers.",
+    };
+  }
+  if (parts.length > MAX_INTERPOLATION_TARGETS) {
+    return {
+      values: null,
+      error: `Enter at most ${MAX_INTERPOLATION_TARGETS} interpolation Y values.`,
+    };
+  }
+  const values: number[] = [];
+  for (const part of parts) {
+    const value = Number(part);
+    if (!Number.isFinite(value)) {
+      return {
+        values: null,
+        error: "Interpolation Y values must be finite numbers.",
+      };
+    }
+    values.push(value);
+  }
+  return { values, error: null };
+}
+
+export function nonlinearInterpolationSummary(
+  targets?: number[] | null,
+): string {
+  return targets?.length
+    ? `interpolated Y = ${targets.join(", ")}`
+    : "";
+}
+
 export function nonlinearSharedSummary(
   sharedParameters?: string[] | null,
 ): string {

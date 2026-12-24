@@ -120,6 +120,7 @@ def test_nonlinear_regression_golden_against_r_nls() -> None:
                 _assert_close(actual_point.y, want_point["y"], label="curve.y")
             _assert_band(fit.confidence_band, want_fit["confidence_band"])
             _assert_residual_points(fit.residual_points, want_fit["residual_points"])
+            _assert_interpolations(fit.interpolations, want_fit["interpolations"])
             diag = got.diagnostics
             want_diag = want["diagnostics"]
             _assert_close(
@@ -221,6 +222,35 @@ def _assert_residual_points(got_points, want_points) -> None:
         )
 
 
+def _assert_interpolations(got_points, want_points) -> None:
+    assert len(got_points) == len(want_points)
+    for got_point, want_point in zip(got_points, want_points, strict=True):
+        _assert_close(
+            got_point.target_y, want_point["target_y"], label="interpolation.target_y"
+        )
+        _assert_close(
+            got_point.x,
+            want_point["x"],
+            label="interpolation.x",
+            atol=1e-6,
+            rtol=1e-5,
+        )
+        _assert_close(
+            got_point.ci_lower,
+            want_point["ci_lower"],
+            label="interpolation.ci_lower",
+            atol=2e-4,
+            rtol=2e-4,
+        )
+        _assert_close(
+            got_point.ci_upper,
+            want_point["ci_upper"],
+            label="interpolation.ci_upper",
+            atol=2e-4,
+            rtol=2e-4,
+        )
+
+
 def _assert_diagnostics(diag, want_diag) -> None:
     _assert_close(
         diag.shapiro_wilk_statistic,
@@ -290,6 +320,7 @@ def test_nonlinear_regression_global_golden_against_r_nls() -> None:
             _assert_curve(got.curve, want["curve"])
             _assert_band(got.confidence_band, want["confidence_band"])
             _assert_residual_points(got.residual_points, want["residual_points"])
+            _assert_interpolations(got.interpolations, want["interpolations"])
             _assert_diagnostics(got.diagnostics, want["diagnostics"])
 
 

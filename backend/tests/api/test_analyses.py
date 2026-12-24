@@ -4270,6 +4270,7 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
             "fixed_values": None,
             "bounds": None,
             "shared_parameters": None,
+            "interpolation_y": None,
         }
         assert data["x_column_index"] == 0
         assert data["x_column_title"] == "Time"
@@ -4294,12 +4295,26 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
         assert len(fit["curve"]) == 100
         assert len(fit["confidence_band"]) == 100
         assert len(fit["residual_points"]) == 9
+        assert fit["interpolations"] == []
         assert len(result["diagnostics"]["residuals"]) == 9
         checks = {check["name"]: check for check in data["checks"]}
         assert "Signal: residual normality" in checks
         assert "Signal: residual independence" in checks
         assert "alpha = 0.01" in checks["Signal: residual normality"]["detail"]
         assert "one-phase decay" in data["summary"]
+
+        interpolated = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json={"equation": "one_phase_decay", "interpolation_y": [4.5]},
+        )
+        assert interpolated.status_code == 200
+        interpolated_data = interpolated.json()
+        assert interpolated_data["params"]["interpolation_y"] == [4.5]
+        points = interpolated_data["y_results"][0]["fit"]["interpolations"]
+        assert len(points) == 1
+        assert points[0]["target_y"] == 4.5
+        assert 0.0 < points[0]["x"] < 8.0
+        assert points[0]["ci_lower"] < points[0]["x"] < points[0]["ci_upper"]
 
         explicit = client.post(
             f"/api/tables/{table['id']}/analyses/nonlinear-regression",
@@ -4396,6 +4411,8 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
                 "bounds": {"Slope": {"lower": 1.0, "upper": 2.0}},
                 "initial_values": {"Intercept": 0.0, "Slope": 3.0},
             },
+            {"equation": "linear", "interpolation_y": [1.0] * 21},
+            {"equation": "linear", "interpolation_y": ["a"]},
         ):
             invalid = client.post(
                 f"/api/tables/{table['id']}/analyses/nonlinear-regression",
@@ -4471,6 +4488,26 @@ def test_nonlinear_regression_global_endpoint(app_factory) -> None:
         checks = {check["name"] for check in data["checks"]}
         assert "Pooled residuals normality" in checks
         assert "Y1: residual normality" in checks
+
+        interpolated = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json={
+                "equation": "linear",
+                "shared_parameters": ["Slope"],
+                "initial_values": {"Intercept": 1.0, "Slope": 1.0},
+                "interpolation_y": [15.0],
+            },
+        )
+        assert interpolated.status_code == 200
+        interpolated_data = interpolated.json()
+        assert interpolated_data["params"]["interpolation_y"] == [15.0]
+        for y_result in interpolated_data["global_y_results"]:
+            points = y_result["interpolations"]
+            assert len(points) == 1
+            assert points[0]["target_y"] == 15.0
+            assert 1.0 < points[0]["x"] < 6.0
+            assert points[0]["ci_lower"] is not None
+            assert points[0]["ci_upper"] is not None
 
         edited = client.patch(
             f"/api/tables/{table['id']}/cells",

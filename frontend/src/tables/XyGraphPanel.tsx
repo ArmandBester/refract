@@ -30,10 +30,13 @@ import NonlinearConstraintControls from "./NonlinearConstraintControls";
 import {
   NONLINEAR_EQUATION_OPTIONS,
   emptyNonlinearConstraintDrafts,
+  interpolationTargetsDraft,
   nonlinearConstraintDraftsFromParams,
   nonlinearConstraintSummary,
   nonlinearEquationLabel,
+  nonlinearInterpolationSummary,
   nonlinearSharedSummary,
+  parseInterpolationTargets,
   parseNonlinearConstraintDrafts,
   selectedNonlinearSharedParameters,
   type NonlinearConstraintDrafts,
@@ -48,6 +51,7 @@ const DEFAULT_PARAMS: XyGraphParams = {
   fixed_values: null,
   bounds: null,
   shared_parameters: null,
+  interpolation_y: null,
   style: DEFAULT_XY_STYLE,
 };
 
@@ -128,6 +132,9 @@ function XyGraphPanelContent({
   const [sharedParameters, setSharedParameters] = useState<string[]>(
     initialParams.shared_parameters ?? [],
   );
+  const [interpolationDraft, setInterpolationDraft] = useState(() =>
+    interpolationTargetsDraft(initialParams.interpolation_y),
+  );
   const [applied, setApplied] = useState<XyGraphParams>(initialParams);
   const [confidenceDraft, setConfidenceDraft] = useState(() =>
     confidencePercentDraft(initialParams.confidence_level),
@@ -180,6 +187,7 @@ function XyGraphPanelContent({
     let fixedValues: Record<string, number> | null = null;
     let bounds: XyGraphParams["bounds"] = null;
     let shared: string[] | null = null;
+    let interpolation: number[] | null = null;
     if (graphType === "nonlinear") {
       const constraints = parseNonlinearConstraintDrafts(equation, constraintDrafts);
       if (constraints.error !== null) {
@@ -194,6 +202,12 @@ function XyGraphPanelContent({
         constraints.fixed_values,
       );
       shared = selectedShared.length > 0 ? selectedShared : null;
+      const parsedInterpolation = parseInterpolationTargets(interpolationDraft);
+      if (parsedInterpolation.error !== null) {
+        setFormError(parsedInterpolation.error);
+        return;
+      }
+      interpolation = parsedInterpolation.values;
     }
     const nextParams: XyGraphParams = {
       graph_type: graphType,
@@ -203,6 +217,7 @@ function XyGraphPanelContent({
       fixed_values: fixedValues,
       bounds,
       shared_parameters: shared,
+      interpolation_y: interpolation,
       style: {
         ...parsedStyle.style,
         series_styles: parsedSeriesStyles.styles,
@@ -231,6 +246,9 @@ function XyGraphPanelContent({
     : "";
   const sharedSummary = nonlinearSharedSummary(
     data?.params.shared_parameters,
+  );
+  const interpolationSummary = nonlinearInterpolationSummary(
+    data?.params.interpolation_y,
   );
   const seriesItems = data?.series ?? [];
   const seriesDraftAt = (
@@ -268,8 +286,9 @@ function XyGraphPanelContent({
             the fitted curve, a confidence band, and a residual plot below. Shared
             parameters fit all Y columns together and draw one band and residual
             panel per Y column. Multi-Y graphs accept optional per-series colors
-            and point shapes in Y-column order. Fixed values and bounds are
-            optional.
+            and point shapes in Y-column order. Optional target Y values mark
+            interpolated X values with horizontal confidence interval bars. Fixed
+            values and bounds are optional.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Updating graph…</span>}
@@ -292,6 +311,18 @@ function XyGraphPanelContent({
               <option value="nonlinear">Nonlinear curve</option>
             </select>
           </div>
+          {graphType === "nonlinear" && (
+            <div>
+              <label htmlFor="xy-interpolation">Interpolation Y values</label>
+              <input
+                id="xy-interpolation"
+                type="text"
+                placeholder="e.g. 5, 10"
+                value={interpolationDraft}
+                onChange={(event) => setInterpolationDraft(event.target.value)}
+              />
+            </div>
+          )}
           {graphType === "nonlinear" && (
             <div>
               <label htmlFor="xy-equation">Equation</label>
@@ -447,7 +478,9 @@ function XyGraphPanelContent({
                 data.params.confidence_level,
               )} for bands; residual plots with threshold lines below.${
                 sharedSummary ? ` ${sharedSummary}.` : ""
-              }${constraintSummary ? ` ${constraintSummary}.` : ""}`}
+              }${constraintSummary ? ` ${constraintSummary}.` : ""}${
+                interpolationSummary ? ` ${interpolationSummary}.` : ""
+              }`}
             {data.params.style.series_styles.length > 0 &&
               " Per-series colors and point shapes apply in Y-column order."}
           </p>

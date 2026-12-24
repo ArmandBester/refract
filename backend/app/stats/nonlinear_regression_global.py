@@ -25,11 +25,13 @@ from app.stats.nonlinear_regression_global_helpers import (
     global_summary,
     parameter_result,
 )
+from app.stats.nonlinear_regression_interpolation import interpolate_curve
 from app.stats.nonlinear_regression_models import (
     NonlinearBandPoint,
     NonlinearCurvePoint,
     NonlinearGlobalFitResult,
     NonlinearGlobalYResult,
+    NonlinearInterpolationResult,
     NonlinearParameterBounds,
     NonlinearParameterResult,
     NonlinearRegressionInput,
@@ -54,6 +56,7 @@ def fit_global_nonlinear(
     shared_parameters: list[str],
     x_title: str,
     series: list[YSeriesData],
+    interpolation_y: list[float] | None = None,
 ) -> GlobalFitComputation:
     """Fit shared and per-Y parameter groups across multiple Y columns."""
     definition = EQUATIONS[equation]
@@ -362,6 +365,20 @@ def fit_global_nonlinear(
         )
         if not confidence_band:
             bands_missing = True
+        interpolations: list[NonlinearInterpolationResult] = []
+        if interpolation_y:
+            interpolations = [
+                NonlinearInterpolationResult.model_validate(point, from_attributes=True)
+                for point in interpolate_curve(
+                    partial(evaluator.curve, y_index),
+                    float(item.xs.min()),
+                    float(item.xs.max()),
+                    theta,
+                    covariance_matrix,
+                    t_critical,
+                    interpolation_y,
+                )
+            ]
         global_y_results.append(
             NonlinearGlobalYResult(
                 column_index=item.column_index,
@@ -393,6 +410,7 @@ def fit_global_nonlinear(
                         item.xs, item.ys, y_residuals[y_index], residual_se
                     )
                 ],
+                interpolations=interpolations,
                 diagnostics=ResidualDiagnostics(
                     shapiro_wilk_statistic=(
                         normality.statistic if normality.available else None
@@ -477,6 +495,7 @@ def compute_global_nonlinear(
         shared_parameters=params.shared_parameters or [],
         x_title=x_title,
         series=series,
+        interpolation_y=params.interpolation_y,
     )
     return NonlinearRegressionResult(
         table_id=data.table_id,

@@ -22,10 +22,11 @@ and Grouped table graphs.
     `frequency_bins`, `show_labels`, and a nested explicit `GraphStyle`). QQ and
     histogram figures reuse the descriptive QQ points and frequency bins computed in
     Python.
-  - `XyGraphParams` for XY tables (`graph_type` in `scatter`, `line`, `regression`;
-    explicit `confidence_level` for regression bands; nested `XyGraphStyle`, which
-    adds explicit `line_width`, `series_styles` (ordered per-series colors and point
-    shapes with repetition for extra series), and uses `"X"`/`"Y"` axis-title
+  - `XyGraphParams` for XY tables (`graph_type` in `scatter`, `line`, `regression`,
+    `nonlinear`; explicit `confidence_level` for bands, nonlinear fit options
+    including explicit `interpolation_y` target Y lists, and nested `XyGraphStyle`,
+    which adds explicit `line_width`, `series_styles` (ordered per-series colors and
+    point shapes with repetition for extra series), and uses `"X"`/`"Y"` axis-title
     defaults).
   - `GroupedGraphParams` for Grouped tables (`graph_type = "bar"`, `bar_statistic`,
     `error_bar`, `confidence_level`, `show_labels`; nested `GroupedGraphStyle` with

@@ -360,6 +360,87 @@ def test_nonlinear_graph_draws_fitted_curve_and_reports_safe_failures() -> None:
         XyGraphParams(graph_type="nonlinear")
 
 
+def test_nonlinear_graph_draws_interpolated_points_and_error_bars() -> None:
+    rows = [["1", "4.2"], ["2", "5.9"], ["3", "7.5"], ["4", "9.4"], ["5", "11.0"]]
+    result = run_xy(
+        [("X", "x"), ("Y", "y")],
+        rows,
+        graph_type="nonlinear",
+        equation="linear",
+        interpolation_y=[7.0],
+    )
+    assert result.params.interpolation_y == [7.0]
+    names = [trace.get("name") for trace in result.figure.data]
+    assert names == [
+        None,
+        "95% confidence band",
+        "Fitted straight line",
+        "Y",
+        "Interpolated Y = 7",
+        "Standardized residuals",
+    ]
+    trace = result.figure.data[4]
+    assert trace["mode"] == "markers"
+    assert trace["marker"] == {"color": "#2f6f9f", "size": 9.0, "symbol": "x"}
+    assert trace["y"] == [7.0]
+    assert len(trace["x"]) == 1
+    assert trace["error_x"]["symmetric"] is False
+    assert trace["error_x"]["color"] == "#2f6f9f"
+    assert trace["error_x"]["array"][0] > 0.0
+    assert trace["error_x"]["arrayminus"][0] > 0.0
+    assert trace["x"][0] - trace["error_x"]["arrayminus"][0] < trace["x"][0]
+    assert trace["x"][0] + trace["error_x"]["array"][0] > trace["x"][0]
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_global_nonlinear_graph_draws_interpolations_with_series_style() -> None:
+    style = XyGraphStyle(
+        series_styles=[
+            {"color": "#aa0000", "point_shape": "square"},
+            {"color": "#00aa00", "point_shape": "diamond"},
+        ]
+    )
+    result = run_xy(
+        [("X", "x"), ("Y1", "y"), ("Y2", "y")],
+        [
+            ["1", "5", "8"],
+            ["2", "8", "11"],
+            ["3", "11", "14"],
+            ["4", "14", ""],
+            ["5", "17", "20"],
+        ],
+        graph_type="nonlinear",
+        equation="linear",
+        shared_parameters=["Slope"],
+        interpolation_y=[10.0],
+        style=style,
+    )
+    assert result.params.interpolation_y == [10.0]
+    assert [trace.get("name") for trace in result.figure.data] == [
+        None,
+        "95% confidence band: Y1",
+        "Fitted Y1: straight line",
+        "Y1",
+        "Interpolated Y1: Y = 10",
+        None,
+        "95% confidence band: Y2",
+        "Fitted Y2: straight line",
+        "Y2",
+        "Interpolated Y2: Y = 10",
+        "Y1: standardized residuals",
+        "Y2: standardized residuals",
+    ]
+    first = result.figure.data[4]
+    second = result.figure.data[9]
+    assert first["marker"] == {"color": "#aa0000", "size": 9.0, "symbol": "x"}
+    assert second["marker"] == {"color": "#00aa00", "size": 9.0, "symbol": "x"}
+    assert first["error_x"]["color"] == "#aa0000"
+    assert second["error_x"]["color"] == "#00aa00"
+    assert first["y"] == [10.0]
+    assert second["y"] == [10.0]
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
 def test_global_nonlinear_graph_draws_curve_and_points_for_each_y() -> None:
     result = run_xy(
         [("X", "x"), ("Y1", "y"), ("Y2", "y")],
@@ -612,6 +693,9 @@ def test_invalid_inputs_and_params_are_rejected() -> None:
             "shared_parameters": ["Slope"],
         },
         {"graph_type": "line", "shared_parameters": ["Slope"]},
+        {"graph_type": "line", "interpolation_y": [1.0]},
+        {"graph_type": "nonlinear", "equation": "linear", "interpolation_y": [1.0] * 21},
+        {"graph_type": "nonlinear", "equation": "linear", "interpolation_y": ["a"]},
     ):
         with pytest.raises(ValidationError):
             XyGraphParams(**params)  # type: ignore[arg-type]

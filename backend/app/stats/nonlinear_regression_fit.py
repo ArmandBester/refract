@@ -15,6 +15,10 @@ from app.stats.nonlinear_regression_equations import (
     default_initial_values,
     evaluate_equation,
 )
+from app.stats.nonlinear_regression_interpolation import (
+    InterpolationPoint,
+    interpolate_curve,
+)
 from app.stats.nonlinear_regression_models import NonlinearParameterBounds
 from app.stats.nonlinear_regression_uncertainty import (
     BandPoint,
@@ -58,6 +62,7 @@ class NonlinearFit:
     curve: tuple[tuple[float, float], ...] = ()
     confidence_band: tuple[BandPoint, ...] = ()
     residual_points: tuple[ResidualPoint, ...] = ()
+    interpolations: tuple[InterpolationPoint, ...] = ()
     note: str | None = None
 
 
@@ -101,6 +106,7 @@ def fit_nonlinear(
     initial_values: dict[str, float] | None = None,
     fixed_values: dict[str, float] | None = None,
     bounds: dict[str, NonlinearParameterBounds] | None = None,
+    interpolation_y: list[float] | None = None,
 ) -> NonlinearFit:
     """Fit one equation by nonlinear least squares, with plain-language failures."""
     definition = EQUATIONS[equation]
@@ -383,6 +389,29 @@ def fit_nonlinear(
     residual_point_list = tuple(
         build_residual_points(xs, ys, residuals_array, residual_se)
     )
+    interpolation_points: tuple[InterpolationPoint, ...] = ()
+    if interpolation_y:
+        theta_free = np.asarray([values[name] for name in free_names], dtype=float)
+
+        def interpolation_curve(
+            x_values: np.ndarray, theta_vector: np.ndarray
+        ) -> np.ndarray:
+            trial = dict(values)
+            for name, value in zip(free_names, theta_vector, strict=True):
+                trial[name] = float(value)
+            return evaluate_equation(equation, x_values, trial)
+
+        interpolation_points = tuple(
+            interpolate_curve(
+                interpolation_curve,
+                float(xs.min()),
+                float(xs.max()),
+                theta_free,
+                covariance_matrix,
+                t_critical,
+                interpolation_y,
+            )
+        )
 
     numeric_values: list[float | None] = [
         r_squared,
@@ -421,6 +450,7 @@ def fit_nonlinear(
         curve=tuple(curve),
         confidence_band=confidence_band,
         residual_points=residual_point_list,
+        interpolations=interpolation_points,
         note=note,
     )
 

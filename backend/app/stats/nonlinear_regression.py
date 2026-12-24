@@ -13,6 +13,7 @@ from app.stats.nonlinear_regression_models import (
     NonlinearBandPoint,
     NonlinearCurvePoint,
     NonlinearFitResult,
+    NonlinearInterpolationResult,
     NonlinearParameterResult,
     NonlinearRegressionInput,
     NonlinearRegressionInputError,
@@ -64,6 +65,15 @@ def _fit_result(fit: NonlinearFit) -> NonlinearFitResult:
                 standardized_residual=point.standardized_residual,
             )
             for point in fit.residual_points
+        ],
+        interpolations=[
+            NonlinearInterpolationResult(
+                target_y=point.target_y,
+                x=point.x,
+                ci_lower=point.ci_lower,
+                ci_upper=point.ci_upper,
+            )
+            for point in fit.interpolations
         ],
         note=fit.note,
     )
@@ -142,6 +152,7 @@ def compute_nonlinear_regression(
             params.initial_values,
             params.fixed_values,
             params.bounds,
+            params.interpolation_y,
         )
         residuals_list = list(fit.residuals)
         normality = shapiro_wilk(np.asarray(residuals_list, dtype=float))

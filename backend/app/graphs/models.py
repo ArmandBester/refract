@@ -12,6 +12,7 @@ from app.stats.nonlinear_regression_equations import NonlinearEquation
 from app.stats.nonlinear_regression_models import (
     NonlinearParameterBounds,
     validate_initial_values,
+    validate_interpolation_targets,
     validate_nonlinear_constraints,
     validate_shared_parameters,
 )
@@ -146,10 +147,12 @@ class XyGraphParams(BaseModel):
     fixed_values: dict[str, float] | None = None
     bounds: dict[str, NonlinearParameterBounds] | None = None
     shared_parameters: list[str] | None = None
+    interpolation_y: list[float] | None = None
     style: XyGraphStyle = Field(default_factory=XyGraphStyle)
 
     @model_validator(mode="after")
     def _validate_equation(self) -> XyGraphParams:
+        validate_interpolation_targets(self.interpolation_y)
         if self.graph_type == "nonlinear" and self.equation is None:
             raise ValueError("Nonlinear graphs require an equation.")
         if self.graph_type != "nonlinear":
@@ -158,10 +161,11 @@ class XyGraphParams(BaseModel):
                 or self.fixed_values is not None
                 or self.bounds is not None
                 or self.shared_parameters is not None
+                or self.interpolation_y is not None
             ):
                 raise ValueError(
-                    "Initial values, fixed values, bounds, and shared parameters "
-                    "are only available for nonlinear graphs."
+                    "Initial values, fixed values, bounds, shared parameters, "
+                    "and interpolation targets are only available for nonlinear graphs."
                 )
             return self
         if self.equation is not None:

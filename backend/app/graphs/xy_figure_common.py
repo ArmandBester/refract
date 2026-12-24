@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 import plotly.graph_objects as go
 
@@ -17,6 +17,20 @@ from app.graphs.models import (
     XySeriesStyle,
 )
 from app.graphs.scene import XySeriesScene
+
+
+class InterpolationLike(Protocol):
+    @property
+    def target_y(self) -> float: ...
+
+    @property
+    def x(self) -> float: ...
+
+    @property
+    def ci_lower(self) -> float | None: ...
+
+    @property
+    def ci_upper(self) -> float | None: ...
 
 
 @dataclass(frozen=True)
@@ -221,6 +235,58 @@ def point_trace(
     )
 
 
+def interpolation_traces(
+    interpolations: Sequence[InterpolationLike],
+    *,
+    style: XyGraphStyle,
+    series_index: int = 0,
+    name_prefix: str,
+) -> list[go.Scatter]:
+    """Return marker traces with horizontal confidence interval bars."""
+    resolved = resolve_series_style(style, series_index)
+    groups: dict[float, list[InterpolationLike]] = {}
+    for point in interpolations:
+        groups.setdefault(point.target_y, []).append(point)
+    traces: list[go.Scatter] = []
+    for target, points in groups.items():
+        upper = [
+            point.ci_upper - point.x if point.ci_upper is not None else 0.0
+            for point in points
+        ]
+        lower = [
+            point.x - point.ci_lower if point.ci_lower is not None else 0.0
+            for point in points
+        ]
+        traces.append(
+            go.Scatter(
+                x=[point.x for point in points],
+                y=[target for _ in points],
+                mode="markers",
+                name=f"{name_prefix}{target:g}",
+                marker={
+                    "color": resolved.color,
+                    "size": style.point_size,
+                    "symbol": "x",
+                },
+                error_x={
+                    "type": "data",
+                    "symmetric": False,
+                    "array": upper,
+                    "arrayminus": lower,
+                    "visible": True,
+                    "color": resolved.color,
+                    "thickness": 1.2,
+                    "width": 0,
+                },
+                hovertemplate=(
+                    f"Interpolated X for Y = {target:g}<br>"
+                    "X: %{x}<br>Y: %{y}<extra></extra>"
+                ),
+            )
+        )
+    return traces
+
+
 def unavailable_figure(
     scenes: list[XySeriesScene], params: XyGraphParams, note: str
 ) -> BuiltXyFigure:
@@ -239,6 +305,7 @@ __all__ = [
     "add_band",
     "band_label",
     "curve_trace",
+    "interpolation_traces",
     "point_trace",
     "residual_threshold_shapes",
     "residual_trace",

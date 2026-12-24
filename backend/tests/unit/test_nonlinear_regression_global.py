@@ -141,6 +141,45 @@ def test_fixed_parameter_and_shared_parameter_are_combined() -> None:
         assert y_result.initial_values == {"k": 0.4}
 
 
+def test_global_interpolation_uses_joint_fit_uncertainty() -> None:
+    noise = [0.1, -0.1, 0.05, -0.05, 0.1, -0.1]
+    rows = [
+        [
+            str(x),
+            str(2.0 + 3.0 * x + noise[x - 1]),
+            str(5.0 + 3.0 * x - noise[x - 1]),
+        ]
+        for x in range(1, 7)
+    ]
+    result = compute(
+        rows,
+        equation="linear",
+        shared_parameters=["Slope"],
+        interpolation_y=[10.0],
+    )
+    assert result.params.interpolation_y == [10.0]
+    fit = result.global_fit
+    assert fit is not None and fit.available is True
+    slope = fit.parameters[0].estimate
+    assert slope is not None
+    for y_result, intercept in zip(result.global_y_results, (2.0, 5.0), strict=True):
+        estimate = y_result.parameters[0].estimate
+        assert estimate is not None
+        assert len(y_result.interpolations) == 1
+        point = y_result.interpolations[0]
+        assert point.target_y == 10.0
+        assert point.x == pytest.approx((10.0 - estimate) / slope, rel=1e-4, abs=1e-3)
+        assert point.x == pytest.approx((10.0 - intercept) / 3.0, rel=1e-2, abs=1e-1)
+        assert point.ci_lower is not None and point.ci_upper is not None
+        assert point.ci_lower < point.x < point.ci_upper
+    no_targets = compute(
+        rows, equation="linear", shared_parameters=["Slope"]
+    )
+    assert no_targets.params.interpolation_y is None
+    assert all(yr.interpolations == [] for yr in no_targets.global_y_results)
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
 def test_shared_parameter_validation_errors() -> None:
     with pytest.raises(ValidationError, match="Unknown shared parameter"):
         NonlinearRegressionParams(equation="linear", shared_parameters=["Bad"])

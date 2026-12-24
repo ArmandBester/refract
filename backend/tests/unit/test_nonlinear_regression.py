@@ -388,6 +388,79 @@ def test_poorly_determined_fit_omits_confidence_band_with_note() -> None:
     assert all(point.standardized_residual is not None for point in fit.residual_points)
 
 
+def test_interpolation_finds_roots_and_delta_method_intervals() -> None:
+    rows = [
+        ["1", "2.1"],
+        ["2", "3.9"],
+        ["3", "6.2"],
+        ["4", "7.8"],
+        ["5", "10.1"],
+        ["6", "12.2"],
+    ]
+    targets = [7.0, 100.0, -100.0]
+    result = compute(rows, equation="linear", interpolation_y=targets)
+    assert result.params.interpolation_y == targets
+    fit = result.y_results[0].fit
+    assert fit.available is True
+    assert len(fit.interpolations) == 1
+    point = fit.interpolations[0]
+    intercept = fit.parameters[0].estimate
+    slope = fit.parameters[1].estimate
+    assert point.target_y == pytest.approx(7.0)
+    assert point.x == pytest.approx((7.0 - intercept) / slope, rel=1e-5, abs=1e-6)
+    assert point.ci_lower is not None and point.ci_upper is not None
+    assert point.ci_lower < point.x < point.ci_upper
+    json.dumps(result.model_dump(), allow_nan=False)
+
+    no_targets = compute(rows, equation="linear")
+    assert no_targets.params.interpolation_y is None
+    assert no_targets.y_results[0].fit.interpolations == []
+
+
+def test_interpolation_returns_multiple_roots_sorted() -> None:
+    rows = [
+        [str(x), str(2.0 + 8.0 * math.exp(-0.5 * ((x - 1.0) / 2.0) ** 2))]
+        for x in range(-4, 7)
+    ]
+    result = compute(rows, equation="gaussian", interpolation_y=[6.0])
+    fit = result.y_results[0].fit
+    assert fit.available is True
+    assert len(fit.interpolations) == 2
+    roots = [point.x for point in fit.interpolations]
+    assert roots == sorted(roots)
+    offset = 2.0 * math.sqrt(2.0 * math.log(2.0))
+    assert roots[0] == pytest.approx(1.0 - offset, rel=1e-3, abs=1e-3)
+    assert roots[1] == pytest.approx(1.0 + offset, rel=1e-3, abs=1e-3)
+    assert all(point.target_y == 6.0 for point in fit.interpolations)
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_interpolation_without_covariance_omits_interval() -> None:
+    rows = [[str(x), str(2.0 + 3.0 * x)] for x in range(1, 7)]
+    result = compute(
+        rows,
+        equation="linear",
+        fixed_values={"Intercept": 2.0, "Slope": 3.0},
+        interpolation_y=[10.0],
+    )
+    fit = result.y_results[0].fit
+    assert fit.available is True
+    assert len(fit.interpolations) == 1
+    point = fit.interpolations[0]
+    assert point.x == pytest.approx((10.0 - 2.0) / 3.0, rel=1e-6)
+    assert point.ci_lower is None
+    assert point.ci_upper is None
+
+
+def test_interpolation_targets_are_validated() -> None:
+    with pytest.raises(ValidationError, match="at most 20"):
+        NonlinearRegressionParams(equation="linear", interpolation_y=[1.0] * 21)
+    with pytest.raises(ValidationError, match="finite"):
+        NonlinearRegressionParams(equation="linear", interpolation_y=[float("inf")])
+    with pytest.raises(ValidationError, match="finite"):
+        NonlinearRegressionParams(equation="linear", interpolation_y=[float("nan")])
+
+
 def test_fixed_and_bound_validation_errors() -> None:
     with pytest.raises(ValidationError, match="Unknown fixed parameter"):
         NonlinearRegressionParams(equation="linear", fixed_values={"Bad": 1.0})

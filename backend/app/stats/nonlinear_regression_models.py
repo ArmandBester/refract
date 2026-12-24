@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.stats.common import AssumptionCheck, ResidualDiagnostics
 from app.stats.nonlinear_regression_equations import EQUATIONS, NonlinearEquation
+from app.stats.nonlinear_regression_interpolation import MAX_INTERPOLATION_TARGETS
 
 
 class NonlinearRegressionInputError(ValueError):
@@ -84,6 +85,18 @@ def validate_shared_parameters(
         )
 
 
+def validate_interpolation_targets(targets: list[float] | None) -> None:
+    """Validate explicit target Y values for interpolation."""
+    if targets is None:
+        return
+    if len(targets) > MAX_INTERPOLATION_TARGETS:
+        raise ValueError(
+            f"interpolation_y must contain at most {MAX_INTERPOLATION_TARGETS} values."
+        )
+    if any(not math.isfinite(value) for value in targets):
+        raise ValueError("interpolation_y values must be finite numbers.")
+
+
 def validate_initial_values(
     equation: NonlinearEquation,
     initial_values: dict[str, float] | None,
@@ -136,9 +149,11 @@ class NonlinearRegressionParams(BaseModel):
     fixed_values: dict[str, float] | None = None
     bounds: dict[str, NonlinearParameterBounds] | None = None
     shared_parameters: list[str] | None = None
+    interpolation_y: list[float] | None = None
 
     @model_validator(mode="after")
     def _validate_constraints(self) -> NonlinearRegressionParams:
+        validate_interpolation_targets(self.interpolation_y)
         validate_nonlinear_constraints(self.equation, self.fixed_values, self.bounds)
         validate_shared_parameters(
             self.equation, self.shared_parameters, self.fixed_values
@@ -191,6 +206,13 @@ class NonlinearResidualPoint(BaseModel):
     standardized_residual: float
 
 
+class NonlinearInterpolationResult(BaseModel):
+    target_y: float
+    x: float
+    ci_lower: float | None = None
+    ci_upper: float | None = None
+
+
 class NonlinearFitResult(BaseModel):
     available: bool
     equation: NonlinearEquation
@@ -208,6 +230,7 @@ class NonlinearFitResult(BaseModel):
     curve: list[NonlinearCurvePoint] = Field(default_factory=list)
     confidence_band: list[NonlinearBandPoint] = Field(default_factory=list)
     residual_points: list[NonlinearResidualPoint] = Field(default_factory=list)
+    interpolations: list[NonlinearInterpolationResult] = Field(default_factory=list)
     note: str | None = None
 
 
@@ -253,6 +276,7 @@ class NonlinearGlobalYResult(BaseModel):
     curve: list[NonlinearCurvePoint] = Field(default_factory=list)
     confidence_band: list[NonlinearBandPoint] = Field(default_factory=list)
     residual_points: list[NonlinearResidualPoint] = Field(default_factory=list)
+    interpolations: list[NonlinearInterpolationResult] = Field(default_factory=list)
     diagnostics: ResidualDiagnostics
 
 
@@ -276,6 +300,7 @@ __all__ = [
     "NonlinearFitResult",
     "NonlinearGlobalFitResult",
     "NonlinearGlobalYResult",
+    "NonlinearInterpolationResult",
     "NonlinearParameterBounds",
     "NonlinearParameterResult",
     "NonlinearResidualPoint",
@@ -286,6 +311,7 @@ __all__ = [
     "NonlinearRegressionResult",
     "NonlinearRegressionYResult",
     "validate_initial_values",
+    "validate_interpolation_targets",
     "validate_nonlinear_constraints",
     "validate_shared_parameters",
 ]

@@ -3,12 +3,14 @@ import type { ReactNode } from "react";
 import type {
   AssumptionCheck,
   NonlinearDiagnostics,
+  NonlinearInterpolationResult,
   NonlinearParameterResult,
   NonlinearRegressionResult,
 } from "../api/client";
 import {
   nonlinearConstraintSummary,
   nonlinearEquationLabel,
+  nonlinearInterpolationSummary,
   nonlinearSharedSummary,
 } from "./nonlinearEquations";
 
@@ -87,6 +89,41 @@ function ParameterTable({
   );
 }
 
+function InterpolationTable({
+  points,
+  confidencePercent,
+}: {
+  points: NonlinearInterpolationResult[];
+  confidencePercent: number;
+}) {
+  if (points.length === 0) return null;
+  return (
+    <div>
+      <h4>Interpolation</h4>
+      <div className="table-scroll">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Target Y</th>
+              <th>X</th>
+              <th>{confidencePercent}% CI for X</th>
+            </tr>
+          </thead>
+          <tbody>
+            {points.map((point, index) => (
+              <tr key={index}>
+                <td>{formatNumber(point.target_y)}</td>
+                <td>{formatNumber(point.x)}</td>
+                <td>{formatInterval(point.ci_lower, point.ci_upper)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function DiagnosticsBlock({ diag }: { diag: NonlinearDiagnostics }) {
   return (
     <>
@@ -145,6 +182,9 @@ export default function NonlinearRegressionResultView({
     params.bounds,
   );
   const sharedSummary = nonlinearSharedSummary(params.shared_parameters);
+  const interpolationSummary = nonlinearInterpolationSummary(
+    params.interpolation_y,
+  );
 
   return (
     <div className="descriptive-results">
@@ -153,6 +193,7 @@ export default function NonlinearRegressionResultView({
         {params.alpha}, confidence level {confidencePercent}%.
         {sharedSummary ? ` ${sharedSummary}.` : ""}
         {constraintSummary ? ` ${constraintSummary}.` : ""}
+        {interpolationSummary ? ` ${interpolationSummary}.` : ""}
       </p>
 
       <div>
@@ -262,6 +303,10 @@ export default function NonlinearRegressionResultView({
                   )}
                 </>
               )}
+              <InterpolationTable
+                points={yr.interpolations}
+                confidencePercent={confidencePercent}
+              />
               <h4>Residual diagnostics</h4>
               <DiagnosticsBlock diag={yr.diagnostics} />
             </section>
@@ -318,6 +363,10 @@ export default function NonlinearRegressionResultView({
                 </p>
                 <ParameterTable
                   parameters={fit.parameters}
+                  confidencePercent={confidencePercent}
+                />
+                <InterpolationTable
+                  points={fit.interpolations}
                   confidencePercent={confidencePercent}
                 />
                 {fit.note && <p className="muted">{fit.note}</p>}

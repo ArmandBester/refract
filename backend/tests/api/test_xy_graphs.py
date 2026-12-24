@@ -60,6 +60,7 @@ def test_xy_graph_defaults_echo_and_preserve_row_order(app_factory) -> None:
             "fixed_values": None,
             "bounds": None,
             "shared_parameters": None,
+            "interpolation_y": None,
             "style": {
                 "color": "#2f6f9f",
                 "background_color": "#ffffff",
@@ -264,6 +265,31 @@ def test_xy_nonlinear_graph_endpoint(app_factory) -> None:
             "Standardized residual"
         )
         assert "NaN" not in response.text
+
+        interpolated = client.post(
+            f"/api/tables/{table['id']}/graphs/xy",
+            json={
+                "graph_type": "nonlinear",
+                "equation": "linear",
+                "interpolation_y": [7.0],
+            },
+        )
+        assert interpolated.status_code == 200
+        interpolated_data = interpolated.json()
+        assert interpolated_data["params"]["interpolation_y"] == [7.0]
+        interpolated_traces = interpolated_data["figure"]["data"]
+        assert [trace.get("name") for trace in interpolated_traces] == [
+            None,
+            "95% confidence band",
+            "Fitted straight line",
+            "Y",
+            "Interpolated Y = 7",
+            "Standardized residuals",
+        ]
+        marker_trace = interpolated_traces[4]
+        assert marker_trace["marker"]["symbol"] == "x"
+        assert marker_trace["y"] == [7.0]
+        assert marker_trace["error_x"]["array"][0] > 0.0
 
         constrained = client.post(
             f"/api/tables/{table['id']}/graphs/xy",
@@ -494,6 +520,17 @@ def test_xy_graph_rejects_invalid_params_and_non_xy_tables(app_factory) -> None:
             {
                 "graph_type": "line",
                 "shared_parameters": ["Slope"],
+            },
+            {"graph_type": "line", "interpolation_y": [1.0]},
+            {
+                "graph_type": "nonlinear",
+                "equation": "linear",
+                "interpolation_y": [1.0] * 21,
+            },
+            {
+                "graph_type": "nonlinear",
+                "equation": "linear",
+                "interpolation_y": ["a"],
             },
         ):
             response = client.post(f"/api/tables/{table['id']}/graphs/xy", json=payload)

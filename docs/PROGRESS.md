@@ -988,6 +988,24 @@ _Last updated: 2026-12-24_
   failures, validation, recomputation, and JSON safety. Documentation:
   `docs/graphs/xy.md`, `docs/stats/nonlinear-regression.md`.
 
+- Slice 46: Nonlinear interpolation of unknown X values with delta-method
+  confidence intervals. `NonlinearRegressionParams` and `XyGraphParams` add explicit
+  `interpolation_y` target lists (up to 20 finite values, echoed in params). Fits
+  solve `curve(X) = target_y` over the observed X range with a 1001-point scan,
+  exact hits, and `brentq` refinement, return multiple roots in ascending X order,
+  and add delta-method intervals `x +/- t * sqrt(g' C g) / |df/dx|`; intervals are
+  omitted when covariance is missing, slope is zero, or the value is non-finite.
+  Separate fit results and global per-Y results add `interpolations`; global fits use
+  the joint parameter vector and covariance. Nonlinear XY graphs draw fixed-`x`
+  markers at `(x, target_y)` with horizontal confidence interval bars and named
+  traces. R golden fixture adds interpolation targets (including two roots and
+  all-fixed no-interval case) with `nls`, `vcov`, `uniroot`, and `qt`; unit, API,
+  settings, and golden tests cover roots, intervals, multiple roots, validation,
+  trace order, styles, and JSON safety. Frontend panels accept comma-separated
+  targets and result views show interpolation tables. Documentation:
+  `docs/stats/nonlinear-regression.md`, `docs/graphs/xy.md`,
+  `docs/adr/0005-graph-specs.md`.
+
 - Slice 45: Per-series colors and marker shapes for XY graphs. `XyGraphStyle` adds
   explicit `series_styles` entries with `color` and `point_shape`, validated and
   echoed; an empty list uses the shared style, entries apply in Y-column order, and
@@ -1024,9 +1042,9 @@ _Last updated: 2026-12-24_
    nonlinear regression (slice 40), nonlinear fixed parameters and bounds
    (slice 41), shared-parameter global fits across Y columns (slice 42), XY
    graph support for global nonlinear fits (slice 43), and nonlinear confidence
-   bands and residual plots (slice 44), and per-series XY colors and marker shapes
-   (slice 45). Next Phase 3 slice: nonlinear interpolation of unknown X values or
-   pick the next roadmap item from `docs/playbook/roadmap.md`.
+   bands and residual plots (slice 44), per-series XY colors and marker shapes
+   (slice 45), and nonlinear interpolation of unknown X values (slice 46). Next
+   Phase 3 slice: pick the next roadmap item from `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 

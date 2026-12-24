@@ -10,7 +10,8 @@ cases <- list(
     label = "straight line",
     formula = "Y = Intercept + Slope * X",
     formula_rhs = "Intercept + Slope * x",
-    start = c(Intercept = 0, Slope = 1)
+    start = c(Intercept = 0, Slope = 1),
+    interpolation_y = c(5.5)
   ),
   list(
     input = "input_exponential_growth.csv",
@@ -42,7 +43,8 @@ cases <- list(
     label = "four-parameter logistic",
     formula = "Y = Bottom + (Top - Bottom) / (1 + 10^((LogEC50 - X) * HillSlope))",
     formula_rhs = "Bottom + (Top - Bottom) / (1 + 10^((LogEC50 - x) * HillSlope))",
-    start = c(Bottom = 10, Top = 100, LogEC50 = 0, HillSlope = 1.2)
+    start = c(Bottom = 10, Top = 100, LogEC50 = 0, HillSlope = 1.2),
+    interpolation_y = c(30)
   ),
   list(
     input = "input_gaussian.csv",
@@ -50,7 +52,8 @@ cases <- list(
     label = "Gaussian",
     formula = "Y = Baseline + Amplitude * exp(-0.5 * ((X - Mean) / SD)^2)",
     formula_rhs = "Baseline + Amplitude * exp(-0.5 * ((x - Mean) / SD)^2)",
-    start = c(Baseline = 2, Amplitude = 8, Mean = 1, SD = 2)
+    start = c(Baseline = 2, Amplitude = 8, Mean = 1, SD = 2),
+    interpolation_y = c(6)
   ),
   list(
     input = "input_one_phase_decay.csv",
@@ -99,7 +102,8 @@ cases <- list(
     fixed_values = list(
       Intercept = 2.453333333333334,
       Slope = 1.7175757575757578
-    )
+    ),
+    interpolation_y = c(10)
   )
 )
 
@@ -152,6 +156,93 @@ json_band <- function(grid, lower, upper) {
     ),
     collapse = ", "
   )
+}
+
+json_targets <- function(targets) {
+  if (is.null(targets)) return("null")
+  paste0(
+    "[",
+    paste(sprintf("%.17g", as.numeric(targets)), collapse = ", "),
+    "]"
+  )
+}
+
+find_roots <- function(fn, x_min, x_max, target) {
+  grid <- seq(x_min, x_max, length.out = 1001)
+  vals <- fn(grid) - target
+  roots <- numeric(0)
+  for (k in seq_along(grid)) {
+    if (is.finite(vals[k]) && vals[k] == 0) roots <- c(roots, grid[k])
+  }
+  for (k in seq_len(length(grid) - 1)) {
+    a <- vals[k]
+    b <- vals[k + 1]
+    if (is.finite(a) && is.finite(b) && a != 0 && b != 0 && a * b < 0) {
+      root <- tryCatch(
+        uniroot(
+          function(xv) fn(xv) - target,
+          lower = grid[k],
+          upper = grid[k + 1],
+          tol = 1e-12
+        )$root,
+        error = function(e) NA_real_
+      )
+      if (is.finite(root)) roots <- c(roots, root)
+    }
+  }
+  roots <- sort(roots)
+  unique_roots <- numeric(0)
+  for (r in roots) {
+    if (
+      length(unique_roots) == 0 ||
+        abs(r - unique_roots[[length(unique_roots)]]) > 1e-9 * max(1, abs(r))
+    ) {
+      unique_roots <- c(unique_roots, r)
+    }
+  }
+  unique_roots
+}
+
+interpolation_interval <- function(
+  fn, fn_theta, root, theta, covariance, t_critical
+) {
+  if (is.null(covariance) || length(theta) == 0) {
+    return(c(NA_real_, NA_real_))
+  }
+  x_step <- 1e-6 * max(1, abs(root))
+  slope <- (fn(root + x_step) - fn(root - x_step)) / (2 * x_step)
+  gradient <- central_difference_gradient(fn_theta, root, theta)
+  if (!is.finite(slope) || slope == 0) return(c(NA_real_, NA_real_))
+  variance <- rowSums((gradient %*% covariance) * gradient)
+  width <- t_critical * sqrt(max(0, variance)) / abs(slope)
+  if (!is.finite(width)) return(c(NA_real_, NA_real_))
+  c(root - width, root + width)
+}
+
+json_interpolations <- function(
+  targets, fn, x_min, x_max, fn_theta, theta, covariance, t_critical
+) {
+  if (is.null(targets) || length(targets) == 0) return("[]")
+  entries <- character(0)
+  for (target in targets) {
+    roots <- find_roots(fn, x_min, x_max, target)
+    for (root in roots) {
+      ci <- interpolation_interval(
+        fn, fn_theta, root, theta, covariance, t_critical
+      )
+      lower <- if (is.na(ci[1])) "null" else sprintf("%.17g", ci[1])
+      upper <- if (is.na(ci[2])) "null" else sprintf("%.17g", ci[2])
+      entries <- c(
+        entries,
+        sprintf(
+          '{"target_y": %.17g, "x": %.17g, "ci_lower": %s, "ci_upper": %s}',
+          target, root, lower, upper
+        )
+      )
+    }
+  }
+  if (length(entries) == 0) return("[]")
+  paste0("[", paste(entries, collapse = ", "), "]")
 }
 
 json_residual_points <- function(x, y, residuals_values, residual_se) {
@@ -293,19 +384,34 @@ for (i in seq_along(cases)) {
     collapse = ", "
   )
   residuals_json <- paste(sprintf("%.17g", residuals_values), collapse = ", ")
-  band_json <- ""
-  if (!is.null(fit)) {
-    single_fn <- function(x_value, theta) {
+  single_fn <- function(x_value, theta) {
+    if (length(theta) > 0) {
       values <- stats::setNames(as.list(theta), free_names)
       as.numeric(eval(str2lang(rhs), envir = c(list(x = x_value), values)))
+    } else {
+      as.numeric(eval(str2lang(rhs), envir = list(x = x_value)))
     }
-    theta <- as.numeric(coef(fit)[free_names])
+  }
+  theta <- if (!is.null(fit)) as.numeric(coef(fit)[free_names]) else numeric(0)
+  covariance <- if (!is.null(fit) && length(free_names) > 0) vcov(fit) else NULL
+  band_json <- ""
+  if (!is.null(fit)) {
     gradient <- central_difference_gradient(single_fn, grid, theta)
-    covariance <- vcov(fit)
     variance <- rowSums((gradient %*% covariance) * gradient)
     half_width <- t_critical * sqrt(pmax(0, variance))
     band_json <- json_band(grid, curve_y - half_width, curve_y + half_width)
   }
+  interpolation_targets <- if (is.null(case$interpolation_y)) NULL else case$interpolation_y
+  interpolations_json <- json_interpolations(
+    interpolation_targets,
+    function(x_value) single_fn(x_value, theta),
+    min(x),
+    max(x),
+    single_fn,
+    theta,
+    covariance,
+    t_critical
+  )
   residual_points_json <- json_residual_points(
     x, y, residuals_values, residual_se
   )
@@ -327,6 +433,7 @@ for (i in seq_along(cases)) {
       "alpha": %g,
       "fixed_values": %s,
       "bounds": %s,
+      "interpolation_y": %s,
       "initial_values": {%s}
     },
     "x_column_index": 0,
@@ -355,7 +462,8 @@ for (i in seq_along(cases)) {
           "residual_standard_error": %.17g,
           "curve": [%s],
           "confidence_band": [%s],
-          "residual_points": [%s]
+          "residual_points": [%s],
+          "interpolations": %s
         },
         "diagnostics": {
           "shapiro_wilk_statistic": %.17g,
@@ -375,6 +483,7 @@ for (i in seq_along(cases)) {
     alpha,
     json_number_map(fixed),
     json_bounds(bounds),
+    json_targets(interpolation_targets),
     free_start_json,
     n,
     case$equation,
@@ -392,6 +501,7 @@ for (i in seq_along(cases)) {
     curve_json,
     band_json,
     residual_points_json,
+    interpolations_json,
     as.numeric(sh$statistic),
     as.numeric(sh$p.value),
     as.integer(runs),
@@ -424,7 +534,8 @@ global_cases <- list(
     fixed = list(),
     bounds = list(),
     start = c(Intercept = 4, Slope = 0.1),
-    r_map = list(Y1 = c(Intercept = "Intercept1"), Y2 = c(Intercept = "Intercept2"))
+    r_map = list(Y1 = c(Intercept = "Intercept1"), Y2 = c(Intercept = "Intercept2")),
+    interpolation_y = c(10)
   ),
   list(
     equation = "one_phase_decay",
@@ -436,7 +547,8 @@ global_cases <- list(
     r_map = list(
       Y1 = c(Span = "Span1", k = "k1"),
       Y2 = c(Span = "Span2", k = "k2")
-    )
+    ),
+    interpolation_y = c(4)
   ),
   list(
     equation = "one_phase_decay",
@@ -445,7 +557,8 @@ global_cases <- list(
     fixed = list(),
     bounds = list(),
     start = c(Plateau = 3, Span = 5, k = 0.5),
-    r_map = list()
+    r_map = list(),
+    interpolation_y = c(4)
   ),
   list(
     equation = "one_phase_decay",
@@ -454,7 +567,8 @@ global_cases <- list(
     fixed = list(Plateau = 2),
     bounds = list(),
     start = c(Span = 5, k = 0.5),
-    r_map = list(Y1 = c(k = "k1"), Y2 = c(k = "k2"))
+    r_map = list(Y1 = c(k = "k1"), Y2 = c(k = "k2")),
+    interpolation_y = c(4)
   )
 )
 
@@ -625,6 +739,17 @@ for (i in seq_along(global_cases)) {
     residual_points_json_g <- json_residual_points(
       x_group, y_group, res_group, residual_se
     )
+    global_interpolation_targets <- if (is.null(case$interpolation_y)) NULL else case$interpolation_y
+    interpolations_json_g <- json_interpolations(
+      global_interpolation_targets,
+      function(x_value) global_predict(x_value, g, joint_theta),
+      min(x_group),
+      max(x_group),
+      function(x_value, theta) global_predict(x_value, g, theta),
+      joint_theta,
+      joint_covariance,
+      t_critical
+    )
     sh_group <- shapiro.test(res_group)
     res_signs <- sign(res_group)
     res_signs <- res_signs[res_signs != 0]
@@ -676,6 +801,7 @@ for (i in seq_along(global_cases)) {
         "curve": [%s],
         "confidence_band": [%s],
         "residual_points": [%s],
+        "interpolations": %s,
         "diagnostics": {
           "shapiro_wilk_statistic": %.17g,
           "shapiro_wilk_p_value": %.17g,
@@ -696,6 +822,7 @@ for (i in seq_along(global_cases)) {
       curve_json,
       band_json_g,
       residual_points_json_g,
+      interpolations_json_g,
       as.numeric(sh_group$statistic),
       as.numeric(sh_group$p.value),
       runs_json,
@@ -721,6 +848,7 @@ for (i in seq_along(global_cases)) {
       "shared_parameters": [%s],
       "fixed_values": %s,
       "bounds": %s,
+      "interpolation_y": %s,
       "initial_values": {%s}
     },
     "x_column_index": 0,
@@ -749,6 +877,7 @@ for (i in seq_along(global_cases)) {
     paste(sprintf('"%s"', shared), collapse = ", "),
     json_number_map(fixed),
     json_bounds(bounds),
+    json_targets(global_interpolation_targets),
     paste(params_start_parts, collapse = ", "),
     case$equation,
     case$label,

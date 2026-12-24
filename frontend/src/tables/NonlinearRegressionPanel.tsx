@@ -11,6 +11,8 @@ import NonlinearConstraintControls from "./NonlinearConstraintControls";
 import {
   NONLINEAR_EQUATION_OPTIONS,
   emptyNonlinearConstraintDrafts,
+  interpolationTargetsDraft,
+  parseInterpolationTargets,
   parseNonlinearConstraintDrafts,
   selectedNonlinearSharedParameters,
   type NonlinearConstraintDrafts,
@@ -21,6 +23,7 @@ const DEFAULT_PARAMS: NonlinearRegressionParams = {
   equation: "one_phase_decay",
   confidence_level: 0.95,
   alpha: 0.05,
+  interpolation_y: null,
 };
 
 function errorMessage(error: unknown): string {
@@ -50,6 +53,9 @@ export default function NonlinearRegressionPanel({
       emptyNonlinearConstraintDrafts(DEFAULT_PARAMS.equation),
     );
   const [sharedParameters, setSharedParameters] = useState<string[]>([]);
+  const [interpolationDraft, setInterpolationDraft] = useState(() =>
+    interpolationTargetsDraft(DEFAULT_PARAMS.interpolation_y),
+  );
   const [applied, setApplied] = useState<NonlinearRegressionParams>(DEFAULT_PARAMS);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -79,6 +85,11 @@ export default function NonlinearRegressionPanel({
       setFormError(constraints.error);
       return;
     }
+    const interpolation = parseInterpolationTargets(interpolationDraft);
+    if (interpolation.error !== null) {
+      setFormError(interpolation.error);
+      return;
+    }
     setFormError(null);
     const shared = selectedNonlinearSharedParameters(
       equation,
@@ -92,6 +103,7 @@ export default function NonlinearRegressionPanel({
       fixed_values: constraints.fixed_values,
       bounds: constraints.bounds,
       shared_parameters: shared.length > 0 ? shared : null,
+      interpolation_y: interpolation.values,
     });
   };
 
@@ -102,10 +114,12 @@ export default function NonlinearRegressionPanel({
           <h2>Nonlinear regression</h2>
           <p className="muted">
             Fits the selected equation to each Y column by least squares. Shared
-            parameters use one value across all Y columns. Starting values come
-            from the data unless the request gives them explicitly. Rows with
-            missing or non-numeric X or Y are excluded and counted. Results
-            update after each save.
+            parameters use one value across all Y columns. Optional target Y
+            values solve the fitted curve for X inside the observed X range, with
+            delta-method confidence intervals. Starting values come from the data
+            unless the request gives them explicitly. Rows with missing or
+            non-numeric X or Y are excluded and counted. Results update after each
+            save.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Recalculating…</span>}
@@ -155,6 +169,16 @@ export default function NonlinearRegressionPanel({
             step="any"
             value={draft.alpha}
             onChange={(event) => setDraft({ ...draft, alpha: event.target.value })}
+          />
+        </div>
+        <div>
+          <label htmlFor="nlr-interpolation">Interpolation Y values</label>
+          <input
+            id="nlr-interpolation"
+            type="text"
+            placeholder="e.g. 5, 10"
+            value={interpolationDraft}
+            onChange={(event) => setInterpolationDraft(event.target.value)}
           />
         </div>
         <NonlinearConstraintControls

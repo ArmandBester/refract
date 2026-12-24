@@ -33,9 +33,10 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `fixed_values` | `null` | object or `null` | Optional fixed parameter values for a nonlinear equation |
 | `bounds` | `null` | object or `null` | Optional `{lower, upper}` bounds for free parameters of a nonlinear equation |
 | `shared_parameters` | `null` | list of names or `null` | Optional non-fixed equation parameter names to fit as one shared value across all Y columns |
+| `interpolation_y` | `null` | list of up to 20 finite numbers or `null` | Optional target Y values to mark interpolated X values with confidence interval bars |
 | `style` | see below | `XyGraphStyle` | Explicit display style |
 
-`initial_values`, `fixed_values`, `bounds`, and `shared_parameters` are rejected for non-nonlinear graph types. They follow the validation rules in `docs/stats/nonlinear-regression.md`. When `shared_parameters` is non-empty, the graph requires at least two Y columns; without shared parameters, a nonlinear graph still requires exactly one Y column.
+`initial_values`, `fixed_values`, `bounds`, `shared_parameters`, and `interpolation_y` are rejected for non-nonlinear graph types. They follow the validation rules in `docs/stats/nonlinear-regression.md`. When `shared_parameters` is non-empty, the graph requires at least two Y columns; without shared parameters, a nonlinear graph still requires exactly one Y column.
 
 `XyGraphStyle` has the shared `GraphStyle` fields plus two XY fields:
 
@@ -146,6 +147,7 @@ Reference: base R `nls`; see `docs/stats/nonlinear-regression.md`.
 - When the fit is unavailable (too few pairs, zero X variance, automatic starts outside bounds, non-convergence, or non-finite results), the series is unavailable with the fit's plain-language note. For a global fit, every Y series is unavailable with the same joint note. No traces are emitted, and table notes say `No series could be plotted for this graph.`
 - Bound notes from the fit, including a note when an estimate is at a bound, appear in graph notes. For a global fit, bound labels include the Y column title for unshared parameters.
 - The curves, bands, points, and residual markers use the shared line width and point size plus the resolved per-series color and point shape. All traces for one Y series use that series style. Nonlinear graphs do not draw prediction bands.
+- With explicit `interpolation_y`, each target with roots adds a marker trace on the top panel. Each marker is at `(x, target_y)` with fixed symbol `x`, the resolved series color, and horizontal error bars for `ci_lower`/`ci_upper` when an interval is available. Trace names are `Interpolated Y = <target>` for a separate fit and `Interpolated <Y title>: Y = <target>` for a global fit. Multiple roots for one target share one trace. The target list is echoed in `result.params.interpolation_y`.
 
 ## Figure JSON and style
 
@@ -169,8 +171,9 @@ hidden and only the notes are shown.
   preservation for unsorted X values, multiple Y series and legend, missing/non-numeric
   pair classification and notes, scatter vs line gap behavior with edge trimming,
   unavailable series/table notes,   explicit style application and HTML escaping, per-series style order, repetition,
-  single-series fallback, and shared nonlinear trace styles, validation errors, extreme
-  finite values, strict JSON, and Hypothesis row-order/JSON checks.
+  single-series fallback, shared nonlinear trace styles, nonlinear interpolation
+  markers and error bars, validation errors, extreme finite values, strict JSON, and
+  Hypothesis row-order/JSON checks.
 - **API tests:** `backend/tests/api/test_xy_graphs.py` covers defaults and explicit
   param echo, row order, line params, recomputation after cell edits, 422 validation
   (invalid params, multiple X columns, non-XY tables), 404 for missing tables, and

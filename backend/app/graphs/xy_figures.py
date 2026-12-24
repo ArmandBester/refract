@@ -21,6 +21,7 @@ from app.graphs.xy_figure_common import (
     add_band,
     band_label,
     curve_trace,
+    interpolation_traces,
     point_trace,
     residual_threshold_shapes,
     residual_trace,
@@ -253,6 +254,7 @@ def _build_nonlinear_figure(scene: XySeriesScene, params: XyGraphParams) -> Buil
         params.initial_values,
         params.fixed_values,
         params.bounds,
+        params.interpolation_y,
     )
     if not fit.available:
         return unavailable_figure(
@@ -289,6 +291,12 @@ def _build_nonlinear_figure(scene: XySeriesScene, params: XyGraphParams) -> Buil
         col=1,
     )
     figure.add_trace(point_trace(scene, style=style), row=1, col=1)
+    for trace in interpolation_traces(
+        fit.interpolations,
+        style=style,
+        name_prefix="Interpolated Y = ",
+    ):
+        figure.add_trace(trace, row=1, col=1)
     residual_x = [point.x for point in fit.residual_points]
     residual_y = [
         point.standardized_residual for point in fit.residual_points
