@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from app.models import DataTable
 from app.services.analysis_registry import ANALYSIS_SPECS
-from app.services.saved_analyses import MAX_SAVED_ANALYSES, table_fingerprint
+from app.services.saved_analyses import MAX_SAVED_ANALYSES, input_fingerprint
 
 EXPECTED_KEYS = {
     "descriptive",
@@ -62,20 +62,67 @@ def test_saved_analysis_registry_covers_all_analysis_keys() -> None:
         assert callable(spec.run)
 
 
-def test_table_fingerprint_tracks_data_and_columns_not_name() -> None:
+def test_input_fingerprint_tracks_only_analysis_inputs() -> None:
     table = _table()
-    original = table_fingerprint(table)
-    assert table_fingerprint(_table()) == original
+    original = input_fingerprint(table, "descriptive", {})
+    assert input_fingerprint(_table(), "descriptive", {}) == original
 
     table.name = "Renamed"
-    assert table_fingerprint(table) == original
+    assert input_fingerprint(table, "descriptive", {}) == original
 
     table.rows = [["1", "3"], ["2", "5"]]
-    changed_row = table_fingerprint(table)
+    changed_row = input_fingerprint(table, "descriptive", {})
     assert changed_row != original
 
     table.columns = [
         {"title": "A", "role": "value", "group": None},
         {"title": "C", "role": "value", "group": None},
     ]
-    assert table_fingerprint(table) != changed_row
+    assert input_fingerprint(table, "descriptive", {}) != changed_row
+
+
+def test_input_fingerprint_ignores_unrelated_column_for_two_group() -> None:
+    table = DataTable(
+        id=1,
+        project_id=1,
+        name="Three columns",
+        kind="column",
+        columns=[
+            {"title": "A", "role": "value", "group": None},
+            {"title": "B", "role": "value", "group": None},
+            {"title": "C", "role": "value", "group": None},
+        ],
+        rows=[["1", "3", "5"], ["2", "4", "6"]],
+    )
+    params = {"group_a": 0, "group_b": 1}
+    original = input_fingerprint(table, "two-group", params)
+
+    table.rows[0][2] = "500"
+    assert input_fingerprint(table, "two-group", params) == original
+
+    table.rows[0][1] = "300"
+    assert input_fingerprint(table, "two-group", params) != original
+
+
+def test_input_fingerprint_ignores_unselected_grouped_columns() -> None:
+    grouped = DataTable(
+        id=1,
+        project_id=1,
+        name="Grouped",
+        kind="grouped",
+        columns=[
+            {"title": "R1", "role": "value", "group": "Control"},
+            {"title": "R2", "role": "value", "group": "Control"},
+            {"title": "R1", "role": "value", "group": "Treated"},
+            {"title": "R1", "role": "value", "group": "Other"},
+        ],
+        rows=[["1", "2", "4", "7"], ["3", "4", "6", "9"]],
+    )
+    params = {"group_a": 0, "group_b": 1}
+    original = input_fingerprint(grouped, "two-group", params)
+
+    grouped.rows[0][3] = "700"
+    assert input_fingerprint(grouped, "two-group", params) == original
+
+    grouped.rows[0][2] = "400"
+    assert input_fingerprint(grouped, "two-group", params) != original

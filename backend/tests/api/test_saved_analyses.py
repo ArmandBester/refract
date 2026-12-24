@@ -135,6 +135,58 @@ def test_saved_analysis_crud_staleness_and_recompute(app_factory) -> None:
         assert client.get(f"/api/saved-analyses/{saved_id}").status_code == 404
 
 
+def test_saved_analysis_staleness_uses_input_columns(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            columns=[
+                {"title": "Control", "role": "value", "group": None},
+                {"title": "Treated", "role": "value", "group": None},
+                {"title": "Other", "role": "value", "group": None},
+            ],
+            rows=[["1", "3", "5"], ["2", "4", "6"], ["3", "5", "7"]],
+        )
+        table_id = table["id"]
+        two_group = _save(
+            client,
+            table_id,
+            {
+                "analysis_key": "two-group",
+                "params": {"test": "student_t", "group_a": 0, "group_b": 1},
+            },
+        )
+        descriptive = _save(
+            client,
+            table_id,
+            {
+                "analysis_key": "descriptive",
+                "params": {"confidence_level": 0.95, "frequency_bins": 10, "alpha": 0.05},
+            },
+        )
+        edited_other = client.patch(
+            f"/api/tables/{table_id}/cells",
+            json={"updates": [{"row": 0, "col": 2, "value": "50"}]},
+        )
+        assert edited_other.status_code == 200
+        items = {
+            item["id"]: item for item in client.get(f"/api/tables/{table_id}/saved-analyses").json()
+        }
+        assert items[two_group["id"]]["stale"] is False
+        assert items[descriptive["id"]]["stale"] is True
+
+        edited_input = client.patch(
+            f"/api/tables/{table_id}/cells",
+            json={"updates": [{"row": 0, "col": 1, "value": "30"}]},
+        )
+        assert edited_input.status_code == 200
+        items = {
+            item["id"]: item for item in client.get(f"/api/tables/{table_id}/saved-analyses").json()
+        }
+        assert items[two_group["id"]]["stale"] is True
+
+
 def test_saved_analysis_validation_and_limits(app_factory, monkeypatch) -> None:
     with app_factory("single_user") as client:
         project_id = _create_project(client)

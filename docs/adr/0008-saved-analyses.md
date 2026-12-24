@@ -27,9 +27,13 @@ changing the compute layer or adding background jobs.
 - **Ownership and limits:** ownership is inherited through `table_id -> project_id -> owner_id`.
   Each table may have at most 50 saved analyses. Table renames do not mark results stale; data
   or column changes do. Last write wins, like tables.
-- **Freshness:** a saved result is `stale` when its stored fingerprint differs from the current
-  table fingerprint. Stale results keep their old snapshot and summary until the user
-  explicitly recomputes them. A failed recompute returns 422 and keeps the old snapshot.
+- **Freshness:** a saved result is `stale` when its stored input fingerprint differs from the
+  current table inputs. The fingerprint includes the table kind, all column headers, and the
+  cells the analysis reads. A two-group comparison reads only the rows of its selected groups,
+  so edits to unrelated columns do not mark it stale; all other analyses read every row. A
+  data migration (`0008_input_fingerprints`) backfills existing saved rows. Stale results keep
+  their old snapshot and summary until the user explicitly recomputes them. A failed recompute
+  returns 422 and keeps the old snapshot.
 - **Server-side compute:** a registry in `app/services/analysis_registry.py` maps every analysis
   key to its label, params model, and existing service runner. Save requests send only the key
   and params; the server validates the params, recomputes from the current table, and stores

@@ -43,7 +43,8 @@ def _label(analysis_key: str) -> str:
     return spec.label if spec is not None else analysis_key
 
 
-def _summary(saved: SavedAnalysis, current_fingerprint: str) -> SavedAnalysisSummaryOut:
+def _summary(saved: SavedAnalysis, table: DataTable) -> SavedAnalysisSummaryOut:
+    current_fingerprint = service.input_fingerprint(table, saved.analysis_key, saved.params)
     return SavedAnalysisSummaryOut(
         id=saved.id,
         table_id=saved.table_id,
@@ -59,8 +60,8 @@ def _summary(saved: SavedAnalysis, current_fingerprint: str) -> SavedAnalysisSum
     )
 
 
-def _detail(saved: SavedAnalysis, current_fingerprint: str) -> SavedAnalysisDetailOut:
-    base = _summary(saved, current_fingerprint).model_dump()
+def _detail(saved: SavedAnalysis, table: DataTable) -> SavedAnalysisDetailOut:
+    base = _summary(saved, table).model_dump()
     return SavedAnalysisDetailOut(**base, params=saved.params, result=saved.result)
 
 
@@ -72,8 +73,7 @@ def list_saved_analyses(
     table_id: int, current_user: CurrentUser, db: DbDep
 ) -> list[SavedAnalysisSummaryOut]:
     table = _get_owned_table(current_user, db, table_id)
-    fingerprint = service.table_fingerprint(table)
-    return [_summary(saved, fingerprint) for saved in service.list_saved_analyses(db, table)]
+    return [_summary(saved, table) for saved in service.list_saved_analyses(db, table)]
 
 
 @router.post(
@@ -94,7 +94,7 @@ def create_saved_analysis(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
-    return _summary(saved, service.table_fingerprint(table))
+    return _summary(saved, table)
 
 
 @router.post(
@@ -158,7 +158,7 @@ def get_saved_analysis(
     saved_id: int, current_user: CurrentUser, db: DbDep
 ) -> SavedAnalysisDetailOut:
     saved = _get_owned_saved(db, current_user, saved_id)
-    return _detail(saved, service.table_fingerprint(saved.table))
+    return _detail(saved, saved.table)
 
 
 @router.patch("/api/saved-analyses/{saved_id}", response_model=SavedAnalysisSummaryOut)
@@ -175,7 +175,7 @@ def update_saved_analysis(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
-    return _summary(updated, service.table_fingerprint(updated.table))
+    return _summary(updated, updated.table)
 
 
 @router.post(
@@ -192,7 +192,7 @@ def recompute_saved_analysis(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
-    return _summary(updated, service.table_fingerprint(updated.table))
+    return _summary(updated, updated.table)
 
 
 @router.delete("/api/saved-analyses/{saved_id}", status_code=status.HTTP_204_NO_CONTENT)

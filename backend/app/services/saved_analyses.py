@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import hashlib
-import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -15,6 +13,7 @@ from app.api.schemas import (
     SavedAnalysisUpdate,
 )
 from app.models import DataTable, Project, SavedAnalysis, SavedAnalysisRecomputeBatch
+from app.services.analysis_inputs import analysis_input_fingerprint
 from app.services.analysis_registry import ANALYSIS_SPECS, AnalysisSpec
 
 MAX_SAVED_ANALYSES = 50
@@ -34,10 +33,8 @@ class BulkRecomputeOutcome:
     stale: bool
 
 
-def table_fingerprint(table: DataTable) -> str:
-    payload = {"kind": table.kind, "columns": table.columns, "rows": table.rows}
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+def input_fingerprint(table: DataTable, analysis_key: str, params: Any) -> str:
+    return analysis_input_fingerprint(table.kind, table.columns, table.rows, analysis_key, params)
 
 
 def get_saved_analysis(db: Session, owner_id: int, saved_id: int) -> SavedAnalysis | None:
@@ -115,7 +112,7 @@ def create_saved_analysis(
         params=params_resolved,
         result=result_payload,
         summary=summary,
-        table_fingerprint=table_fingerprint(table),
+        table_fingerprint=input_fingerprint(table, payload.analysis_key, params_resolved),
         pinned=payload.pinned,
         pinned_at=now if payload.pinned else None,
     )
@@ -152,7 +149,7 @@ def recompute_saved_analysis(db: Session, saved: SavedAnalysis) -> SavedAnalysis
     saved.params = params_resolved
     saved.result = result_payload
     saved.summary = summary
-    saved.table_fingerprint = table_fingerprint(table)
+    saved.table_fingerprint = input_fingerprint(table, saved.analysis_key, params_resolved)
     db.commit()
     db.refresh(saved)
     return saved
@@ -181,11 +178,10 @@ def get_recompute_batch(db: Session, table_id: int) -> SavedAnalysisRecomputeBat
 
 
 def recompute_stale_saved_analyses(db: Session, table: DataTable) -> list[BulkRecomputeOutcome]:
-    fingerprint = table_fingerprint(table)
     outcomes: list[BulkRecomputeOutcome] = []
     undo_entries: list[dict[str, Any]] = []
     for saved in list_saved_analyses(db, table):
-        if saved.table_fingerprint == fingerprint:
+        if saved.table_fingerprint == input_fingerprint(table, saved.analysis_key, saved.params):
             continue
         previous_summary = saved.summary
         previous_result = saved.result
@@ -219,7 +215,7 @@ def recompute_stale_saved_analyses(db: Session, table: DataTable) -> list[BulkRe
         saved.params = params_resolved
         saved.result = result_payload
         saved.summary = summary
-        saved.table_fingerprint = fingerprint
+        saved.table_fingerprint = input_fingerprint(table, saved.analysis_key, params_resolved)
         db.commit()
         db.refresh(saved)
         undo_entries.append(previous_snapshot)
