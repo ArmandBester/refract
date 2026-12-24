@@ -27,6 +27,9 @@ export default function NonlinearConstraintControls({
 }) {
   const names = nonlinearParameterNames(equation);
   const shared = sharedParameters ?? [];
+  const optionalFields = onInitialChange
+    ? "Fixed values, initial values, and bounds"
+    : "Fixed values and bounds";
 
   const update = (name: string, patch: Partial<NonlinearConstraintDraft>) => {
     const current = drafts[name] ?? emptyNonlinearConstraintDraft();
@@ -42,12 +45,10 @@ export default function NonlinearConstraintControls({
 
   return (
     <div className="nonlinear-constraints">
-            <p className="muted">
-        Fixed values, initial values, and bounds are optional. Leave a bound
-        blank to keep it open.
-        {onSharedChange
-          ? " Shared parameters use one value for every Y column."
-          : ""}
+      <p className="muted">
+        {optionalFields} are optional. Leave a bound blank to keep it open.
+        {onSharedChange &&
+          " Shared parameters use one value for every Y column."}
       </p>
       <div className="table-scroll">
         <table className="data-table">
