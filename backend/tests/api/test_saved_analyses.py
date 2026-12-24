@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import threading
+import time
+
 import app.services.saved_analyses as saved_service
 
 
@@ -59,6 +62,18 @@ def _save(client, table_id: int, payload: dict) -> dict:
     response = client.post(f"/api/tables/{table_id}/saved-analyses", json=payload)
     assert response.status_code == 201, response.text
     return response.json()
+
+
+def _wait_recompute_job(client, table_id: int, timeout: float = 5.0) -> dict:
+    deadline = time.monotonic() + timeout
+    while True:
+        response = client.get(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
+        assert response.status_code == 200
+        body = response.json()
+        if body["status"] != "running":
+            return body
+        assert time.monotonic() < deadline, "timed out waiting for recompute job"
+        time.sleep(0.02)
 
 
 def test_saved_analysis_crud_staleness_and_recompute(app_factory) -> None:
@@ -234,6 +249,12 @@ def test_saved_analysis_validation_and_limits(app_factory, monkeypatch) -> None:
         assert missing_table.status_code == 404
         missing_saved = client.get("/api/saved-analyses/9999")
         assert missing_saved.status_code == 404
+        missing_job = client.get(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
+        assert missing_job.status_code == 404
+        no_stale_bulk = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
+        assert no_stale_bulk.status_code == 202
+        assert no_stale_bulk.json()["status"] == "completed"
+        assert no_stale_bulk.json()["total_stale"] == 0
         missing_undo = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale/undo")
         assert missing_undo.status_code == 404
 
@@ -334,8 +355,13 @@ def test_bulk_recompute_updates_stale_and_keeps_failed_snapshot(app_factory) -> 
         fresh_before = client.get(f"/api/saved-analyses/{fresh['id']}").json()
 
         bulk = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
-        assert bulk.status_code == 200
-        body = bulk.json()
+        assert bulk.status_code == 202
+        assert bulk.json()["status"] == "running"
+        assert bulk.json()["total_stale"] == 2
+        body = _wait_recompute_job(client, table_id)
+        assert body["status"] == "completed"
+        assert body["processed"] == 2
+        assert body["error"] is None
         assert body["table_id"] == table_id
         assert body["total_stale"] == 2
         assert body["recomputed"] == 1
@@ -388,6 +414,87 @@ def test_bulk_recompute_updates_stale_and_keeps_failed_snapshot(app_factory) -> 
             client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale/undo").status_code
             == 404
         )
+        assert (
+            client.get(f"/api/tables/{table_id}/saved-analyses/recompute-stale").json()[
+                "undo_available"
+            ]
+            is False
+        )
+
+
+def test_bulk_recompute_runs_in_background_with_progress(app_factory, monkeypatch) -> None:
+    started = threading.Event()
+    release = threading.Event()
+    lock = threading.Lock()
+    blocked = False
+    original_run = saved_service._run_analysis
+
+    def slow_run(table, analysis_key, params):
+        nonlocal blocked
+        with lock:
+            should_block = not blocked
+            blocked = True
+        if should_block:
+            started.set()
+            if not release.wait(timeout=5):
+                raise RuntimeError("test gate timed out")
+        return original_run(table, analysis_key, params)
+
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _column_table(client, project_id)
+        table_id = table["id"]
+        for title in ("Summary A", "Summary B"):
+            _save(
+                client,
+                table_id,
+                {
+                    "analysis_key": "descriptive",
+                    "title": title,
+                    "params": {"confidence_level": 0.95, "frequency_bins": 10, "alpha": 0.05},
+                },
+            )
+        edited = client.patch(
+            f"/api/tables/{table_id}/cells",
+            json={"updates": [{"row": 0, "col": 0, "value": "10"}]},
+        )
+        assert edited.status_code == 200
+        monkeypatch.setattr(saved_service, "_run_analysis", slow_run)
+
+        started_response = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
+        assert started_response.status_code == 202
+        started_body = started_response.json()
+        assert started_body["status"] == "running"
+        assert started_body["total_stale"] == 2
+        assert started_body["processed"] == 0
+        try:
+            assert started.wait(timeout=5)
+            mid = client.get(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
+            assert mid.status_code == 200
+            mid_body = mid.json()
+            assert mid_body["status"] == "running"
+            assert mid_body["total_stale"] == 2
+            assert mid_body["processed"] == 0
+            assert mid_body["items"] == []
+            blocked_undo = client.post(
+                f"/api/tables/{table_id}/saved-analyses/recompute-stale/undo"
+            )
+            assert blocked_undo.status_code == 409
+        finally:
+            release.set()
+
+        finished = _wait_recompute_job(client, table_id)
+        assert finished["status"] == "completed"
+        assert finished["processed"] == 2
+        assert finished["recomputed"] == 2
+        assert finished["failed"] == 0
+        assert finished["undo_available"] is True
+        assert len(finished["items"]) == 2
+        assert all(item["status"] == "recomputed" for item in finished["items"])
+
+        again = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
+        assert again.status_code == 202
+        assert again.json()["total_stale"] == 0
 
 
 def test_saved_analysis_pinned_order_and_table_cascade(app_factory) -> None:
@@ -423,6 +530,7 @@ def test_saved_analysis_requires_owner_in_multi_user_mode(app_factory) -> None:
     with app_factory("multi_user") as client:
         assert client.get("/api/tables/1/saved-analyses").status_code == 401
         assert client.get("/api/saved-analyses/1").status_code == 401
+        assert client.get("/api/tables/1/saved-analyses/recompute-stale").status_code == 401
         assert client.post("/api/tables/1/saved-analyses/recompute-stale").status_code == 401
         assert client.post("/api/tables/1/saved-analyses/recompute-stale/undo").status_code == 401
 
@@ -444,6 +552,10 @@ def test_saved_analysis_requires_owner_in_multi_user_mode(app_factory) -> None:
         client.post("/api/auth/register", json={"username": "bob", "password": "password123"})
         client.post("/api/auth/login", json={"username": "bob", "password": "password123"})
         assert client.get(f"/api/tables/{table['id']}/saved-analyses").status_code == 404
+        assert (
+            client.get(f"/api/tables/{table['id']}/saved-analyses/recompute-stale").status_code
+            == 404
+        )
         assert (
             client.post(f"/api/tables/{table['id']}/saved-analyses/recompute-stale").status_code
             == 404

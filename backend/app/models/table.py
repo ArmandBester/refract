@@ -10,7 +10,11 @@ from app.db.base import Base
 
 if TYPE_CHECKING:
     from app.models.project import Project
-    from app.models.saved_analysis import SavedAnalysis, SavedAnalysisRecomputeBatch
+    from app.models.saved_analysis import (
+        SavedAnalysis,
+        SavedAnalysisRecomputeBatch,
+        SavedAnalysisRecomputeJob,
+    )
 
 
 class DataTable(Base):
@@ -37,5 +41,8 @@ class DataTable(Base):
         back_populates="table", cascade="all, delete-orphan", passive_deletes=True
     )
     saved_analysis_recompute_batch: Mapped[SavedAnalysisRecomputeBatch | None] = relationship(
+        back_populates="table", cascade="all, delete-orphan", passive_deletes=True, uselist=False
+    )
+    saved_analysis_recompute_job: Mapped[SavedAnalysisRecomputeJob | None] = relationship(
         back_populates="table", cascade="all, delete-orphan", passive_deletes=True, uselist=False
     )

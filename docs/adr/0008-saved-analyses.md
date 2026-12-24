@@ -48,17 +48,20 @@ changing the compute layer or adding background jobs.
   - `PATCH /api/saved-analyses/{id}` updates `title` or `pinned` and returns the summary.
   - `POST /api/saved-analyses/{id}/recompute` recomputes with stored params on the current
     table and returns the summary.
-  - `POST /api/tables/{table_id}/saved-analyses/recompute-stale` recomputes every stale saved
-    analysis for the table in one request. It returns counts plus an item list with status,
-    stale flag, changed flag, changed top-level result sections, previous and new summary,
-    and the error message for failures. A failed item keeps its old snapshot and stays stale;
-    other items still recompute. The response also reports `undo_available`.
+  - `POST /api/tables/{table_id}/saved-analyses/recompute-stale` starts a background job
+    that recomputes every stale saved analysis for the table and returns 202 with counts and
+    finished items. Each item reports status, stale flag, changed flag, changed top-level
+    result sections, previous and new summary, and the error message for failures. A failed
+    item keeps its old snapshot and stays stale; other items still recompute. The job state
+    also reports `processed`, `status`, and `undo_available`. `GET` on the same path returns
+    the current job for progress polling. See ADR 0009.
   - `POST /api/tables/{table_id}/saved-analyses/recompute-stale/undo` restores the previous
     result, summary, and table fingerprint from the last bulk recompute. A table has at most
     one stored undo batch, in the new `saved_analysis_recompute_batches` table (migration
     `0007_saved_recompute_batches`), with one entry per recomputed item. A bulk call replaces
     the batch; a call that recomputes nothing removes it. After undo, the batch is removed and
-    the response reports how many results were restored. A missing batch returns 404.
+    the response reports how many results were restored. A missing batch returns 404, and a
+    running bulk job returns 409.
   - `DELETE /api/saved-analyses/{id}` returns 204.
   - Missing or unowned tables/records return 404; invalid keys, params, analysis input, blank
     titles, or the record limit return 422.
@@ -72,9 +75,10 @@ changing the compute layer or adding background jobs.
 - **Panel coverage:** save controls are wired into every analysis panel. Every backend
   analysis key has a registered full result view, including one-sample and ROUT results.
 - **Bulk stale recompute:** when a table has stale cards, the saved section shows a button
-  to recompute all stale cards. After the call, it refreshes the list and expanded details,
-  and shows a summary: how many results were recomputed, failed, or changed, which result
-  sections changed, and the previous and new summary text for each changed card.
+  to start the background job for all stale cards. It polls the job for progress, refreshes
+  the list and expanded details when the job finishes, and shows a summary: how many results
+  were recomputed, failed, or changed, which result sections changed, and the previous and new
+  summary text for each changed card.
 - **One-click undo:** when the bulk response offers undo, the summary shows an “Undo
   recompute” button. One click restores the previous snapshots, refreshes the cards so stale
   badges return, and reports how many results were restored. A failed bulk item was not
@@ -85,6 +89,7 @@ changing the compute layer or adding background jobs.
 - Users can keep and pin result snapshots without changing any statistical computation or
   adding golden fixtures.
 - Saved snapshots add storage proportional to result JSON; list queries avoid loading the large
-  `result` column. There is no separate result cache or background invalidation yet.
+  `result` column. Bulk recompute runs as an explicit background job; there is no automatic
+  background invalidation or separate result cache yet.
 - The table fingerprint helper can later support content-hash caching and background
   recomputation.

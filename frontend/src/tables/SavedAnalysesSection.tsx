@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   ApiError,
+  getStaleRecomputeJob,
   listSavedAnalyses,
   recomputeStaleSavedAnalyses,
   undoStaleSavedAnalyses,
-  type SavedAnalysisRecomputeStaleResult,
+  type SavedAnalysisRecomputeJob,
 } from "../api/client";
 import SavedResultCard from "./SavedResultCard";
 
@@ -25,7 +26,6 @@ export default function SavedAnalysesSection({
   const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [result, setResult] = useState<SavedAnalysisRecomputeStaleResult | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [undoRestored, setUndoRestored] = useState<number | null>(null);
 
@@ -33,6 +33,23 @@ export default function SavedAnalysesSection({
     queryKey: ["saved-analyses", tableId, revision],
     queryFn: () => listSavedAnalyses(tableId),
   });
+
+  const jobQuery = useQuery({
+    queryKey: ["saved-recompute-job", tableId],
+    queryFn: () => getStaleRecomputeJob(tableId),
+    refetchInterval: (query) =>
+      query.state.data?.status === "running" ? 500 : false,
+  });
+  const job = jobQuery.data ?? null;
+  const jobRunning = job?.status === "running";
+  const lastRefreshedJob = useRef<SavedAnalysisRecomputeJob | null>(null);
+
+  useEffect(() => {
+    if (!job || job.status === "running" || lastRefreshedJob.current === job) return;
+    lastRefreshedJob.current = job;
+    void queryClient.invalidateQueries({ queryKey: ["saved-analyses", tableId] });
+    void queryClient.invalidateQueries({ queryKey: ["saved-analysis"] });
+  }, [job, queryClient, tableId]);
 
   if (listQuery.isLoading) return null;
   if (listQuery.isError) {
@@ -56,9 +73,12 @@ export default function SavedAnalysesSection({
     setUndoRestored(null);
     try {
       const response = await recomputeStaleSavedAnalyses(tableId);
-      setResult(response);
-      await queryClient.invalidateQueries({ queryKey: ["saved-analyses", tableId] });
-      await queryClient.invalidateQueries({ queryKey: ["saved-analysis"] });
+      queryClient.setQueryData(["saved-recompute-job", tableId], response);
+      if (response.status !== "running") {
+        lastRefreshedJob.current = response;
+        await queryClient.invalidateQueries({ queryKey: ["saved-analyses", tableId] });
+        await queryClient.invalidateQueries({ queryKey: ["saved-analysis"] });
+      }
     } catch (error) {
       setActionError(
         error instanceof ApiError ? error.message : "Stale results could not be recomputed.",
@@ -74,7 +94,10 @@ export default function SavedAnalysesSection({
     try {
       const response = await undoStaleSavedAnalyses(tableId);
       setUndoRestored(response.restored);
-      setResult((current) => (current ? { ...current, undo_available: false } : current));
+      queryClient.setQueryData<SavedAnalysisRecomputeJob | null>(
+        ["saved-recompute-job", tableId],
+        (current) => (current ? { ...current, undo_available: false } : current),
+      );
       await queryClient.invalidateQueries({ queryKey: ["saved-analyses", tableId] });
       await queryClient.invalidateQueries({ queryKey: ["saved-analysis"] });
     } catch (error) {
@@ -88,26 +111,45 @@ export default function SavedAnalysesSection({
 
   return (
     <section className="saved-analyses-section">
-      {staleCount > 0 && (
+      {(staleCount > 0 || jobRunning) && (
         <div className="saved-recompute-toolbar">
-          <button type="button" onClick={() => void handleRecomputeStale()} disabled={pending}>
-            {pending
+          <button
+            type="button"
+            onClick={() => void handleRecomputeStale()}
+            disabled={pending || jobRunning}
+          >
+            {pending || jobRunning
               ? "Recomputing…"
               : `Recompute ${staleCount} changed result${staleCount === 1 ? "" : "s"}`}
           </button>
           <span className="muted">
-            Updates every stale saved result at once. Old results stay if a recompute fails.
+            Updates every stale saved result in the background. Old results stay if a recompute
+            fails.
           </span>
         </div>
       )}
       {actionError && <p className="error">{actionError}</p>}
-      {result && (
+      {job && (job.status === "running" || job.total_stale > 0) && (
         <div className="saved-recompute-summary" role="status">
-          <p>
-            <strong>Bulk recompute finished.</strong> {result.recomputed} of {result.total_stale}{" "}
-            recomputed, {result.failed} failed, {result.changed} changed.
-          </p>
-          {result.undo_available && (
+          {job.status === "running" ? (
+            <p>
+              <strong>Bulk recompute running.</strong>{" "}
+              {job.total_stale > 0
+                ? `${job.processed} of ${job.total_stale} finished: ${job.recomputed} recomputed, ${job.failed} failed, ${job.changed} changed.`
+                : "Starting…"}
+            </p>
+          ) : job.status === "failed" ? (
+            <p>
+              <strong>Bulk recompute stopped.</strong> {job.error ?? "An error occurred."}{" "}
+              {job.processed} of {job.total_stale} finished.
+            </p>
+          ) : (
+            <p>
+              <strong>Bulk recompute finished.</strong> {job.recomputed} of {job.total_stale}{" "}
+              recomputed, {job.failed} failed, {job.changed} changed.
+            </p>
+          )}
+          {!jobRunning && job.undo_available && (
             <p className="saved-recompute-undo">
               <button
                 type="button"
@@ -125,25 +167,27 @@ export default function SavedAnalysesSection({
               {undoRestored === 1 ? "" : "s"}.
             </p>
           )}
-          <ul>
-            {result.items.map((item) => (
-              <li key={item.id}>
-                <strong>{item.title}</strong>:{" "}
-                {item.status === "failed" ? (
-                  <>
-                    failed ({item.error}). The old result was kept.
-                  </>
-                ) : item.changed ? (
-                  <>
-                    changed in {item.changed_sections.join(", ") || "the result"}. Previous summary:{" "}
-                    {item.previous_summary} New summary: {item.summary}
-                  </>
-                ) : (
-                  "recomputed with no change to the result."
-                )}
-              </li>
-            ))}
-          </ul>
+          {job.items.length > 0 && (
+            <ul>
+              {job.items.map((item) => (
+                <li key={item.id}>
+                  <strong>{item.title}</strong>:{" "}
+                  {item.status === "failed" ? (
+                    <>
+                      failed ({item.error}). The old result was kept.
+                    </>
+                  ) : item.changed ? (
+                    <>
+                      changed in {item.changed_sections.join(", ") || "the result"}. Previous
+                      summary: {item.previous_summary} New summary: {item.summary}
+                    </>
+                  ) : (
+                    "recomputed with no change to the result."
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
       {pinned.length > 0 && (

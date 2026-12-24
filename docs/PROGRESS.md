@@ -1262,10 +1262,13 @@ panel and trace counts. Result views update their residual plot caption.
   Save controls are wired into every analysis panel. Every backend analysis key has a full
   saved-card result view, including one-sample and ROUT results.
 - Added table-level bulk stale recompute: `POST
-  /api/tables/{table_id}/saved-analyses/recompute-stale` recomputes all stale saved analyses,
-  returns per-item status, changed top-level result sections, previous and new summaries,
-  and keeps the old snapshot for failed items. The saved section shows a button when stale
-  cards exist and a summary of changed, unchanged, and failed results after the call.
+  /api/tables/{table_id}/saved-analyses/recompute-stale` starts a background job for all stale
+  saved analyses and returns 202. `GET` on the same path reports progress and finished item
+  status, changed top-level result sections, previous and new summaries, and keeps the old
+  snapshot for failed items. The saved section shows a button when stale cards exist, polls
+  progress, and shows a summary of changed, unchanged, and failed results after the job ends.
+  Job state is stored in `saved_analysis_recompute_jobs` (migration `0009_recompute_jobs`) and
+  runs on a small app-level thread pool; see ADR 0009.
 - Added one-click undo for bulk stale recompute: `POST
   /api/tables/{table_id}/saved-analyses/recompute-stale/undo` restores the previous result,
   summary, and fingerprint stored in `saved_analysis_recompute_batches` (migration
@@ -1277,8 +1280,9 @@ panel and trace counts. Result views update their residual plot caption.
   other analyses still read every row. Column headers remain in every fingerprint.
 
 - Tests: unit tests for the registry and fingerprint; API tests for CRUD, staleness, recompute,
-  failed recompute, bulk stale recompute, pinned order, validation, limits, cascade delete,
-  authentication, and multi-user ownership. Docs: ADR 0008 and ADR 0004 update.
+  failed recompute, background bulk recompute progress, undo, pinned order, validation,
+  limits, cascade delete, authentication, and multi-user ownership. Docs: ADR 0008, ADR 0009,
+  and ADR 0004 update.
 
 ## Next
 

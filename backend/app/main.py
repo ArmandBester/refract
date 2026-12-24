@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Awaitable, Callable
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlparse
@@ -38,9 +39,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if resolved.auth_mode == "single_user":
             with app.state.session_factory() as db:
                 ensure_single_user(db, resolved.single_user_username)
+        executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="refract-job")
+        app.state.recompute_executor = executor
         try:
             yield
         finally:
+            executor.shutdown(wait=True)
             engine.dispose()
 
     app = FastAPI(title="Refract", version="0.1.0", lifespan=lifespan)

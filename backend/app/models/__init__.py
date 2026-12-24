@@ -1,6 +1,10 @@
 from app.db.base import Base
 from app.models.project import Project
-from app.models.saved_analysis import SavedAnalysis, SavedAnalysisRecomputeBatch
+from app.models.saved_analysis import (
+    SavedAnalysis,
+    SavedAnalysisRecomputeBatch,
+    SavedAnalysisRecomputeJob,
+)
 from app.models.table import DataTable
 from app.models.user import AuthSession, User
 
@@ -11,5 +15,6 @@ __all__ = [
     "Project",
     "SavedAnalysis",
     "SavedAnalysisRecomputeBatch",
+    "SavedAnalysisRecomputeJob",
     "User",
 ]

@@ -1,0 +1,45 @@
+# ADR 0009: Background bulk recompute jobs and progress polling
+
+- **Status:** Accepted
+- **Date:** 2026-12-24
+
+## Context
+
+Bulk stale recompute waits for every stale saved analysis to finish before the HTTP
+response returns. A large table with several stale results can make that request slow or
+time out. The project stack treats analyses as background jobs with progress updates, but
+the reusable process-pool and Server-Sent Events infrastructure is not built yet.
+
+## Decision
+
+- **Job state:** each table has one `saved_analysis_recompute_jobs` row (migration
+  `0009_recompute_jobs`) keyed by `table_id`. It stores status (`running`, `completed`,
+  or `failed`), stale total, processed/recomputed/failed/changed counts, undo availability,
+  finished item summaries, an error message, and timestamps. Table deletion cascades.
+- **Start:** `POST /api/tables/{table_id}/saved-analyses/recompute-stale` creates or
+  resets the table's job, clears the previous undo batch, and returns `202` with the job
+  state. If a job for the table is already running, the request returns that job without
+  starting another. When no stale results exist, the job is immediately `completed` with a
+  zero total.
+- **Worker:** the API submits the job to a small in-process `ThreadPoolExecutor` owned by
+  the app lifespan. The worker opens its own database session, recomputes one stale result
+  at a time, commits each saved result and job progress, and stores each successful undo
+  snapshot as it goes. Unexpected worker errors mark the job `failed` and keep committed
+  progress. Shutdown waits for active workers before disposing the database engine.
+- **Progress:** `GET /api/tables/{table_id}/saved-analyses/recompute-stale` returns the
+  current job (404 when none exists). The frontend polls this route every 500 ms while the
+  status is `running`, shows processed counts and finished items, and refreshes the saved
+  list and details when the job finishes. Reloading the page reconnects to the running
+  job.
+- **Undo:** undo returns 409 while a job is running. After the job finishes, undo restores
+  the stored batch and marks the job's `undo_available` flag false. Failed items keep their
+  old snapshots, stay stale, and are left out of the undo batch.
+
+## Consequences
+
+- The start request returns before analysis work runs, so large tables do not hold one
+  request open.
+- Progress survives a page reload and is visible from any request that can read the table.
+- This job runner uses a process-local thread pool and HTTP polling. Per-analysis process
+  isolation, timeouts, memory limits, and Server-Sent Events remain follow-up work for the
+  shared jobs infrastructure; other analyses still run synchronously.

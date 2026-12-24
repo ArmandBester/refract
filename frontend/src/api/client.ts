@@ -3655,23 +3655,39 @@ export interface SavedAnalysisRecomputeItem {
   error: string | null;
 }
 
-export interface SavedAnalysisRecomputeStaleResult {
+export interface SavedAnalysisRecomputeJob {
   table_id: number;
+  status: "running" | "completed" | "failed";
   total_stale: number;
+  processed: number;
   recomputed: number;
   failed: number;
   changed: number;
   undo_available: boolean;
   items: SavedAnalysisRecomputeItem[];
+  error: string | null;
 }
 
 export function recomputeStaleSavedAnalyses(
   tableId: number | string,
-): Promise<SavedAnalysisRecomputeStaleResult> {
-  return apiFetch<SavedAnalysisRecomputeStaleResult>(
+): Promise<SavedAnalysisRecomputeJob> {
+  return apiFetch<SavedAnalysisRecomputeJob>(
     `/api/tables/${tableId}/saved-analyses/recompute-stale`,
     { method: "POST" },
   );
+}
+
+export async function getStaleRecomputeJob(
+  tableId: number | string,
+): Promise<SavedAnalysisRecomputeJob | null> {
+  try {
+    return await apiFetch<SavedAnalysisRecomputeJob>(
+      `/api/tables/${tableId}/saved-analyses/recompute-stale`,
+    );
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
 }
 
 export interface SavedAnalysisRecomputeUndoResult {

@@ -27,7 +27,14 @@ def test_migrations_upgrade_fresh_database(tmp_path: Path, monkeypatch) -> None:
     tables = set(inspector.get_table_names())
     table_columns = {column["name"] for column in inspector.get_columns("tables")}
     engine.dispose()
-    assert {"alembic_version", "users", "sessions", "projects", "tables"} <= tables
+    assert {
+        "alembic_version",
+        "users",
+        "sessions",
+        "projects",
+        "tables",
+        "saved_analysis_recompute_jobs",
+    } <= tables
     assert "graph_export_defaults" in table_columns
     assert "graph_settings" in table_columns
     assert "volcano_graph_settings" in table_columns

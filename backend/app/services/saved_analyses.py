@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Any
 
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import case, func, select
@@ -12,7 +11,13 @@ from app.api.schemas import (
     SavedAnalysisCreate,
     SavedAnalysisUpdate,
 )
-from app.models import DataTable, Project, SavedAnalysis, SavedAnalysisRecomputeBatch
+from app.models import (
+    DataTable,
+    Project,
+    SavedAnalysis,
+    SavedAnalysisRecomputeBatch,
+    SavedAnalysisRecomputeJob,
+)
 from app.services.analysis_inputs import analysis_input_fingerprint
 from app.services.analysis_registry import ANALYSIS_SPECS, AnalysisSpec
 
@@ -23,18 +28,17 @@ class SavedAnalysisError(ValueError):
     """Raised when saved analysis input or limits are invalid."""
 
 
-@dataclass
-class BulkRecomputeOutcome:
-    saved: SavedAnalysis
-    status: Literal["recomputed", "failed"]
-    previous_summary: str
-    changed_sections: list[str]
-    error: str | None
-    stale: bool
-
-
 def input_fingerprint(table: DataTable, analysis_key: str, params: dict[str, Any]) -> str:
     return analysis_input_fingerprint(table.kind, table.columns, table.rows, analysis_key, params)
+
+
+def is_stale(table: DataTable, saved: SavedAnalysis) -> bool:
+    return saved.table_fingerprint != input_fingerprint(table, saved.analysis_key, saved.params)
+
+
+def analysis_label(analysis_key: str) -> str:
+    spec = ANALYSIS_SPECS.get(analysis_key)
+    return spec.label if spec is not None else analysis_key
 
 
 def get_saved_analysis(db: Session, owner_id: int, saved_id: int) -> SavedAnalysis | None:
@@ -162,9 +166,7 @@ def _store_recompute_batch(db: Session, table: DataTable, entries: list[dict[str
     if not entries:
         if batch is not None:
             db.delete(batch)
-            db.commit()
-        return
-    if batch is None:
+    elif batch is None:
         db.add(SavedAnalysisRecomputeBatch(table_id=table.id, entries=entries))
     else:
         batch.entries = entries
@@ -177,60 +179,146 @@ def get_recompute_batch(db: Session, table_id: int) -> SavedAnalysisRecomputeBat
     )
 
 
-def recompute_stale_saved_analyses(db: Session, table: DataTable) -> list[BulkRecomputeOutcome]:
-    outcomes: list[BulkRecomputeOutcome] = []
+def get_recompute_job(db: Session, table_id: int) -> SavedAnalysisRecomputeJob | None:
+    return db.scalar(
+        select(SavedAnalysisRecomputeJob).where(SavedAnalysisRecomputeJob.table_id == table_id)
+    )
+
+
+def _stale_saved_analyses(db: Session, table: DataTable) -> list[SavedAnalysis]:
+    return [saved for saved in list_saved_analyses(db, table) if is_stale(table, saved)]
+
+
+def start_recompute_job(db: Session, table: DataTable) -> tuple[SavedAnalysisRecomputeJob, bool]:
+    job = get_recompute_job(db, table.id)
+    if job is not None and job.status == "running":
+        return job, False
+    stale_count = len(_stale_saved_analyses(db, table))
+    if job is None:
+        job = SavedAnalysisRecomputeJob(table_id=table.id)
+        db.add(job)
+    job.status = "running" if stale_count > 0 else "completed"
+    job.total_stale = stale_count
+    job.processed = 0
+    job.recomputed = 0
+    job.failed = 0
+    job.changed = 0
+    job.undo_available = False
+    job.items = []
+    job.error = None
+    _store_recompute_batch(db, table, [])
+    db.refresh(job)
+    return job, stale_count > 0
+
+
+def _item_payload(
+    saved: SavedAnalysis,
+    *,
+    status: str,
+    stale: bool,
+    changed_sections: list[str],
+    previous_summary: str,
+    error: str | None,
+) -> dict[str, Any]:
+    return {
+        "id": saved.id,
+        "title": saved.title,
+        "analysis_key": saved.analysis_key,
+        "analysis_label": analysis_label(saved.analysis_key),
+        "status": status,
+        "stale": stale,
+        "changed": bool(changed_sections),
+        "changed_sections": changed_sections,
+        "previous_summary": previous_summary,
+        "summary": saved.summary,
+        "error": error,
+    }
+
+
+def _recompute_one(
+    db: Session, table: DataTable, saved: SavedAnalysis
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    previous_summary = saved.summary
+    previous_result = saved.result
+    previous_snapshot = {
+        "saved_id": saved.id,
+        "result": previous_result,
+        "summary": previous_summary,
+        "table_fingerprint": saved.table_fingerprint,
+    }
+    try:
+        _, params_resolved, result_payload, summary = _run_analysis(
+            table, saved.analysis_key, saved.params
+        )
+    except SavedAnalysisError as exc:
+        item = _item_payload(
+            saved,
+            status="failed",
+            stale=True,
+            changed_sections=[],
+            previous_summary=previous_summary,
+            error=str(exc),
+        )
+        return item, None
+    changed_sections = sorted(
+        key
+        for key in set(previous_result) | set(result_payload)
+        if previous_result.get(key) != result_payload.get(key)
+    )
+    saved.params = params_resolved
+    saved.result = result_payload
+    saved.summary = summary
+    saved.table_fingerprint = input_fingerprint(table, saved.analysis_key, params_resolved)
+    db.commit()
+    db.refresh(saved)
+    item = _item_payload(
+        saved,
+        status="recomputed",
+        stale=False,
+        changed_sections=changed_sections,
+        previous_summary=previous_summary,
+        error=None,
+    )
+    return item, previous_snapshot
+
+
+def run_recompute_job(db: Session, table_id: int) -> None:
+    job = get_recompute_job(db, table_id)
+    table = db.get(DataTable, table_id)
+    if job is None or table is None or job.status != "running":
+        return
+    stale = _stale_saved_analyses(db, table)
+    job.total_stale = len(stale)
+    db.commit()
     undo_entries: list[dict[str, Any]] = []
-    for saved in list_saved_analyses(db, table):
-        if saved.table_fingerprint == input_fingerprint(table, saved.analysis_key, saved.params):
-            continue
-        previous_summary = saved.summary
-        previous_result = saved.result
-        previous_snapshot = {
-            "saved_id": saved.id,
-            "result": previous_result,
-            "summary": previous_summary,
-            "table_fingerprint": saved.table_fingerprint,
-        }
-        try:
-            _, params_resolved, result_payload, summary = _run_analysis(
-                table, saved.analysis_key, saved.params
-            )
-        except SavedAnalysisError as exc:
-            outcomes.append(
-                BulkRecomputeOutcome(
-                    saved=saved,
-                    status="failed",
-                    previous_summary=previous_summary,
-                    changed_sections=[],
-                    error=str(exc),
-                    stale=True,
-                )
-            )
-            continue
-        changed_sections = sorted(
-            key
-            for key in set(previous_result) | set(result_payload)
-            if previous_result.get(key) != result_payload.get(key)
-        )
-        saved.params = params_resolved
-        saved.result = result_payload
-        saved.summary = summary
-        saved.table_fingerprint = input_fingerprint(table, saved.analysis_key, params_resolved)
-        db.commit()
-        db.refresh(saved)
-        undo_entries.append(previous_snapshot)
-        outcomes.append(
-            BulkRecomputeOutcome(
-                saved=saved,
-                status="recomputed",
-                previous_summary=previous_summary,
-                changed_sections=changed_sections,
-                error=None,
-                stale=False,
-            )
-        )
-    _store_recompute_batch(db, table, undo_entries)
-    return outcomes
+    for saved in stale:
+        item, undo_entry = _recompute_one(db, table, saved)
+        if undo_entry is not None:
+            undo_entries.append(undo_entry)
+        job.items = [*job.items, item]
+        job.processed += 1
+        if item["status"] == "recomputed":
+            job.recomputed += 1
+            if item["changed"]:
+                job.changed += 1
+            job.undo_available = True
+        else:
+            job.failed += 1
+        if undo_entry is not None:
+            _store_recompute_batch(db, table, undo_entries)
+        else:
+            db.commit()
+    job.status = "completed"
+    db.commit()
+
+
+def fail_recompute_job(db: Session, table_id: int, message: str) -> None:
+    job = get_recompute_job(db, table_id)
+    if job is None:
+        return
+    job.status = "failed"
+    job.error = message
+    db.commit()
 
 
 def undo_recompute_batch(db: Session, table: DataTable, batch: SavedAnalysisRecomputeBatch) -> int:
@@ -244,6 +332,9 @@ def undo_recompute_batch(db: Session, table: DataTable, batch: SavedAnalysisReco
         saved.summary = entry["summary"]
         saved.table_fingerprint = entry["table_fingerprint"]
         restored += 1
+    job = get_recompute_job(db, table.id)
+    if job is not None:
+        job.undo_available = False
     db.flush()
     db.delete(batch)
     db.commit()

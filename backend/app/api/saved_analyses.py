@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, status
+from typing import Literal, cast
+
+from fastapi import APIRouter, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, DbDep
@@ -8,15 +10,15 @@ from app.api.schemas import (
     SavedAnalysisCreate,
     SavedAnalysisDetailOut,
     SavedAnalysisRecomputeItemOut,
-    SavedAnalysisRecomputeStaleOut,
+    SavedAnalysisRecomputeJobOut,
     SavedAnalysisRecomputeUndoOut,
     SavedAnalysisSummaryOut,
     SavedAnalysisUpdate,
 )
-from app.models import DataTable, SavedAnalysis, User
+from app.jobs.saved_recompute import run_bulk_recompute_job
+from app.models import DataTable, SavedAnalysis, SavedAnalysisRecomputeJob, User
 from app.services import saved_analyses as service
 from app.services import tables as table_service
-from app.services.analysis_registry import ANALYSIS_SPECS
 from app.services.saved_analyses import SavedAnalysisError
 
 router = APIRouter(tags=["saved-analyses"])
@@ -38,25 +40,34 @@ def _get_owned_saved(db: Session, current_user: User, saved_id: int) -> SavedAna
     return saved
 
 
-def _label(analysis_key: str) -> str:
-    spec = ANALYSIS_SPECS.get(analysis_key)
-    return spec.label if spec is not None else analysis_key
-
-
 def _summary(saved: SavedAnalysis, table: DataTable) -> SavedAnalysisSummaryOut:
-    current_fingerprint = service.input_fingerprint(table, saved.analysis_key, saved.params)
     return SavedAnalysisSummaryOut(
         id=saved.id,
         table_id=saved.table_id,
         analysis_key=saved.analysis_key,
-        analysis_label=_label(saved.analysis_key),
+        analysis_label=service.analysis_label(saved.analysis_key),
         title=saved.title,
         summary=saved.summary,
         pinned=saved.pinned,
-        stale=saved.table_fingerprint != current_fingerprint,
+        stale=service.is_stale(table, saved),
         pinned_at=saved.pinned_at,
         created_at=saved.created_at,
         updated_at=saved.updated_at,
+    )
+
+
+def _job_out(job: SavedAnalysisRecomputeJob) -> SavedAnalysisRecomputeJobOut:
+    return SavedAnalysisRecomputeJobOut(
+        table_id=job.table_id,
+        status=cast("Literal['running', 'completed', 'failed']", job.status),
+        total_stale=job.total_stale,
+        processed=job.processed,
+        recomputed=job.recomputed,
+        failed=job.failed,
+        changed=job.changed,
+        undo_available=job.undo_available,
+        items=[SavedAnalysisRecomputeItemOut.model_validate(item) for item in job.items],
+        error=job.error,
     )
 
 
@@ -99,38 +110,39 @@ def create_saved_analysis(
 
 @router.post(
     "/api/tables/{table_id}/saved-analyses/recompute-stale",
-    response_model=SavedAnalysisRecomputeStaleOut,
+    response_model=SavedAnalysisRecomputeJobOut,
+    status_code=status.HTTP_202_ACCEPTED,
 )
 def recompute_stale_saved_analyses(
-    table_id: int, current_user: CurrentUser, db: DbDep
-) -> SavedAnalysisRecomputeStaleOut:
+    table_id: int,
+    request: Request,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> SavedAnalysisRecomputeJobOut:
     table = _get_owned_table(current_user, db, table_id)
-    outcomes = service.recompute_stale_saved_analyses(db, table)
-    items = [
-        SavedAnalysisRecomputeItemOut(
-            id=outcome.saved.id,
-            title=outcome.saved.title,
-            analysis_key=outcome.saved.analysis_key,
-            analysis_label=_label(outcome.saved.analysis_key),
-            status=outcome.status,
-            stale=outcome.stale,
-            changed=bool(outcome.changed_sections),
-            changed_sections=outcome.changed_sections,
-            previous_summary=outcome.previous_summary,
-            summary=outcome.saved.summary,
-            error=outcome.error,
+    job, should_start = service.start_recompute_job(db, table)
+    if should_start:
+        request.app.state.recompute_executor.submit(
+            run_bulk_recompute_job, request.app.state.session_factory, table.id
         )
-        for outcome in outcomes
-    ]
-    return SavedAnalysisRecomputeStaleOut(
-        table_id=table.id,
-        total_stale=len(items),
-        recomputed=sum(1 for item in items if item.status == "recomputed"),
-        failed=sum(1 for item in items if item.status == "failed"),
-        changed=sum(1 for item in items if item.changed),
-        undo_available=any(item.status == "recomputed" for item in items),
-        items=items,
-    )
+    return _job_out(job)
+
+
+@router.get(
+    "/api/tables/{table_id}/saved-analyses/recompute-stale",
+    response_model=SavedAnalysisRecomputeJobOut,
+)
+def get_stale_recompute_job(
+    table_id: int, current_user: CurrentUser, db: DbDep
+) -> SavedAnalysisRecomputeJobOut:
+    table = _get_owned_table(current_user, db, table_id)
+    job = service.get_recompute_job(db, table.id)
+    if job is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No bulk recompute job",
+        )
+    return _job_out(job)
 
 
 @router.post(
@@ -141,6 +153,12 @@ def undo_stale_recompute(
     table_id: int, current_user: CurrentUser, db: DbDep
 ) -> SavedAnalysisRecomputeUndoOut:
     table = _get_owned_table(current_user, db, table_id)
+    job = service.get_recompute_job(db, table.id)
+    if job is not None and job.status == "running":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A bulk recompute is in progress",
+        )
     batch = service.get_recompute_batch(db, table.id)
     if batch is None:
         raise HTTPException(
