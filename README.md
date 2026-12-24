@@ -77,7 +77,7 @@ Postgres-backed saved-analysis API tests run when `REFRACT_TEST_DATABASE_URL` po
 database, for example `postgresql+psycopg://refract:refract@127.0.0.1:5432/refract_test`.
 The URL must use PostgreSQL and the database name must end in `_test`.
 They are skipped when the variable is not set. Set `REFRACT_REQUIRE_POSTGRES_TESTS=1`
-to fail collection instead of skipping; CI sets this flag.
+to fail when the URL is missing or any Postgres test is skipped; CI sets this flag.
 
 Graph export tests and local exports require Chrome or Chromium on the machine; the
 Docker image includes it. See `docs/graphs/export.md`.

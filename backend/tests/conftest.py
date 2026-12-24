@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from collections.abc import Callable
+import os
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from uuid import uuid4
 
@@ -12,6 +13,19 @@ from app.core.config import Settings
 from app.db.base import Base
 from app.db.session import create_engine_from_url
 from app.main import create_app
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) -> Iterator[None]:
+    outcome = yield
+    report = outcome.get_result()
+    if (
+        report.skipped
+        and item.get_closest_marker("postgres") is not None
+        and os.environ.get("REFRACT_REQUIRE_POSTGRES_TESTS") == "1"
+    ):
+        report.outcome = "failed"
+        report.longrepr = f"Postgres test was skipped: {report.nodeid}"
 
 
 @pytest.fixture

@@ -34,6 +34,7 @@ package = false
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+markers = ["postgres: tests that require a PostgreSQL test database"]
 addopts = "-q"
 
 [tool.ruff]
