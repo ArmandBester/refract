@@ -803,6 +803,64 @@ def test_bulk_recompute_only_one_worker_claims_job(app_factory, monkeypatch) -> 
         assert finished["recomputed"] == 2
 
 
+def test_two_simultaneous_recompute_requests_start_one_worker(
+    app_factory, monkeypatch
+) -> None:
+    import app.api.saved_analyses as saved_api
+
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _column_table(client, project_id)
+        table_id = table["id"]
+        _save(
+            client,
+            table_id,
+            {
+                "analysis_key": "descriptive",
+                "params": {"confidence_level": 0.95, "frequency_bins": 10, "alpha": 0.05},
+            },
+        )
+        edited = client.patch(
+            f"/api/tables/{table_id}/cells",
+            json={"updates": [{"row": 0, "col": 0, "value": "10"}]},
+        )
+        assert edited.status_code == 200
+
+        starts: list[int] = []
+        starts_lock = threading.Lock()
+
+        def fake_worker(session_factory, worker_table_id: int) -> None:
+            with starts_lock:
+                starts.append(worker_table_id)
+
+        monkeypatch.setattr(saved_api, "run_bulk_recompute_job", fake_worker)
+        barrier = threading.Barrier(2)
+        original_start = saved_service.start_recompute_job
+
+        def synchronized_start(db, table_row):
+            barrier.wait(timeout=5)
+            return original_start(db, table_row)
+
+        monkeypatch.setattr(saved_service, "start_recompute_job", synchronized_start)
+        responses = []
+
+        def send_request() -> None:
+            responses.append(
+                client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
+            )
+
+        threads = [threading.Thread(target=send_request) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=10)
+
+        assert len(responses) == 2
+        assert all(response.status_code == 202 for response in responses)
+        assert all(response.json()["status"] == "running" for response in responses)
+        assert starts == [table_id]
+
+
 def test_restart_marks_running_recompute_job_as_interrupted(tmp_path: Path) -> None:
     url = f"sqlite:///{tmp_path / 'restart.db'}"
     engine = create_engine_from_url(url)
