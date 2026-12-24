@@ -4,18 +4,17 @@ import {
   exportAnalysisTable,
   type AnalysisTableValue,
 } from "../api/client";
+import { ExportStatus } from "./exportControlParts";
 import { downloadFile, errorText } from "./exportParams";
 
 export default function AnalysisTableExportButton({
   filenameStem,
   columns,
   rows,
-  label = "Export CSV",
 }: {
   filenameStem: string;
   columns: string[];
   rows: AnalysisTableValue[][];
-  label?: string;
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,14 +47,9 @@ export default function AnalysisTableExportButton({
         onClick={() => void handleExport()}
         disabled={pending}
       >
-        {pending ? "Exporting…" : label}
+        {pending ? "Exporting…" : "Export CSV"}
       </button>
-      {notice && (
-        <p className="muted graph-export-notice" role="status">
-          {notice}
-        </p>
-      )}
-      {error && <p className="error">{error}</p>}
+      <ExportStatus notice={notice} error={error} />
     </div>
   );
 }

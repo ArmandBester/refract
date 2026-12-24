@@ -5,13 +5,6 @@ import {
   type GraphExportParams,
 } from "../api/client";
 
-export const DEFAULT_EXPORT_PARAMS: GraphExportParams = {
-  format: "png",
-  width_inches: 8,
-  height_inches: 5,
-  dpi: 300,
-};
-
 const MAX_SIDE_PX = 16_000;
 const MAX_PIXELS = 40_000_000;
 
@@ -21,6 +14,13 @@ export interface ExportDraft {
   height_inches: string;
   dpi: string;
 }
+
+export const DEFAULT_EXPORT_DRAFT: ExportDraft = {
+  format: "png",
+  width_inches: "8",
+  height_inches: "5",
+  dpi: "300",
+};
 
 export type ParseResult =
   | { params: GraphExportParams; error: null }

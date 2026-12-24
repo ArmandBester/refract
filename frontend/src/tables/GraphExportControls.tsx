@@ -6,11 +6,11 @@ import {
   getGraphExportDefaults,
   saveGraphExportDefaults,
   type GraphExportFile,
-  type GraphExportFormat,
   type GraphExportParams,
 } from "../api/client";
+import { ExportParamsFields, ExportStatus } from "./exportControlParts";
 import {
-  DEFAULT_EXPORT_PARAMS,
+  DEFAULT_EXPORT_DRAFT,
   downloadFile,
   errorText,
   exportToDraft,
@@ -28,9 +28,7 @@ export default function GraphExportControls({
   onExport,
 }: GraphExportControlsProps) {
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<ExportDraft>(() =>
-    exportToDraft(DEFAULT_EXPORT_PARAMS),
-  );
+  const [draft, setDraft] = useState<ExportDraft>(DEFAULT_EXPORT_DRAFT);
   const [synced, setSynced] = useState(false);
   const [pending, setPending] = useState<"export" | "save" | "reset" | null>(
     null,
@@ -132,62 +130,7 @@ export default function GraphExportControls({
           )}
         </p>
       )}
-      <div className="graph-style-grid">
-        <div className="graph-style-field">
-          <label htmlFor={`export-${tableId}-format`}>Format</label>
-          <select
-            id={`export-${tableId}-format`}
-            value={draft.format}
-            onChange={(event) =>
-              update({ format: event.target.value as GraphExportFormat })
-            }
-          >
-            <option value="png">PNG</option>
-            <option value="svg">SVG</option>
-            <option value="pdf">PDF</option>
-          </select>
-        </div>
-        <div className="graph-style-field">
-          <label htmlFor={`export-${tableId}-width`}>Width (inches)</label>
-          <input
-            id={`export-${tableId}-width`}
-            type="number"
-            min="1"
-            max="50"
-            step="0.1"
-            value={draft.width_inches}
-            onChange={(event) => update({ width_inches: event.target.value })}
-          />
-        </div>
-        <div className="graph-style-field">
-          <label htmlFor={`export-${tableId}-height`}>Height (inches)</label>
-          <input
-            id={`export-${tableId}-height`}
-            type="number"
-            min="1"
-            max="50"
-            step="0.1"
-            value={draft.height_inches}
-            onChange={(event) => update({ height_inches: event.target.value })}
-          />
-        </div>
-        <div className="graph-style-field">
-          <label htmlFor={`export-${tableId}-dpi`}>DPI</label>
-          <input
-            id={`export-${tableId}-dpi`}
-            type="number"
-            min="72"
-            max="600"
-            step="1"
-            value={draft.dpi}
-            onChange={(event) => update({ dpi: event.target.value })}
-          />
-        </div>
-      </div>
-      <p className="muted graph-export-hint">
-        PNG pixel dimensions follow the DPI setting. SVG and PDF stay vector at the
-        selected physical size.
-      </p>
+      <ExportParamsFields draft={draft} onChange={update} />
       <div className="graph-form-actions graph-export-actions">
         <button type="button" onClick={() => void handleExport()} disabled={busy}>
           {pending === "export" ? "Exporting…" : "Export graph"}
@@ -209,12 +152,7 @@ export default function GraphExportControls({
           {pending === "reset" ? "Resetting…" : "Reset to defaults"}
         </button>
       </div>
-      {notice && (
-        <p className="muted graph-export-notice" role="status">
-          {notice}
-        </p>
-      )}
-      {error && <p className="error">{error}</p>}
+      <ExportStatus notice={notice} error={error} />
     </fieldset>
   );
 }

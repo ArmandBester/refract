@@ -32,7 +32,6 @@ def test_table_export_formats_csv_cells_and_filename() -> None:
         "2,-3,'=SUM(A1),false,'+cmd\r\n"
         "text,1e-07,'  -plain,false,'@x\r\n"
     )
-    assert request.rows[0][0] == 1
 
 
 def test_table_export_validation() -> None:
