@@ -12,6 +12,7 @@ from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 
 import app.api.saved_analyses as saved_api
 import app.services.saved_analyses as saved_service
@@ -21,7 +22,13 @@ from app.models import DataTable
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 POSTGRES_TEST_URL = os.environ.get("REFRACT_TEST_DATABASE_URL")
-if not POSTGRES_TEST_URL and os.environ.get("REFRACT_REQUIRE_POSTGRES_TESTS") == "1":
+if POSTGRES_TEST_URL:
+    url = make_url(POSTGRES_TEST_URL)
+    if url.get_backend_name() != "postgresql":
+        raise RuntimeError("REFRACT_TEST_DATABASE_URL must use PostgreSQL")
+    if not (url.database or "").endswith("_test"):
+        raise RuntimeError("REFRACT_TEST_DATABASE_URL database name must end in _test")
+elif os.environ.get("REFRACT_REQUIRE_POSTGRES_TESTS") == "1":
     raise RuntimeError(
         "REFRACT_TEST_DATABASE_URL must be set when REFRACT_REQUIRE_POSTGRES_TESTS=1"
     )
