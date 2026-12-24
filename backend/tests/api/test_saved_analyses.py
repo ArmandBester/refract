@@ -859,6 +859,56 @@ def test_two_simultaneous_recompute_requests_start_one_worker(
         assert starts == [table_id]
 
 
+def test_recompute_start_marks_job_failed_when_submit_fails(app_factory, monkeypatch) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _column_table(client, project_id)
+        table_id = table["id"]
+        _save(
+            client,
+            table_id,
+            {
+                "analysis_key": "descriptive",
+                "params": {"confidence_level": 0.95, "frequency_bins": 10, "alpha": 0.05},
+            },
+        )
+        edited = client.patch(
+            f"/api/tables/{table_id}/cells",
+            json={"updates": [{"row": 0, "col": 0, "value": "10"}]},
+        )
+        assert edited.status_code == 200
+
+        executor = client.app.state.recompute_executor
+        real_submit = executor.submit
+        fail_submit = True
+
+        def submit(*args, **kwargs):
+            if fail_submit:
+                raise RuntimeError("executor is closed")
+            return real_submit(*args, **kwargs)
+
+        monkeypatch.setattr(executor, "submit", submit)
+        response = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
+        assert response.status_code == 202
+        assert response.json()["status"] == "failed"
+        assert response.json()["error"] == "executor is closed"
+
+        job = client.get(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
+        assert job.status_code == 200
+        assert job.json()["status"] == "failed"
+        assert job.json()["error"] == "executor is closed"
+        undo = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale/undo")
+        assert undo.status_code == 404
+
+        fail_submit = False
+        restarted = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
+        assert restarted.status_code == 202
+        assert restarted.json()["status"] == "running"
+        finished = _wait_recompute_job(client, table_id)
+        assert finished["status"] == "completed"
+        assert finished["recomputed"] == 1
+
+
 def test_restart_marks_running_recompute_job_as_interrupted(tmp_path: Path) -> None:
     url = f"sqlite:///{tmp_path / 'restart.db'}"
     engine = create_engine_from_url(url)

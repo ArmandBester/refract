@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import Literal, cast
 
 from fastapi import APIRouter, HTTPException, Request, status
@@ -20,6 +21,8 @@ from app.models import DataTable, SavedAnalysis, SavedAnalysisRecomputeJob, User
 from app.services import saved_analyses as service
 from app.services import tables as table_service
 from app.services.saved_analyses import SavedAnalysisError
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["saved-analyses"])
 
@@ -123,9 +126,14 @@ def recompute_stale_saved_analyses(
     table = _get_owned_table(current_user, db, table_id)
     job, should_start = service.start_recompute_job(db, table)
     if should_start:
-        request.app.state.recompute_executor.submit(
-            run_bulk_recompute_job, request.app.state.session_factory, table.id
-        )
+        try:
+            request.app.state.recompute_executor.submit(
+                run_bulk_recompute_job, request.app.state.session_factory, table.id
+            )
+        except Exception as exc:
+            logger.exception("Could not submit bulk recompute job for table %s", table.id)
+            service.fail_recompute_job(db, table.id, str(exc) or type(exc).__name__)
+            db.refresh(job)
     return _job_out(job)
 
 
