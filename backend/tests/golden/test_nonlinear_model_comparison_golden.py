@@ -323,7 +323,8 @@ def test_nonlinear_model_comparison_residual_plot_golden_against_r_nls() -> None
             left_y_key = "yaxis" if left_y == 1 else f"yaxis{left_y}"
             right_y_key = "yaxis" if right_y == 1 else f"yaxis{right_y}"
             assert plot.layout[left_y_key]["title"]["text"] == "Standardized residual"
-            assert plot.layout[right_y_key]["title"]["text"] == "Standardized residual"
+            assert "title" not in plot.layout[right_y_key]
+        assert len(plot.layout["annotations"]) == 2 * rows
         assert plot.layout["showlegend"] is True
         assert plot.layout["template"] == {}
         json.dumps(plot.model_dump(), allow_nan=False)

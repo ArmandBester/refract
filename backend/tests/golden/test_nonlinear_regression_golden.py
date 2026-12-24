@@ -434,7 +434,8 @@ def _assert_residual_plot(plot, x_title: str, panels) -> None:
         left_y_key = "yaxis" if left_y == 1 else f"yaxis{left_y}"
         right_y_key = "yaxis" if right_y == 1 else f"yaxis{right_y}"
         assert plot.layout[left_y_key]["title"]["text"] == "Standardized residual"
-        assert plot.layout[right_y_key]["title"]["text"] == "Standardized residual"
+        assert "title" not in plot.layout[right_y_key]
+    assert len(plot.layout["annotations"]) == 2 * rows
     json.dumps(plot.model_dump(), allow_nan=False)
 
 

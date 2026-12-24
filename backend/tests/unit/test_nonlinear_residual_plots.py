@@ -59,12 +59,18 @@ def test_fit_residual_plot_uses_standardized_residuals_for_separate_fits() -> No
     plot = build_fit_residual_plot(result)
     assert plot is not None
     assert plot.layout["title"]["text"] == "Residuals: straight line"
-    assert plot.layout["xaxis"]["title"]["text"] == "Y&lt;1&gt;: residual against X"
-    assert plot.layout["xaxis2"]["title"]["text"] == ("Y&lt;1&gt;: residual against fitted value")
+    assert [annotation["text"] for annotation in plot.layout["annotations"]] == [
+        "Y&lt;1&gt;<br>residual vs X",
+        "Y&lt;1&gt;<br>residual vs fitted",
+        "Y2<br>residual vs X",
+        "Y2<br>residual vs fitted",
+    ]
     assert plot.layout["xaxis3"]["title"]["text"] == "X"
     assert plot.layout["xaxis4"]["title"]["text"] == "Fitted value"
     assert plot.layout["yaxis"]["title"]["text"] == "Standardized residual"
-    assert plot.layout["yaxis4"]["title"]["text"] == "Standardized residual"
+    assert plot.layout["yaxis3"]["title"]["text"] == "Standardized residual"
+    assert "title" not in plot.layout["yaxis2"]
+    assert plot.layout["yaxis2"]["showticklabels"] is False
     assert plot.layout["showlegend"] is True
     assert len(plot.data) == 4
     for panel_index, yr in enumerate(result.y_results):
@@ -191,7 +197,12 @@ def test_global_comparison_residual_plot_overlays_both_models_per_y() -> None:
     assert plot is not None
     assert plot.layout["title"]["text"] == "Global nonlinear model comparison residuals"
     assert len(plot.data) == 8
-    assert plot.layout["xaxis"]["title"]["text"] == "Y1: residual against X"
+    assert [annotation["text"] for annotation in plot.layout["annotations"]] == [
+        "Y1<br>residual vs X",
+        "Y1<br>residual vs fitted",
+        "Y2<br>residual vs X",
+        "Y2<br>residual vs fitted",
+    ]
     assert plot.layout["xaxis3"]["title"]["text"] == "X"
     assert plot.layout["xaxis4"]["title"]["text"] == "Fitted value"
     assert plot.data[0]["name"] == "Model A: straight line"

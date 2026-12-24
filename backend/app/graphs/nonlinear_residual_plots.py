@@ -54,12 +54,19 @@ def _build_figure(
     if not visible_panels:
         return None
     rows = len(visible_panels)
+    subplot_titles: list[str] = []
+    for panel in visible_panels:
+        panel_label = escape_text(panel.title)
+        subplot_titles.append(f"{panel_label}<br>residual vs X")
+        subplot_titles.append(f"{panel_label}<br>residual vs fitted")
     figure = make_subplots(
         rows=rows,
         cols=2,
+        subplot_titles=subplot_titles,
         horizontal_spacing=0.1,
-        vertical_spacing=0.12 if rows > 1 else 0.0,
+        vertical_spacing=0.18 if rows > 1 else 0.0,
     )
+    figure.update_annotations(font={"size": 11})
     legend_names: set[str] = set()
 
     def show_legend(name: str) -> bool:
@@ -120,27 +127,34 @@ def _build_figure(
     layout = style_layout(
         GraphStyle(),
         showlegend=True,
-        margin={"l": 70, "r": 30, "t": 80, "b": 75},
+        margin={"l": 70, "r": 30, "t": 80, "b": 105},
     )
     layout["title"] = {"text": escape_text(title), "x": 0.5}
-    layout["height"] = max(360, 300 * rows)
-    for panel_index, panel in enumerate(visible_panels):
-        row = panel_index + 1
+    layout["height"] = max(400, 330 * rows)
+    layout["legend"] = {
+        "orientation": "h",
+        "x": 0.5,
+        "xanchor": "center",
+        "y": 0.01,
+        "yanchor": "bottom",
+        "xref": "container",
+        "yref": "container",
+        "font": {"size": 10},
+    }
+    for row in range(1, rows + 1):
         left_index = (row - 1) * 2 + 1
         right_index = left_index + 1
         left_x = _axis_key("xaxis", left_index)
         right_x = _axis_key("xaxis", right_index)
         left_y = _axis_key("yaxis", left_index)
         right_y = _axis_key("yaxis", right_index)
-        left_title = escape_text(f"{panel.title}: residual against X")
-        right_title = escape_text(f"{panel.title}: residual against fitted value")
-        layout[left_x] = {"automargin": True, "title": {"text": left_title}}
-        layout[right_x] = {"automargin": True, "title": {"text": right_title}}
+        layout[left_x] = {"automargin": True}
+        layout[right_x] = {"automargin": True}
         layout[left_y] = {"automargin": True, "title": {"text": Y_TITLE}}
-        layout[right_y] = {"automargin": True, "title": {"text": Y_TITLE}}
+        layout[right_y] = {"automargin": True, "showticklabels": False}
         if row == rows:
-            layout[left_x]["title"]["text"] = escape_text(x_title)
-            layout[right_x]["title"]["text"] = FITTED_X_TITLE
+            layout[left_x]["title"] = {"text": escape_text(x_title)}
+            layout[right_x]["title"] = {"text": FITTED_X_TITLE}
     return serialize_figure(figure, layout)
 
 
