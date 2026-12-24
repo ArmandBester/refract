@@ -21,6 +21,12 @@ from app.models import DataTable
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 POSTGRES_TEST_URL = os.environ.get("REFRACT_TEST_DATABASE_URL")
+REQUIRE_POSTGRES_TESTS = os.environ.get("REFRACT_REQUIRE_POSTGRES_TESTS") == "1"
+
+if REQUIRE_POSTGRES_TESTS and not POSTGRES_TEST_URL:
+    raise RuntimeError(
+        "REFRACT_TEST_DATABASE_URL must be set when REFRACT_REQUIRE_POSTGRES_TESTS=1"
+    )
 
 pytestmark = pytest.mark.skipif(
     not POSTGRES_TEST_URL, reason="Set REFRACT_TEST_DATABASE_URL to run Postgres tests"
