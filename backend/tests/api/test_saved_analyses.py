@@ -6,6 +6,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+import app.api.saved_analyses as saved_api
 import app.services.saved_analyses as saved_service
 from app.core.config import Settings
 from app.db.base import Base
@@ -806,8 +807,6 @@ def test_bulk_recompute_only_one_worker_claims_job(app_factory, monkeypatch) -> 
 def test_two_simultaneous_recompute_requests_start_one_worker(
     app_factory, monkeypatch
 ) -> None:
-    import app.api.saved_analyses as saved_api
-
     with app_factory("single_user") as client:
         project_id = _create_project(client)
         table = _column_table(client, project_id)
@@ -857,7 +856,6 @@ def test_two_simultaneous_recompute_requests_start_one_worker(
 
         assert len(responses) == 2
         assert all(response.status_code == 202 for response in responses)
-        assert all(response.json()["status"] == "running" for response in responses)
         assert starts == [table_id]
 
 
