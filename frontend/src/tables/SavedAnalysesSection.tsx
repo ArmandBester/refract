@@ -5,7 +5,9 @@ import {
   ApiError,
   listSavedAnalyses,
   recomputeStaleSavedAnalyses,
+  undoStaleSavedAnalyses,
   type SavedAnalysisRecomputeStaleResult,
+  type SavedAnalysisRecomputeUndoResult,
 } from "../api/client";
 import SavedResultCard from "./SavedResultCard";
 
@@ -25,6 +27,8 @@ export default function SavedAnalysesSection({
   const [pending, setPending] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [result, setResult] = useState<SavedAnalysisRecomputeStaleResult | null>(null);
+  const [undoing, setUndoing] = useState(false);
+  const [undoResult, setUndoResult] = useState<SavedAnalysisRecomputeUndoResult | null>(null);
 
   const listQuery = useQuery({
     queryKey: ["saved-analyses", tableId, revision],
@@ -50,6 +54,7 @@ export default function SavedAnalysesSection({
   const handleRecomputeStale = async () => {
     setPending(true);
     setActionError(null);
+    setUndoResult(null);
     try {
       const response = await recomputeStaleSavedAnalyses(tableId);
       setResult(response);
@@ -61,6 +66,24 @@ export default function SavedAnalysesSection({
       );
     } finally {
       setPending(false);
+    }
+  };
+
+  const handleUndo = async () => {
+    setUndoing(true);
+    setActionError(null);
+    try {
+      const response = await undoStaleSavedAnalyses(tableId);
+      setUndoResult(response);
+      setResult((current) => (current ? { ...current, undo_available: false } : current));
+      await queryClient.invalidateQueries({ queryKey: ["saved-analyses", tableId] });
+      await queryClient.invalidateQueries({ queryKey: ["saved-analysis"] });
+    } catch (error) {
+      setActionError(
+        error instanceof ApiError ? error.message : "The bulk recompute could not be undone.",
+      );
+    } finally {
+      setUndoing(false);
     }
   };
 
@@ -85,6 +108,40 @@ export default function SavedAnalysesSection({
             <strong>Bulk recompute finished.</strong> {result.recomputed} of {result.total_stale}{" "}
             recomputed, {result.failed} failed, {result.changed} changed.
           </p>
+          {result.undo_available && (
+            <p className="saved-recompute-undo">
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => void handleUndo()}
+                disabled={undoing}
+              >
+                {undoing ? "Undoing…" : "Undo recompute"}
+              </button>
+            </p>
+          )}
+          {undoResult && (
+            <div className="saved-recompute-undo-result">
+              <p>
+                <strong>Undo finished.</strong> Restored {undoResult.restored} previous result
+                {undoResult.restored === 1 ? "" : "s"}
+                {undoResult.skipped > 0
+                  ? `, skipped ${undoResult.skipped} that changed after the recompute.`
+                  : "."}
+              </p>
+              {undoResult.items.some((item) => item.status === "skipped") && (
+                <ul>
+                  {undoResult.items
+                    .filter((item) => item.status === "skipped")
+                    .map((item) => (
+                      <li key={item.id}>
+                        <strong>{item.title}</strong>: {item.reason}
+                      </li>
+                    ))}
+                </ul>
+              )}
+            </div>
+          )}
           <ul>
             {result.items.map((item) => (
               <li key={item.id}>

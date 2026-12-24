@@ -3661,6 +3661,7 @@ export interface SavedAnalysisRecomputeStaleResult {
   recomputed: number;
   failed: number;
   changed: number;
+  undo_available: boolean;
   items: SavedAnalysisRecomputeItem[];
 }
 
@@ -3669,6 +3670,29 @@ export function recomputeStaleSavedAnalyses(
 ): Promise<SavedAnalysisRecomputeStaleResult> {
   return apiFetch<SavedAnalysisRecomputeStaleResult>(
     `/api/tables/${tableId}/saved-analyses/recompute-stale`,
+    { method: "POST" },
+  );
+}
+
+export interface SavedAnalysisUndoItem {
+  id: number;
+  title: string;
+  status: "restored" | "skipped";
+  reason: string | null;
+}
+
+export interface SavedAnalysisRecomputeUndoResult {
+  table_id: number;
+  restored: number;
+  skipped: number;
+  items: SavedAnalysisUndoItem[];
+}
+
+export function undoStaleSavedAnalyses(
+  tableId: number | string,
+): Promise<SavedAnalysisRecomputeUndoResult> {
+  return apiFetch<SavedAnalysisRecomputeUndoResult>(
+    `/api/tables/${tableId}/saved-analyses/recompute-stale/undo`,
     { method: "POST" },
   );
 }

@@ -182,6 +182,8 @@ def test_saved_analysis_validation_and_limits(app_factory, monkeypatch) -> None:
         assert missing_table.status_code == 404
         missing_saved = client.get("/api/saved-analyses/9999")
         assert missing_saved.status_code == 404
+        missing_undo = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale/undo")
+        assert missing_undo.status_code == 404
 
         monkeypatch.setattr(saved_service, "MAX_SAVED_ANALYSES", 1)
         _save(
@@ -256,6 +258,7 @@ def test_bulk_recompute_updates_stale_and_keeps_failed_snapshot(app_factory) -> 
             },
         )
         anova_before = client.get(f"/api/saved-analyses/{anova['id']}").json()
+        descriptive_before = client.get(f"/api/saved-analyses/{descriptive['id']}").json()
 
         edited = client.patch(
             f"/api/tables/{table_id}/cells",
@@ -286,6 +289,7 @@ def test_bulk_recompute_updates_stale_and_keeps_failed_snapshot(app_factory) -> 
         assert body["recomputed"] == 1
         assert body["failed"] == 1
         assert body["changed"] == 1
+        assert body["undo_available"] is True
         by_id = {item["id"]: item for item in body["items"]}
         assert set(by_id) == {descriptive["id"], anova["id"]}
 
@@ -319,6 +323,101 @@ def test_bulk_recompute_updates_stale_and_keeps_failed_snapshot(app_factory) -> 
         assert second.status_code == 200
         assert second.json()["total_stale"] == 1
         assert second.json()["failed"] == 1
+        assert second.json()["undo_available"] is True
+
+        undone = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale/undo")
+        assert undone.status_code == 200
+        undo_body = undone.json()
+        assert undo_body["table_id"] == table_id
+        assert undo_body["restored"] == 1
+        assert undo_body["skipped"] == 0
+        assert undo_body["items"] == [
+            {
+                "id": descriptive["id"],
+                "title": "Summary",
+                "status": "restored",
+                "reason": None,
+            }
+        ]
+        descriptive_undone = client.get(f"/api/saved-analyses/{descriptive['id']}").json()
+        assert descriptive_undone["params"] == descriptive_before["params"]
+        assert descriptive_undone["result"] == descriptive_before["result"]
+        assert descriptive_undone["summary"] == descriptive_before["summary"]
+        assert descriptive_undone["stale"] is True
+        anova_undone = client.get(f"/api/saved-analyses/{anova['id']}").json()
+        assert anova_undone["result"] == anova_before["result"]
+        assert anova_undone["stale"] is True
+        fresh_undone = client.get(f"/api/saved-analyses/{fresh['id']}").json()
+        assert fresh_undone == fresh_before
+        assert (
+            client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale/undo").status_code
+            == 404
+        )
+
+
+def test_bulk_recompute_undo_skips_items_changed_after_recompute(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _column_table(client, project_id)
+        table_id = table["id"]
+        first = _save(
+            client,
+            table_id,
+            {
+                "analysis_key": "descriptive",
+                "title": "First",
+                "params": {"confidence_level": 0.95, "frequency_bins": 10, "alpha": 0.05},
+            },
+        )
+        second = _save(
+            client,
+            table_id,
+            {
+                "analysis_key": "descriptive",
+                "title": "Second",
+                "params": {"confidence_level": 0.95, "frequency_bins": 10, "alpha": 0.05},
+            },
+        )
+        second_before = client.get(f"/api/saved-analyses/{second['id']}").json()
+
+        client.patch(
+            f"/api/tables/{table_id}/cells",
+            json={"updates": [{"row": 0, "col": 0, "value": "10"}]},
+        )
+        bulk = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
+        assert bulk.status_code == 200
+        assert bulk.json()["recomputed"] == 2
+
+        client.patch(
+            f"/api/tables/{table_id}/cells",
+            json={"updates": [{"row": 0, "col": 0, "value": "20"}]},
+        )
+        manual = client.post(f"/api/saved-analyses/{first['id']}/recompute")
+        assert manual.status_code == 200
+        first_after_manual = client.get(f"/api/saved-analyses/{first['id']}").json()
+
+        undone = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale/undo")
+        assert undone.status_code == 200
+        body = undone.json()
+        assert body["restored"] == 1
+        assert body["skipped"] == 1
+        by_id = {item["id"]: item for item in body["items"]}
+        assert by_id[first["id"]]["status"] == "skipped"
+        assert by_id[first["id"]]["reason"] == (
+            "The saved analysis changed after the bulk recompute."
+        )
+        assert by_id[second["id"]]["status"] == "restored"
+
+        first_after_undo = client.get(f"/api/saved-analyses/{first['id']}").json()
+        assert first_after_undo["result"] == first_after_manual["result"]
+        assert first_after_undo["summary"] == first_after_manual["summary"]
+        second_after_undo = client.get(f"/api/saved-analyses/{second['id']}").json()
+        assert second_after_undo["result"] == second_before["result"]
+        assert second_after_undo["summary"] == second_before["summary"]
+        assert (
+            client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale/undo").status_code
+            == 404
+        )
 
 
 def test_saved_analysis_pinned_order_and_table_cascade(app_factory) -> None:
@@ -355,6 +454,7 @@ def test_saved_analysis_requires_owner_in_multi_user_mode(app_factory) -> None:
         assert client.get("/api/tables/1/saved-analyses").status_code == 401
         assert client.get("/api/saved-analyses/1").status_code == 401
         assert client.post("/api/tables/1/saved-analyses/recompute-stale").status_code == 401
+        assert client.post("/api/tables/1/saved-analyses/recompute-stale/undo").status_code == 401
 
         client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
         client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
@@ -376,6 +476,12 @@ def test_saved_analysis_requires_owner_in_multi_user_mode(app_factory) -> None:
         assert client.get(f"/api/tables/{table['id']}/saved-analyses").status_code == 404
         assert (
             client.post(f"/api/tables/{table['id']}/saved-analyses/recompute-stale").status_code
+            == 404
+        )
+        assert (
+            client.post(
+                f"/api/tables/{table['id']}/saved-analyses/recompute-stale/undo"
+            ).status_code
             == 404
         )
         assert client.get(f"/api/saved-analyses/{saved_id}").status_code == 404

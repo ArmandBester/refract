@@ -531,6 +531,16 @@ h3 {
   padding-left: 1.2rem;
 }
 
+.saved-recompute-undo {
+  margin: 0 0 0.5rem;
+}
+
+.saved-recompute-undo-result {
+  border-top: 1px solid #c9dcec;
+  margin: 0 0 0.5rem;
+  padding-top: 0.5rem;
+}
+
 .saved-result-card {
   background: white;
   border: 1px solid #dde3ea;

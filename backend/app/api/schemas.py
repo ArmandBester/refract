@@ -178,4 +178,19 @@ class SavedAnalysisRecomputeStaleOut(BaseModel):
     recomputed: int
     failed: int
     changed: int
+    undo_available: bool
     items: list[SavedAnalysisRecomputeItemOut]
+
+
+class SavedAnalysisUndoItemOut(BaseModel):
+    id: int
+    title: str
+    status: Literal["restored", "skipped"]
+    reason: str | None
+
+
+class SavedAnalysisRecomputeUndoOut(BaseModel):
+    table_id: int
+    restored: int
+    skipped: int
+    items: list[SavedAnalysisUndoItemOut]
