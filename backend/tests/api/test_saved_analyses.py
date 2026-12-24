@@ -753,9 +753,9 @@ def test_bulk_recompute_only_one_worker_claims_job(app_factory, monkeypatch) -> 
         with session_factory() as db:
             table_row = db.get(DataTable, table_id)
             assert table_row is not None
-            job, token = saved_service.start_recompute_job(db, table_row)
+            job, should_start = saved_service.start_recompute_job(db, table_row)
             assert job.status == "running"
-            assert token is not None
+            assert should_start
 
         calls: list[int] = []
         calls_lock = threading.Lock()
@@ -771,7 +771,7 @@ def test_bulk_recompute_only_one_worker_claims_job(app_factory, monkeypatch) -> 
 
         def worker() -> None:
             with session_factory() as db:
-                saved_service.run_recompute_job(db, table_id, token)
+                saved_service.run_recompute_job(db, table_id)
 
         threads = [threading.Thread(target=worker) for _ in range(2)]
         try:

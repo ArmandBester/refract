@@ -3,7 +3,6 @@ from __future__ import annotations
 import copy
 from datetime import UTC, datetime
 from typing import Any
-from uuid import uuid4
 
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import case, func, select, update
@@ -201,15 +200,12 @@ def _stale_saved_analyses(db: Session, table: DataTable) -> list[SavedAnalysis]:
     return [saved for saved in list_saved_analyses(db, table) if is_stale(table, saved)]
 
 
-def start_recompute_job(
-    db: Session, table: DataTable
-) -> tuple[SavedAnalysisRecomputeJob, str | None]:
+def start_recompute_job(db: Session, table: DataTable) -> tuple[SavedAnalysisRecomputeJob, bool]:
     job = get_recompute_job(db, table.id)
     if job is not None and job.status == "running":
-        return job, None
+        return job, False
     stale_count = len(_stale_saved_analyses(db, table))
     running = stale_count > 0
-    claim_token = uuid4().hex
     values: dict[str, Any] = {
         "status": "running" if running else "completed",
         "total_stale": stale_count,
@@ -220,7 +216,6 @@ def start_recompute_job(
         "undo_available": False,
         "items": [],
         "error": None,
-        "claim_token": claim_token if running else None,
         "claimed": False,
     }
     if job is None:
@@ -232,28 +227,26 @@ def start_recompute_job(
             db.rollback()
             existing = get_recompute_job(db, table.id)
             assert existing is not None
-            return existing, None
-        _store_recompute_batch(db, table, [])
-        db.refresh(job)
-        return job, claim_token if running else None
-    claimed_id = db.scalar(
-        update(SavedAnalysisRecomputeJob)
-        .where(
-            SavedAnalysisRecomputeJob.id == job.id,
-            SavedAnalysisRecomputeJob.status != "running",
+            return existing, False
+    else:
+        claimed_id = db.scalar(
+            update(SavedAnalysisRecomputeJob)
+            .where(
+                SavedAnalysisRecomputeJob.id == job.id,
+                SavedAnalysisRecomputeJob.status != "running",
+            )
+            .values(**values)
+            .returning(SavedAnalysisRecomputeJob.id)
+            .execution_options(synchronize_session=False)
         )
-        .values(**values)
-        .returning(SavedAnalysisRecomputeJob.id)
-        .execution_options(synchronize_session=False)
-    )
-    if claimed_id is None:
-        db.rollback()
-        current = get_recompute_job(db, table.id)
-        assert current is not None
-        return current, None
+        if claimed_id is None:
+            db.rollback()
+            current = get_recompute_job(db, table.id)
+            assert current is not None
+            return current, False
     _store_recompute_batch(db, table, [])
     db.refresh(job)
-    return job, claim_token if running else None
+    return job, running
 
 
 def _item_payload(
@@ -355,13 +348,12 @@ def _table_snapshot(table: DataTable) -> DataTable:
     )
 
 
-def run_recompute_job(db: Session, table_id: int, claim_token: str) -> None:
+def run_recompute_job(db: Session, table_id: int) -> None:
     claimed_id = db.scalar(
         update(SavedAnalysisRecomputeJob)
         .where(
             SavedAnalysisRecomputeJob.table_id == table_id,
             SavedAnalysisRecomputeJob.status == "running",
-            SavedAnalysisRecomputeJob.claim_token == claim_token,
             SavedAnalysisRecomputeJob.claimed.is_(False),
         )
         .values(claimed=True)
@@ -400,9 +392,9 @@ def run_recompute_job(db: Session, table_id: int, claim_token: str) -> None:
     db.commit()
 
 
-def fail_recompute_job(db: Session, table_id: int, claim_token: str, message: str) -> None:
+def fail_recompute_job(db: Session, table_id: int, message: str) -> None:
     job = get_recompute_job(db, table_id)
-    if job is None or job.claim_token != claim_token or job.status != "running":
+    if job is None or job.status != "running":
         return
     job.status = "failed"
     job.error = message

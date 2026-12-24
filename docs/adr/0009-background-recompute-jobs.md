@@ -15,21 +15,19 @@ the reusable process-pool and Server-Sent Events infrastructure is not built yet
 - **Job state:** each table has one `saved_analysis_recompute_jobs` row (migration
   `0009_recompute_jobs`) keyed by `table_id`. It stores status (`running`, `completed`,
   or `failed`), stale total, processed/recomputed/failed/changed counts, undo availability,
-  finished item summaries, an error message, timestamps, and worker claim fields
-  (`claim_token` and `claimed`, migration `0011_recompute_job_claims`). Table deletion
-  cascades.
+  finished item summaries, an error message, timestamps, and a `claimed` flag
+  (migration `0011_recompute_job_claims`). Table deletion cascades.
 - **Start:** `POST /api/tables/{table_id}/saved-analyses/recompute-stale` creates or
   resets the table's job, clears the previous undo batch, and returns `202` with the job
   state. If a job for the table is already running, the request returns that job without
   starting another. The reset uses a conditional update so only one request can claim a
-  start, and a new row relies on the unique `table_id` index. The winning request gets a
-  random claim token and submits one worker with it. When no stale results exist, the job
-  is immediately `completed` with a zero total.
+  start, and a new row relies on the unique `table_id` index. When no stale results exist,
+  the job is immediately `completed` with a zero total.
 - **Worker:** the API submits the job to a small in-process `ThreadPoolExecutor` owned by
   the app lifespan. The worker opens its own database session and atomically claims the
-  job with its token before any analysis work, so a duplicate or stale worker exits
-  without running. It copies the table state when the job starts, and recomputes one stale
-  result at a time against that copy. Saved results
+  job by setting `claimed` before any analysis work, so a second worker for the same
+  running job exits without running. It copies the table state when the job starts, and
+  recomputes one stale result at a time against that copy. Saved results
   and fingerprints use the copied state, so edits made during the run leave those results
   stale against the current table. Each saved analysis has an integer version that changes
   on rename, pin, single recompute, and undo. The worker records versions when the job
