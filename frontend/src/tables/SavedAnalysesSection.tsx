@@ -177,9 +177,14 @@ export default function SavedAnalysesSection({
                       failed ({item.error}). The old result was kept.
                     </>
                   ) : item.status === "skipped" ? (
-                    <>
-                      skipped ({item.error}). Start the bulk recompute again to update it.
-                    </>
+                    item.skip_reason === "deleted" ? (
+                      <>skipped because it was deleted during the job. There is nothing to recompute.</>
+                    ) : (
+                      <>
+                        skipped because it changed during the job. Start the bulk recompute again
+                        to update it.
+                      </>
+                    )
                   ) : item.changed ? (
                     <>
                       changed in {item.changed_sections.join(", ") || "the result"}. Previous

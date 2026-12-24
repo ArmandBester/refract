@@ -27,6 +27,7 @@ MAX_SAVED_ANALYSES = 50
 _CHANGED_DURING_JOB = (
     "Saved analysis changed after the bulk recompute started; it was not overwritten."
 )
+_DELETED_DURING_JOB = "Saved analysis was deleted after the bulk recompute started."
 
 
 class SavedAnalysisError(ValueError):
@@ -258,6 +259,7 @@ def _item_payload(
     changed_sections: list[str],
     previous_summary: str,
     error: str | None,
+    skip_reason: str | None = None,
 ) -> dict[str, Any]:
     return {
         "id": saved.id,
@@ -271,11 +273,16 @@ def _item_payload(
         "previous_summary": previous_summary,
         "summary": saved.summary,
         "error": error,
+        "skip_reason": skip_reason,
     }
 
 
 def _not_recomputed_item(
-    saved: SavedAnalysis, previous_summary: str, status: str, error: str
+    saved: SavedAnalysis,
+    previous_summary: str,
+    status: str,
+    error: str,
+    skip_reason: str | None = None,
 ) -> dict[str, Any]:
     return _item_payload(
         saved,
@@ -284,6 +291,7 @@ def _not_recomputed_item(
         changed_sections=[],
         previous_summary=previous_summary,
         error=error,
+        skip_reason=skip_reason,
     )
 
 
@@ -326,8 +334,13 @@ def _recompute_one(
     )
     db.commit()
     if saved_id is None:
+        exists = db.scalar(select(SavedAnalysis.id).where(SavedAnalysis.id == saved.id))
+        if exists is None:
+            return _not_recomputed_item(
+                saved, previous_summary, "skipped", _DELETED_DURING_JOB, "deleted"
+            ), None
         return _not_recomputed_item(
-            saved, previous_summary, "skipped", _CHANGED_DURING_JOB
+            saved, previous_summary, "skipped", _CHANGED_DURING_JOB, "changed"
         ), None
     db.refresh(saved)
     item = _item_payload(

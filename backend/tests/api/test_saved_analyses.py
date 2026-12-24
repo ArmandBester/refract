@@ -613,6 +613,7 @@ def test_bulk_recompute_does_not_overwrite_concurrent_single_recompute(
         by_id = {item["id"]: item for item in finished["items"]}
         assert by_id[first["id"]]["status"] == "recomputed"
         assert by_id[second["id"]]["status"] == "skipped"
+        assert by_id[second["id"]]["skip_reason"] == "changed"
         assert by_id[second["id"]]["error"] == (
             "Saved analysis changed after the bulk recompute started; it was not overwritten."
         )
@@ -678,7 +679,9 @@ def test_bulk_recompute_skips_renamed_and_deleted_saved_analyses(
         by_id = {item["id"]: item for item in finished["items"]}
         assert by_id[saved_ids[0]]["status"] == "recomputed"
         assert by_id[saved_ids[1]]["status"] == "skipped"
+        assert by_id[saved_ids[1]]["skip_reason"] == "changed"
         assert by_id[saved_ids[2]]["status"] == "skipped"
+        assert by_id[saved_ids[2]]["skip_reason"] == "deleted"
         renamed_detail = client.get(f"/api/saved-analyses/{saved_ids[1]}").json()
         assert renamed_detail["title"] == "Renamed during job"
         assert renamed_detail["result"]["columns"][0]["mean"] == 2.0

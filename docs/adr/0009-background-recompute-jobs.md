@@ -33,8 +33,9 @@ the reusable process-pool and Server-Sent Events infrastructure is not built yet
   on rename, pin, single recompute, and undo. The worker records versions when the job
   starts and writes a saved result only if the row still exists with the same version, so a
   concurrent change, rename, delete, or single recompute is never overwritten; that item is
-  reported as skipped with a conflict message and stays stale, and the job stores a
-  `skipped` count (migration `0012_recompute_job_skipped`). The worker commits each saved result and job
+  reported as skipped with a `skip_reason` of `changed` or `deleted` and stays stale, and
+  the job stores a `skipped` count (migration `0012_recompute_job_skipped`). The worker
+  commits each saved result and job
   progress, and stores each successful undo snapshot with the new version as it goes.
   Unexpected worker errors
   mark the job `failed` and keep committed progress. Shutdown waits for active workers

@@ -170,6 +170,7 @@ class SavedAnalysisRecomputeItemOut(BaseModel):
     previous_summary: str
     summary: str
     error: str | None
+    skip_reason: Literal["changed", "deleted"] | None = None
 
 
 class SavedAnalysisRecomputeJobOut(BaseModel):

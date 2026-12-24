@@ -3653,6 +3653,7 @@ export interface SavedAnalysisRecomputeItem {
   previous_summary: string;
   summary: string;
   error: string | null;
+  skip_reason: "changed" | "deleted" | null;
 }
 
 export interface SavedAnalysisRecomputeJob {
