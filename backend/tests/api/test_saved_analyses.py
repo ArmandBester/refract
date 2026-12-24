@@ -396,6 +396,7 @@ def test_bulk_recompute_updates_stale_and_keeps_failed_snapshot(app_factory) -> 
         assert body["total_stale"] == 2
         assert body["recomputed"] == 1
         assert body["failed"] == 1
+        assert body["skipped"] == 0
         assert body["changed"] == 1
         assert body["undo_available"] is True
         by_id = {item["id"]: item for item in body["items"]}
@@ -607,10 +608,11 @@ def test_bulk_recompute_does_not_overwrite_concurrent_single_recompute(
         assert finished["status"] == "completed"
         assert finished["processed"] == 2
         assert finished["recomputed"] == 1
-        assert finished["failed"] == 1
+        assert finished["failed"] == 0
+        assert finished["skipped"] == 1
         by_id = {item["id"]: item for item in finished["items"]}
         assert by_id[first["id"]]["status"] == "recomputed"
-        assert by_id[second["id"]]["status"] == "failed"
+        assert by_id[second["id"]]["status"] == "skipped"
         assert by_id[second["id"]]["error"] == (
             "Saved analysis changed after the bulk recompute started; it was not overwritten."
         )
@@ -671,11 +673,12 @@ def test_bulk_recompute_skips_renamed_and_deleted_saved_analyses(
         assert finished["status"] == "completed"
         assert finished["processed"] == 3
         assert finished["recomputed"] == 1
-        assert finished["failed"] == 2
+        assert finished["failed"] == 0
+        assert finished["skipped"] == 2
         by_id = {item["id"]: item for item in finished["items"]}
         assert by_id[saved_ids[0]]["status"] == "recomputed"
-        assert by_id[saved_ids[1]]["status"] == "failed"
-        assert by_id[saved_ids[2]]["status"] == "failed"
+        assert by_id[saved_ids[1]]["status"] == "skipped"
+        assert by_id[saved_ids[2]]["status"] == "skipped"
         renamed_detail = client.get(f"/api/saved-analyses/{saved_ids[1]}").json()
         assert renamed_detail["title"] == "Renamed during job"
         assert renamed_detail["result"]["columns"][0]["mean"] == 2.0

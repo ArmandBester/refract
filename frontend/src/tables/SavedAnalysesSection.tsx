@@ -135,7 +135,7 @@ export default function SavedAnalysesSection({
             <p>
               <strong>Bulk recompute running.</strong>{" "}
               {job.total_stale > 0
-                ? `${job.processed} of ${job.total_stale} finished: ${job.recomputed} recomputed, ${job.failed} failed, ${job.changed} changed.`
+                ? `${job.processed} of ${job.total_stale} finished: ${job.recomputed} recomputed, ${job.failed} failed, ${job.skipped} skipped, ${job.changed} changed.`
                 : "Starting…"}
             </p>
           ) : job.status === "failed" ? (
@@ -146,7 +146,7 @@ export default function SavedAnalysesSection({
           ) : (
             <p>
               <strong>Bulk recompute finished.</strong> {job.recomputed} of {job.total_stale}{" "}
-              recomputed, {job.failed} failed, {job.changed} changed.
+              recomputed, {job.failed} failed, {job.skipped} skipped, {job.changed} changed.
             </p>
           )}
           {!jobRunning && job.undo_available && (
@@ -175,6 +175,10 @@ export default function SavedAnalysesSection({
                   {item.status === "failed" ? (
                     <>
                       failed ({item.error}). The old result was kept.
+                    </>
+                  ) : item.status === "skipped" ? (
+                    <>
+                      skipped ({item.error}). Start the bulk recompute again to update it.
                     </>
                   ) : item.changed ? (
                     <>

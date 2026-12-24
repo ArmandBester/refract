@@ -1273,7 +1273,9 @@ panel and trace counts. Result views update their residual plot caption.
   the current table. Saved analyses now carry an integer `version` column (migration
   `0010_saved_analysis_version`) that changes on edits, single recomputes, and undo; the
   bulk worker writes only when the version still matches the job start, so concurrent
-  changes or deletes are not overwritten. Undo uses the same version check and skips saved
+  changes or deletes are not overwritten; those items are reported as skipped, not
+  failed, and the job records a `skipped` count (migration `0012_recompute_job_skipped`).
+  Undo uses the same version check and skips saved
   analyses changed after the bulk job. Bulk jobs store a `claimed` flag (migration
   `0011_recompute_job_claims`); the start request claims atomically and a worker must claim
   the job before running, so two workers cannot run one table job at once. On backend

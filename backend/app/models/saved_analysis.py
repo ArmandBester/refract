@@ -59,6 +59,7 @@ class SavedAnalysisRecomputeJob(Base):
     processed: Mapped[int] = mapped_column(Integer, default=0)
     recomputed: Mapped[int] = mapped_column(Integer, default=0)
     failed: Mapped[int] = mapped_column(Integer, default=0)
+    skipped: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     changed: Mapped[int] = mapped_column(Integer, default=0)
     undo_available: Mapped[bool] = mapped_column(Boolean, default=False)
     items: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)

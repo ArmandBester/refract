@@ -212,6 +212,7 @@ def start_recompute_job(db: Session, table: DataTable) -> tuple[SavedAnalysisRec
         "processed": 0,
         "recomputed": 0,
         "failed": 0,
+        "skipped": 0,
         "changed": 0,
         "undo_available": False,
         "items": [],
@@ -286,6 +287,17 @@ def _failed_item(
     )
 
 
+def _skipped_item(saved: SavedAnalysis, previous_summary: str) -> dict[str, Any]:
+    return _item_payload(
+        saved,
+        status="skipped",
+        stale=True,
+        changed_sections=[],
+        previous_summary=previous_summary,
+        error=_CHANGED_DURING_JOB,
+    )
+
+
 def _recompute_one(
     db: Session, table: DataTable, saved: SavedAnalysis, expected_version: int
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
@@ -325,7 +337,7 @@ def _recompute_one(
     )
     db.commit()
     if saved_id is None:
-        return _failed_item(saved, previous_summary, _CHANGED_DURING_JOB), None
+        return _skipped_item(saved, previous_summary), None
     db.refresh(saved)
     item = _item_payload(
         saved,
@@ -382,6 +394,8 @@ def run_recompute_job(db: Session, table_id: int) -> None:
             if item["changed"]:
                 job.changed += 1
             job.undo_available = True
+        elif item["status"] == "skipped":
+            job.skipped += 1
         else:
             job.failed += 1
         if undo_entry is not None:

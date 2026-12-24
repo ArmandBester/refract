@@ -64,6 +64,7 @@ def _job_out(job: SavedAnalysisRecomputeJob) -> SavedAnalysisRecomputeJobOut:
         processed=job.processed,
         recomputed=job.recomputed,
         failed=job.failed,
+        skipped=job.skipped,
         changed=job.changed,
         undo_available=job.undo_available,
         items=[SavedAnalysisRecomputeItemOut.model_validate(item) for item in job.items],

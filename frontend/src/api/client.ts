@@ -3646,7 +3646,7 @@ export interface SavedAnalysisRecomputeItem {
   title: string;
   analysis_key: string;
   analysis_label: string;
-  status: "recomputed" | "failed";
+  status: "recomputed" | "failed" | "skipped";
   stale: boolean;
   changed: boolean;
   changed_sections: string[];
@@ -3662,6 +3662,7 @@ export interface SavedAnalysisRecomputeJob {
   processed: number;
   recomputed: number;
   failed: number;
+  skipped: number;
   changed: number;
   undo_available: boolean;
   items: SavedAnalysisRecomputeItem[];

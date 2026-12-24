@@ -163,7 +163,7 @@ class SavedAnalysisRecomputeItemOut(BaseModel):
     title: str
     analysis_key: str
     analysis_label: str
-    status: Literal["recomputed", "failed"]
+    status: Literal["recomputed", "failed", "skipped"]
     stale: bool
     changed: bool
     changed_sections: list[str]
@@ -179,6 +179,7 @@ class SavedAnalysisRecomputeJobOut(BaseModel):
     processed: int
     recomputed: int
     failed: int
+    skipped: int
     changed: int
     undo_available: bool
     items: list[SavedAnalysisRecomputeItemOut]
