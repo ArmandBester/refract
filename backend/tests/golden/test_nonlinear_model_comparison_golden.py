@@ -3,6 +3,7 @@ import json
 import math
 from pathlib import Path
 
+from app.graphs.nonlinear_fit_plots import build_model_comparison_plot
 from app.stats.nonlinear_model_comparison import compute_nonlinear_model_comparison
 from app.stats.nonlinear_model_comparison_models import (
     NonlinearModelComparisonParams,
@@ -50,6 +51,13 @@ def _assert_close(
     )
 
 
+def _assert_points(got_points, want_points, label: str) -> None:
+    assert len(got_points) == len(want_points), label
+    for got_point, want_point in zip(got_points, want_points, strict=True):
+        _assert_close(got_point.x, want_point["x"], label=f"{label}.x")
+        _assert_close(got_point.y, want_point["y"], label=f"{label}.y")
+
+
 def _assert_model(got, want) -> None:
     assert got.available is want["available"]
     assert got.equation == want["equation"]
@@ -93,6 +101,8 @@ def _assert_model(got, want) -> None:
         assert got.note is not None
     else:
         assert got.note is None or "AICc" not in got.note
+    _assert_points(got.observations, want["observations"], "observations")
+    _assert_points(got.curve, want["curve"], "curve")
 
 
 def test_nonlinear_model_comparison_golden_against_r_nls() -> None:
@@ -160,3 +170,59 @@ def test_nonlinear_model_comparison_golden_against_r_nls() -> None:
             if not want_f["available"]:
                 assert got.extra_sum_of_squares_f.note is not None
         json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_nonlinear_model_comparison_plot_golden_against_r_nls() -> None:
+    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    inputs: dict[str, NonlinearRegressionInput] = {}
+    for case in expected["cases"]:
+        if case["input"] not in inputs:
+            inputs[case["input"]] = _load_input(case["input"])
+        result = compute_nonlinear_model_comparison(
+            inputs[case["input"]], NonlinearModelComparisonParams(**case["params"])
+        )
+        plot = build_model_comparison_plot(result)
+        assert plot is not None
+        assert plot.layout["title"]["text"] == "Nonlinear model comparison"
+        y_results = case["y_results"]
+        assert len(plot.data) == 3 * len(y_results)
+        for panel_index, want in enumerate(y_results):
+            offset = panel_index * 3
+            observations = plot.data[offset]
+            curve_a = plot.data[offset + 1]
+            curve_b = plot.data[offset + 2]
+            assert observations["name"] == "Observed points"
+            assert observations["mode"] == "markers"
+            _assert_trace_points(observations, want["model_a"]["observations"], "obs")
+            assert curve_a["name"] == (
+                f"Model A: {want['model_a']['equation_label']}"
+            )
+            assert curve_a["mode"] == "lines"
+            assert curve_a["line"]["color"] == "#2f6f9f"
+            _assert_trace_points(curve_a, want["model_a"]["curve"], "curve_a")
+            assert curve_b["name"] == (
+                f"Model B: {want['model_b']['equation_label']}"
+            )
+            assert curve_b["mode"] == "lines"
+            assert curve_b["line"]["color"] == "#b23a48"
+            _assert_trace_points(curve_b, want["model_b"]["curve"], "curve_b")
+        assert plot.layout["yaxis"]["title"]["text"] == y_results[0]["title"]
+        if len(y_results) > 1:
+            assert plot.layout["yaxis2"]["title"]["text"] == y_results[1]["title"]
+            assert plot.layout["xaxis2"]["title"]["text"] == "X"
+        else:
+            assert plot.layout["xaxis"]["title"]["text"] == "X"
+        assert plot.layout["showlegend"] is True
+        assert plot.layout["template"] == {}
+        json.dumps(plot.model_dump(), allow_nan=False)
+
+
+def _assert_trace_points(trace, want_points, label: str) -> None:
+    assert len(trace["x"]) == len(want_points), label
+    for index, want_point in enumerate(want_points):
+        _assert_close(
+            trace["x"][index], want_point["x"], label=f"{label}.x[{index}]"
+        )
+        _assert_close(
+            trace["y"][index], want_point["y"], label=f"{label}.y[{index}]"
+        )

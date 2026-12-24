@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -296,6 +297,7 @@ class NonlinearRegressionResult(BaseModel):
     global_y_results: list[NonlinearGlobalYResult] = Field(default_factory=list)
     checks: list[AssumptionCheck]
     summary: str
+    global_plot: dict[str, Any] | None = None
 
 
 __all__ = [

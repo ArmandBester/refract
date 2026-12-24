@@ -142,6 +142,18 @@ json_optional <- function(value) {
   sprintf("%.17g", as.numeric(value))
 }
 
+points_json <- function(xs, ys) {
+  if (length(xs) == 0) return("[]")
+  paste0(
+    "[",
+    paste(
+      sprintf('{"x": %.17g, "y": %.17g}', as.numeric(xs), as.numeric(ys)),
+      collapse = ", "
+    ),
+    "]"
+  )
+}
+
 json_number_map <- function(values, empty = "null") {
   if (
     is.null(values) ||
@@ -356,6 +368,12 @@ fit_global_model <- function(spec, long, case, group_titles) {
     y_param_json <- paste(y_param_entries, collapse = ", ")
     y_start_json <- paste(y_start_parts, collapse = ", ")
     column_index <- g
+    grid_x <- seq(min(long$x[group_mask]), max(long$x[group_mask]), length.out = 100)
+    curve_values <- as.numeric(
+      predict(fit, newdata = data.frame(x = grid_x, g = g))
+    )
+    observations_json <- points_json(long$x[group_mask], y_group)
+    curve_json <- points_json(grid_x, curve_values)
 
     y_entries[g] <- sprintf(
       '{
@@ -368,6 +386,8 @@ fit_global_model <- function(spec, long, case, group_titles) {
           "x_title": "X",
           "initial_values": {%s},
           "parameters": [%s],
+          "observations": %s,
+          "curve": %s,
           "r_squared": %.17g
         }',
       column_index,
@@ -377,6 +397,8 @@ fit_global_model <- function(spec, long, case, group_titles) {
       case$y_weighted_out[[g]],
       y_start_json,
       y_param_json,
+      observations_json,
+      curve_json,
       r2_group
     )
   }

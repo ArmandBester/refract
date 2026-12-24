@@ -2,6 +2,7 @@ import type {
   GlobalComparisonFit,
   GlobalNonlinearModelComparisonResult,
 } from "../api/client";
+import PlotlyChart from "./PlotlyChart";
 import {
   checkStatusLabel,
   formatInitialValues,
@@ -214,6 +215,16 @@ export default function GlobalNonlinearModelComparisonResultView({
           </p>
         )}
       </div>
+
+      {result.plot && (
+        <div>
+          <h3>Model curves by Y column</h3>
+          <p className="muted">
+            Observed points and both fitted models for each Y column.
+          </p>
+          <PlotlyChart figure={result.plot} />
+        </div>
+      )}
 
       <ModelDetail
         label="Model A"

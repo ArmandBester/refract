@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
 from app.stats.common import AssumptionCheck
 from app.stats.nonlinear_regression_equations import EQUATIONS, NonlinearEquation
 from app.stats.nonlinear_regression_models import (
+    NonlinearCurvePoint,
     NonlinearParameterBounds,
     NonlinearParameterResult,
     validate_initial_values,
@@ -78,6 +79,8 @@ class NonlinearModelComparisonFit(BaseModel):
     residual_degrees_of_freedom: int | None = None
     initial_values: dict[str, float] = Field(default_factory=dict)
     parameters: list[NonlinearParameterResult] = Field(default_factory=list)
+    observations: list[NonlinearCurvePoint] = Field(default_factory=list)
+    curve: list[NonlinearCurvePoint] = Field(default_factory=list)
     rss: float | None = None
     r_squared: float | None = None
     adjusted_r_squared: float | None = None
@@ -130,6 +133,7 @@ class NonlinearModelComparisonResult(BaseModel):
     y_results: list[NonlinearModelComparisonYResult] = Field(default_factory=list)
     checks: list[AssumptionCheck]
     summary: str
+    plot: dict[str, Any] | None = None
 
 
 __all__ = [

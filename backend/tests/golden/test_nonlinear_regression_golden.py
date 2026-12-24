@@ -8,6 +8,7 @@ from app.graphs.models import (
     XyGraphInput,
     XyGraphParams,
 )
+from app.graphs.nonlinear_fit_plots import build_global_fit_plot
 from app.graphs.xy import compute_xy_graph
 from app.stats.nonlinear_regression import compute_nonlinear_regression
 from app.stats.nonlinear_regression_models import (
@@ -326,6 +327,77 @@ def test_nonlinear_regression_global_golden_against_r_nls() -> None:
             _assert_residual_points(got.residual_points, want["residual_points"])
             _assert_interpolations(got.interpolations, want["interpolations"])
             _assert_diagnostics(got.diagnostics, want["diagnostics"])
+        plot = build_global_fit_plot(result)
+        assert plot is not None
+        assert plot.layout["title"]["text"] == (
+            f"Global nonlinear fit: {want_fit['equation_label']}"
+        )
+        expected_traces = 0
+        for want in case["global_y_results"]:
+            expected_traces += 4 if want["confidence_band"] else 2
+        assert len(plot.data) == expected_traces
+        offset = 0
+        for want in case["global_y_results"]:
+            observations = plot.data[offset]
+            assert observations["name"] == "Observed points"
+            assert observations["mode"] == "markers"
+            expected_observations = [
+                {"x": point["x"], "y": point["fitted"] + point["residual"]}
+                for point in want["residual_points"]
+            ]
+            assert len(observations["x"]) == len(expected_observations)
+            for index, point in enumerate(expected_observations):
+                _assert_close(
+                    observations["x"][index], point["x"], label="plot.obs.x"
+                )
+                _assert_close(
+                    observations["y"][index], point["y"], label="plot.obs.y"
+                )
+            offset += 1
+            if want["confidence_band"]:
+                band_lower = plot.data[offset]
+                band_upper = plot.data[offset + 1]
+                assert band_upper["fill"] == "tonexty"
+                assert band_upper["name"] == (
+                    f"{case['params']['confidence_level'] * 100:g}% confidence band"
+                )
+                assert len(band_lower["y"]) == len(want["confidence_band"])
+                for index, band_point in enumerate(want["confidence_band"]):
+                    _assert_close(
+                        band_lower["y"][index],
+                        band_point["lower"],
+                        label="plot.band.lower",
+                        atol=2e-4,
+                        rtol=2e-4,
+                    )
+                    _assert_close(
+                        band_upper["y"][index],
+                        band_point["upper"],
+                        label="plot.band.upper",
+                        atol=2e-4,
+                        rtol=2e-4,
+                    )
+                offset += 2
+            curve_trace = plot.data[offset]
+            assert curve_trace["name"] == (
+                f"Fitted curve: {want_fit['equation_label']}"
+            )
+            assert curve_trace["mode"] == "lines"
+            _assert_curve_points(curve_trace, want["curve"])
+            offset += 1
+        assert plot.layout["yaxis"]["title"]["text"] == (
+            case["global_y_results"][0]["title"]
+        )
+        rows = len(case["global_y_results"])
+        assert plot.layout[f"xaxis{rows}"]["title"]["text"] == "X"
+        json.dumps(plot.model_dump(), allow_nan=False)
+
+
+def _assert_curve_points(trace, want_curve) -> None:
+    assert len(trace["x"]) == len(want_curve)
+    for index, want_point in enumerate(want_curve):
+        _assert_close(trace["x"][index], want_point["x"], label="plot.curve.x")
+        _assert_close(trace["y"][index], want_point["y"], label="plot.curve.y")
 
 
 def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:

@@ -1,6 +1,11 @@
 from __future__ import annotations
 
 from app.graphs.mixed_model_diagnostics import build_residual_figure
+from app.graphs.nonlinear_fit_plots import (
+    build_global_comparison_plot,
+    build_global_fit_plot,
+    build_model_comparison_plot,
+)
 from app.models import DataTable
 from app.stats.column_data import column_title
 from app.stats.descriptive import (
@@ -940,24 +945,36 @@ def table_to_nonlinear_regression_input(
 def nonlinear_regression_table(
     table: DataTable, params: NonlinearRegressionParams
 ) -> NonlinearRegressionResult:
-    """Run nonlinear regression on a table snapshot."""
-    return compute_nonlinear_regression(table_to_nonlinear_regression_input(table), params)
+    """Run nonlinear regression on a table snapshot and plot global fits."""
+    result = compute_nonlinear_regression(table_to_nonlinear_regression_input(table), params)
+    plot = build_global_fit_plot(result)
+    if plot is not None:
+        result = result.model_copy(update={"global_plot": plot.model_dump()})
+    return result
 
 
 def nonlinear_model_comparison_table(
     table: DataTable, params: NonlinearModelComparisonParams
 ) -> NonlinearModelComparisonResult:
-    """Run nonlinear model comparison on a table snapshot."""
-    return compute_nonlinear_model_comparison(table_to_nonlinear_regression_input(table), params)
+    """Run nonlinear model comparison on a table snapshot and plot both models."""
+    result = compute_nonlinear_model_comparison(table_to_nonlinear_regression_input(table), params)
+    plot = build_model_comparison_plot(result)
+    if plot is not None:
+        result = result.model_copy(update={"plot": plot.model_dump()})
+    return result
 
 
 def global_nonlinear_model_comparison_table(
     table: DataTable, params: GlobalNonlinearModelComparisonParams
 ) -> GlobalNonlinearModelComparisonResult:
-    """Run global nonlinear model comparison on a table snapshot."""
-    return compute_global_nonlinear_model_comparison(
+    """Run global nonlinear model comparison and plot both models per Y column."""
+    result = compute_global_nonlinear_model_comparison(
         table_to_nonlinear_regression_input(table), params
     )
+    plot = build_global_comparison_plot(result)
+    if plot is not None:
+        result = result.model_copy(update={"plot": plot.model_dump()})
+    return result
 
 
 def rout_table(table: DataTable, params: RoutParams) -> RoutResult:

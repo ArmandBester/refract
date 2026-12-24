@@ -4479,6 +4479,15 @@ def test_nonlinear_regression_global_endpoint(app_factory) -> None:
         checks = {check["name"] for check in data["checks"]}
         assert "Pooled residuals normality" in checks
         assert "Y1: residual normality" in checks
+        assert data["global_plot"] is not None
+        assert data["global_plot"]["layout"]["title"]["text"] == (
+            "Global nonlinear fit: straight line"
+        )
+        assert len(data["global_plot"]["data"]) == 8
+        assert (
+            data["global_y_results"][0]["curve"][0]["y"]
+            != data["global_y_results"][1]["curve"][0]["y"]
+        )
 
         interpolated = client.post(
             f"/api/tables/{table['id']}/analyses/nonlinear-regression",
@@ -4680,6 +4689,17 @@ def test_nonlinear_model_comparison_endpoint(app_factory) -> None:
         assert "alpha = 0.01" in checks["Signal (model A): residual normality"]["detail"]
         assert "AICc" in data["summary"]
         assert "Extra sum-of-squares" in data["summary"]
+        assert data["plot"] is not None
+        assert data["plot"]["layout"]["title"]["text"] == "Nonlinear model comparison"
+        assert [
+            trace["name"] for trace in data["plot"]["data"]
+        ] == [
+            "Observed points",
+            "Model A: one-phase decay",
+            "Model B: one-phase decay",
+        ]
+        assert len(model_a["observations"]) == 10
+        assert len(model_a["curve"]) == 100
 
         weighted = client.post(
             f"/api/tables/{table['id']}/analyses/nonlinear-model-comparison",
@@ -4932,6 +4952,13 @@ def test_global_nonlinear_model_comparison_endpoint(app_factory) -> None:
         assert "model A: pooled residuals normality" in names
         assert "model B: pooled residuals normality" in names
         assert "Global comparison" in result["summary"]
+        assert result["plot"] is not None
+        assert result["plot"]["layout"]["title"]["text"] == (
+            "Global nonlinear model comparison"
+        )
+        assert len(result["plot"]["data"]) == 6
+        assert len(result["model_b"]["y_results"][0]["curve"]) == 100
+        assert len(result["model_b"]["y_results"][0]["observations"]) == 8
 
         original_aicc = result["model_b"]["aicc"]
         edited = client.patch(

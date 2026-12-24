@@ -25,13 +25,14 @@ from app.stats.nonlinear_regression_equations import (
     EQUATIONS,
     default_initial_values,
 )
-from app.stats.nonlinear_regression_fit import near_bound
+from app.stats.nonlinear_regression_fit import CURVE_GRID_POINTS, near_bound
 from app.stats.nonlinear_regression_global_helpers import (
     GlobalCurveEvaluator,
     YSeriesData,
     parameter_result,
 )
 from app.stats.nonlinear_regression_models import (
+    NonlinearCurvePoint,
     NonlinearParameterBounds,
     NonlinearParameterResult,
 )
@@ -89,9 +90,13 @@ def fit_global_comparison_model(
                 non_numeric_pairs=item.non_numeric_pairs,
                 weighted_out_pairs=weighted_counts[index],
                 x_title=x_title,
+                observations=[
+                    NonlinearCurvePoint(x=float(x), y=float(y))
+                    for x, y in zip(weighted.xs, weighted.ys, strict=True)
+                ],
                 diagnostics=ResidualDiagnostics(),
             )
-            for index, item in enumerate(series)
+            for index, (item, weighted) in enumerate(prepared)
         ]
         fit = GlobalComparisonFitResult(
             available=False,
@@ -230,11 +235,27 @@ def fit_global_comparison_model(
     ]
     raw_y_residuals: list[np.ndarray] = []
     weighted_y_residuals: list[np.ndarray] = []
+    curves: list[list[NonlinearCurvePoint]] = []
+    curve_missing = False
     for y_index, (_, weighted) in enumerate(prepared):
         predicted = evaluator.curve(y_index, weighted.xs, theta)
         raw = weighted.ys - predicted
         raw_y_residuals.append(raw)
         weighted_y_residuals.append(np.sqrt(weighted.weights) * raw)
+        grid = np.linspace(
+            float(weighted.xs.min()), float(weighted.xs.max()), CURVE_GRID_POINTS
+        )
+        predicted_grid = evaluator.curve(y_index, grid, theta)
+        if bool(np.all(np.isfinite(predicted_grid))):
+            curves.append(
+                [
+                    NonlinearCurvePoint(x=float(grid_x), y=float(grid_y))
+                    for grid_x, grid_y in zip(grid, predicted_grid, strict=True)
+                ]
+            )
+        else:
+            curves.append([])
+            curve_missing = True
     residuals_all = np.concatenate(weighted_y_residuals)
     pooled_y = np.concatenate([weighted.ys for _, weighted in prepared])
     pooled_raw_residuals = np.concatenate(raw_y_residuals)
@@ -317,6 +338,10 @@ def fit_global_comparison_model(
                 )
             )
 
+    if curve_missing:
+        curve_note = "The fitted curve is not finite over part of the observed X range."
+        note = f"{note} {curve_note}" if note else curve_note
+
     global_y_results: list[GlobalComparisonYResult] = []
     for y_index, (item, weighted) in enumerate(prepared):
         weighted_residuals = weighted_y_residuals[y_index]
@@ -344,6 +369,11 @@ def fit_global_comparison_model(
                     )
                     for name in per_y_names
                 ],
+                observations=[
+                    NonlinearCurvePoint(x=float(x), y=float(y))
+                    for x, y in zip(weighted.xs, weighted.ys, strict=True)
+                ],
+                curve=curves[y_index],
                 r_squared=group_r2,
                 diagnostics=ResidualDiagnostics(
                     shapiro_wilk_statistic=(normality.statistic if normality.available else None),

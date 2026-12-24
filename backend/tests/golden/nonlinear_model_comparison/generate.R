@@ -124,6 +124,18 @@ json_optional <- function(value) {
   sprintf("%.17g", as.numeric(value))
 }
 
+points_json <- function(xs, ys) {
+  if (length(xs) == 0) return("[]")
+  paste0(
+    "[",
+    paste(
+      sprintf('{"x": %.17g, "y": %.17g}', as.numeric(xs), as.numeric(ys)),
+      collapse = ", "
+    ),
+    "]"
+  )
+}
+
 json_number_map <- function(values, empty = "null") {
   if (is.null(values) || length(values) == 0) return(empty)
   inner <- paste(
@@ -277,6 +289,15 @@ fit_model <- function(spec, x, y, weights) {
     collapse = ", "
   )
 
+  grid <- seq(min(x), max(x), length.out = 100)
+  if (!is.null(fit)) {
+    curve_values <- as.numeric(predict(fit, newdata = data.frame(x = grid)))
+  } else {
+    curve_values <- as.numeric(eval(str2lang(rhs), envir = list(x = grid)))
+  }
+  observations_json <- points_json(x, y)
+  curve_json <- points_json(grid, curve_values)
+
   rss <- sum(weights * residuals_values^2)
   weighted_mean <- sum(weights * y) / sum(weights)
   tss <- sum(weights * (y - weighted_mean)^2)
@@ -308,6 +329,8 @@ fit_model <- function(spec, x, y, weights) {
     residual_degrees_of_freedom = df,
     initial_values_json = json_number_map(full_start, "{}"),
     parameter_json = parameter_json,
+    observations_json = observations_json,
+    curve_json = curve_json,
     rss = rss,
     r_squared = r_squared,
     adjusted_r_squared = adjusted_r_squared,
@@ -330,6 +353,8 @@ model_json <- function(model, indent) {
     indent, sprintf('  "residual_degrees_of_freedom": %d,\n', model$residual_degrees_of_freedom),
     indent, sprintf('  "initial_values": %s,\n', model$initial_values_json),
     indent, sprintf('  "parameters": [%s],\n', model$parameter_json),
+    indent, sprintf('  "observations": %s,\n', model$observations_json),
+    indent, sprintf('  "curve": %s,\n', model$curve_json),
     indent, sprintf('  "rss": %.17g,\n', model$rss),
     indent, sprintf('  "r_squared": %.17g,\n', model$r_squared),
     indent, sprintf('  "adjusted_r_squared": %.17g,\n', model$adjusted_r_squared),

@@ -22,6 +22,7 @@ from app.stats.nonlinear_model_comparison_stats import (
 from app.stats.nonlinear_regression_fit import NonlinearFit, fit_nonlinear
 from app.stats.nonlinear_regression_global_helpers import YSeriesData
 from app.stats.nonlinear_regression_models import (
+    NonlinearCurvePoint,
     NonlinearParameterResult,
     NonlinearRegressionInput,
 )
@@ -71,6 +72,11 @@ def _fit_result(fit: NonlinearFit, sum_log_weights: float) -> NonlinearModelComp
         residual_degrees_of_freedom=fit.residual_degrees_of_freedom,
         initial_values=fit.initial_values or {},
         parameters=_parameter_results(fit),
+        observations=[
+            NonlinearCurvePoint(x=point.x, y=point.fitted + point.residual)
+            for point in fit.residual_points
+        ],
+        curve=[NonlinearCurvePoint(x=x, y=y) for x, y in fit.curve],
         rss=rss,
         r_squared=fit.r_squared,
         adjusted_r_squared=fit.adjusted_r_squared,

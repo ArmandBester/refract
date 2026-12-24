@@ -1090,6 +1090,22 @@ _Last updated: 2026-12-24_
   residual panels. Documentation: `docs/stats/nonlinear-regression.md`,
   `docs/graphs/xy.md`.
 
+- Slice 50: Result plots for global nonlinear fits and model comparisons. The
+  global nonlinear regression result adds `global_plot`, a backend-built Plotly
+  figure with one panel per Y column showing observed points, fitted curve, and
+  confidence band. Both nonlinear model comparison results add `plot`, a figure
+  with one panel per Y column showing observed points and both fitted model
+  curves (model A and model B). Comparison model results add per-Y
+  `observations` and `curve` points (100 grid points over observed X), matching
+  the existing global fit curve fields. Figures are attached in the analysis
+  services and rendered in the result views with `PlotlyChart`. R golden
+  fixtures now emit observations and predicted curves from `nls` for both
+  comparisons; golden tests compare result fields and plot traces against R
+  values, with unit and API tests for plots, partial failures, and JSON safety.
+  Documentation: `docs/stats/nonlinear-regression.md`,
+  `docs/stats/nonlinear-model-comparison.md`,
+  `docs/stats/global-nonlinear-model-comparison.md`.
+
 ## Next
 
 1. Phase 2 work is complete through slice 37 (including the repeated-measures
@@ -1101,7 +1117,8 @@ _Last updated: 2026-12-24_
    bands and residual plots (slice 44), per-series XY colors and marker shapes
    (slice 45), nonlinear interpolation of unknown X values (slice 46), and
    weighted nonlinear regression (slice 47), nonlinear model comparison
-   (slice 48), and global nonlinear model comparison (slice 49). Next Phase 3
+   (slice 48), global nonlinear model comparison (slice 49), and result plots
+   for global nonlinear fits and model comparisons (slice 50). Next Phase 3
    slice: pick the next roadmap item from `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.

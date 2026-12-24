@@ -7,6 +7,7 @@ import type {
   NonlinearParameterResult,
   NonlinearRegressionResult,
 } from "../api/client";
+import PlotlyChart from "./PlotlyChart";
 import {
   nonlinearConstraintSummary,
   nonlinearEquationLabel,
@@ -277,6 +278,16 @@ export default function NonlinearRegressionResultView({
               </p>
             )}
           </section>
+
+          {result.global_plot && (
+            <div>
+              <h3>Fitted curves by Y column</h3>
+              <p className="muted">
+                Observed points, fitted curve, and confidence band for each Y column.
+              </p>
+              <PlotlyChart figure={result.global_plot} />
+            </div>
+          )}
 
           {result.global_y_results.map((yr) => (
             <section key={yr.column_index} className="descriptive-column">

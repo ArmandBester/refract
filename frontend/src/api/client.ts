@@ -3281,6 +3281,7 @@ export interface NonlinearRegressionResult {
   global_y_results: NonlinearGlobalYResult[];
   checks: AssumptionCheck[];
   summary: string;
+  global_plot: FigurePayload | null;
 }
 
 export function computeNonlinearRegression(
@@ -3326,6 +3327,8 @@ export interface NonlinearModelComparisonFit {
   residual_degrees_of_freedom: number | null;
   initial_values: Record<string, number>;
   parameters: NonlinearParameterResult[];
+  observations: NonlinearCurvePoint[];
+  curve: NonlinearCurvePoint[];
   rss: number | null;
   r_squared: number | null;
   adjusted_r_squared: number | null;
@@ -3378,6 +3381,7 @@ export interface NonlinearModelComparisonResult {
   y_results: NonlinearModelComparisonYResult[];
   checks: AssumptionCheck[];
   summary: string;
+  plot: FigurePayload | null;
 }
 
 export function computeNonlinearModelComparison(
@@ -3420,6 +3424,8 @@ export interface GlobalComparisonYResult {
   x_title: string;
   initial_values: Record<string, number>;
   parameters: NonlinearParameterResult[];
+  observations: NonlinearCurvePoint[];
+  curve: NonlinearCurvePoint[];
   r_squared: number | null;
   diagnostics: NonlinearDiagnostics;
 }
@@ -3459,6 +3465,7 @@ export interface GlobalNonlinearModelComparisonResult {
   extra_sum_of_squares_f: NonlinearNestedFResult;
   checks: AssumptionCheck[];
   summary: string;
+  plot: FigurePayload | null;
 }
 
 export function computeGlobalNonlinearModelComparison(

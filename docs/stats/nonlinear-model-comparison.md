@@ -4,7 +4,7 @@
 
 This analysis is available for XY tables with exactly one X column and at least one Y column. Each Y column is analyzed separately. Model A and model B are explicit model specifications with an equation, optional initial values, optional fixed values, and optional bounds. Missing or non-numeric X/Y pairs are excluded for that Y column and counted in `n_pairs`, `missing_pairs`, and `non_numeric_pairs`. Rows with an undefined weight under the shared `weight_by` choice are excluded and counted in `weighted_out_pairs`.
 
-Global shared-parameter model comparison is a separate analysis (`docs/stats/global-nonlinear-model-comparison.md`). Prediction intervals, fitted curves, and interpolation are not part of this analysis.
+Global shared-parameter model comparison is a separate analysis (`docs/stats/global-nonlinear-model-comparison.md`). Prediction intervals and interpolation are not part of this analysis. Each fitted model includes its observed points and fitted curve for the result plot.
 
 ## Parameters
 
@@ -30,6 +30,7 @@ Both models are fitted with the same nonlinear least-squares engine as nonlinear
 
 - `available`, equation key/label/formula, `n`, `parameter_count`, `fitted_parameter_count`, residual degrees of freedom, and resolved initial values.
 - Parameter table: estimate, standard error, t statistic, p-value, confidence interval at `confidence_level`, and a `fixed` flag.
+- `observations`: valid X-Y pairs used by the fit (after weighting exclusions) as `{x, y}` points. `curve`: 100 equally spaced points over the observed X range with the fitted curve values.
 - Weighted residual sum of squares `rss = sum(w_i * (y_i - fitted_i)^2)`, weighted R squared around the weighted mean, adjusted R squared, and weighted residual standard error.
 - `aic` and `aicc` with the base R `AIC(fit)` convention for Gaussian `nls`: R counts the residual variance as one parameter, so `K = fitted_parameter_count + 1`. The base R `logLik.nls` formula uses weighted residuals and the sum of log weights:
 
@@ -67,12 +68,13 @@ The test is unavailable with a note when `nested = "none"`, either model is unav
 - Per Y `model_a`, `model_b`, `aicc_comparison`, and `extra_sum_of_squares_f`.
 - Assumption checks for each Y and each model: residual normality (Shapiro-Wilk) and residual independence (sign runs test) using weighted residuals and the explicit `alpha`. Unavailable fits return `not_applicable` checks.
 - Plain-language `summary` per Y with AICc values, preferred model, and nested F result when available.
+- `plot`: a Plotly figure built in Python with one panel per Y column showing observed points and both fitted model curves (model A and model B, with explicit colors). A failed model is omitted from its panel; `plot` is `null` when both models have no curve.
 
 If one model fails, the other model result stays available. Comparison fields are unavailable with notes. The result is strict JSON: non-finite values are replaced by `null` with notes.
 
 ## R validation
 
-Golden fixture: `backend/tests/golden/nonlinear_model_comparison/` with base R `generate.R`, committed `expected.json`, and `test_nonlinear_model_comparison_golden.py`. R computes fits with `nls` (reduced formulas for fixed parameters and `algorithm = "port"` for bounds), `AIC(fit)` for AIC, `AICc = AIC + 2*K*(K+1)/(n-K-1)` with `K = length(coef(fit)) + 1`, and `pf` for the nested F p-value. Seven cases cover nested `a_in_b` and `b_in_a`, non-nested AICc-only comparison, bounded and fixed specifications, weighted nested comparison with `nls(..., weights = w)`, AICc unavailable for small `n`, and multiple Y columns with a missing pair.
+Golden fixture: `backend/tests/golden/nonlinear_model_comparison/` with base R `generate.R`, committed `expected.json`, and `test_nonlinear_model_comparison_golden.py`. R computes fits with `nls` (reduced formulas for fixed parameters and `algorithm = "port"` for bounds), `AIC(fit)` for AIC, `AICc = AIC + 2*K*(K+1)/(n-K-1)` with `K = length(coef(fit)) + 1`, and `pf` for the nested F p-value. Seven cases cover nested `a_in_b` and `b_in_a`, non-nested AICc-only comparison, bounded and fixed specifications, weighted nested comparison with `nls(..., weights = w)`, AICc unavailable for small `n`, and multiple Y columns with a missing pair. The fixture also checks per-model observations and fitted curves from R `predict`, and a golden test compares the result plot traces against those R values.
 
 Known differences and conventions:
 

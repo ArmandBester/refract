@@ -9,8 +9,7 @@ X/Y pairs are excluded per Y column and counted in `n_pairs`, `missing_pairs`,
 and `non_numeric_pairs`. Rows with an undefined weight under the shared
 `weight_by` choice are excluded and counted in `weighted_out_pairs`.
 
-Fitted curves, confidence bands, interpolation, and residuals plots are not
-part of this analysis.
+Confidence bands, interpolation, and residual plots are not part of this analysis. Each fitted model reports its observed points and fitted curve for the result plot.
 
 ## Parameters
 
@@ -64,9 +63,7 @@ fitted parameter count, and `df = N - P`. For each model the result reports:
 - `available`, equation key/label/formula, `n` (total paired rows), `y_count`,
   `parameter_count` (equation parameter names), `fitted_parameter_count`,
   residual degrees of freedom, and resolved initial values.
-- `parameters`: shared and fixed parameter table. `y_results` contains per-Y
-  counts, per-Y initial values, per-Y free parameter table, per-Y R squared,
-  and per-Y residual diagnostics.
+- `parameters`: shared and fixed parameter table. `y_results` contains per-Y counts, per-Y initial values, per-Y free parameter table, per-Y `observations` and `curve` points (100 grid points over that Y column's observed X range), per-Y R squared, and per-Y residual diagnostics.
 - Parameter table entries: estimate, standard error from
   `inv(J'J) * WRSS / df` with weighted Jacobian `J`, t statistic, p-value,
   confidence interval at `confidence_level`, and a `fixed` flag.
@@ -101,6 +98,14 @@ The comparison fields reuse the per-Y model comparison rules:
 - If either model fails, comparison fields are unavailable with notes while the
   other model result remains available.
 
+### Result plot
+
+`result.plot` is a Plotly figure built in Python with one panel per Y column
+showing the observed points and both fitted model curves (model A and model B,
+with explicit colors). A failed model is omitted from its panel. The plot is
+`null` when no model has a curve. The plotted values use the same per-Y curves
+and observations returned in the model results.
+
 ### Checks and summary
 
 Assumption checks per model: per-Y residual normality (Shapiro-Wilk) and
@@ -119,7 +124,9 @@ long data frame with a group indicator for per-Y parameters, fits with base R
 pooled F p-value with `pf`. Seven cases cover nested shared-slope versus
 separate-slope models in both directions, non-nested different equations,
 bounded and fixed specifications, weighted comparison with excluded rows,
-missing pairs, and AICc unavailable for small `N`.
+missing pairs, and AICc unavailable for small `N`. R computes per-Y observations
+and fitted curves with `predict`; golden tests compare the result fields and the
+result plot traces against those values.
 
 Known differences and conventions:
 
