@@ -196,27 +196,15 @@ export default function SavedAnalysesSection({
                 return (
                   <li key={item.id}>
                     <strong>{item.title}</strong>:{" "}
-                    {item.status === "failed" ? (
-                      <>
-                        failed ({item.error}). The old result was kept.
-                      </>
-                    ) : item.status === "skipped" ? (
-                      item.skip_reason === "deleted" ? (
-                        <>
-                          skipped because it was deleted during the job. There is nothing to
-                          recompute.
-                        </>
-                      ) : (
-                        <>skipped because it changed during the job.</>
-                      )
-                    ) : item.changed ? (
-                      <>
-                        changed in {item.changed_sections.join(", ") || "the result"}. Previous
-                        summary: {item.previous_summary} New summary: {item.summary}
-                      </>
-                    ) : (
-                      "recomputed with no change to the result."
-                    )}
+                    {item.status === "failed"
+                      ? `failed (${item.error}). The old result was kept.`
+                      : item.status === "skipped"
+                        ? item.skip_reason === "deleted"
+                          ? "skipped because it was deleted during the job. There is nothing to recompute."
+                          : "skipped because it changed during the job."
+                        : item.changed
+                          ? `changed in ${item.changed_sections.join(", ") || "the result"}. Previous summary: ${item.previous_summary} New summary: ${item.summary}`
+                          : "recomputed with no change to the result."}
                     {canRecompute && (
                       <>
                         {" "}
