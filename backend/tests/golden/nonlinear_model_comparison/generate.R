@@ -150,6 +150,42 @@ json_residual_points <- function(x, y, residuals_values, weights, residual_se) {
   )
 }
 
+json_residual_guides <- function(standardized) {
+  finite_index <- which(is.finite(standardized))
+  order_json <- if (length(finite_index) == 0) {
+    "[]"
+  } else {
+    paste0(
+      "[",
+      paste(
+        sprintf(
+          '{"order": %d, "standardized_residual": %.17g}',
+          finite_index, standardized[finite_index]
+        ),
+        collapse = ", "
+      ),
+      "]"
+    )
+  }
+  qq_values <- sort(standardized[finite_index])
+  qq_json <- if (length(qq_values) == 0) {
+    "[]"
+  } else {
+    paste0(
+      "[",
+      paste(
+        sprintf(
+          '{"theoretical": %.17g, "standardized_residual": %.17g}',
+          qnorm(ppoints(length(qq_values))), qq_values
+        ),
+        collapse = ", "
+      ),
+      "]"
+    )
+  }
+  list(order = order_json, qq = qq_json)
+}
+
 json_number_map <- function(values, empty = "null") {
   if (is.null(values) || length(values) == 0) return(empty)
   inner <- paste(
@@ -320,6 +356,9 @@ fit_model <- function(spec, x, y, weights) {
   residual_points_json <- json_residual_points(
     x, y, residuals_values, weights, residual_se
   )
+  diagnostic <- sqrt(weights) * residuals_values
+  standardized <- if (residual_se > 0) diagnostic / residual_se else diagnostic * 0
+  residual_guides <- json_residual_guides(standardized)
   k <- fitted_count + 1
   if (!is.null(fit)) {
     aic <- as.numeric(AIC(fit))
@@ -347,6 +386,8 @@ fit_model <- function(spec, x, y, weights) {
     parameter_json = parameter_json,
     curve_json = curve_json,
     residual_points_json = residual_points_json,
+    residual_order_json = residual_guides$order,
+    normal_qq_json = residual_guides$qq,
     rss = rss,
     r_squared = r_squared,
     adjusted_r_squared = adjusted_r_squared,
@@ -371,6 +412,8 @@ model_json <- function(model, indent) {
     indent, sprintf('  "parameters": [%s],\n', model$parameter_json),
     indent, sprintf('  "curve": %s,\n', model$curve_json),
     indent, sprintf('  "residual_points": [%s],\n', model$residual_points_json),
+    indent, sprintf('  "residual_order": %s,\n', model$residual_order_json),
+    indent, sprintf('  "normal_qq": %s,\n', model$normal_qq_json),
     indent, sprintf('  "rss": %.17g,\n', model$rss),
     indent, sprintf('  "r_squared": %.17g,\n', model$r_squared),
     indent, sprintf('  "adjusted_r_squared": %.17g,\n', model$adjusted_r_squared),

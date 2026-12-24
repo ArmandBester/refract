@@ -168,6 +168,42 @@ json_residual_points <- function(x, y, residuals_values, weights, residual_se) {
   )
 }
 
+json_residual_guides <- function(standardized) {
+  finite_index <- which(is.finite(standardized))
+  order_json <- if (length(finite_index) == 0) {
+    "[]"
+  } else {
+    paste0(
+      "[",
+      paste(
+        sprintf(
+          '{"order": %d, "standardized_residual": %.17g}',
+          finite_index, standardized[finite_index]
+        ),
+        collapse = ", "
+      ),
+      "]"
+    )
+  }
+  qq_values <- sort(standardized[finite_index])
+  qq_json <- if (length(qq_values) == 0) {
+    "[]"
+  } else {
+    paste0(
+      "[",
+      paste(
+        sprintf(
+          '{"theoretical": %.17g, "standardized_residual": %.17g}',
+          qnorm(ppoints(length(qq_values))), qq_values
+        ),
+        collapse = ", "
+      ),
+      "]"
+    )
+  }
+  list(order = order_json, qq = qq_json)
+}
+
 json_number_map <- function(values, empty = "null") {
   if (
     is.null(values) ||
@@ -390,6 +426,13 @@ fit_global_model <- function(spec, long, case, group_titles) {
     residual_points_json <- json_residual_points(
       long$x[group_mask], y_group, res_group, weight_group, residual_se
     )
+    diagnostic_group <- sqrt(weight_group) * res_group
+    standardized_group <- if (residual_se > 0) {
+      diagnostic_group / residual_se
+    } else {
+      diagnostic_group * 0
+    }
+    residual_guides <- json_residual_guides(standardized_group)
 
     y_entries[g] <- sprintf(
       '{
@@ -404,6 +447,8 @@ fit_global_model <- function(spec, long, case, group_titles) {
           "parameters": [%s],
           "curve": %s,
           "residual_points": [%s],
+          "residual_order": %s,
+          "normal_qq": %s,
           "r_squared": %.17g
         }',
       column_index,
@@ -415,6 +460,8 @@ fit_global_model <- function(spec, long, case, group_titles) {
       y_param_json,
       curve_json,
       residual_points_json,
+      residual_guides$order,
+      residual_guides$qq,
       r2_group
     )
   }

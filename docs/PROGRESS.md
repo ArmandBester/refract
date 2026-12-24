@@ -1151,6 +1151,28 @@ simple linear residual plot and endpoint.
 residual figure with `PlotlyChart`. Docs updated:
 `docs/stats/simple-linear-regression.md`.
 
+### Phase 3 — Residual order and normal Q-Q plots (slice 53)
+
+- Extended the shared residual plot builder in
+`backend/app/graphs/residual_plots.py` so each Y column gets a 2 × 2 block:
+residual vs X, residual vs fitted, residual vs order, and normal Q-Q. The
+three residual panels keep dashed zero lines; the Q-Q panel adds a dashed
+`y = x` line. Order uses fitted-point positions, so skipped null standardized
+residuals leave gaps. Normal Q-Q uses R `qnorm(ppoints(m))` conventions
+(`a = 3/8` for `m <= 10`, else `a = 1/2`).
+- R golden generators for simple linear regression, nonlinear regression
+(separate and global), nonlinear model comparison, and global nonlinear model
+comparison now emit `residual_order` and `normal_qq` coordinates from base R
+`qnorm(ppoints)`. Shared golden checks compare those trace values, and the
+layout helper checks all four panels and matched Y axes.
+- Unit tests cover the R `ppoints` rule, order gaps, sorted Q-Q points, trace
+order, colors, failed-model omission, and null plots. API tests check the new
+panel and trace counts. Result views update their residual plot caption.
+- Docs updated: `docs/stats/simple-linear-regression.md`,
+`docs/stats/nonlinear-regression.md`,
+`docs/stats/nonlinear-model-comparison.md`, and
+`docs/stats/global-nonlinear-model-comparison.md`.
+
 ## Next
 
 1. Phase 2 work is complete through slice 37 (including the repeated-measures
@@ -1164,9 +1186,9 @@ residual figure with `PlotlyChart`. Docs updated:
    weighted nonlinear regression (slice 47), nonlinear model comparison
    (slice 48), global nonlinear model comparison (slice 49), and result plots
    for global nonlinear fits and model comparisons (slice 50), residual plots
-   for nonlinear fits and model comparisons (slice 51), and residual plots for
-   simple linear regression (slice 52). Next Phase 3 slice: pick the next
-   roadmap item from `docs/playbook/roadmap.md`.
+   for nonlinear fits and model comparisons (slice 51), and residual plots    for simple linear regression (slice 52), and residual order and normal Q-Q
+   plots for those regression analyses (slice 53). Next Phase 3 slice: pick the
+   next roadmap item from `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 

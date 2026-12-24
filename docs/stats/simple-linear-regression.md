@@ -38,12 +38,15 @@ This analysis is available for XY tables. It pairs one X column with every Y col
   is `null` when residual standard error is zero or leverage is 1. The list is
   empty when regression is not available.
 - `residual_plot`: a Plotly figure built in Python for an available fit, with
-  one row per Y column and two panels per row. The left panel plots standardized
-  residuals against observed X; the right panel plots standardized residuals
-  against fitted values. Each panel has a dashed zero line. Points with a
-  `null` standardized residual are omitted. The figure is `null` when no point
-  can be plotted. The golden test compares the residual points and plotted
-  traces against base R `fitted`, `residuals`, and `rstandard` values.
+  one 2 × 2 block of panels per Y column. The panels show standardized residuals
+  against observed X, fitted values, observation order, and normal theoretical
+  quantiles (normal Q-Q). The three residual panels have a dashed zero line; the
+  normal Q-Q panel has a dashed `y = x` reference line. Observation order uses
+  the fitted-point position (1 to n), so a skipped point leaves a gap. Points
+  with a `null` standardized residual are omitted. The figure is `null` when no
+  point can be plotted. The golden test compares the residual points, residual
+  order, Q-Q coordinates, and plotted traces against base R `fitted`,
+  `residuals`, `rstandard`, `qnorm`, and `ppoints` values.
 
 ## Graph
 
@@ -58,5 +61,7 @@ Values are checked against base R 4.6.2 `lm`, `cor.test(method = "pearson")`,
 `cor.test(method = "spearman")`, `predict` for regression graph bands and
 point predictions, `anova` for the lack-of-fit test, and `rstandard`,
 `hatvalues`, `cooks.distance`, and `influence.measures` for the influence
-diagnostics and Cook's distance threshold. The golden fixture also checks the
+diagnostics and Cook's distance threshold. The normal Q-Q theoretical quantiles
+use base R `qnorm(ppoints(m))` (`a = 3/8` for `m <= 10`, else `a = 1/2`). The
+golden fixture also checks the residual order and Q-Q coordinates, and the
 threshold flags on an outlier example against the same base R functions.

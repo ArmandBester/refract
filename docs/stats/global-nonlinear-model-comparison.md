@@ -109,14 +109,16 @@ and the per-Y curves returned in the model results.
 
 ### Residual plot
 
-`result.residual_plot` is a Plotly figure built in Python with one row per Y
-column and two panels per row. The left panel plots standardized residuals
-against observed X; the right panel plots standardized residuals against fitted
-values. Both models are overlaid in the same two panels per Y column with their
-curve colors (model A `#2f6f9f`, model B `#b23a48`). Each panel has a dashed
-zero line. A failed model is omitted; the plot is `null` when no model has
-residual points. The plotted values are the `standardized_residual` values of
-the per-Y `residual_points`.
+`result.residual_plot` is a Plotly figure built in Python with one 2 × 2 block
+of panels per Y column: standardized residuals against observed X, fitted
+values, observation order, and normal theoretical quantiles (normal Q-Q). Both
+models are overlaid in the same four panels per Y column with their curve
+colors (model A `#2f6f9f`, model B `#b23a48`). The three residual panels have a
+dashed zero line; the normal Q-Q panel has a dashed `y = x` reference line.
+Observation order uses each model's fitted-point position. A failed model is
+omitted; the plot is `null` when no model has residual points. The plotted
+values are the `standardized_residual` values of the per-Y `residual_points`.
+Normal Q-Q theoretical quantiles use base R `qnorm(ppoints(m))`.
 
 ### Checks and summary
 
@@ -138,9 +140,10 @@ separate-slope models in both directions, non-nested different equations,
 bounded and fixed specifications, weighted comparison with excluded rows,
 missing pairs, and AICc unavailable for small `N`. R computes per-Y observations,
 fitted curves with `predict`, and residual points from the fitted values, raw
-residuals, weights, and pooled residual standard error; golden tests compare the
+residuals, weights, and pooled residual standard error. Golden tests compare the
 result fields, the result plot traces, and the residual plot traces against
-those values.
+those values, including residual order and normal Q-Q coordinates from R
+`qnorm(ppoints)`.
 
 Known differences and conventions:
 

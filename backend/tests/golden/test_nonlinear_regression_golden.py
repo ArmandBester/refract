@@ -17,7 +17,11 @@ from app.stats.nonlinear_regression_models import (
     NonlinearRegressionInput,
     NonlinearRegressionParams,
 )
-from tests.golden.residual_plot_checks import assert_residual_plot_layout
+from tests.golden.residual_plot_checks import (
+    assert_order_trace,
+    assert_qq_trace,
+    assert_residual_plot_layout,
+)
 
 GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden" / "nonlinear_regression"
 
@@ -384,30 +388,33 @@ def test_nonlinear_regression_global_golden_against_r_nls() -> None:
 def _assert_residual_plot(plot, x_title: str, panels) -> None:
     assert plot.layout["showlegend"] is True
     assert plot.layout["template"] == {}
-    assert len(plot.data) == 2 * len(panels)
-    for panel_index, want_points in enumerate(panels):
-        left = plot.data[panel_index * 2]
-        right = plot.data[panel_index * 2 + 1]
-        for trace in (left, right):
+    assert len(plot.data) == 4 * len(panels)
+    assert len(plot.layout["annotations"]) == 4 * len(panels)
+    for panel_index, want in enumerate(panels):
+        want_points = want["residual_points"]
+        by_x, by_fitted, by_order, by_qq = plot.data[panel_index * 4 : panel_index * 4 + 4]
+        for trace in (by_x, by_fitted, by_order, by_qq):
             assert trace["name"] == "Residuals"
             assert trace["mode"] == "markers"
             assert trace["marker"]["color"] == "#2f6f9f"
-        assert len(left["x"]) == len(want_points)
+        assert len(by_x["x"]) == len(want_points)
         for index, want_point in enumerate(want_points):
-            _assert_close(left["x"][index], want_point["x"], label="res.x")
+            _assert_close(by_x["x"][index], want_point["x"], label="res.x")
             _assert_close(
-                left["y"][index],
+                by_x["y"][index],
                 want_point["standardized_residual"],
                 label="res.y",
                 atol=1e-3,
             )
-            _assert_close(right["x"][index], want_point["fitted"], label="res.fitted")
+            _assert_close(by_fitted["x"][index], want_point["fitted"], label="res.fitted")
             _assert_close(
-                right["y"][index],
+                by_fitted["y"][index],
                 want_point["standardized_residual"],
                 label="res.y",
                 atol=1e-3,
             )
+        assert_order_trace(by_order, want["residual_order"])
+        assert_qq_trace(by_qq, want["normal_qq"])
     assert_residual_plot_layout(plot, x_title, len(panels))
 
 
@@ -434,7 +441,7 @@ def test_nonlinear_regression_residual_plot_golden_against_r_nls() -> None:
         _assert_residual_plot(
             plot,
             case["x_column_title"],
-            [want["fit"]["residual_points"] for want in case["y_results"]],
+            [want["fit"] for want in case["y_results"]],
         )
     for case in expected["global_cases"]:
         params = NonlinearRegressionParams(**case["params"])
@@ -447,7 +454,7 @@ def test_nonlinear_regression_residual_plot_golden_against_r_nls() -> None:
         _assert_residual_plot(
             plot,
             case["x_column_title"],
-            [want["residual_points"] for want in case["global_y_results"]],
+            case["global_y_results"],
         )
 
 

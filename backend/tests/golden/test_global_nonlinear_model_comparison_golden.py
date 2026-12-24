@@ -16,7 +16,11 @@ from app.stats.nonlinear_regression_models import (
     NonlinearRegressionColumn,
     NonlinearRegressionInput,
 )
-from tests.golden.residual_plot_checks import assert_residual_plot_layout
+from tests.golden.residual_plot_checks import (
+    assert_order_trace,
+    assert_qq_trace,
+    assert_residual_plot_layout,
+)
 
 GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden" / "global_nonlinear_model_comparison"
 
@@ -241,7 +245,7 @@ def test_global_nonlinear_model_comparison_residual_plot_golden_against_r_nls() 
                     (
                         f"Model A: {model_a['equation_label']}",
                         "#2f6f9f",
-                        want_a["residual_points"],
+                        want_a,
                     )
                 )
             if want_b["residual_points"]:
@@ -249,19 +253,19 @@ def test_global_nonlinear_model_comparison_residual_plot_golden_against_r_nls() 
                     (
                         f"Model B: {model_b['equation_label']}",
                         "#b23a48",
-                        want_b["residual_points"],
+                        want_b,
                     )
                 )
             series.append(panel_series)
-        assert len(plot.data) == sum(2 * len(panel_series) for panel_series in series)
+        assert len(plot.data) == sum(4 * len(panel_series) for panel_series in series)
         offset = 0
         for panel_series in series:
-            for name, color, want_points in panel_series:
+            for name, color, want_model in panel_series:
                 trace = plot.data[offset]
                 assert trace["name"] == name
                 assert trace["mode"] == "markers"
                 assert trace["marker"]["color"] == color
-                for index, want_point in enumerate(want_points):
+                for index, want_point in enumerate(want_model["residual_points"]):
                     _assert_close(trace["x"][index], want_point["x"], label="res.x")
                     _assert_close(
                         trace["y"][index],
@@ -270,12 +274,12 @@ def test_global_nonlinear_model_comparison_residual_plot_golden_against_r_nls() 
                         atol=1e-3,
                     )
                 offset += 1
-            for name, color, want_points in panel_series:
+            for name, color, want_model in panel_series:
                 trace = plot.data[offset]
                 assert trace["name"] == name
                 assert trace["mode"] == "markers"
                 assert trace["marker"]["color"] == color
-                for index, want_point in enumerate(want_points):
+                for index, want_point in enumerate(want_model["residual_points"]):
                     _assert_close(trace["x"][index], want_point["fitted"], label="res.fitted")
                     _assert_close(
                         trace["y"][index],
@@ -283,6 +287,18 @@ def test_global_nonlinear_model_comparison_residual_plot_golden_against_r_nls() 
                         label="res.y",
                         atol=1e-3,
                     )
+                offset += 1
+            for name, color, want_model in panel_series:
+                trace = plot.data[offset]
+                assert trace["name"] == name
+                assert trace["marker"]["color"] == color
+                assert_order_trace(trace, want_model["residual_order"])
+                offset += 1
+            for name, color, want_model in panel_series:
+                trace = plot.data[offset]
+                assert trace["name"] == name
+                assert trace["marker"]["color"] == color
+                assert_qq_trace(trace, want_model["normal_qq"])
                 offset += 1
         assert_residual_plot_layout(plot, "X", len(y_results_a))
 

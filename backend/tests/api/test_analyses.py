@@ -4081,7 +4081,8 @@ def test_simple_linear_regression_endpoint(app_factory) -> None:
         assert data["residual_plot"]["layout"]["title"]["text"] == (
             "Residuals: simple linear regression"
         )
-        assert len(data["residual_plot"]["data"]) == 2
+        assert len(data["residual_plot"]["data"]) == 4
+        assert len(data["residual_plot"]["layout"]["annotations"]) == 4
         prediction = data["y_results"][0]["prediction"]
         assert prediction["available"] is True
         assert prediction["x"] == 2.5
@@ -4299,7 +4300,7 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
         assert "one-phase decay" in data["summary"]
         assert data["residual_plot"] is not None
         assert data["residual_plot"]["layout"]["title"]["text"] == "Residuals: one-phase decay"
-        assert len(data["residual_plot"]["data"]) == 2
+        assert len(data["residual_plot"]["data"]) == 4
 
         interpolated = client.post(
             f"/api/tables/{table['id']}/analyses/nonlinear-regression",
@@ -4497,7 +4498,8 @@ def test_nonlinear_regression_global_endpoint(app_factory) -> None:
         assert len(data["global_plot"]["data"]) == 8
         assert data["residual_plot"] is not None
         assert data["residual_plot"]["layout"]["title"]["text"] == "Residuals: straight line"
-        assert len(data["residual_plot"]["data"]) == 4
+        assert len(data["residual_plot"]["data"]) == 8
+        assert len(data["residual_plot"]["layout"]["annotations"]) == 8
         assert (
             data["global_y_results"][0]["curve"][0]["y"]
             != data["global_y_results"][1]["curve"][0]["y"]
@@ -4708,7 +4710,8 @@ def test_nonlinear_model_comparison_endpoint(app_factory) -> None:
         assert data["residual_plot"]["layout"]["title"]["text"] == (
             "Nonlinear model comparison residuals"
         )
-        assert len(data["residual_plot"]["data"]) == 4
+        assert len(data["residual_plot"]["data"]) == 8
+        assert len(data["residual_plot"]["layout"]["annotations"]) == 4
         assert "Extra sum-of-squares" in data["summary"]
         assert data["plot"] is not None
         assert data["plot"]["layout"]["title"]["text"] == "Nonlinear model comparison"
@@ -4981,7 +4984,8 @@ def test_global_nonlinear_model_comparison_endpoint(app_factory) -> None:
         assert result["residual_plot"]["layout"]["title"]["text"] == (
             "Global nonlinear model comparison residuals"
         )
-        assert len(result["residual_plot"]["data"]) == 8
+        assert len(result["residual_plot"]["data"]) == 16
+        assert len(result["residual_plot"]["layout"]["annotations"]) == 8
         assert len(result["observations"][0]["points"]) == 8
 
         original_aicc = result["model_b"]["aicc"]

@@ -75,8 +75,8 @@ export default function SimpleLinearRegressionResultView({
         <div>
           <h3>Residual plots</h3>
           <p className="muted">
-            Standardized residuals against X and against fitted values for each Y
-            column.
+            Standardized residuals against X, fitted values, observation order, and normal
+            theoretical quantiles for each Y column.
           </p>
           <PlotlyChart figure={result.residual_plot} />
         </div>

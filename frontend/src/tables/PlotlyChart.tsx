@@ -18,5 +18,14 @@ export default function PlotlyChart({ figure }: { figure: FigurePayload }) {
     };
   }, [figure]);
 
-  return <div ref={containerRef} className="graph-canvas" />;
+  const height =
+    typeof figure.layout.height === "number" ? figure.layout.height : undefined;
+
+  return (
+    <div
+      ref={containerRef}
+      className="graph-canvas"
+      style={height === undefined ? undefined : { height }}
+    />
+  );
 }

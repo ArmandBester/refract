@@ -290,6 +290,42 @@ json_residual_points <- function(
   )
 }
 
+json_residual_guides <- function(standardized) {
+  finite_index <- which(is.finite(standardized))
+  order_json <- if (length(finite_index) == 0) {
+    "[]"
+  } else {
+    paste0(
+      "[",
+      paste(
+        sprintf(
+          '{"order": %d, "standardized_residual": %.17g}',
+          finite_index, standardized[finite_index]
+        ),
+        collapse = ", "
+      ),
+      "]"
+    )
+  }
+  qq_values <- sort(standardized[finite_index])
+  qq_json <- if (length(qq_values) == 0) {
+    "[]"
+  } else {
+    paste0(
+      "[",
+      paste(
+        sprintf(
+          '{"theoretical": %.17g, "standardized_residual": %.17g}',
+          qnorm(ppoints(length(qq_values))), qq_values
+        ),
+        collapse = ", "
+      ),
+      "]"
+    )
+  }
+  list(order = order_json, qq = qq_json)
+}
+
 weight_vector <- function(weight_by, x, y) {
   if (weight_by == "none") {
     return(list(valid = rep(TRUE, length(x)), weights = rep(1, length(x))))
@@ -483,6 +519,12 @@ for (i in seq_along(cases)) {
   residual_points_json <- json_residual_points(
     x, y, residuals_values, residual_se, weighted_residuals
   )
+  standardized_values <- if (residual_se > 0) {
+    weighted_residuals / residual_se
+  } else {
+    weighted_residuals * 0
+  }
+  residual_guides <- json_residual_guides(standardized_values)
   start_json <- paste(
     sprintf('"%s": %.17g', parameter_names, as.numeric(case$start)),
     collapse = ", "
@@ -533,6 +575,8 @@ for (i in seq_along(cases)) {
           "curve": [%s],
           "confidence_band": [%s],
           "residual_points": [%s],
+          "residual_order": %s,
+          "normal_qq": %s,
           "interpolations": %s
         },
         "diagnostics": {
@@ -573,6 +617,8 @@ for (i in seq_along(cases)) {
     curve_json,
     band_json,
     residual_points_json,
+    residual_guides$order,
+    residual_guides$qq,
     interpolations_json,
     as.numeric(sh$statistic),
     as.numeric(sh$p.value),
@@ -841,6 +887,12 @@ for (i in seq_along(global_cases)) {
     residual_points_json_g <- json_residual_points(
       x_group, y_group, res_group, residual_se, weighted_res_group
     )
+    standardized_group <- if (residual_se > 0) {
+      weighted_res_group / residual_se
+    } else {
+      weighted_res_group * 0
+    }
+    residual_guides_g <- json_residual_guides(standardized_group)
     global_interpolation_targets <- if (is.null(case$interpolation_y)) NULL else case$interpolation_y
     interpolations_json_g <- json_interpolations(
       global_interpolation_targets,
@@ -904,6 +956,8 @@ for (i in seq_along(global_cases)) {
         "curve": [%s],
         "confidence_band": [%s],
         "residual_points": [%s],
+        "residual_order": %s,
+        "normal_qq": %s,
         "interpolations": %s,
         "diagnostics": {
           "shapiro_wilk_statistic": %.17g,
@@ -926,6 +980,8 @@ for (i in seq_along(global_cases)) {
       curve_json,
       band_json_g,
       residual_points_json_g,
+      residual_guides_g$order,
+      residual_guides_g$qq,
       interpolations_json_g,
       as.numeric(sh_group$statistic),
       as.numeric(sh_group$p.value),
