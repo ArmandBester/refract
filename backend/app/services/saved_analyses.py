@@ -286,7 +286,6 @@ def _recompute_one(
 def _table_snapshot(table: DataTable) -> DataTable:
     return DataTable(
         id=table.id,
-        project_id=table.project_id,
         name=table.name,
         kind=table.kind,
         columns=copy.deepcopy(table.columns),

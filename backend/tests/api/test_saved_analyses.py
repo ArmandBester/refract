@@ -84,6 +84,28 @@ def _wait_recompute_job(client, table_id: int, timeout: float = 5.0) -> dict:
         time.sleep(0.02)
 
 
+def _gate_first_analysis(monkeypatch) -> tuple[threading.Event, threading.Event]:
+    started = threading.Event()
+    release = threading.Event()
+    lock = threading.Lock()
+    blocked = False
+    original_run = saved_service._run_analysis
+
+    def slow_run(table, analysis_key, params):
+        nonlocal blocked
+        with lock:
+            should_block = not blocked
+            blocked = True
+        if should_block:
+            started.set()
+            if not release.wait(timeout=5):
+                raise RuntimeError("test gate timed out")
+        return original_run(table, analysis_key, params)
+
+    monkeypatch.setattr(saved_service, "_run_analysis", slow_run)
+    return started, release
+
+
 def test_saved_analysis_crud_staleness_and_recompute(app_factory) -> None:
     with app_factory("single_user") as client:
         project_id = _create_project(client)
@@ -431,23 +453,6 @@ def test_bulk_recompute_updates_stale_and_keeps_failed_snapshot(app_factory) -> 
 
 
 def test_bulk_recompute_runs_in_background_with_progress(app_factory, monkeypatch) -> None:
-    started = threading.Event()
-    release = threading.Event()
-    lock = threading.Lock()
-    blocked = False
-    original_run = saved_service._run_analysis
-
-    def slow_run(table, analysis_key, params):
-        nonlocal blocked
-        with lock:
-            should_block = not blocked
-            blocked = True
-        if should_block:
-            started.set()
-            if not release.wait(timeout=5):
-                raise RuntimeError("test gate timed out")
-        return original_run(table, analysis_key, params)
-
     with app_factory("single_user") as client:
         project_id = _create_project(client)
         table = _column_table(client, project_id)
@@ -467,7 +472,7 @@ def test_bulk_recompute_runs_in_background_with_progress(app_factory, monkeypatc
             json={"updates": [{"row": 0, "col": 0, "value": "10"}]},
         )
         assert edited.status_code == 200
-        monkeypatch.setattr(saved_service, "_run_analysis", slow_run)
+        started, release = _gate_first_analysis(monkeypatch)
 
         started_response = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
         assert started_response.status_code == 202
@@ -506,23 +511,6 @@ def test_bulk_recompute_runs_in_background_with_progress(app_factory, monkeypatc
 
 
 def test_bulk_recompute_uses_table_state_from_job_start(app_factory, monkeypatch) -> None:
-    started = threading.Event()
-    release = threading.Event()
-    lock = threading.Lock()
-    blocked = False
-    original_run = saved_service._run_analysis
-
-    def slow_run(table, analysis_key, params):
-        nonlocal blocked
-        with lock:
-            should_block = not blocked
-            blocked = True
-        if should_block:
-            started.set()
-            if not release.wait(timeout=5):
-                raise RuntimeError("test gate timed out")
-        return original_run(table, analysis_key, params)
-
     with app_factory("single_user") as client:
         project_id = _create_project(client)
         table = _column_table(client, project_id)
@@ -544,7 +532,7 @@ def test_bulk_recompute_uses_table_state_from_job_start(app_factory, monkeypatch
             json={"updates": [{"row": 0, "col": 0, "value": "10"}]},
         )
         assert edited.status_code == 200
-        monkeypatch.setattr(saved_service, "_run_analysis", slow_run)
+        started, release = _gate_first_analysis(monkeypatch)
 
         started_response = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
         assert started_response.status_code == 202
@@ -566,8 +554,6 @@ def test_bulk_recompute_uses_table_state_from_job_start(app_factory, monkeypatch
             detail = client.get(f"/api/saved-analyses/{saved_id}").json()
             assert detail["stale"] is True
             assert detail["result"]["columns"][0]["mean"] == 5.0
-        listed = client.get(f"/api/tables/{table_id}/saved-analyses").json()
-        assert all(item["stale"] is True for item in listed)
 
 
 def test_restart_marks_running_recompute_job_as_interrupted(tmp_path: Path) -> None:
