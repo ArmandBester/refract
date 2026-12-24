@@ -9,6 +9,7 @@ import {
   recomputeStaleSavedAnalyses,
   undoStaleSavedAnalyses,
   type SavedAnalysisRecomputeJob,
+  type SavedAnalysisRecomputeUndoResult,
 } from "../api/client";
 import SavedResultCard from "./SavedResultCard";
 
@@ -28,10 +29,7 @@ export default function SavedAnalysesSection({
   const [pending, setPending] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [undoing, setUndoing] = useState(false);
-  const [undoResult, setUndoResult] = useState<{
-    restored: number;
-    skipped: number;
-  } | null>(null);
+  const [undoResult, setUndoResult] = useState<SavedAnalysisRecomputeUndoResult | null>(null);
   const [itemPending, setItemPending] = useState<number | null>(null);
 
   const listQuery = useQuery({
@@ -115,7 +113,7 @@ export default function SavedAnalysesSection({
     setActionError(null);
     try {
       const response = await undoStaleSavedAnalyses(tableId);
-      setUndoResult({ restored: response.restored, skipped: response.skipped });
+      setUndoResult(response);
       queryClient.setQueryData<SavedAnalysisRecomputeJob | null>(
         ["saved-recompute-job", tableId],
         (current) => (current ? { ...current, undo_available: false } : current),
