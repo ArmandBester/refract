@@ -570,7 +570,7 @@ def test_restart_marks_running_recompute_job_as_interrupted(tmp_path: Path) -> N
         assert recovered.status_code == 200
         body = recovered.json()
         assert body["status"] == "failed"
-        assert body["error"] == saved_service.INTERRUPTED_ERROR
+        assert body["error"] == "Interrupted by backend restart. Start the recompute again."
         assert body["processed"] == 1
 
         other = client.get(

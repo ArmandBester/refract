@@ -321,20 +321,14 @@ def fail_recompute_job(db: Session, table_id: int, message: str) -> None:
     db.commit()
 
 
-INTERRUPTED_ERROR = "Interrupted by backend restart. Start the recompute again."
-
-
-def interrupt_running_recompute_jobs(db: Session) -> int:
-    jobs = list(
-        db.scalars(
-            select(SavedAnalysisRecomputeJob).where(SavedAnalysisRecomputeJob.status == "running")
-        ).all()
+def interrupt_running_recompute_jobs(db: Session) -> None:
+    jobs = db.scalars(
+        select(SavedAnalysisRecomputeJob).where(SavedAnalysisRecomputeJob.status == "running")
     )
     for job in jobs:
         job.status = "failed"
-        job.error = INTERRUPTED_ERROR
+        job.error = "Interrupted by backend restart. Start the recompute again."
     db.commit()
-    return len(jobs)
 
 
 def undo_recompute_batch(db: Session, table: DataTable, batch: SavedAnalysisRecomputeBatch) -> int:
