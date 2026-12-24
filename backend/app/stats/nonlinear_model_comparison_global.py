@@ -5,11 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from app.stats.column_data import cell_at, classify_cell
-from app.stats.common import AssumptionCheck, CheckStatus
-from app.stats.nonlinear_model_comparison_global_fit import (
-    GlobalComparisonComputation,
-    fit_global_comparison_model,
-)
+from app.stats.nonlinear_model_comparison_global_fit import fit_global_comparison_model
 from app.stats.nonlinear_model_comparison_global_models import (
     GlobalComparisonFitResult,
     GlobalNonlinearModelComparisonInputError,
@@ -21,60 +17,8 @@ from app.stats.nonlinear_model_comparison_stats import (
     compare_aicc,
     nested_f_test,
 )
-from app.stats.nonlinear_regression_global_helpers import YSeriesData
+from app.stats.nonlinear_regression_global_helpers import YSeriesData, build_checks
 from app.stats.nonlinear_regression_models import NonlinearRegressionInput
-from app.stats.regression_checks import residual_assumption_checks
-
-
-def _model_checks(
-    model: GlobalComparisonFitResult,
-    label: str,
-    computation: GlobalComparisonComputation,
-    alpha: float,
-) -> list[AssumptionCheck]:
-    checks = [
-        check
-        for yr in model.y_results
-        for check in residual_assumption_checks(
-            f"{yr.title} ({label})",
-            yr.diagnostics.shapiro_wilk_p_value,
-            yr.diagnostics.runs_p_value,
-            alpha,
-        )
-    ]
-    pooled = computation.pooled_normality
-    name = f"{label}: pooled residuals normality"
-    if pooled is None or not pooled.available:
-        detail = (
-            f"The {label} fit is not available."
-            if pooled is None
-            else (pooled.note or "Shapiro-Wilk is not available.")
-        )
-        checks.append(
-            AssumptionCheck(
-                name=name,
-                status="not_applicable",
-                detail=detail,
-            )
-        )
-        return checks
-    p_value = pooled.p_value
-    assert p_value is not None
-    status: CheckStatus
-    if p_value < alpha:
-        status = "warning"
-        detail = (
-            f"Pooled residuals deviate from normality at alpha = {alpha:g} "
-            f"(Shapiro-Wilk p = {p_value:.4g})."
-        )
-    else:
-        status = "passed"
-        detail = (
-            f"No evidence of non-normal pooled residuals at alpha = {alpha:g} "
-            f"(Shapiro-Wilk p = {p_value:.4g})."
-        )
-    checks.append(AssumptionCheck(name=name, status=status, detail=detail))
-    return checks
 
 
 def _summary(
@@ -225,9 +169,9 @@ def compute_global_nonlinear_model_comparison(
         checks=[],
         summary="",
     )
-    result.checks = _model_checks(model_a, "model A", computation_a, params.alpha) + _model_checks(
-        model_b, "model B", computation_b, params.alpha
-    )
+    result.checks = build_checks(
+        model_a.y_results, params.alpha, computation_a.pooled_normality, "model A"
+    ) + build_checks(model_b.y_results, params.alpha, computation_b.pooled_normality, "model B")
     result.summary = _summary(model_a, model_b, result)
     return result
 

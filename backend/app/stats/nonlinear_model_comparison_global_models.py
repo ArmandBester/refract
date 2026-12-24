@@ -45,11 +45,10 @@ def global_fitted_parameter_count(spec: GlobalNonlinearModelSpec, y_count: int) 
     """Return pooled fitted parameter count across all Y columns."""
     parameters = EQUATIONS[spec.equation].parameters
     fixed = set(spec.fixed_values or {})
-    shared = set(spec.shared_parameters) & set(parameters)
+    shared = set(spec.shared_parameters)
     free = [name for name in parameters if name not in fixed]
-    shared_count = len([name for name in free if name in shared])
-    per_y_count = len(free) - shared_count
-    return shared_count + per_y_count * y_count
+    shared_count = sum(name in shared for name in free)
+    return shared_count + (len(free) - shared_count) * y_count
 
 
 class GlobalNonlinearModelComparisonParams(BaseModel):

@@ -24,7 +24,6 @@ from app.stats.nonlinear_model_comparison_stats import information_criteria
 from app.stats.nonlinear_regression_equations import (
     EQUATIONS,
     default_initial_values,
-    evaluate_equation,
 )
 from app.stats.nonlinear_regression_fit import near_bound
 from app.stats.nonlinear_regression_global_helpers import (
@@ -177,19 +176,19 @@ def fit_global_comparison_model(
         for index, (y_index, name) in enumerate(entries)
         if y_index is not None
     }
+    evaluator = GlobalCurveEvaluator(
+        spec.equation,
+        all_names,
+        fixed,
+        shared_set,
+        shared_index,
+        per_y_index,
+    )
 
     def residual(theta: np.ndarray) -> np.ndarray:
         residual_parts: list[np.ndarray] = []
         for y_index, (_, weighted) in enumerate(prepared):
-            values: dict[str, float] = {}
-            for name in all_names:
-                if name in fixed:
-                    values[name] = fixed[name]
-                elif name in shared_set:
-                    values[name] = float(theta[shared_index[name]])
-                else:
-                    values[name] = float(theta[per_y_index[(y_index, name)]])
-            predicted = evaluate_equation(spec.equation, weighted.xs, values)
+            predicted = evaluator.curve(y_index, weighted.xs, theta)
             if not bool(np.all(np.isfinite(predicted))):
                 raise _NonFiniteModel
             residual_parts.append(
@@ -229,14 +228,6 @@ def fit_global_comparison_model(
         {name: float(theta[per_y_index[(y_index, name)]]) for name in per_y_names}
         for y_index in range(len(series))
     ]
-    evaluator = GlobalCurveEvaluator(
-        spec.equation,
-        all_names,
-        fixed,
-        shared_set,
-        shared_index,
-        per_y_index,
-    )
     raw_y_residuals: list[np.ndarray] = []
     weighted_y_residuals: list[np.ndarray] = []
     for y_index, (_, weighted) in enumerate(prepared):

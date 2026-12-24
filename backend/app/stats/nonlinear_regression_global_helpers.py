@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Protocol
 
 import numpy as np
 from scipy import stats
 
-from app.stats.common import AssumptionCheck, CheckStatus, NormalityTest
+from app.stats.common import (
+    AssumptionCheck,
+    CheckStatus,
+    NormalityTest,
+    ResidualDiagnostics,
+)
 from app.stats.nonlinear_regression_equations import (
     NonlinearEquation,
     evaluate_equation,
@@ -47,9 +54,7 @@ class GlobalCurveEvaluator:
     shared_index: dict[str, int]
     per_y_index: dict[tuple[int, str], int]
 
-    def curve(
-        self, y_index: int, grid: np.ndarray, theta_vector: np.ndarray
-    ) -> np.ndarray:
+    def curve(self, y_index: int, grid: np.ndarray, theta_vector: np.ndarray) -> np.ndarray:
         trial: dict[str, float] = {}
         for name in self.parameter_names:
             if name in self.fixed:
@@ -57,36 +62,48 @@ class GlobalCurveEvaluator:
             elif name in self.shared_set:
                 trial[name] = float(theta_vector[self.shared_index[name]])
             else:
-                trial[name] = float(
-                    theta_vector[self.per_y_index[(y_index, name)]]
-                )
+                trial[name] = float(theta_vector[self.per_y_index[(y_index, name)]])
         return evaluate_equation(self.equation, grid, trial)
 
 
+class YCheckSource(Protocol):
+    @property
+    def title(self) -> str: ...
+
+    @property
+    def diagnostics(self) -> ResidualDiagnostics: ...
+
+
 def build_checks(
-    y_results: list[NonlinearGlobalYResult],
+    y_results: Sequence[YCheckSource],
     alpha: float,
     pooled_normality: NormalityTest | None,
+    label: str | None = None,
 ) -> list[AssumptionCheck]:
+    prefix = f" ({label})" if label else ""
+    pooled_name = f"{label}: pooled residuals normality" if label else "Pooled residuals normality"
     checks = [
         check
         for yr in y_results
         for check in residual_assumption_checks(
-            yr.title,
+            f"{yr.title}{prefix}",
             yr.diagnostics.shapiro_wilk_p_value,
             yr.diagnostics.runs_p_value,
             alpha,
         )
     ]
     if pooled_normality is None or not pooled_normality.available:
-        detail = (
-            "Pooled residuals are not available."
-            if pooled_normality is None
-            else (pooled_normality.note or "Shapiro-Wilk is not available.")
-        )
+        if pooled_normality is None:
+            detail = (
+                f"The {label} fit is not available."
+                if label
+                else "Pooled residuals are not available."
+            )
+        else:
+            detail = pooled_normality.note or "Shapiro-Wilk is not available."
         checks.append(
             AssumptionCheck(
-                name="Pooled residuals normality",
+                name=pooled_name,
                 status="not_applicable",
                 detail=detail,
             )
@@ -109,7 +126,7 @@ def build_checks(
         )
     checks.append(
         AssumptionCheck(
-            name="Pooled residuals normality",
+            name=pooled_name,
             status=status,
             detail=detail,
         )
@@ -165,6 +182,7 @@ def parameter_result(
 __all__ = [
     "GlobalCurveEvaluator",
     "GlobalFitComputation",
+    "YCheckSource",
     "YSeriesData",
     "build_checks",
     "global_summary",
