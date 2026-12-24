@@ -33,6 +33,7 @@ import TrendTestPanel from "./TrendTestPanel";
 import NewmanKeulsPanel from "./NewmanKeulsPanel";
 import VolcanoPanel from "./VolcanoPanel";
 import MultipleLinearRegressionPanel from "./MultipleLinearRegressionPanel";
+import NonlinearModelComparisonPanel from "./NonlinearModelComparisonPanel";
 import NonlinearRegressionPanel from "./NonlinearRegressionPanel";
 import SimpleLinearRegressionPanel from "./SimpleLinearRegressionPanel";
 import XyGraphPanel from "./XyGraphPanel";
@@ -112,6 +113,12 @@ export default function TablePage() {
           )}
           {xColumnCount === 1 && (
             <NonlinearRegressionPanel tableId={table.id} revision={revision} />
+          )}
+          {xColumnCount === 1 && (
+            <NonlinearModelComparisonPanel
+              tableId={table.id}
+              revision={revision}
+            />
           )}
           {xColumnCount >= 2 && (
             <MultipleLinearRegressionPanel tableId={table.id} revision={revision} />

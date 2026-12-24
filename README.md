@@ -152,6 +152,9 @@ Docker image includes it. See `docs/graphs/export.md`.
 - [docs/stats/dunnett.md](docs/stats/dunnett.md) — Dunnett post-hoc
   comparisons against a control group, simultaneous intervals, formulas, and R
   validation.
+- [docs/stats/nonlinear-model-comparison.md](docs/stats/nonlinear-model-comparison.md) —
+  nonlinear model comparison per Y column, AICc, nested extra sum-of-squares F
+  tests, weighting, and R validation.
 - [docs/graphs/column.md](docs/graphs/column.md) — Column graph types, options, and
   validation.
 - [docs/graphs/xy.md](docs/graphs/xy.md) — XY scatter/line graphs, row ordering, and

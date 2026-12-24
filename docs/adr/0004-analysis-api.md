@@ -32,8 +32,9 @@ to request computed results without moving any statistical logic into TypeScript
   `one-way-anova`, `tukey-hsd`, `games-howell`, `tamhane-t2`, `dunnett`,
   `kruskal-wallis`, `friedman`, `nemenyi`, `dunn-posthoc`, `two-way-anova`,
   `repeated-measures-anova`, `repeated-measures-two-way-anova`,
-  `repeated-measures-simple-effects`, `repeated-measures-posthoc`, and
-  `repeated-measures-mixed-model`. Each endpoint
+  `repeated-measures-simple-effects`, `repeated-measures-posthoc`,
+  `repeated-measures-mixed-model`, `nonlinear-regression`, and
+  `nonlinear-model-comparison`. Each endpoint
   loads the owner-scoped
   table through its project, converts it to the analysis input snapshot, and calls the
   pure compute function. Missing or unowned tables return 404; analysis input errors
@@ -76,7 +77,9 @@ to request computed results without moving any statistical logic into TypeScript
   Dunnett, Kruskal-Wallis, Friedman, Nemenyi, repeated-measures ANOVA,
   repeated-measures two-way ANOVA, repeated-measures simple effects,
   repeated-measures post-hoc, Dunn post-hoc,
-  and volcano graph panels. Each panel calls its endpoint through TanStack Query after
+  and volcano graph panels. XY tables render simple linear regression, nonlinear
+  regression, nonlinear model comparison, and XY graph panels. Each panel calls its
+  endpoint through TanStack Query after
   each successful save revision and when the user submits explicit analysis options.
   The frontend only renders returned values; it never computes statistics.
 

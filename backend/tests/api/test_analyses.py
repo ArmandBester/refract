@@ -4590,3 +4590,294 @@ def test_nonlinear_regression_global_endpoint(app_factory) -> None:
         )
         assert single_response.status_code == 422
         assert "at least two Y columns" in single_response.json()["detail"]
+
+
+def _model_comparison_payload(**overrides: object) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "model_a": {
+            "equation": "one_phase_decay",
+            "initial_values": {"Span": 8.0, "k": 0.4},
+            "fixed_values": {"Plateau": 2.0},
+        },
+        "model_b": {
+            "equation": "one_phase_decay",
+            "initial_values": {"Plateau": 2.0, "Span": 8.0, "k": 0.4},
+        },
+        "nested": "a_in_b",
+        "weight_by": "none",
+        "confidence_level": 0.95,
+        "alpha": 0.05,
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_nonlinear_model_comparison_endpoint(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            kind="xy",
+            columns=[
+                {"title": "Time", "role": "x", "group": None},
+                {"title": "Signal", "role": "y", "group": None},
+            ],
+            rows=[
+                ["0", "10.0"],
+                ["1", "7.0"],
+                ["2", "5.3"],
+                ["3", "4.0"],
+                ["4", "3.4"],
+                ["5", "2.8"],
+                ["6", "2.6"],
+                ["7", "2.3"],
+                ["8", "2.3"],
+                ["9", "0"],
+            ],
+        )
+        response = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-model-comparison",
+            json=_model_comparison_payload(confidence_level=0.9, alpha=0.01),
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["params"] == {
+            "model_a": {
+                "equation": "one_phase_decay",
+                "initial_values": {"Span": 8.0, "k": 0.4},
+                "fixed_values": {"Plateau": 2.0},
+                "bounds": None,
+            },
+            "model_b": {
+                "equation": "one_phase_decay",
+                "initial_values": {"Plateau": 2.0, "Span": 8.0, "k": 0.4},
+                "fixed_values": None,
+                "bounds": None,
+            },
+            "nested": "a_in_b",
+            "weight_by": "none",
+            "confidence_level": 0.9,
+            "alpha": 0.01,
+        }
+        assert data["x_column_index"] == 0
+        assert data["x_column_title"] == "Time"
+        assert len(data["y_results"]) == 1
+        result = data["y_results"][0]
+        assert result["title"] == "Signal"
+        assert result["n_pairs"] == 10
+        assert result["weighted_out_pairs"] == 0
+        model_a = result["model_a"]
+        model_b = result["model_b"]
+        assert model_a["available"] is True and model_b["available"] is True
+        assert model_a["fitted_parameter_count"] == 2
+        assert model_b["fitted_parameter_count"] == 3
+        assert model_a["residual_degrees_of_freedom"] == 8
+        assert model_b["residual_degrees_of_freedom"] == 7
+        assert model_a["initial_values"] == {
+            "Plateau": 2.0,
+            "Span": 8.0,
+            "k": 0.4,
+        }
+        assert model_a["parameters"][0]["fixed"] is True
+        assert model_a["parameters"][0]["estimate"] == 2.0
+        assert model_a["rss"] > model_b["rss"] > 0.0
+        assert model_a["aic"] is not None and model_a["aicc"] is not None
+        assert model_b["aic"] is not None and model_b["aicc"] is not None
+        comparison = result["aicc_comparison"]
+        assert comparison["available"] is True
+        assert comparison["preferred"] in {"a", "b", "tie"}
+        assert comparison["akaike_weight_a"] + comparison["akaike_weight_b"] == pytest.approx(1.0)
+        f_result = result["extra_sum_of_squares_f"]
+        assert f_result["available"] is True
+        assert f_result["df_numerator"] == 1
+        assert f_result["df_denominator"] == 7
+        assert 0.0 <= f_result["p_value"] <= 1.0
+        checks = {check["name"]: check for check in data["checks"]}
+        assert set(checks) == {
+            "Signal (model A): residual normality",
+            "Signal (model A): residual independence",
+            "Signal (model B): residual normality",
+            "Signal (model B): residual independence",
+        }
+        assert "alpha = 0.01" in checks["Signal (model A): residual normality"]["detail"]
+        assert "AICc" in data["summary"]
+        assert "Extra sum-of-squares" in data["summary"]
+
+        weighted = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-model-comparison",
+            json=_model_comparison_payload(weight_by="inverse_y_squared"),
+        )
+        assert weighted.status_code == 200
+        weighted_data = weighted.json()
+        assert weighted_data["params"]["weight_by"] == "inverse_y_squared"
+        weighted_result = weighted_data["y_results"][0]
+        assert weighted_result["weighted_out_pairs"] == 1
+        assert weighted_result["model_a"]["n"] == 9
+        assert weighted_result["model_b"]["n"] == 9
+        assert "excluded" in weighted_result["model_a"]["note"]
+        assert weighted_result["extra_sum_of_squares_f"]["available"] is True
+
+        non_nested = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-model-comparison",
+            json=_model_comparison_payload(
+                model_a={
+                    "equation": "linear",
+                    "initial_values": {"Intercept": 0.0, "Slope": 1.0},
+                },
+                model_b={
+                    "equation": "one_phase_decay",
+                    "initial_values": {"Plateau": 2.0, "Span": 8.0, "k": 0.4},
+                },
+                nested="none",
+            ),
+        )
+        assert non_nested.status_code == 200
+        non_nested_result = non_nested.json()["y_results"][0]
+        assert non_nested_result["aicc_comparison"]["available"] is True
+        assert non_nested_result["extra_sum_of_squares_f"]["available"] is False
+        assert non_nested_result["extra_sum_of_squares_f"]["note"] is not None
+
+        original_aicc = model_b["aicc"]
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={"updates": [{"row": 0, "col": 1, "value": "20.0"}]},
+        )
+        assert edited.status_code == 200
+        recomputed = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-model-comparison",
+            json=_model_comparison_payload(),
+        )
+        assert recomputed.status_code == 200
+        assert recomputed.json()["y_results"][0]["model_b"]["aicc"] != original_aicc
+
+        for payload in (
+            {},
+            _model_comparison_payload(model_a=None),
+            _model_comparison_payload(model_b=None),
+            _model_comparison_payload(nested="bad"),
+            _model_comparison_payload(
+                model_a={"equation": "linear"},
+                model_b={"equation": "linear"},
+                nested="a_in_b",
+            ),
+            _model_comparison_payload(
+                model_a={"equation": "linear", "fixed_values": {"Bad": 1.0}},
+            ),
+            _model_comparison_payload(
+                model_a={"equation": "linear", "bounds": {"Bad": {"lower": 1.0}}},
+            ),
+            _model_comparison_payload(
+                model_a={
+                    "equation": "linear",
+                    "fixed_values": {"Slope": 2.0},
+                    "bounds": {"Slope": {"lower": 1.0}},
+                },
+            ),
+            _model_comparison_payload(
+                model_a={
+                    "equation": "linear",
+                    "fixed_values": {"Slope": 2.0},
+                    "initial_values": {"Intercept": 0.0, "Slope": 2.0},
+                },
+            ),
+            _model_comparison_payload(
+                model_a={
+                    "equation": "linear",
+                    "bounds": {"Slope": {"lower": 2.0, "upper": 1.0}},
+                },
+            ),
+            _model_comparison_payload(weight_by="bad"),
+            _model_comparison_payload(confidence_level=1.0),
+            _model_comparison_payload(alpha=0.0),
+        ):
+            invalid = client.post(
+                f"/api/tables/{table['id']}/analyses/nonlinear-model-comparison",
+                json=payload,
+            )
+            assert invalid.status_code == 422, payload
+
+        non_xy = _create_table(
+            client,
+            project_id,
+            kind="column",
+            columns=[{"title": "A", "role": "value", "group": None}],
+            rows=[["1"], ["2"]],
+        )
+        non_xy_response = client.post(
+            f"/api/tables/{non_xy['id']}/analyses/nonlinear-model-comparison",
+            json=_model_comparison_payload(),
+        )
+        assert non_xy_response.status_code == 422
+
+        missing = client.post(
+            "/api/tables/999/analyses/nonlinear-model-comparison",
+            json=_model_comparison_payload(),
+        )
+        assert missing.status_code == 404
+
+
+def test_nonlinear_model_comparison_multi_y_and_owner_scoping(app_factory) -> None:
+    with app_factory("multi_user") as client:
+        client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
+        client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
+        project_id = _create_project(client, "Alice")
+        table = _create_table(
+            client,
+            project_id,
+            kind="xy",
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Y1", "role": "y", "group": None},
+                {"title": "Y2", "role": "y", "group": None},
+            ],
+            rows=[
+                ["1", "5.2", "7.1"],
+                ["2", "8.1", "bad"],
+                ["3", "10.9", "14.2"],
+                ["4", "14.2", "16.8"],
+                ["5", "16.8", "20.1"],
+                ["6", "20.1", "23.2"],
+                ["", "20", "23"],
+            ],
+        )
+        payload = _model_comparison_payload(
+            model_a={
+                "equation": "linear",
+                "initial_values": {"Slope": 3.3},
+                "fixed_values": {"Intercept": 0.0},
+            },
+            model_b={
+                "equation": "linear",
+                "initial_values": {"Intercept": 0.0, "Slope": 3.3},
+            },
+            nested="a_in_b",
+        )
+        response = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-model-comparison",
+            json=payload,
+        )
+        assert response.status_code == 200
+        y_results = response.json()["y_results"]
+        assert [yr["title"] for yr in y_results] == ["Y1", "Y2"]
+        assert y_results[0]["n_pairs"] == 6
+        assert y_results[0]["missing_pairs"] == 1
+        assert y_results[0]["non_numeric_pairs"] == 0
+        assert y_results[1]["n_pairs"] == 5
+        assert y_results[1]["missing_pairs"] == 1
+        assert y_results[1]["non_numeric_pairs"] == 1
+        assert all(yr["aicc_comparison"]["available"] for yr in y_results)
+        client.post("/api/auth/logout")
+
+        client.post("/api/auth/register", json={"username": "bob", "password": "password456"})
+        client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
+        denied = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-model-comparison",
+            json=payload,
+        )
+        assert denied.status_code == 404
+        missing = client.post(
+            "/api/tables/999/analyses/nonlinear-model-comparison",
+            json=payload,
+        )
+        assert missing.status_code == 404

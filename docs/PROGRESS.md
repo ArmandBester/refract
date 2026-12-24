@@ -988,6 +988,21 @@ _Last updated: 2026-12-24_
   failures, validation, recomputation, and JSON safety. Documentation:
   `docs/graphs/xy.md`, `docs/stats/nonlinear-regression.md`.
 
+- Slice 48: Nonlinear model comparison with explicit model specifications and
+  options. Added `POST /api/tables/{table_id}/analyses/nonlinear-model-comparison`
+  with required `model_a` and `model_b` specs, explicit `nested` relation
+  (`none`, `a_in_b`, `b_in_a`), shared `weight_by`, `confidence_level`, and
+  `alpha`. Each Y column is compared separately. Results report both model fits
+  (parameter tables, weighted RSS, R squared, residual SE, AIC and AICc matching
+  base R `AIC(fit)` convention), AICc differences, Akaike weights, preferred
+  model, nested extra sum-of-squares F test, counts, assumption checks, notes, and
+  summary. Added R golden fixture `backend/tests/golden/nonlinear_model_comparison/`
+  with seven cases (nested directions, non-nested, bounded/fixed, weighted, AICc
+  unavailable, multiple Y), unit/Hypothesis tests, API tests, frontend
+  `NonlinearModelComparisonPanel.tsx` and result view with equation, initial,
+  fixed, bound, nested, weighting, confidence, and alpha controls, and
+  documentation `docs/stats/nonlinear-model-comparison.md`.
+
 - Slice 47: Weighted nonlinear regression with explicit `weight_by` choices
   (`none`, `inverse_y`, `inverse_y_squared`, `inverse_x_squared`) on separate
   and global fits and nonlinear XY graphs. Rows with undefined or non-positive
@@ -1062,8 +1077,9 @@ _Last updated: 2026-12-24_
    graph support for global nonlinear fits (slice 43), and nonlinear confidence
    bands and residual plots (slice 44), per-series XY colors and marker shapes
    (slice 45), nonlinear interpolation of unknown X values (slice 46), and
-   weighted nonlinear regression (slice 47). Next Phase 3 slice: pick the next
-   roadmap item from `docs/playbook/roadmap.md`.
+   weighted nonlinear regression (slice 47), and nonlinear model comparison
+   (slice 48). Next Phase 3 slice: pick the next roadmap item from
+   `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 

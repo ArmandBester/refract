@@ -96,6 +96,11 @@ from app.stats.newman_keuls import (
     NewmanKeulsResult,
     compute_newman_keuls,
 )
+from app.stats.nonlinear_model_comparison import compute_nonlinear_model_comparison
+from app.stats.nonlinear_model_comparison_models import (
+    NonlinearModelComparisonParams,
+    NonlinearModelComparisonResult,
+)
 from app.stats.nonlinear_regression import compute_nonlinear_regression
 from app.stats.nonlinear_regression_models import (
     NonlinearRegressionColumn,
@@ -934,6 +939,15 @@ def nonlinear_regression_table(
     )
 
 
+def nonlinear_model_comparison_table(
+    table: DataTable, params: NonlinearModelComparisonParams
+) -> NonlinearModelComparisonResult:
+    """Run nonlinear model comparison on a table snapshot."""
+    return compute_nonlinear_model_comparison(
+        table_to_nonlinear_regression_input(table), params
+    )
+
+
 def rout_table(table: DataTable, params: RoutParams) -> RoutResult:
     """Run the pure ROUT analysis on a table snapshot."""
     return compute_rout(table_to_rout_input(table), params)
@@ -957,6 +971,7 @@ __all__ = [
     "kruskal_wallis_table",
     "multiple_linear_regression_table",
     "multiple_t_table",
+    "nonlinear_model_comparison_table",
     "nonlinear_regression_table",
     "one_sample_table",
     "one_way_anova_table",

@@ -1,5 +1,6 @@
 import type {
   NonlinearEquation,
+  NonlinearNestedRelation,
   NonlinearParameterBounds,
   NonlinearWeightBy,
 } from "../api/client";
@@ -257,6 +258,54 @@ export function nonlinearSharedSummary(
   return sharedParameters?.length
     ? `shared ${sharedParameters.join(", ")}`
     : "";
+}
+
+export const NONLINEAR_NESTED_OPTIONS: {
+  key: NonlinearNestedRelation;
+  label: string;
+}[] = [
+  { key: "none", label: "No nested F test" },
+  { key: "a_in_b", label: "Model A nested in Model B" },
+  { key: "b_in_a", label: "Model B nested in Model A" },
+];
+
+export function nonlinearNestedLabel(relation: NonlinearNestedRelation): string {
+  return (
+    NONLINEAR_NESTED_OPTIONS.find((option) => option.key === relation)?.label ??
+    relation
+  );
+}
+
+export function parseNonlinearInitialValues(
+  equation: NonlinearEquation,
+  drafts: Record<string, string>,
+  fixedValues?: Record<string, number> | null,
+): { initial_values: Record<string, number> | null; error: string | null } {
+  const freeNames = nonlinearParameterNames(equation).filter(
+    (name) => !fixedValues?.[name],
+  );
+  const filled = freeNames.filter((name) => (drafts[name] ?? "").trim() !== "");
+  if (filled.length === 0) return { initial_values: null, error: null };
+  if (filled.length !== freeNames.length) {
+    return {
+      initial_values: null,
+      error:
+        "Initial values must be given for every free parameter, or leave all blank.",
+    };
+  }
+  const initialValues: Record<string, number> = {};
+  for (const name of freeNames) {
+    const raw = (drafts[name] ?? "").trim();
+    const value = Number(raw);
+    if (raw === "" || !Number.isFinite(value)) {
+      return {
+        initial_values: null,
+        error: `${name} initial value must be a finite number.`,
+      };
+    }
+    initialValues[name] = value;
+  }
+  return { initial_values: initialValues, error: null };
 }
 
 export function nonlinearConstraintSummary(

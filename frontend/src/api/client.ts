@@ -3295,3 +3295,100 @@ export function computeNonlinearRegression(
     },
   );
 }
+
+export type NonlinearNestedRelation = "none" | "a_in_b" | "b_in_a";
+export type NonlinearPreferredModel = "a" | "b" | "tie";
+
+export interface NonlinearModelSpec {
+  equation: NonlinearEquation;
+  initial_values?: Record<string, number> | null;
+  fixed_values?: Record<string, number> | null;
+  bounds?: Record<string, NonlinearParameterBounds> | null;
+}
+
+export interface NonlinearModelComparisonParams {
+  model_a: NonlinearModelSpec;
+  model_b: NonlinearModelSpec;
+  nested: NonlinearNestedRelation;
+  weight_by: NonlinearWeightBy;
+  confidence_level: number;
+  alpha: number;
+}
+
+export interface NonlinearModelComparisonFit {
+  available: boolean;
+  equation: NonlinearEquation;
+  equation_label: string;
+  formula: string;
+  n: number;
+  parameter_count: number;
+  fitted_parameter_count: number;
+  residual_degrees_of_freedom: number | null;
+  initial_values: Record<string, number>;
+  parameters: NonlinearParameterResult[];
+  rss: number | null;
+  r_squared: number | null;
+  adjusted_r_squared: number | null;
+  residual_standard_error: number | null;
+  aic: number | null;
+  aicc: number | null;
+  note?: string | null;
+}
+
+export interface NonlinearAiccComparison {
+  available: boolean;
+  delta_aicc_a: number | null;
+  delta_aicc_b: number | null;
+  akaike_weight_a: number | null;
+  akaike_weight_b: number | null;
+  preferred: NonlinearPreferredModel | null;
+  note?: string | null;
+}
+
+export interface NonlinearNestedFResult {
+  available: boolean;
+  f: number | null;
+  df_numerator: number | null;
+  df_denominator: number | null;
+  p_value: number | null;
+  note?: string | null;
+}
+
+export interface NonlinearModelComparisonYResult {
+  column_index: number;
+  title: string;
+  n_pairs: number;
+  missing_pairs: number;
+  non_numeric_pairs: number;
+  weighted_out_pairs: number;
+  x_title: string;
+  model_a: NonlinearModelComparisonFit;
+  model_b: NonlinearModelComparisonFit;
+  aicc_comparison: NonlinearAiccComparison;
+  extra_sum_of_squares_f: NonlinearNestedFResult;
+}
+
+export interface NonlinearModelComparisonResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: NonlinearModelComparisonParams;
+  x_column_index: number;
+  x_column_title: string;
+  y_results: NonlinearModelComparisonYResult[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeNonlinearModelComparison(
+  tableId: number | string,
+  params: NonlinearModelComparisonParams,
+): Promise<NonlinearModelComparisonResult> {
+  return apiFetch<NonlinearModelComparisonResult>(
+    `/api/tables/${tableId}/analyses/nonlinear-model-comparison`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}

@@ -13,6 +13,8 @@ export default function NonlinearConstraintControls({
   onChange,
   sharedParameters,
   onSharedChange,
+  initialValues,
+  onInitialChange,
 }: {
   idPrefix: string;
   equation: NonlinearEquation;
@@ -20,6 +22,8 @@ export default function NonlinearConstraintControls({
   onChange: (next: NonlinearConstraintDrafts) => void;
   sharedParameters?: string[];
   onSharedChange?: (next: string[]) => void;
+  initialValues?: Record<string, string>;
+  onInitialChange?: (next: Record<string, string>) => void;
 }) {
   const names = nonlinearParameterNames(equation);
   const shared = sharedParameters ?? [];
@@ -39,8 +43,11 @@ export default function NonlinearConstraintControls({
   return (
     <div className="nonlinear-constraints">
             <p className="muted">
-        Fixed values and bounds are optional. Leave a bound blank to keep it open.
-        Shared parameters use one value for every Y column.
+        Fixed values, initial values, and bounds are optional. Leave a bound
+        blank to keep it open.
+        {onSharedChange
+          ? " Shared parameters use one value for every Y column."
+          : ""}
       </p>
       <div className="table-scroll">
         <table className="data-table">
@@ -48,6 +55,7 @@ export default function NonlinearConstraintControls({
             <tr>
               <th>Parameter</th>
               {onSharedChange && <th>Shared</th>}
+              {onInitialChange && <th>Initial value</th>}
               <th>Fixed</th>
               <th>Fixed value</th>
               <th>Lower bound</th>
@@ -74,6 +82,24 @@ export default function NonlinearConstraintControls({
                         />
                         Shared
                       </label>
+                    </td>
+                  )}
+                  {onInitialChange && (
+                    <td>
+                      <input
+                        id={`${idPrefix}-${name}-initial`}
+                        type="number"
+                        step="any"
+                        aria-label={`${name} initial value`}
+                        value={initialValues?.[name] ?? ""}
+                        disabled={row.fixed}
+                        onChange={(event) =>
+                          onInitialChange({
+                            ...initialValues,
+                            [name]: event.target.value,
+                          })
+                        }
+                      />
                     </td>
                   )}
                   <td>
