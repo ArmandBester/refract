@@ -4,6 +4,8 @@ import type {
   AssumptionCheck,
   SimpleLinearRegressionResult,
 } from "../api/client";
+import AnalysisFigureExportControls from "./AnalysisFigureExportControls";
+import AnalysisTableExportButton from "./AnalysisTableExportButton";
 import PlotlyChart from "./PlotlyChart";
 
 function formatNumber(value: number | null | undefined, digits = 6): string {
@@ -79,6 +81,10 @@ export default function SimpleLinearRegressionResultView({
             theoretical quantiles for each Y column.
           </p>
           <PlotlyChart figure={result.residual_plot} />
+          <AnalysisFigureExportControls
+            figure={result.residual_plot}
+            filenameStem={`${result.table_name}-simple-linear-residuals`}
+          />
         </div>
       )}
 
@@ -86,6 +92,15 @@ export default function SimpleLinearRegressionResultView({
         const corr = yr.correlation;
         const reg = yr.regression;
         const diag = yr.diagnostics;
+        const influenceRows = yr.influence.points.map((point, index) => [
+          index + 1,
+          point.standardized_residual,
+          point.leverage,
+          point.cooks_distance,
+          point.standardized_residual_flagged || point.cooks_distance_flagged
+            ? "Check"
+            : "",
+        ]);
         return (
           <section key={yr.column_index} className="descriptive-column">
             <h3>
@@ -330,6 +345,17 @@ export default function SimpleLinearRegressionResultView({
                     </tbody>
                   </table>
                 </div>
+                <AnalysisTableExportButton
+                  filenameStem={`${result.table_name}-${yr.title}-influence`}
+                  columns={[
+                    "Pair",
+                    "Standardized residual",
+                    "Leverage",
+                    "Cook's distance",
+                    "Flag",
+                  ]}
+                  rows={influenceRows}
+                />
                 {yr.influence.note && (
                   <p className="muted">{yr.influence.note}</p>
                 )}

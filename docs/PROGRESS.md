@@ -1218,6 +1218,32 @@ panel and trace counts. Result views update their residual plot caption.
 `docs/stats/nonlinear-model-comparison.md`, and
 `docs/stats/global-nonlinear-model-comparison.md`.
 
+### Phase 3 — Analysis figure and diagnostic table exports (slice 56)
+
+- Added `backend/app/services/exports.py` and `backend/app/api/exports.py` with
+  `POST /api/exports/figure` and `POST /api/exports/table`. Figure export reuses
+  `render_graph_export` with the displayed `FigurePayload`, `GraphExportParams`,
+  filename sanitization, and echoed response headers. Table export produces RFC
+  4180 UTF-8 CSV with full numeric precision, null cells as empty strings, booleans
+  as `true`/`false`, formula-safe text cells, validation limits, and sanitized
+  filenames. Shared export headers now also serve graph exports.
+- Added analysis figure export controls under figures in the simple linear
+  regression, multiple linear regression, nonlinear regression, nonlinear model
+  comparison, global nonlinear model comparison, and repeated-measures mixed-model
+  result views. Added CSV export buttons for diagnostic tables: simple linear
+  influence, multiple linear residuals and influence per Y, nonlinear residuals,
+  and mixed-model residuals and influence. Analysis figure controls use fixed
+  built-in defaults and do not reuse saved graph export defaults.
+- Refactored shared export draft validation and download helpers into
+  `frontend/src/tables/exportParams.ts`, reused by `GraphExportControls` and the new
+  `AnalysisFigureExportControls`; added `AnalysisTableExportButton` and client
+  helpers in `client.ts`.
+- Tests: CSV unit tests and export API tests cover formats, headers, validation,
+  503 renderer failure, and authentication; existing graph export tests still pass.
+  Browser check verified figure export controls, diagnostic CSV button, successful
+  exports, and no console errors.
+- Docs updated: `docs/graphs/export.md`.
+
 ## Next
 
 1. Phase 2 work is complete through slice 37 (including the repeated-measures
@@ -1234,8 +1260,9 @@ panel and trace counts. Result views update their residual plot caption.
    for nonlinear fits and model comparisons (slice 51), and residual plots    for simple linear regression (slice 52), residual order and normal Q-Q
    plots for those regression analyses (slice 53), multiple linear regression
    residual plots (slice 54), and multiple linear regression influence and
-   collinearity diagnostics (slice 55). Next Phase 3 slice: pick the next
-   roadmap item from `docs/playbook/roadmap.md`.
+   collinearity diagnostics (slice 55), and analysis figure and diagnostic table
+   exports (slice 56). Next Phase 3 slice: pick the next roadmap item from
+   `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 

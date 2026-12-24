@@ -4,6 +4,8 @@ import type {
   AssumptionCheck,
   MultipleLinearRegressionResult,
 } from "../api/client";
+import AnalysisFigureExportControls from "./AnalysisFigureExportControls";
+import AnalysisTableExportButton from "./AnalysisTableExportButton";
 import PlotlyChart from "./PlotlyChart";
 
 function formatNumber(value: number | null | undefined, digits = 6): string {
@@ -81,6 +83,10 @@ export default function MultipleLinearRegressionResultView({
             normal theoretical quantiles for each Y column.
           </p>
           <PlotlyChart figure={result.residual_plot} />
+          <AnalysisFigureExportControls
+            figure={result.residual_plot}
+            filenameStem={`${result.table_name}-multiple-linear-residuals`}
+          />
         </div>
       )}
 
@@ -234,6 +240,27 @@ export default function MultipleLinearRegressionResultView({
                     </tbody>
                   </table>
                 </div>
+                <AnalysisTableExportButton
+                  filenameStem={`${result.table_name}-${yr.title}-residuals-influence`}
+                  columns={[
+                    "Pair",
+                    "Residual",
+                    "Standardized residual",
+                    "Leverage",
+                    "Cook's distance",
+                    "Flag",
+                  ]}
+                  rows={yr.residual_points.map((point, index) => [
+                    index + 1,
+                    point.residual,
+                    point.standardized_residual,
+                    point.leverage,
+                    point.cooks_distance,
+                    point.standardized_residual_flagged || point.cooks_distance_flagged
+                      ? "Check"
+                      : "",
+                  ])}
+                />
                 {influence.note && <p className="muted">{influence.note}</p>}
               </>
             ) : (

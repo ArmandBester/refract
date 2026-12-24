@@ -7,6 +7,8 @@ import type {
   NonlinearParameterResult,
   NonlinearRegressionResult,
 } from "../api/client";
+import AnalysisFigureExportControls from "./AnalysisFigureExportControls";
+import AnalysisTableExportButton from "./AnalysisTableExportButton";
 import PlotlyChart from "./PlotlyChart";
 import {
   nonlinearConstraintSummary,
@@ -126,7 +128,13 @@ function InterpolationTable({
   );
 }
 
-function DiagnosticsBlock({ diag }: { diag: NonlinearDiagnostics }) {
+function DiagnosticsBlock({
+  diag,
+  filenameStem,
+}: {
+  diag: NonlinearDiagnostics;
+  filenameStem: string;
+}) {
   return (
     <>
       <dl className="stat-grid">
@@ -166,6 +174,13 @@ function DiagnosticsBlock({ diag }: { diag: NonlinearDiagnostics }) {
           </div>
         ) : (
           <p className="muted">No residuals computed.</p>
+        )}
+        {diag.residuals.length > 0 && (
+          <AnalysisTableExportButton
+            filenameStem={filenameStem}
+            columns={["Pair", "Residual"]}
+            rows={diag.residuals.map((residual, index) => [index + 1, residual])}
+          />
         )}
       </div>
     </>
@@ -286,6 +301,10 @@ export default function NonlinearRegressionResultView({
                 Observed points, fitted curve, and confidence band for each Y column.
               </p>
               <PlotlyChart figure={result.global_plot} />
+              <AnalysisFigureExportControls
+                figure={result.global_plot}
+                filenameStem={`${result.table_name}-nonlinear-global-curves`}
+              />
             </div>
           )}
 
@@ -297,6 +316,10 @@ export default function NonlinearRegressionResultView({
                 theoretical quantiles for each Y column.
               </p>
               <PlotlyChart figure={result.residual_plot} />
+              <AnalysisFigureExportControls
+                figure={result.residual_plot}
+                filenameStem={`${result.table_name}-nonlinear-residuals`}
+              />
             </div>
           )}
 
@@ -334,7 +357,10 @@ export default function NonlinearRegressionResultView({
                 confidencePercent={confidencePercent}
               />
               <h4>Residual diagnostics</h4>
-              <DiagnosticsBlock diag={yr.diagnostics} />
+              <DiagnosticsBlock
+                diag={yr.diagnostics}
+                filenameStem={`${result.table_name}-${yr.title}-residuals`}
+              />
             </section>
           ))}
         </>
@@ -348,6 +374,10 @@ export default function NonlinearRegressionResultView({
             theoretical quantiles for each Y column.
           </p>
           <PlotlyChart figure={result.residual_plot} />
+          <AnalysisFigureExportControls
+            figure={result.residual_plot}
+            filenameStem={`${result.table_name}-nonlinear-residuals`}
+          />
         </div>
       )}
 
@@ -416,7 +446,10 @@ export default function NonlinearRegressionResultView({
             )}
 
             <h4>Residual diagnostics</h4>
-            <DiagnosticsBlock diag={diag} />
+            <DiagnosticsBlock
+              diag={diag}
+              filenameStem={`${result.table_name}-${yr.title}-residuals`}
+            />
           </section>
         );
       })}

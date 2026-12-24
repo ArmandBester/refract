@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import json
-
 from fastapi import APIRouter, Body, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
@@ -31,6 +29,7 @@ from app.graphs.models import (
 from app.models import DataTable, User
 from app.services import graphs as graph_service
 from app.services import tables as table_service
+from app.services.exports import export_file_headers
 
 router = APIRouter(tags=["graphs"])
 
@@ -123,17 +122,10 @@ def volcano_graph(
 
 
 def _export_response(rendered: RenderedGraphExport) -> Response:
-    headers = {
-        "Content-Disposition": f'attachment; filename="{rendered.filename}"',
-        "X-Refract-Export-Params": json.dumps(
-            rendered.params.model_dump(mode="json"), separators=(",", ":")
-        ),
-        "Cache-Control": "no-store",
-    }
     return Response(
         content=rendered.content,
         media_type=rendered.media_type,
-        headers=headers,
+        headers=export_file_headers(rendered.filename, rendered.params),
     )
 
 

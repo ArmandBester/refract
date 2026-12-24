@@ -16,6 +16,7 @@ __all__ = [
     "MEDIA_TYPES",
     "RenderedGraphExport",
     "render_graph_export",
+    "safe_filename_part",
 ]
 
 LOGICAL_DPI = 96.0
@@ -38,7 +39,7 @@ class RenderedGraphExport:
     params: GraphExportParams
 
 
-def _safe_filename_part(text: str) -> str:
+def safe_filename_part(text: str) -> str:
     normalized = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
     cleaned = re.sub(r"[^A-Za-z0-9._-]+", "-", normalized.strip()).strip("-._")
     return cleaned[:80] or "graph"
@@ -77,7 +78,7 @@ def render_graph_export(
     except Exception as exc:  # Kaleido raises several browser/process exception types.
         raise GraphExportError("The graph could not be rendered for export.") from exc
     content = raw.encode("utf-8") if isinstance(raw, str) else raw
-    stem = _safe_filename_part(filename_stem)
+    stem = safe_filename_part(filename_stem)
     filename = f"{stem}.{params.format}"
     return RenderedGraphExport(
         content=content,

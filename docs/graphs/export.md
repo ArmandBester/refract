@@ -96,6 +96,40 @@ back to `graph` if nothing remains (for example `Dose/response: trial #2` become
 `Dose-response-trial-2-column.png`). Header injection via table names is prevented by
 the sanitization.
 
+## Analysis figures and diagnostic tables
+
+Analysis result views can export their backend-built figures through the same
+Kaleido renderer and export options:
+
+- `POST /api/exports/figure` body:
+  `{ "figure": FigurePayload, "export": GraphExportParams, "filename_stem": "..." }`.
+  It returns PNG, SVG, or PDF with the same media types, filename sanitization,
+  `Cache-Control: no-store`, and `X-Refract-Export-Params` echo as graph exports.
+  The frontend sends the exact `FigurePayload` already displayed by `PlotlyChart`, so
+  the exported figure matches the screen. The route requires authentication and does
+  not read or save per-table graph export defaults; analysis figure controls use the
+  built-in defaults (`8 x 5 in`, 300 DPI) each time.
+- `POST /api/exports/table` body:
+  `{ "filename_stem": "...", "columns": ["..."], "rows": [[...]] }`.
+  It returns UTF-8 CSV with `text/csv; charset=utf-8`, `Content-Disposition`, and
+  `Cache-Control: no-store`. CSV uses RFC 4180 quoting and CRLF line endings, writes
+  null cells as empty strings, preserves numeric values as text, writes booleans as
+  `true`/`false`, and prefixes text cells that start with a spreadsheet formula
+  character (`=`, `+`, `-`, `@`, tab, or carriage return) with a single quote. Limits
+  are 100 columns, 10,000 rows, 200 characters per header, and 10,000 characters per
+  cell; row widths must match the column count and numeric cells must be finite.
+
+The shared models and CSV renderer live in `backend/app/services/exports.py`; routes
+are in `backend/app/api/exports.py`. The frontend shares export draft parsing and
+validation in `frontend/src/tables/exportParams.ts`, used by `GraphExportControls`
+and `AnalysisFigureExportControls`. `AnalysisFigureExportControls` appears under
+analysis figures in the simple linear regression, multiple linear regression,
+nonlinear regression, nonlinear model comparison, global nonlinear model comparison,
+and repeated-measures mixed-model result views. `AnalysisTableExportButton` exports
+the diagnostic tables in those views (simple linear influence, multiple linear
+residuals and influence per Y column, nonlinear residuals, and mixed-model residuals
+and influence). Coefficient and parameter tables are not exported in this slice.
+
 ## Saved export defaults
 
 Export defaults are stored per **table** (one table maps to one graph family; graph
@@ -149,11 +183,15 @@ Kaleido 1.x requires a Chrome/Chromium executable and basic fonts:
   bounds, pixel-budget validation, PNG magic bytes and dimensions, SVG/PDF signatures
   and physical size, capture of the exact figure passed to Plotly (data preserved), PNG
   size/DPI kwargs, filename sanitization, and renderer failure wrapping.
+  `backend/tests/unit/test_analysis_exports.py` covers CSV quoting, null/bool/numeric
+  formatting, formula-safe text, filename sanitization, and table validation limits.
 - **API tests:** `backend/tests/api/test_graph_exports.py` covers successful PNG/SVG/PDF
   exports for all three graph families, content types, filenames, echoed headers,
   style and cell-edit reflection, 422 validation and wrong-kind rejection, 404 owner
   scoping, 503 renderer failure, export-defaults GET/PUT/DELETE roundtrips and
-  validation, and cleanup with the table. `backend/tests/api/test_phase1_acceptance.py`
+  validation, and cleanup with the table. `backend/tests/api/test_analysis_exports.py`
+  covers analysis figure formats and echoed params, CSV responses, validation, 503
+  renderer failure, and multi-user authentication. `backend/tests/api/test_phase1_acceptance.py`
   verifies that Column (bar/QQ/histogram), XY (line), and Grouped (bar) export routes
   pass the exact `FigurePayload`, resolved graph params, and filename stem matching the
   on-screen graph response.

@@ -1,4 +1,5 @@
 import type { NonlinearModelComparisonResult } from "../api/client";
+import AnalysisFigureExportControls from "./AnalysisFigureExportControls";
 import PlotlyChart from "./PlotlyChart";
 import {
   checkStatusLabel,
@@ -91,6 +92,10 @@ export default function NonlinearModelComparisonResultView({
             Observed points and both fitted models for each Y column.
           </p>
           <PlotlyChart figure={result.plot} />
+          <AnalysisFigureExportControls
+            figure={result.plot}
+            filenameStem={`${result.table_name}-model-comparison-curves`}
+          />
         </div>
       )}
 
@@ -102,6 +107,10 @@ export default function NonlinearModelComparisonResultView({
             order, and normal theoretical quantiles for each Y column.
           </p>
           <PlotlyChart figure={result.residual_plot} />
+          <AnalysisFigureExportControls
+            figure={result.residual_plot}
+            filenameStem={`${result.table_name}-model-comparison-residuals`}
+          />
         </div>
       )}
 

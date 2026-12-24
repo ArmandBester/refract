@@ -2707,6 +2707,14 @@ export interface GraphExportFile {
   filename: string;
 }
 
+export type AnalysisTableValue = string | number | boolean | null;
+
+export interface AnalysisTableExportRequest {
+  filename_stem: string;
+  columns: string[];
+  rows: AnalysisTableValue[][];
+}
+
 function formatErrorDetail(detail: unknown): string | null {
   if (typeof detail === "string") return detail;
   if (Array.isArray(detail)) {
@@ -2811,6 +2819,38 @@ export function exportVolcanoGraph(
       body: JSON.stringify({ graph, export: exportParams }),
     },
     `graph.${exportParams.format}`,
+  );
+}
+
+export function exportAnalysisFigure(
+  figure: FigurePayload,
+  filenameStem: string,
+  exportParams: GraphExportParams,
+): Promise<GraphExportFile> {
+  return apiFetchFile(
+    "/api/exports/figure",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        figure,
+        export: exportParams,
+        filename_stem: filenameStem,
+      }),
+    },
+    `analysis.${exportParams.format}`,
+  );
+}
+
+export function exportAnalysisTable(
+  request: AnalysisTableExportRequest,
+): Promise<GraphExportFile> {
+  return apiFetchFile(
+    "/api/exports/table",
+    {
+      method: "POST",
+      body: JSON.stringify(request),
+    },
+    "analysis.csv",
   );
 }
 

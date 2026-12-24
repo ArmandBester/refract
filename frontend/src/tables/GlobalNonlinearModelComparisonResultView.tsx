@@ -2,6 +2,7 @@ import type {
   GlobalComparisonFit,
   GlobalNonlinearModelComparisonResult,
 } from "../api/client";
+import AnalysisFigureExportControls from "./AnalysisFigureExportControls";
 import PlotlyChart from "./PlotlyChart";
 import {
   checkStatusLabel,
@@ -223,6 +224,10 @@ export default function GlobalNonlinearModelComparisonResultView({
             Observed points and both fitted models for each Y column.
           </p>
           <PlotlyChart figure={result.plot} />
+          <AnalysisFigureExportControls
+            figure={result.plot}
+            filenameStem={`${result.table_name}-global-model-comparison-curves`}
+          />
         </div>
       )}
 
@@ -234,6 +239,10 @@ export default function GlobalNonlinearModelComparisonResultView({
             order, and normal theoretical quantiles for each Y column.
           </p>
           <PlotlyChart figure={result.residual_plot} />
+          <AnalysisFigureExportControls
+            figure={result.residual_plot}
+            filenameStem={`${result.table_name}-global-model-comparison-residuals`}
+          />
         </div>
       )}
 

@@ -1,4 +1,6 @@
 import type { RepeatedMeasuresMixedModelResult } from "../api/client";
+import AnalysisFigureExportControls from "./AnalysisFigureExportControls";
+import AnalysisTableExportButton from "./AnalysisTableExportButton";
 import PlotlyChart from "./PlotlyChart";
 
 export default function RepeatedMeasuresMixedModelResultView({
@@ -44,11 +46,25 @@ export default function RepeatedMeasuresMixedModelResultView({
             ))}
           </tbody>
         </table>
+        <AnalysisTableExportButton
+          filenameStem={`${result.table_name}-mixed-model-residuals`}
+          columns={["Subject", "Condition", "Residual", "Conditional residual"]}
+          rows={result.residuals.map((item) => [
+            item.subject,
+            item.condition,
+            item.residual,
+            item.conditional_residual,
+          ])}
+        />
       </section>
       {result.residual_plot && (
         <section>
           <h4>Residual plot</h4>
           <PlotlyChart figure={result.residual_plot} />
+          <AnalysisFigureExportControls
+            figure={result.residual_plot}
+            filenameStem={`${result.table_name}-mixed-model-residual-plot`}
+          />
         </section>
       )}
       <section>
@@ -122,6 +138,16 @@ export default function RepeatedMeasuresMixedModelResultView({
             ))}
           </tbody>
         </table>
+        <AnalysisTableExportButton
+          filenameStem={`${result.table_name}-mixed-model-influence`}
+          columns={["Subject", "Cook's distance", "Max |standard residual|", "Flag"]}
+          rows={result.influence.map((item) => [
+            item.subject,
+            item.cook_distance,
+            item.max_abs_residual,
+            item.flagged ? "Check" : "",
+          ])}
+        />
       </section>
       <ul>
         {result.checks.map((check) => (
