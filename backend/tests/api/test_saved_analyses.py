@@ -908,6 +908,74 @@ def test_recompute_start_marks_job_failed_when_submit_fails(app_factory, monkeyp
         assert finished["recomputed"] == 1
 
 
+def test_cancel_bulk_recompute_stops_before_next_item(app_factory, monkeypatch) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _column_table(client, project_id)
+        table_id = table["id"]
+        saved_ids = [
+            _save(
+                client,
+                table_id,
+                {
+                    "analysis_key": "descriptive",
+                    "title": title,
+                    "params": {"confidence_level": 0.95, "frequency_bins": 10, "alpha": 0.05},
+                },
+            )["id"]
+            for title in ("Summary A", "Summary B")
+        ]
+        edited = client.patch(
+            f"/api/tables/{table_id}/cells",
+            json={"updates": [{"row": 0, "col": 0, "value": "10"}]},
+        )
+        assert edited.status_code == 200
+        assert client.post(
+            f"/api/tables/{table_id}/saved-analyses/recompute-stale/cancel"
+        ).status_code == 404
+        started, release = _gate_first_analysis(monkeypatch)
+
+        started_response = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
+        assert started_response.status_code == 202
+        assert started_response.json()["cancel_requested"] is False
+        try:
+            assert started.wait(timeout=5)
+            cancelled = client.post(
+                f"/api/tables/{table_id}/saved-analyses/recompute-stale/cancel"
+            )
+            assert cancelled.status_code == 202
+            assert cancelled.json()["status"] == "running"
+            assert cancelled.json()["cancel_requested"] is True
+        finally:
+            release.set()
+
+        finished = _wait_recompute_job(client, table_id)
+        assert finished["status"] == "cancelled"
+        assert finished["total_stale"] == 2
+        assert finished["processed"] == 1
+        assert finished["recomputed"] == 1
+        assert finished["failed"] == 0
+        assert finished["skipped"] == 0
+        assert finished["undo_available"] is True
+        saved = client.get(f"/api/tables/{table_id}/saved-analyses").json()
+        assert sum(item["stale"] for item in saved) == 1
+        undone = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale/undo")
+        assert undone.status_code == 200
+        assert undone.json()["restored"] == 1
+        assert undone.json()["skipped"] == 0
+        assert client.post(
+            f"/api/tables/{table_id}/saved-analyses/recompute-stale/cancel"
+        ).status_code == 409
+
+        restarted = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
+        assert restarted.status_code == 202
+        assert restarted.json()["cancel_requested"] is False
+        completed = _wait_recompute_job(client, table_id)
+        assert completed["status"] == "completed"
+        assert completed["processed"] == 2
+        assert {item["id"] for item in completed["items"]} == set(saved_ids)
+
+
 def test_restart_marks_running_recompute_job_as_interrupted(tmp_path: Path) -> None:
     url = f"sqlite:///{tmp_path / 'restart.db'}"
     engine = create_engine_from_url(url)
@@ -1033,6 +1101,9 @@ def test_saved_analysis_requires_owner_in_multi_user_mode(app_factory) -> None:
         assert client.get("/api/saved-analyses/1").status_code == 401
         assert client.get("/api/tables/1/saved-analyses/recompute-stale").status_code == 401
         assert client.post("/api/tables/1/saved-analyses/recompute-stale").status_code == 401
+        assert (
+            client.post("/api/tables/1/saved-analyses/recompute-stale/cancel").status_code == 401
+        )
         assert client.post("/api/tables/1/saved-analyses/recompute-stale/undo").status_code == 401
 
         client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
@@ -1059,6 +1130,12 @@ def test_saved_analysis_requires_owner_in_multi_user_mode(app_factory) -> None:
         )
         assert (
             client.post(f"/api/tables/{table['id']}/saved-analyses/recompute-stale").status_code
+            == 404
+        )
+        assert (
+            client.post(
+                f"/api/tables/{table['id']}/saved-analyses/recompute-stale/cancel"
+            ).status_code
             == 404
         )
         assert (

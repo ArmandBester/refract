@@ -220,6 +220,7 @@ def start_recompute_job(db: Session, table: DataTable) -> tuple[SavedAnalysisRec
         "items": [],
         "error": None,
         "claimed": False,
+        "cancel_requested": False,
     }
     if job is None:
         job = SavedAnalysisRecomputeJob(table_id=table.id, **values)
@@ -361,6 +362,34 @@ def _recompute_one(
     return item, previous_snapshot
 
 
+def _cancel_requested(db: Session, job_id: int) -> bool:
+    return bool(
+        db.scalar(
+            select(SavedAnalysisRecomputeJob.cancel_requested).where(
+                SavedAnalysisRecomputeJob.id == job_id
+            )
+        )
+    )
+
+
+def cancel_recompute_job(db: Session, table_id: int) -> SavedAnalysisRecomputeJob | None:
+    job = get_recompute_job(db, table_id)
+    if job is None or job.status != "running":
+        return job
+    db.execute(
+        update(SavedAnalysisRecomputeJob)
+        .where(
+            SavedAnalysisRecomputeJob.id == job.id,
+            SavedAnalysisRecomputeJob.status == "running",
+        )
+        .values(cancel_requested=True)
+        .execution_options(synchronize_session=False)
+    )
+    db.commit()
+    db.refresh(job)
+    return job
+
+
 def _table_snapshot(table: DataTable) -> DataTable:
     return DataTable(
         id=table.id,
@@ -395,6 +424,8 @@ def run_recompute_job(db: Session, table_id: int) -> None:
     db.commit()
     undo_entries: list[dict[str, Any]] = []
     for saved in stale:
+        if _cancel_requested(db, job.id):
+            break
         item, undo_entry = _recompute_one(db, table, saved, saved.version)
         if undo_entry is not None:
             undo_entries.append(undo_entry)
@@ -413,7 +444,8 @@ def run_recompute_job(db: Session, table_id: int) -> None:
             _store_recompute_batch(db, table, undo_entries)
         else:
             db.commit()
-    job.status = "completed"
+    cancelled = _cancel_requested(db, job.id) and job.processed < job.total_stale
+    job.status = "cancelled" if cancelled else "completed"
     db.commit()
 
 

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   ApiError,
+  cancelStaleSavedAnalyses,
   getStaleRecomputeJob,
   listSavedAnalyses,
   recomputeSavedAnalysis,
@@ -31,6 +32,7 @@ export default function SavedAnalysesSection({
   const [undoing, setUndoing] = useState(false);
   const [undoResult, setUndoResult] = useState<SavedAnalysisRecomputeUndoResult | null>(null);
   const [itemPending, setItemPending] = useState<number | null>(null);
+  const [cancelling, setCancelling] = useState(false);
 
   const listQuery = useQuery({
     queryKey: ["saved-analyses", tableId, revision],
@@ -108,6 +110,21 @@ export default function SavedAnalysesSection({
     }
   };
 
+  const handleCancel = async () => {
+    setCancelling(true);
+    setActionError(null);
+    try {
+      const response = await cancelStaleSavedAnalyses(tableId);
+      queryClient.setQueryData(["saved-recompute-job", tableId], response);
+    } catch (error) {
+      setActionError(
+        error instanceof ApiError ? error.message : "The bulk recompute could not be cancelled.",
+      );
+    } finally {
+      setCancelling(false);
+    }
+  };
+
   const handleUndo = async () => {
     setUndoing(true);
     setActionError(null);
@@ -158,6 +175,12 @@ export default function SavedAnalysesSection({
                 ? `${job.processed} of ${job.total_stale} finished: ${job.recomputed} recomputed, ${job.failed} failed, ${job.skipped} skipped, ${job.changed} changed.`
                 : "Starting…"}
             </p>
+          ) : job.status === "cancelled" ? (
+            <p>
+              <strong>Bulk recompute cancelled.</strong> {job.processed} of {job.total_stale}{" "}
+              finished: {job.recomputed} recomputed, {job.failed} failed, {job.skipped} skipped,{" "}
+              {job.changed} changed.
+            </p>
           ) : job.status === "failed" ? (
             <p>
               <strong>Bulk recompute stopped.</strong> {job.error ?? "An error occurred."}{" "}
@@ -167,6 +190,18 @@ export default function SavedAnalysesSection({
             <p>
               <strong>Bulk recompute finished.</strong> {job.recomputed} of {job.total_stale}{" "}
               recomputed, {job.failed} failed, {job.skipped} skipped, {job.changed} changed.
+            </p>
+          )}
+          {jobRunning && (
+            <p className="saved-recompute-cancel">
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => void handleCancel()}
+                disabled={cancelling || job.cancel_requested}
+              >
+                {cancelling || job.cancel_requested ? "Cancelling…" : "Cancel recompute"}
+              </button>
             </p>
           )}
           {!jobRunning && job.undo_available && (

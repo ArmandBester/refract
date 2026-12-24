@@ -44,7 +44,7 @@ def test_migrations_upgrade_fresh_database(tmp_path: Path, monkeypatch) -> None:
     assert "graph_settings" in table_columns
     assert "volcano_graph_settings" in table_columns
     assert "version" in saved_columns
-    assert {"claimed", "skipped"} <= job_columns
+    assert {"claimed", "skipped", "cancel_requested"} <= job_columns
 
     settings = Settings(
         auth_mode="single_user", database_url=url, static_dir=str(tmp_path / "static")

@@ -47,6 +47,13 @@ the reusable process-pool and Server-Sent Events infrastructure is not built yet
   status is `running`, shows processed counts and finished items, and refreshes the saved
   list and details when the job finishes. Reloading the page reconnects to the running
   job.
+- **Cancel:** `POST /api/tables/{table_id}/saved-analyses/recompute-stale/cancel` sets a
+  `cancel_requested` flag (migration `0013_recompute_job_cancel`) on a running job and
+  returns it. The worker checks the flag before each saved analysis, stops after the
+  current item, and marks the job `cancelled` with the committed progress. A cancelled
+  job keeps its partial undo batch and can be started again. Cancel returns 404 when the
+  table has no job and 409 when no job is running. The frontend shows a Cancel button
+  while a job is running and disables it while cancellation is pending.
 - **Startup recovery:** when the backend starts, any job left in the `running` state is
   marked `failed` with an interrupted message. A restart cannot leave a table stuck with
   polling and undo blocked. Committed progress and undo snapshots stay in place.

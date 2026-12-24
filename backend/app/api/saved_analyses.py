@@ -62,7 +62,9 @@ def _summary(saved: SavedAnalysis, table: DataTable) -> SavedAnalysisSummaryOut:
 def _job_out(job: SavedAnalysisRecomputeJob) -> SavedAnalysisRecomputeJobOut:
     return SavedAnalysisRecomputeJobOut(
         table_id=job.table_id,
-        status=cast("Literal['running', 'completed', 'failed']", job.status),
+        status=cast(
+            "Literal['running', 'completed', 'failed', 'cancelled']", job.status
+        ),
         total_stale=job.total_stale,
         processed=job.processed,
         recomputed=job.recomputed,
@@ -70,6 +72,7 @@ def _job_out(job: SavedAnalysisRecomputeJob) -> SavedAnalysisRecomputeJobOut:
         skipped=job.skipped,
         changed=job.changed,
         undo_available=job.undo_available,
+        cancel_requested=job.cancel_requested,
         items=[SavedAnalysisRecomputeItemOut.model_validate(item) for item in job.items],
         error=job.error,
     )
@@ -149,6 +152,29 @@ def get_stale_recompute_job(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No bulk recompute job",
+        )
+    return _job_out(job)
+
+
+@router.post(
+    "/api/tables/{table_id}/saved-analyses/recompute-stale/cancel",
+    response_model=SavedAnalysisRecomputeJobOut,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def cancel_stale_recompute(
+    table_id: int, current_user: CurrentUser, db: DbDep
+) -> SavedAnalysisRecomputeJobOut:
+    table = _get_owned_table(current_user, db, table_id)
+    job = service.cancel_recompute_job(db, table.id)
+    if job is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No bulk recompute job",
+        )
+    if job.status != "running":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="No bulk recompute is running",
         )
     return _job_out(job)
 

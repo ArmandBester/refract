@@ -1285,6 +1285,11 @@ panel and trace counts. Result views update their residual plot caption.
   state is marked `failed` with an interrupted message, so a restart cannot leave polling
   and undo blocked. If the executor rejects a worker submission, the start request marks
   the job `failed` with the error message.
+- Added cancel for a running bulk stale recompute job: `POST
+  /api/tables/{table_id}/saved-analyses/recompute-stale/cancel` sets `cancel_requested`
+  (migration `0013_recompute_job_cancel`). The worker stops before the next saved analysis
+  and marks the job `cancelled`, keeping committed progress and the partial undo batch.
+  The saved section shows a Cancel button while the job runs and a cancelled summary.
 - Added one-click undo for bulk stale recompute: `POST
   /api/tables/{table_id}/saved-analyses/recompute-stale/undo` restores the previous result,
   summary, and fingerprint stored in `saved_analysis_recompute_batches` (migration

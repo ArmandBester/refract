@@ -175,7 +175,7 @@ class SavedAnalysisRecomputeItemOut(BaseModel):
 
 class SavedAnalysisRecomputeJobOut(BaseModel):
     table_id: int
-    status: Literal["running", "completed", "failed"]
+    status: Literal["running", "completed", "failed", "cancelled"]
     total_stale: int
     processed: int
     recomputed: int
@@ -183,6 +183,7 @@ class SavedAnalysisRecomputeJobOut(BaseModel):
     skipped: int
     changed: int
     undo_available: bool
+    cancel_requested: bool
     items: list[SavedAnalysisRecomputeItemOut]
     error: str | None
 

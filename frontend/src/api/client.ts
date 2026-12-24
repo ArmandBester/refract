@@ -3658,7 +3658,7 @@ export interface SavedAnalysisRecomputeItem {
 
 export interface SavedAnalysisRecomputeJob {
   table_id: number;
-  status: "running" | "completed" | "failed";
+  status: "running" | "completed" | "failed" | "cancelled";
   total_stale: number;
   processed: number;
   recomputed: number;
@@ -3666,6 +3666,7 @@ export interface SavedAnalysisRecomputeJob {
   skipped: number;
   changed: number;
   undo_available: boolean;
+  cancel_requested: boolean;
   items: SavedAnalysisRecomputeItem[];
   error: string | null;
 }
@@ -3690,6 +3691,15 @@ export async function getStaleRecomputeJob(
     if (error instanceof ApiError && error.status === 404) return null;
     throw error;
   }
+}
+
+export function cancelStaleSavedAnalyses(
+  tableId: number | string,
+): Promise<SavedAnalysisRecomputeJob> {
+  return apiFetch<SavedAnalysisRecomputeJob>(
+    `/api/tables/${tableId}/saved-analyses/recompute-stale/cancel`,
+    { method: "POST" },
+  );
 }
 
 export interface SavedAnalysisRecomputeUndoResult {
