@@ -5,6 +5,7 @@ import {
   ApiError,
   getStaleRecomputeJob,
   listSavedAnalyses,
+  recomputeSavedAnalysis,
   recomputeStaleSavedAnalyses,
   undoStaleSavedAnalyses,
   type SavedAnalysisRecomputeJob,
@@ -28,6 +29,7 @@ export default function SavedAnalysesSection({
   const [actionError, setActionError] = useState<string | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [undoRestored, setUndoRestored] = useState<number | null>(null);
+  const [itemPending, setItemPending] = useState<number | null>(null);
 
   const listQuery = useQuery({
     queryKey: ["saved-analyses", tableId, revision],
@@ -66,6 +68,7 @@ export default function SavedAnalysesSection({
   const pinned = items.filter((item) => item.pinned);
   const unpinned = items.filter((item) => !item.pinned);
   const staleCount = items.filter((item) => item.stale).length;
+  const savedById = new Map(items.map((item) => [item.id, item]));
 
   const handleRecomputeStale = async () => {
     setPending(true);
@@ -85,6 +88,22 @@ export default function SavedAnalysesSection({
       );
     } finally {
       setPending(false);
+    }
+  };
+
+  const handleItemRecompute = async (id: number) => {
+    setItemPending(id);
+    setActionError(null);
+    try {
+      await recomputeSavedAnalysis(id);
+      await queryClient.invalidateQueries({ queryKey: ["saved-analyses", tableId] });
+      await queryClient.invalidateQueries({ queryKey: ["saved-analysis", id] });
+    } catch (error) {
+      setActionError(
+        error instanceof ApiError ? error.message : "The saved result could not be recomputed.",
+      );
+    } finally {
+      setItemPending(null);
     }
   };
 
@@ -169,32 +188,51 @@ export default function SavedAnalysesSection({
           )}
           {job.items.length > 0 && (
             <ul>
-              {job.items.map((item) => (
-                <li key={item.id}>
-                  <strong>{item.title}</strong>:{" "}
-                  {item.status === "failed" ? (
-                    <>
-                      failed ({item.error}). The old result was kept.
-                    </>
-                  ) : item.status === "skipped" ? (
-                    item.skip_reason === "deleted" ? (
-                      <>skipped because it was deleted during the job. There is nothing to recompute.</>
-                    ) : (
+              {job.items.map((item) => {
+                const canRecompute =
+                  savedById.get(item.id)?.stale === true &&
+                  (item.status === "failed" ||
+                    (item.status === "skipped" && item.skip_reason !== "deleted"));
+                return (
+                  <li key={item.id}>
+                    <strong>{item.title}</strong>:{" "}
+                    {item.status === "failed" ? (
                       <>
-                        skipped because it changed during the job. Start the bulk recompute again
-                        to update it.
+                        failed ({item.error}). The old result was kept.
                       </>
-                    )
-                  ) : item.changed ? (
-                    <>
-                      changed in {item.changed_sections.join(", ") || "the result"}. Previous
-                      summary: {item.previous_summary} New summary: {item.summary}
-                    </>
-                  ) : (
-                    "recomputed with no change to the result."
-                  )}
-                </li>
-              ))}
+                    ) : item.status === "skipped" ? (
+                      item.skip_reason === "deleted" ? (
+                        <>
+                          skipped because it was deleted during the job. There is nothing to
+                          recompute.
+                        </>
+                      ) : (
+                        <>skipped because it changed during the job.</>
+                      )
+                    ) : item.changed ? (
+                      <>
+                        changed in {item.changed_sections.join(", ") || "the result"}. Previous
+                        summary: {item.previous_summary} New summary: {item.summary}
+                      </>
+                    ) : (
+                      "recomputed with no change to the result."
+                    )}
+                    {canRecompute && (
+                      <>
+                        {" "}
+                        <button
+                          type="button"
+                          className="secondary"
+                          onClick={() => void handleItemRecompute(item.id)}
+                          disabled={pending || jobRunning || undoing || itemPending === item.id}
+                        >
+                          {itemPending === item.id ? "Recomputing…" : "Recompute"}
+                        </button>
+                      </>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

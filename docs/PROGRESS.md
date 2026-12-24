@@ -1275,7 +1275,8 @@ panel and trace counts. Result views update their residual plot caption.
   bulk worker writes only when the version still matches the job start, so concurrent
   changes or deletes are not overwritten; those items are reported as skipped, not
   failed, with a `skip_reason` of `changed` or `deleted`, and the job records a `skipped`
-  count (migration `0012_recompute_job_skipped`).
+  count (migration `0012_recompute_job_skipped`). Failed and changed skipped items in the
+  summary have a Recompute button for a single saved analysis.
   Undo uses the same version check and skips saved
   analyses changed after the bulk job. Bulk jobs store a `claimed` flag (migration
   `0011_recompute_job_claims`); the start request claims atomically and a worker must claim
