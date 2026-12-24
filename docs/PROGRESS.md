@@ -1130,6 +1130,27 @@ echo.
 `docs/stats/nonlinear-regression.md`, `docs/stats/nonlinear-model-comparison.md`,
 `docs/stats/global-nonlinear-model-comparison.md`.
 
+### Phase 3 — Simple linear regression residual plots (slice 52)
+
+- Moved the shared two-panel residual plot builder from
+`backend/app/graphs/nonlinear_residual_plots.py` to
+`backend/app/graphs/residual_plots.py`. Nonlinear fit and comparison builders
+keep their names, and the simple linear builder adds `residual_plot` to simple
+linear regression and correlation results.
+- Added `ResidualPoint` to `backend/app/stats/common.py` with an optional
+`standardized_residual`; `NonlinearResidualPoint` stays as an alias. Simple
+linear results now carry `residual_points` with observed X, fitted value, raw
+residual, and the existing influence `rstandard` value. Points with an
+undefined standardized residual are omitted from the plot.
+- R golden generator emits residual points from `fitted`, `residuals`, and
+`rstandard`; the golden test checks the point fields and the residual plot
+traces and layout. Shared residual plot layout checks live in
+`backend/tests/golden/residual_plot_checks.py`. Unit and API tests cover the
+simple linear residual plot and endpoint.
+- Frontend `client.ts` types and `SimpleLinearRegressionResultView` render the
+residual figure with `PlotlyChart`. Docs updated:
+`docs/stats/simple-linear-regression.md`.
+
 ## Next
 
 1. Phase 2 work is complete through slice 37 (including the repeated-measures
@@ -1142,9 +1163,10 @@ echo.
    (slice 45), nonlinear interpolation of unknown X values (slice 46), and
    weighted nonlinear regression (slice 47), nonlinear model comparison
    (slice 48), global nonlinear model comparison (slice 49), and result plots
-   for global nonlinear fits and model comparisons (slice 50), and residual plots
-   for nonlinear fits and model comparisons (slice 51). Next Phase 3 slice: pick
-   the next roadmap item from `docs/playbook/roadmap.md`.
+   for global nonlinear fits and model comparisons (slice 50), residual plots
+   for nonlinear fits and model comparisons (slice 51), and residual plots for
+   simple linear regression (slice 52). Next Phase 3 slice: pick the next
+   roadmap item from `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 

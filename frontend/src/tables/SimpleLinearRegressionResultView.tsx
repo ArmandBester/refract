@@ -4,6 +4,7 @@ import type {
   AssumptionCheck,
   SimpleLinearRegressionResult,
 } from "../api/client";
+import PlotlyChart from "./PlotlyChart";
 
 function formatNumber(value: number | null | undefined, digits = 6): string {
   if (value === null || value === undefined) return "—";
@@ -69,6 +70,17 @@ export default function SimpleLinearRegressionResultView({
           ))}
         </ul>
       </div>
+
+      {result.residual_plot && (
+        <div>
+          <h3>Residual plots</h3>
+          <p className="muted">
+            Standardized residuals against X and against fitted values for each Y
+            column.
+          </p>
+          <PlotlyChart figure={result.residual_plot} />
+        </div>
+      )}
 
       {result.y_results.map((yr) => {
         const corr = yr.correlation;

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from pydantic import BaseModel, Field
 
-from app.stats.common import AssumptionCheck, ResidualDiagnostics
+from app.stats.common import AssumptionCheck, ResidualDiagnostics, ResidualPoint
 
 
 class SimpleLinearRegressionInputError(ValueError):
@@ -119,6 +121,7 @@ class SimpleLinearRegressionYResult(BaseModel):
     prediction: PredictionResult | None = None
     diagnostics: ResidualDiagnostics
     influence: InfluenceDiagnostics
+    residual_points: list[ResidualPoint] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
 
 
@@ -132,6 +135,7 @@ class SimpleLinearRegressionResult(BaseModel):
     y_results: list[SimpleLinearRegressionYResult]
     checks: list[AssumptionCheck]
     summary: str
+    residual_plot: dict[str, Any] | None = None
 
 
 __all__ = [

@@ -2982,6 +2982,13 @@ export interface SimpleLinearRegressionParams {
   predict_x?: number | null;
 }
 
+export interface SimpleLinearResidualPoint {
+  x: number;
+  fitted: number;
+  residual: number;
+  standardized_residual: number | null;
+}
+
 export interface SimpleLinearRegressionResult {
   table_id: number;
   table_name: string;
@@ -3074,10 +3081,12 @@ export interface SimpleLinearRegressionResult {
       cooks_distance_threshold: number | null;
       note?: string | null;
     };
+    residual_points: SimpleLinearResidualPoint[];
     notes: string[];
   }[];
   checks: AssumptionCheck[];
   summary: string;
+  residual_plot: FigurePayload | null;
 }
 
 export function computeSimpleLinearRegression(

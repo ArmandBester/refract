@@ -1,4 +1,4 @@
-"""Residual plots for nonlinear fits and model comparisons."""
+"""Standardized residual plots for fits and model comparisons."""
 
 from __future__ import annotations
 
@@ -11,16 +11,15 @@ from plotly.subplots import make_subplots
 from app.graphs.common import escape_text, serialize_figure, style_layout
 from app.graphs.models import FigurePayload, GraphStyle
 from app.graphs.nonlinear_fit_plots import MODEL_A_COLOR, MODEL_B_COLOR, OBSERVED_POINT_SIZE
+from app.stats.common import ResidualPoint
 from app.stats.nonlinear_model_comparison_global_models import (
     GlobalNonlinearModelComparisonResult,
 )
 from app.stats.nonlinear_model_comparison_models import (
     NonlinearModelComparisonResult,
 )
-from app.stats.nonlinear_regression_models import (
-    NonlinearRegressionResult,
-    NonlinearResidualPoint,
-)
+from app.stats.nonlinear_regression_models import NonlinearRegressionResult
+from app.stats.simple_linear_regression_models import SimpleLinearRegressionResult
 
 ZERO_LINE_COLOR = "#666666"
 Y_TITLE = "Standardized residual"
@@ -28,9 +27,16 @@ FITTED_X_TITLE = "Fitted value"
 
 
 @dataclass(frozen=True)
+class _PlotPoint:
+    x: float
+    fitted: float
+    standardized_residual: float
+
+
+@dataclass(frozen=True)
 class _Series:
     name: str
-    points: Sequence[NonlinearResidualPoint]
+    points: Sequence[_PlotPoint]
     color: str
 
 
@@ -44,10 +50,15 @@ def _axis_key(prefix: str, index: int) -> str:
     return prefix if index == 1 else f"{prefix}{index}"
 
 
-def _series(name: str, points: Sequence[NonlinearResidualPoint], color: str) -> list[_Series]:
-    if not points:
+def _series(name: str, points: Sequence[ResidualPoint], color: str) -> list[_Series]:
+    plotted: list[_PlotPoint] = []
+    for point in points:
+        value = point.standardized_residual
+        if value is not None:
+            plotted.append(_PlotPoint(point.x, point.fitted, value))
+    if not plotted:
         return []
-    return [_Series(name=name, points=points, color=color)]
+    return [_Series(name=name, points=plotted, color=color)]
 
 
 def _build_figure(
@@ -55,10 +66,7 @@ def _build_figure(
     x_title: str,
     panels: Sequence[_Panel],
 ) -> FigurePayload | None:
-    visible_panels = [
-        _Panel(title=panel.title, series=[s for s in panel.series if s.points]) for panel in panels
-    ]
-    visible_panels = [panel for panel in visible_panels if panel.series]
+    visible_panels = [panel for panel in panels if panel.series]
     if not visible_panels:
         return None
     rows = len(visible_panels)
@@ -167,7 +175,7 @@ def build_fit_residual_plot(result: NonlinearRegressionResult) -> FigurePayload 
         title = f"Residuals: {label}"
         entries = [(yr.title, yr.fit.residual_points) for yr in result.y_results]
     panels = [
-        _Panel(title=panel_title, series=[_Series("Residuals", points, MODEL_A_COLOR)])
+        _Panel(title=panel_title, series=_series("Residuals", points, MODEL_A_COLOR))
         for panel_title, points in entries
     ]
     return _build_figure(title, result.x_column_title, panels)
@@ -245,8 +253,27 @@ def build_global_comparison_residual_plot(
     )
 
 
+def build_simple_linear_residual_plot(
+    result: SimpleLinearRegressionResult,
+) -> FigurePayload | None:
+    """Plot simple linear regression standardized residuals per Y column."""
+    panels = [
+        _Panel(
+            title=yr.title,
+            series=_series("Residuals", yr.residual_points, MODEL_A_COLOR),
+        )
+        for yr in result.y_results
+    ]
+    return _build_figure(
+        "Residuals: simple linear regression",
+        result.x_column_title,
+        panels,
+    )
+
+
 __all__ = [
     "build_comparison_residual_plot",
     "build_fit_residual_plot",
     "build_global_comparison_residual_plot",
+    "build_simple_linear_residual_plot",
 ]

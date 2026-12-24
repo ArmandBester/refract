@@ -4,7 +4,7 @@ import math
 from pathlib import Path
 
 from app.graphs.nonlinear_fit_plots import build_model_comparison_plot
-from app.graphs.nonlinear_residual_plots import build_comparison_residual_plot
+from app.graphs.residual_plots import build_comparison_residual_plot
 from app.stats.nonlinear_model_comparison import compute_nonlinear_model_comparison
 from app.stats.nonlinear_model_comparison_models import (
     NonlinearModelComparisonParams,
@@ -14,6 +14,7 @@ from app.stats.nonlinear_regression_models import (
     NonlinearRegressionColumn,
     NonlinearRegressionInput,
 )
+from tests.golden.residual_plot_checks import assert_residual_plot_layout
 
 GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden" / "nonlinear_model_comparison"
 
@@ -108,9 +109,7 @@ def _assert_model(got, want) -> None:
 
 def _assert_residual_points(got_points, want_points, label: str) -> None:
     assert len(got_points) == len(want_points), label
-    for index, (got_point, want_point) in enumerate(
-        zip(got_points, want_points, strict=True)
-    ):
+    for index, (got_point, want_point) in enumerate(zip(got_points, want_points, strict=True)):
         _assert_close(got_point.x, want_point["x"], label=f"{label}.x[{index}]")
         _assert_close(
             got_point.fitted,
@@ -222,15 +221,11 @@ def test_nonlinear_model_comparison_plot_golden_against_r_nls() -> None:
             assert observations["name"] == "Observed points"
             assert observations["mode"] == "markers"
             _assert_trace_points(observations, want["observations"], "obs")
-            assert curve_a["name"] == (
-                f"Model A: {want['model_a']['equation_label']}"
-            )
+            assert curve_a["name"] == (f"Model A: {want['model_a']['equation_label']}")
             assert curve_a["mode"] == "lines"
             assert curve_a["line"]["color"] == "#2f6f9f"
             _assert_trace_points(curve_a, want["model_a"]["curve"], "curve_a")
-            assert curve_b["name"] == (
-                f"Model B: {want['model_b']['equation_label']}"
-            )
+            assert curve_b["name"] == (f"Model B: {want['model_b']['equation_label']}")
             assert curve_b["mode"] == "lines"
             assert curve_b["line"]["color"] == "#b23a48"
             _assert_trace_points(curve_b, want["model_b"]["curve"], "curve_b")
@@ -310,32 +305,11 @@ def test_nonlinear_model_comparison_residual_plot_golden_against_r_nls() -> None
                         atol=1e-3,
                     )
                 offset += 1
-        rows = len(y_results)
-        left_bottom = (rows - 1) * 2 + 1
-        right_bottom = left_bottom + 1
-        left_key = "xaxis" if left_bottom == 1 else f"xaxis{left_bottom}"
-        right_key = "xaxis" if right_bottom == 1 else f"xaxis{right_bottom}"
-        assert plot.layout[left_key]["title"]["text"] == "X"
-        assert plot.layout[right_key]["title"]["text"] == "Fitted value"
-        for panel_index in range(rows):
-            left_y = panel_index * 2 + 1
-            right_y = left_y + 1
-            left_y_key = "yaxis" if left_y == 1 else f"yaxis{left_y}"
-            right_y_key = "yaxis" if right_y == 1 else f"yaxis{right_y}"
-            assert plot.layout[left_y_key]["title"]["text"] == "Standardized residual"
-            assert "title" not in plot.layout[right_y_key]
-        assert len(plot.layout["annotations"]) == 2 * rows
-        assert plot.layout["showlegend"] is True
-        assert plot.layout["template"] == {}
-        json.dumps(plot.model_dump(), allow_nan=False)
+        assert_residual_plot_layout(plot, "X", len(y_results))
 
 
 def _assert_trace_points(trace, want_points, label: str) -> None:
     assert len(trace["x"]) == len(want_points), label
     for index, want_point in enumerate(want_points):
-        _assert_close(
-            trace["x"][index], want_point["x"], label=f"{label}.x[{index}]"
-        )
-        _assert_close(
-            trace["y"][index], want_point["y"], label=f"{label}.y[{index}]"
-        )
+        _assert_close(trace["x"][index], want_point["x"], label=f"{label}.x[{index}]")
+        _assert_close(trace["y"][index], want_point["y"], label=f"{label}.y[{index}]")

@@ -9,10 +9,11 @@ from app.graphs.nonlinear_fit_plots import (
     build_global_fit_plot,
     build_model_comparison_plot,
 )
-from app.graphs.nonlinear_residual_plots import (
+from app.graphs.residual_plots import (
     build_comparison_residual_plot,
     build_fit_residual_plot,
     build_global_comparison_residual_plot,
+    build_simple_linear_residual_plot,
 )
 from app.models import DataTable
 from app.stats.column_data import column_title
@@ -896,7 +897,10 @@ def simple_linear_regression_table(
     table: DataTable, params: SimpleLinearRegressionParams
 ) -> SimpleLinearRegressionResult:
     """Run simple linear regression and correlation on a table snapshot."""
-    return compute_simple_linear_regression(table_to_simple_linear_regression_input(table), params)
+    result = compute_simple_linear_regression(
+        table_to_simple_linear_regression_input(table), params
+    )
+    return _with_plots(result, {"residual_plot": build_simple_linear_residual_plot(result)})
 
 
 def table_to_multiple_linear_regression_input(

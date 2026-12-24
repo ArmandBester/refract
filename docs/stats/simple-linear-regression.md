@@ -30,9 +30,20 @@ This analysis is available for XY tables. It pairs one X column with every Y col
   against base R `predict` with `interval = "confidence"` and `interval = "prediction"`.
 - Lack-of-fit test: when X has replicated values, pure error is separated from
   lack of fit. The result reports both sums of squares, degrees of freedom, mean
-  squares, the F statistic, and its p-value. It is available when there are at
-  least three distinct X values, at least one replicated X, and nonzero pure
+  squares, the F statistic, and its p-value. It is available when there are   at least three distinct X values, at least one replicated X, and nonzero pure
   error. The values are checked against base R `anova(lm(y ~ x), lm(y ~ factor(x)))`.
+- `residual_points`: one point per fitted pair with observed `x`, `fitted`,
+  raw `residual`, and `standardized_residual` equal to the influence value
+  (`rstandard`: residual divided by `s * sqrt(1 - h)`). The standardized value
+  is `null` when residual standard error is zero or leverage is 1. The list is
+  empty when regression is not available.
+- `residual_plot`: a Plotly figure built in Python for an available fit, with
+  one row per Y column and two panels per row. The left panel plots standardized
+  residuals against observed X; the right panel plots standardized residuals
+  against fitted values. Each panel has a dashed zero line. Points with a
+  `null` standardized residual are omitted. The figure is `null` when no point
+  can be plotted. The golden test compares the residual points and plotted
+  traces against base R `fitted`, `residuals`, and `rstandard` values.
 
 ## Graph
 

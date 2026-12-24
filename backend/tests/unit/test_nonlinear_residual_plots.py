@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from app.graphs.nonlinear_residual_plots import (
+from app.graphs.residual_plots import (
     build_comparison_residual_plot,
     build_fit_residual_plot,
     build_global_comparison_residual_plot,

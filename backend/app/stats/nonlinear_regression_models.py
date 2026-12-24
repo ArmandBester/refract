@@ -7,7 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
 
-from app.stats.common import AssumptionCheck, ResidualDiagnostics
+from app.stats.common import AssumptionCheck, ResidualDiagnostics, ResidualPoint
 from app.stats.nonlinear_regression_equations import EQUATIONS, NonlinearEquation
 from app.stats.nonlinear_regression_interpolation import MAX_INTERPOLATION_TARGETS
 from app.stats.nonlinear_regression_weights import WeightChoice
@@ -82,9 +82,7 @@ def validate_shared_parameters(
     _require_known_parameters("shared", set(shared_parameters), parameters)
     fixed_with_shared = sorted(set(shared_parameters) & set(fixed_values or {}))
     if fixed_with_shared:
-        raise ValueError(
-            "Fixed parameters cannot be shared: " + ", ".join(fixed_with_shared) + "."
-        )
+        raise ValueError("Fixed parameters cannot be shared: " + ", ".join(fixed_with_shared) + ".")
 
 
 def validate_interpolation_targets(targets: list[float] | None) -> None:
@@ -158,12 +156,8 @@ class NonlinearRegressionParams(BaseModel):
     def _validate_constraints(self) -> NonlinearRegressionParams:
         validate_interpolation_targets(self.interpolation_y)
         validate_nonlinear_constraints(self.equation, self.fixed_values, self.bounds)
-        validate_shared_parameters(
-            self.equation, self.shared_parameters, self.fixed_values
-        )
-        validate_initial_values(
-            self.equation, self.initial_values, self.fixed_values, self.bounds
-        )
+        validate_shared_parameters(self.equation, self.shared_parameters, self.fixed_values)
+        validate_initial_values(self.equation, self.initial_values, self.fixed_values, self.bounds)
         return self
 
 
@@ -202,11 +196,7 @@ class NonlinearBandPoint(BaseModel):
     upper: float
 
 
-class NonlinearResidualPoint(BaseModel):
-    x: float
-    fitted: float
-    residual: float
-    standardized_residual: float
+NonlinearResidualPoint = ResidualPoint
 
 
 class NonlinearInterpolationResult(BaseModel):

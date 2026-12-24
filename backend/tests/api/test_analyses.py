@@ -4074,6 +4074,14 @@ def test_simple_linear_regression_endpoint(app_factory) -> None:
         assert all(point["cooks_distance"] is not None for point in influence["points"])
         assert all(point["standardized_residual_flagged"] is False for point in influence["points"])
         assert all(point["cooks_distance_flagged"] is False for point in influence["points"])
+        residual_points = data["y_results"][0]["residual_points"]
+        assert len(residual_points) == 5
+        assert all(point["standardized_residual"] is not None for point in residual_points)
+        assert data["residual_plot"] is not None
+        assert data["residual_plot"]["layout"]["title"]["text"] == (
+            "Residuals: simple linear regression"
+        )
+        assert len(data["residual_plot"]["data"]) == 2
         prediction = data["y_results"][0]["prediction"]
         assert prediction["available"] is True
         assert prediction["x"] == 2.5
@@ -4704,9 +4712,7 @@ def test_nonlinear_model_comparison_endpoint(app_factory) -> None:
         assert "Extra sum-of-squares" in data["summary"]
         assert data["plot"] is not None
         assert data["plot"]["layout"]["title"]["text"] == "Nonlinear model comparison"
-        assert [
-            trace["name"] for trace in data["plot"]["data"]
-        ] == [
+        assert [trace["name"] for trace in data["plot"]["data"]] == [
             "Observed points",
             "Model A: one-phase decay",
             "Model B: one-phase decay",
@@ -4966,9 +4972,7 @@ def test_global_nonlinear_model_comparison_endpoint(app_factory) -> None:
         assert "model B: pooled residuals normality" in names
         assert "Global comparison" in result["summary"]
         assert result["plot"] is not None
-        assert result["plot"]["layout"]["title"]["text"] == (
-            "Global nonlinear model comparison"
-        )
+        assert result["plot"]["layout"]["title"]["text"] == ("Global nonlinear model comparison")
         assert len(result["plot"]["data"]) == 6
         assert len(result["model_b"]["y_results"][0]["curve"]) == 100
         assert len(result["model_b"]["y_results"][0]["residual_points"]) == 8

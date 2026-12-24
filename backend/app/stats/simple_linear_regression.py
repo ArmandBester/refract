@@ -8,7 +8,7 @@ import numpy as np
 from scipy import stats
 
 from app.stats.column_data import cell_at, classify_cell
-from app.stats.common import shapiro_wilk, sign_runs_test
+from app.stats.common import ResidualPoint, shapiro_wilk, sign_runs_test
 from app.stats.simple_linear_regression_checks import build_checks
 from app.stats.simple_linear_regression_fit import (
     LinearFit,
@@ -186,6 +186,19 @@ def compute_simple_linear_regression(
 
         lack_of_fit = _lack_of_fit(fit, xs, ys, reg_note)
         influence = compute_influence_diagnostics(fit, xs, reg_note)
+        residual_points: list[ResidualPoint] = []
+        if fit is not None:
+            residual_points = [
+                ResidualPoint(
+                    x=float(x),
+                    fitted=fit.intercept + fit.slope * float(x),
+                    residual=float(residual),
+                    standardized_residual=influence_point.standardized_residual,
+                )
+                for x, residual, influence_point in zip(
+                    xs, fit.residuals, influence.points, strict=True
+                )
+            ]
 
         # Prediction at a user-chosen X.
         prediction = None
@@ -264,6 +277,7 @@ def compute_simple_linear_regression(
                 prediction=prediction,
                 diagnostics=diag,
                 influence=influence,
+                residual_points=residual_points,
                 notes=notes,
             )
         )

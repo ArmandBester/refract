@@ -34,6 +34,13 @@ class ResidualDiagnostics(BaseModel):
     residuals: list[float] = Field(default_factory=list)
 
 
+class ResidualPoint(BaseModel):
+    x: float
+    fitted: float
+    residual: float
+    standardized_residual: float | None = None
+
+
 class RankDifferenceCI(BaseModel):
     """Returned confidence interval for a rank mean difference."""
 

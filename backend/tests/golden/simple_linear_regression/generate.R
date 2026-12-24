@@ -77,6 +77,23 @@ band_json <- sprintf(
 
 residuals_json <- paste(sprintf("%.17g", residuals(fit)), collapse = ", ")
 
+# Residual points for the result residual plot, matching rstandard(fit).
+residual_points_json <- paste(
+  vapply(
+    seq_along(x),
+    function(i) {
+      std <- rstandard(fit)[i]
+      std_json <- if (is.na(std)) "null" else sprintf("%.17g", std)
+      sprintf(
+        '{"x": %.17g, "fitted": %.17g, "residual": %.17g, "standardized_residual": %s}',
+        x[i], fitted(fit)[i], residuals(fit)[i], std_json
+      )
+    },
+    character(1)
+  ),
+  collapse = ", "
+)
+
 # Outlier and influence diagnostics.
 # Cook's distance threshold from base R influence.measures (k = 2 coefficients).
 cooks_threshold <- qf(0.5, 2, n - 2)
@@ -221,6 +238,7 @@ case_json <- sprintf(
           "residuals": [%s]
         },
         "influence": %s,
+        "residual_points": [%s],
         "influence_outlier_example": %s
       }
     ],
@@ -240,6 +258,7 @@ case_json <- sprintf(
   as.numeric(sh$statistic), as.numeric(sh$p.value),
   as.integer(runs), expected_runs, runs_z, runs_p, residuals_json,
   influence_json,
+  residual_points_json,
   outlier_flags_json,
   band_json
 )

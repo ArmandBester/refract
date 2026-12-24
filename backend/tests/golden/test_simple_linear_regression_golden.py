@@ -6,10 +6,12 @@ from pathlib import Path
 import pytest
 
 from app.graphs.models import GraphColumnSpec, XyGraphInput, XyGraphParams
+from app.graphs.residual_plots import build_simple_linear_residual_plot
 from app.graphs.xy import compute_xy_graph
 from app.stats.simple_linear_regression import compute_simple_linear_regression
 from app.stats.simple_linear_regression_bands import compute_regression_bands
 from app.stats.simple_linear_regression_models import SimpleLinearRegressionParams
+from tests.golden.residual_plot_checks import assert_residual_plot_layout
 
 GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden" / "simple_linear_regression"
 
@@ -223,17 +225,13 @@ def test_simple_linear_regression_golden() -> None:
                 label="cooks_distance_threshold",
             )
             assert len(influence.points) == len(want_influence["points"])
-            for point, want_point in zip(
-                influence.points, want_influence["points"], strict=False
-            ):
+            for point, want_point in zip(influence.points, want_influence["points"], strict=False):
                 _assert_close(
                     point.standardized_residual,
                     want_point["standardized_residual"],
                     label="standardized_residual",
                 )
-                _assert_close(
-                    point.leverage, want_point["leverage"], label="leverage"
-                )
+                _assert_close(point.leverage, want_point["leverage"], label="leverage")
                 _assert_close(
                     point.cooks_distance,
                     want_point["cooks_distance"],
@@ -243,10 +241,20 @@ def test_simple_linear_regression_golden() -> None:
                     point.standardized_residual_flagged
                     is want_point["standardized_residual_flagged"]
                 ), "standardized_residual_flagged"
-                assert (
-                    point.cooks_distance_flagged
-                    is want_point["cooks_distance_flagged"]
-                ), "cooks_distance_flagged"
+                assert point.cooks_distance_flagged is want_point["cooks_distance_flagged"], (
+                    "cooks_distance_flagged"
+                )
+            want_residual_points = want["residual_points"]
+            assert len(got.residual_points) == len(want_residual_points)
+            for point, want_point in zip(got.residual_points, want_residual_points, strict=True):
+                _assert_close(point.x, want_point["x"], label="res.x")
+                _assert_close(point.fitted, want_point["fitted"], label="res.fitted")
+                _assert_close(point.residual, want_point["residual"], label="res.residual")
+                _assert_close(
+                    point.standardized_residual,
+                    want_point["standardized_residual"],
+                    label="res.standardized",
+                )
 
         outlier_rows = [list(row) for row in rows]
         outlier_rows[0][1] = str(float(outlier_rows[0][1]) + 5.0)
@@ -260,17 +268,71 @@ def test_simple_linear_regression_golden() -> None:
             ],
             rows=outlier_rows,
         )
-        outlier_influence = compute_simple_linear_regression(
-            outlier_data, params
-        ).y_results[0].influence
+        outlier_influence = (
+            compute_simple_linear_regression(outlier_data, params).y_results[0].influence
+        )
         want_outlier = case["y_results"][0]["influence_outlier_example"]
         assert [
-            point.standardized_residual_flagged
-            for point in outlier_influence.points
+            point.standardized_residual_flagged for point in outlier_influence.points
         ] == want_outlier["standardized_residual_flagged"]
-        assert [
-            point.cooks_distance_flagged for point in outlier_influence.points
-        ] == want_outlier["cooks_distance_flagged"]
+        assert [point.cooks_distance_flagged for point in outlier_influence.points] == want_outlier[
+            "cooks_distance_flagged"
+        ]
+
+
+def test_simple_linear_regression_residual_plot_golden_against_r_lm() -> None:
+    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    case = expected["cases"][0]
+    from app.stats.simple_linear_regression_models import (
+        SimpleLinearRegressionColumn,
+        SimpleLinearRegressionInput,
+    )
+
+    rows = _load_input()
+    result = compute_simple_linear_regression(
+        SimpleLinearRegressionInput(
+            table_id=1,
+            table_name="golden",
+            kind="xy",
+            columns=[
+                SimpleLinearRegressionColumn(title="X", role="x"),
+                SimpleLinearRegressionColumn(title="Y", role="y"),
+            ],
+            rows=rows,
+        ),
+        SimpleLinearRegressionParams(**case["params"]),
+    )
+    plot = build_simple_linear_residual_plot(result)
+    assert plot is not None
+    assert plot.layout["title"]["text"] == "Residuals: simple linear regression"
+    assert [annotation["text"] for annotation in plot.layout["annotations"]] == [
+        "Y<br>residual vs X",
+        "Y<br>residual vs fitted",
+    ]
+    assert len(plot.data) == 2
+    left, right = plot.data
+    want_points = case["y_results"][0]["residual_points"]
+    for trace in (left, right):
+        assert trace["name"] == "Residuals"
+        assert trace["mode"] == "markers"
+        assert trace["marker"]["color"] == "#2f6f9f"
+    assert len(left["x"]) == len(want_points)
+    for index, want_point in enumerate(want_points):
+        _assert_close(left["x"][index], want_point["x"], label="res.x")
+        _assert_close(
+            left["y"][index],
+            want_point["standardized_residual"],
+            label="res.y",
+            atol=1e-3,
+        )
+        _assert_close(right["x"][index], want_point["fitted"], label="res.fitted")
+        _assert_close(
+            right["y"][index],
+            want_point["standardized_residual"],
+            label="res.y",
+            atol=1e-3,
+        )
+    assert_residual_plot_layout(plot, "X", 1)
 
 
 def test_simple_linear_regression_bands_and_graph_golden() -> None:
@@ -310,9 +372,7 @@ def test_simple_linear_regression_bands_and_graph_golden() -> None:
             ],
             rows=rows,
         ),
-        XyGraphParams(
-            graph_type="regression", confidence_level=want["confidence_level"]
-        ),
+        XyGraphParams(graph_type="regression", confidence_level=want["confidence_level"]),
     )
     assert result.series[0].available is True
     traces = result.figure.data

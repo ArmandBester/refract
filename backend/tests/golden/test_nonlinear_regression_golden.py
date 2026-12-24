@@ -9,7 +9,7 @@ from app.graphs.models import (
     XyGraphParams,
 )
 from app.graphs.nonlinear_fit_plots import build_global_fit_plot
-from app.graphs.nonlinear_residual_plots import build_fit_residual_plot
+from app.graphs.residual_plots import build_fit_residual_plot
 from app.graphs.xy import compute_xy_graph
 from app.stats.nonlinear_regression import compute_nonlinear_regression
 from app.stats.nonlinear_regression_models import (
@@ -17,6 +17,7 @@ from app.stats.nonlinear_regression_models import (
     NonlinearRegressionInput,
     NonlinearRegressionParams,
 )
+from tests.golden.residual_plot_checks import assert_residual_plot_layout
 
 GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden" / "nonlinear_regression"
 
@@ -212,12 +213,8 @@ def _assert_residual_points(got_points, want_points) -> None:
     assert len(got_points) == len(want_points)
     for got_point, want_point in zip(got_points, want_points, strict=True):
         _assert_close(got_point.x, want_point["x"], label="residual.x")
-        _assert_close(
-            got_point.fitted, want_point["fitted"], label="residual.fitted", atol=1e-5
-        )
-        _assert_close(
-            got_point.residual, want_point["residual"], label="residual.value", atol=1e-5
-        )
+        _assert_close(got_point.fitted, want_point["fitted"], label="residual.fitted", atol=1e-5)
+        _assert_close(got_point.residual, want_point["residual"], label="residual.value", atol=1e-5)
         _assert_close(
             got_point.standardized_residual,
             want_point["standardized_residual"],
@@ -229,9 +226,7 @@ def _assert_residual_points(got_points, want_points) -> None:
 def _assert_interpolations(got_points, want_points) -> None:
     assert len(got_points) == len(want_points)
     for got_point, want_point in zip(got_points, want_points, strict=True):
-        _assert_close(
-            got_point.target_y, want_point["target_y"], label="interpolation.target_y"
-        )
+        _assert_close(got_point.target_y, want_point["target_y"], label="interpolation.target_y")
         _assert_close(
             got_point.x,
             want_point["x"],
@@ -348,12 +343,8 @@ def test_nonlinear_regression_global_golden_against_r_nls() -> None:
             ]
             assert len(observations["x"]) == len(expected_observations)
             for index, point in enumerate(expected_observations):
-                _assert_close(
-                    observations["x"][index], point["x"], label="plot.obs.x"
-                )
-                _assert_close(
-                    observations["y"][index], point["y"], label="plot.obs.y"
-                )
+                _assert_close(observations["x"][index], point["x"], label="plot.obs.x")
+                _assert_close(observations["y"][index], point["y"], label="plot.obs.y")
             offset += 1
             if want["confidence_band"]:
                 band_lower = plot.data[offset]
@@ -380,15 +371,11 @@ def test_nonlinear_regression_global_golden_against_r_nls() -> None:
                     )
                 offset += 2
             curve_trace = plot.data[offset]
-            assert curve_trace["name"] == (
-                f"Fitted curve: {want_fit['equation_label']}"
-            )
+            assert curve_trace["name"] == (f"Fitted curve: {want_fit['equation_label']}")
             assert curve_trace["mode"] == "lines"
             _assert_curve_points(curve_trace, want["curve"])
             offset += 1
-        assert plot.layout["yaxis"]["title"]["text"] == (
-            case["global_y_results"][0]["title"]
-        )
+        assert plot.layout["yaxis"]["title"]["text"] == (case["global_y_results"][0]["title"])
         rows = len(case["global_y_results"])
         assert plot.layout[f"xaxis{rows}"]["title"]["text"] == "X"
         json.dumps(plot.model_dump(), allow_nan=False)
@@ -421,22 +408,7 @@ def _assert_residual_plot(plot, x_title: str, panels) -> None:
                 label="res.y",
                 atol=1e-3,
             )
-    rows = len(panels)
-    left_bottom = (rows - 1) * 2 + 1
-    right_bottom = left_bottom + 1
-    left_key = "xaxis" if left_bottom == 1 else f"xaxis{left_bottom}"
-    right_key = "xaxis" if right_bottom == 1 else f"xaxis{right_bottom}"
-    assert plot.layout[left_key]["title"]["text"] == x_title
-    assert plot.layout[right_key]["title"]["text"] == "Fitted value"
-    for panel_index in range(rows):
-        left_y = panel_index * 2 + 1
-        right_y = left_y + 1
-        left_y_key = "yaxis" if left_y == 1 else f"yaxis{left_y}"
-        right_y_key = "yaxis" if right_y == 1 else f"yaxis{right_y}"
-        assert plot.layout[left_y_key]["title"]["text"] == "Standardized residual"
-        assert "title" not in plot.layout[right_y_key]
-    assert len(plot.layout["annotations"]) == 2 * rows
-    json.dumps(plot.model_dump(), allow_nan=False)
+    assert_residual_plot_layout(plot, x_title, len(panels))
 
 
 def test_nonlinear_regression_residual_plot_golden_against_r_nls() -> None:
@@ -497,8 +469,7 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
         table_name="golden global",
         kind="xy",
         columns=[
-            GraphColumnSpec(title=title, role="x" if title == "X" else "y")
-            for title in header
+            GraphColumnSpec(title=title, role="x" if title == "X" else "y") for title in header
         ],
         rows=rows,
     )
