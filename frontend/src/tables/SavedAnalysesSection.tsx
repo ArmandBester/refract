@@ -7,7 +7,6 @@ import {
   recomputeStaleSavedAnalyses,
   undoStaleSavedAnalyses,
   type SavedAnalysisRecomputeStaleResult,
-  type SavedAnalysisRecomputeUndoResult,
 } from "../api/client";
 import SavedResultCard from "./SavedResultCard";
 
@@ -28,7 +27,7 @@ export default function SavedAnalysesSection({
   const [actionError, setActionError] = useState<string | null>(null);
   const [result, setResult] = useState<SavedAnalysisRecomputeStaleResult | null>(null);
   const [undoing, setUndoing] = useState(false);
-  const [undoResult, setUndoResult] = useState<SavedAnalysisRecomputeUndoResult | null>(null);
+  const [undoRestored, setUndoRestored] = useState<number | null>(null);
 
   const listQuery = useQuery({
     queryKey: ["saved-analyses", tableId, revision],
@@ -54,7 +53,7 @@ export default function SavedAnalysesSection({
   const handleRecomputeStale = async () => {
     setPending(true);
     setActionError(null);
-    setUndoResult(null);
+    setUndoRestored(null);
     try {
       const response = await recomputeStaleSavedAnalyses(tableId);
       setResult(response);
@@ -74,7 +73,7 @@ export default function SavedAnalysesSection({
     setActionError(null);
     try {
       const response = await undoStaleSavedAnalyses(tableId);
-      setUndoResult(response);
+      setUndoRestored(response.restored);
       setResult((current) => (current ? { ...current, undo_available: false } : current));
       await queryClient.invalidateQueries({ queryKey: ["saved-analyses", tableId] });
       await queryClient.invalidateQueries({ queryKey: ["saved-analysis"] });
@@ -120,27 +119,11 @@ export default function SavedAnalysesSection({
               </button>
             </p>
           )}
-          {undoResult && (
-            <div className="saved-recompute-undo-result">
-              <p>
-                <strong>Undo finished.</strong> Restored {undoResult.restored} previous result
-                {undoResult.restored === 1 ? "" : "s"}
-                {undoResult.skipped > 0
-                  ? `, skipped ${undoResult.skipped} that changed after the recompute.`
-                  : "."}
-              </p>
-              {undoResult.items.some((item) => item.status === "skipped") && (
-                <ul>
-                  {undoResult.items
-                    .filter((item) => item.status === "skipped")
-                    .map((item) => (
-                      <li key={item.id}>
-                        <strong>{item.title}</strong>: {item.reason}
-                      </li>
-                    ))}
-                </ul>
-              )}
-            </div>
+          {undoRestored !== null && (
+            <p className="saved-recompute-undo-result">
+              <strong>Undo finished.</strong> Restored {undoRestored} previous result
+              {undoRestored === 1 ? "" : "s"}.
+            </p>
           )}
           <ul>
             {result.items.map((item) => (

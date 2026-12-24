@@ -3674,18 +3674,9 @@ export function recomputeStaleSavedAnalyses(
   );
 }
 
-export interface SavedAnalysisUndoItem {
-  id: number;
-  title: string;
-  status: "restored" | "skipped";
-  reason: string | null;
-}
-
 export interface SavedAnalysisRecomputeUndoResult {
   table_id: number;
   restored: number;
-  skipped: number;
-  items: SavedAnalysisUndoItem[];
 }
 
 export function undoStaleSavedAnalyses(

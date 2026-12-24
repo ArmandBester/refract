@@ -34,14 +34,6 @@ class BulkRecomputeOutcome:
     stale: bool
 
 
-@dataclass
-class BulkUndoOutcome:
-    saved_id: int
-    title: str
-    status: Literal["restored", "skipped"]
-    reason: str | None
-
-
 def table_fingerprint(table: DataTable) -> str:
     payload = {"kind": table.kind, "columns": table.columns, "rows": table.rows}
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
@@ -166,33 +158,20 @@ def recompute_saved_analysis(db: Session, saved: SavedAnalysis) -> SavedAnalysis
     return saved
 
 
-def _snapshot(saved: SavedAnalysis) -> dict[str, Any]:
-    return {
-        "params": saved.params,
-        "result": saved.result,
-        "summary": saved.summary,
-        "table_fingerprint": saved.table_fingerprint,
-    }
-
-
-def _replace_recompute_batch(db: Session, table: DataTable, entries: list[dict[str, Any]]) -> None:
+def _store_recompute_batch(db: Session, table: DataTable, entries: list[dict[str, Any]]) -> None:
     batch = db.scalar(
         select(SavedAnalysisRecomputeBatch).where(SavedAnalysisRecomputeBatch.table_id == table.id)
     )
+    if not entries:
+        if batch is not None:
+            db.delete(batch)
+            db.commit()
+        return
     if batch is None:
         db.add(SavedAnalysisRecomputeBatch(table_id=table.id, entries=entries))
     else:
         batch.entries = entries
     db.commit()
-
-
-def has_recompute_undo(db: Session, table_id: int) -> bool:
-    batch = db.scalar(
-        select(SavedAnalysisRecomputeBatch.id).where(
-            SavedAnalysisRecomputeBatch.table_id == table_id
-        )
-    )
-    return batch is not None
 
 
 def get_recompute_batch(db: Session, table_id: int) -> SavedAnalysisRecomputeBatch | None:
@@ -210,7 +189,12 @@ def recompute_stale_saved_analyses(db: Session, table: DataTable) -> list[BulkRe
             continue
         previous_summary = saved.summary
         previous_result = saved.result
-        previous_snapshot = _snapshot(saved)
+        previous_snapshot = {
+            "saved_id": saved.id,
+            "result": previous_result,
+            "summary": previous_summary,
+            "table_fingerprint": saved.table_fingerprint,
+        }
         try:
             _, params_resolved, result_payload, summary = _run_analysis(
                 table, saved.analysis_key, saved.params
@@ -238,14 +222,7 @@ def recompute_stale_saved_analyses(db: Session, table: DataTable) -> list[BulkRe
         saved.table_fingerprint = fingerprint
         db.commit()
         db.refresh(saved)
-        undo_entries.append(
-            {
-                "saved_id": saved.id,
-                "title": saved.title,
-                "previous": previous_snapshot,
-                "recomputed": _snapshot(saved),
-            }
-        )
+        undo_entries.append(previous_snapshot)
         outcomes.append(
             BulkRecomputeOutcome(
                 saved=saved,
@@ -256,57 +233,25 @@ def recompute_stale_saved_analyses(db: Session, table: DataTable) -> list[BulkRe
                 stale=False,
             )
         )
-    if undo_entries:
-        _replace_recompute_batch(db, table, undo_entries)
+    _store_recompute_batch(db, table, undo_entries)
     return outcomes
 
 
-def undo_recompute_batch(
-    db: Session, table: DataTable, batch: SavedAnalysisRecomputeBatch
-) -> list[BulkUndoOutcome]:
+def undo_recompute_batch(db: Session, table: DataTable, batch: SavedAnalysisRecomputeBatch) -> int:
     saved_by_id = {saved.id: saved for saved in list_saved_analyses(db, table)}
-    outcomes: list[BulkUndoOutcome] = []
+    restored = 0
     for entry in batch.entries:
-        saved_id = int(entry["saved_id"])
-        saved = saved_by_id.get(saved_id)
-        title = saved.title if saved is not None else str(entry.get("title", ""))
+        saved = saved_by_id.get(int(entry["saved_id"]))
         if saved is None:
-            outcomes.append(
-                BulkUndoOutcome(
-                    saved_id=saved_id,
-                    title=title,
-                    status="skipped",
-                    reason="The saved analysis was deleted.",
-                )
-            )
             continue
-        if _snapshot(saved) != entry["recomputed"]:
-            outcomes.append(
-                BulkUndoOutcome(
-                    saved_id=saved_id,
-                    title=title,
-                    status="skipped",
-                    reason="The saved analysis changed after the bulk recompute.",
-                )
-            )
-            continue
-        previous = entry["previous"]
-        saved.params = previous["params"]
-        saved.result = previous["result"]
-        saved.summary = previous["summary"]
-        saved.table_fingerprint = previous["table_fingerprint"]
-        outcomes.append(
-            BulkUndoOutcome(
-                saved_id=saved_id,
-                title=title,
-                status="restored",
-                reason=None,
-            )
-        )
+        saved.result = entry["result"]
+        saved.summary = entry["summary"]
+        saved.table_fingerprint = entry["table_fingerprint"]
+        restored += 1
     db.flush()
     db.delete(batch)
     db.commit()
-    return outcomes
+    return restored
 
 
 def delete_saved_analysis(db: Session, saved: SavedAnalysis) -> None:

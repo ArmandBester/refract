@@ -50,12 +50,11 @@ changing the compute layer or adding background jobs.
     and the error message for failures. A failed item keeps its old snapshot and stays stale;
     other items still recompute. The response also reports `undo_available`.
   - `POST /api/tables/{table_id}/saved-analyses/recompute-stale/undo` restores the previous
-    snapshots from the last bulk recompute that changed at least one item. A table has at most
+    result, summary, and table fingerprint from the last bulk recompute. A table has at most
     one stored undo batch, in the new `saved_analysis_recompute_batches` table (migration
-    `0007_saved_recompute_batches`), with the previous and recomputed params, result, summary,
-    and table fingerprint for each recomputed item. An item is skipped when it was deleted or
-    changed after the bulk recompute. After undo, the batch is removed; a missing batch returns
-    404.
+    `0007_saved_recompute_batches`), with one entry per recomputed item. A bulk call replaces
+    the batch; a call that recomputes nothing removes it. After undo, the batch is removed and
+    the response reports how many results were restored. A missing batch returns 404.
   - `DELETE /api/saved-analyses/{id}` returns 204.
   - Missing or unowned tables/records return 404; invalid keys, params, analysis input, blank
     titles, or the record limit return 422.
@@ -74,8 +73,8 @@ changing the compute layer or adding background jobs.
   sections changed, and the previous and new summary text for each changed card.
 - **One-click undo:** when the bulk response offers undo, the summary shows an “Undo
   recompute” button. One click restores the previous snapshots, refreshes the cards so stale
-  badges return, and reports how many results were restored or skipped. A failed bulk item
-  was not changed, so it is not part of the undo batch.
+  badges return, and reports how many results were restored. A failed bulk item was not
+  changed, so it is not part of the undo batch.
 
 ## Consequences
 

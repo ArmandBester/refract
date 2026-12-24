@@ -11,7 +11,6 @@ from app.api.schemas import (
     SavedAnalysisRecomputeStaleOut,
     SavedAnalysisRecomputeUndoOut,
     SavedAnalysisSummaryOut,
-    SavedAnalysisUndoItemOut,
     SavedAnalysisUpdate,
 )
 from app.models import DataTable, SavedAnalysis, User
@@ -129,7 +128,7 @@ def recompute_stale_saved_analyses(
         recomputed=sum(1 for item in items if item.status == "recomputed"),
         failed=sum(1 for item in items if item.status == "failed"),
         changed=sum(1 for item in items if item.changed),
-        undo_available=service.has_recompute_undo(db, table.id),
+        undo_available=any(item.status == "recomputed" for item in items),
         items=items,
     )
 
@@ -148,21 +147,9 @@ def undo_stale_recompute(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No bulk recompute to undo",
         )
-    outcomes = service.undo_recompute_batch(db, table, batch)
-    items = [
-        SavedAnalysisUndoItemOut(
-            id=outcome.saved_id,
-            title=outcome.title,
-            status=outcome.status,
-            reason=outcome.reason,
-        )
-        for outcome in outcomes
-    ]
     return SavedAnalysisRecomputeUndoOut(
         table_id=table.id,
-        restored=sum(1 for item in items if item.status == "restored"),
-        skipped=sum(1 for item in items if item.status == "skipped"),
-        items=items,
+        restored=service.undo_recompute_batch(db, table, batch),
     )
 
 
