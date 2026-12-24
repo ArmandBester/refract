@@ -1003,6 +1003,29 @@ _Last updated: 2026-12-24_
   fixed, bound, nested, weighting, confidence, and alpha controls, and
   documentation `docs/stats/nonlinear-model-comparison.md`.
 
+- Slice 49: Global nonlinear model comparison with shared parameters across Y
+  columns. Added `POST
+  /api/tables/{table_id}/analyses/global-nonlinear-model-comparison` with
+  required model specifications (`equation`, required `shared_parameters` list
+  that may be empty, optional `initial_values`, `fixed_values`, `bounds`),
+  explicit `nested` relation, shared `weight_by`, `confidence_level`, and
+  `alpha`. Requires an XY table with one X column and at least two Y columns.
+  Fits both models jointly across Y columns by pooled weighted least squares,
+  computes `P = shared free + per-Y free * Y count`, `df = N - P`, covariance
+  `inv(J'J) * WRSS / df`, pooled R squared/residual SE, AIC/AICc via the base R
+  `AIC(fit)` convention, AICc comparison, and nested extra sum-of-squares F
+  test. Results report shared/fixed and per-Y parameter tables, per-Y counts
+  and diagnostics, per-Y and pooled assumption checks, notes, and summary.
+  Added R golden fixture
+  `backend/tests/golden/global_nonlinear_model_comparison/` with seven cases
+  (shared versus separate slopes both nested directions, non-nested different
+  equations, bounded/fixed, weighted with excluded rows, missing pairs, AICc
+  unavailable), unit tests, API tests, frontend
+  `GlobalNonlinearModelComparisonPanel.tsx` and result view with equation,
+  shared/fixed/initial/bound, nested, weighting, confidence, and alpha
+  controls, and documentation
+  `docs/stats/global-nonlinear-model-comparison.md`.
+
 - Slice 47: Weighted nonlinear regression with explicit `weight_by` choices
   (`none`, `inverse_y`, `inverse_y_squared`, `inverse_x_squared`) on separate
   and global fits and nonlinear XY graphs. Rows with undefined or non-positive
@@ -1077,9 +1100,9 @@ _Last updated: 2026-12-24_
    graph support for global nonlinear fits (slice 43), and nonlinear confidence
    bands and residual plots (slice 44), per-series XY colors and marker shapes
    (slice 45), nonlinear interpolation of unknown X values (slice 46), and
-   weighted nonlinear regression (slice 47), and nonlinear model comparison
-   (slice 48). Next Phase 3 slice: pick the next roadmap item from
-   `docs/playbook/roadmap.md`.
+   weighted nonlinear regression (slice 47), nonlinear model comparison
+   (slice 48), and global nonlinear model comparison (slice 49). Next Phase 3
+   slice: pick the next roadmap item from `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 

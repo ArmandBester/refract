@@ -4,7 +4,7 @@
 
 This analysis is available for XY tables with exactly one X column and at least one Y column. Each Y column is analyzed separately. Model A and model B are explicit model specifications with an equation, optional initial values, optional fixed values, and optional bounds. Missing or non-numeric X/Y pairs are excluded for that Y column and counted in `n_pairs`, `missing_pairs`, and `non_numeric_pairs`. Rows with an undefined weight under the shared `weight_by` choice are excluded and counted in `weighted_out_pairs`.
 
-Global shared-parameter model comparison, prediction intervals, fitted curves, and interpolation are not part of this analysis yet.
+Global shared-parameter model comparison is a separate analysis (`docs/stats/global-nonlinear-model-comparison.md`). Prediction intervals, fitted curves, and interpolation are not part of this analysis.
 
 ## Parameters
 

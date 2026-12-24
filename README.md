@@ -155,6 +155,9 @@ Docker image includes it. See `docs/graphs/export.md`.
 - [docs/stats/nonlinear-model-comparison.md](docs/stats/nonlinear-model-comparison.md) —
   nonlinear model comparison per Y column, AICc, nested extra sum-of-squares F
   tests, weighting, and R validation.
+- [docs/stats/global-nonlinear-model-comparison.md](docs/stats/global-nonlinear-model-comparison.md) —
+  global nonlinear model comparison with shared parameters across Y columns,
+  AICc, nested extra sum-of-squares F tests, weighting, and R validation.
 - [docs/graphs/column.md](docs/graphs/column.md) — Column graph types, options, and
   validation.
 - [docs/graphs/xy.md](docs/graphs/xy.md) — XY scatter/line graphs, row ordering, and

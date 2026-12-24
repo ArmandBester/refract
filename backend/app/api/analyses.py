@@ -72,6 +72,11 @@ from app.stats.newman_keuls import (
     NewmanKeulsParams,
     NewmanKeulsResult,
 )
+from app.stats.nonlinear_model_comparison_global_models import (
+    GlobalNonlinearModelComparisonInputError,
+    GlobalNonlinearModelComparisonParams,
+    GlobalNonlinearModelComparisonResult,
+)
 from app.stats.nonlinear_model_comparison_models import (
     NonlinearModelComparisonInputError,
     NonlinearModelComparisonParams,
@@ -273,6 +278,25 @@ def nonlinear_model_comparison_analysis(
     try:
         return analysis_service.nonlinear_model_comparison_table(table, params)
     except NonlinearModelComparisonInputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/global-nonlinear-model-comparison",
+    response_model=GlobalNonlinearModelComparisonResult,
+)
+def global_nonlinear_model_comparison_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    params: GlobalNonlinearModelComparisonParams,
+) -> GlobalNonlinearModelComparisonResult:
+    table = _get_owned_table(current_user, db, table_id)
+    try:
+        return analysis_service.global_nonlinear_model_comparison_table(table, params)
+    except GlobalNonlinearModelComparisonInputError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc

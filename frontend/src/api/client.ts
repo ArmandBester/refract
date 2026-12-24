@@ -3392,3 +3392,84 @@ export function computeNonlinearModelComparison(
     },
   );
 }
+
+export interface GlobalNonlinearModelSpec {
+  equation: NonlinearEquation;
+  shared_parameters: string[];
+  initial_values?: Record<string, number> | null;
+  fixed_values?: Record<string, number> | null;
+  bounds?: Record<string, NonlinearParameterBounds> | null;
+}
+
+export interface GlobalNonlinearModelComparisonParams {
+  model_a: GlobalNonlinearModelSpec;
+  model_b: GlobalNonlinearModelSpec;
+  nested: NonlinearNestedRelation;
+  weight_by: NonlinearWeightBy;
+  confidence_level: number;
+  alpha: number;
+}
+
+export interface GlobalComparisonYResult {
+  column_index: number;
+  title: string;
+  n_pairs: number;
+  missing_pairs: number;
+  non_numeric_pairs: number;
+  weighted_out_pairs: number;
+  x_title: string;
+  initial_values: Record<string, number>;
+  parameters: NonlinearParameterResult[];
+  r_squared: number | null;
+  diagnostics: NonlinearDiagnostics;
+}
+
+export interface GlobalComparisonFit {
+  available: boolean;
+  equation: NonlinearEquation;
+  equation_label: string;
+  formula: string;
+  n: number;
+  y_count: number;
+  parameter_count: number;
+  fitted_parameter_count: number;
+  residual_degrees_of_freedom: number | null;
+  initial_values: Record<string, number>;
+  parameters: NonlinearParameterResult[];
+  rss: number | null;
+  r_squared: number | null;
+  adjusted_r_squared: number | null;
+  residual_standard_error: number | null;
+  aic: number | null;
+  aicc: number | null;
+  note?: string | null;
+  y_results: GlobalComparisonYResult[];
+}
+
+export interface GlobalNonlinearModelComparisonResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: GlobalNonlinearModelComparisonParams;
+  x_column_index: number;
+  x_column_title: string;
+  model_a: GlobalComparisonFit;
+  model_b: GlobalComparisonFit;
+  aicc_comparison: NonlinearAiccComparison;
+  extra_sum_of_squares_f: NonlinearNestedFResult;
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeGlobalNonlinearModelComparison(
+  tableId: number | string,
+  params: GlobalNonlinearModelComparisonParams,
+): Promise<GlobalNonlinearModelComparisonResult> {
+  return apiFetch<GlobalNonlinearModelComparisonResult>(
+    `/api/tables/${tableId}/analyses/global-nonlinear-model-comparison`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}

@@ -1,0 +1,873 @@
+{
+  "cases": [
+    {
+    "input": "input_main.csv",
+    "params": {
+      "model_a": {
+        "equation": "linear",
+        "shared_parameters": ["Slope"],
+        "initial_values": {"Intercept": 4, "Slope": -0.5},
+        "fixed_values": null,
+        "bounds": null
+      },
+      "model_b": {
+        "equation": "linear",
+        "shared_parameters": [],
+        "initial_values": {"Intercept": 4, "Slope": -0.5},
+        "fixed_values": null,
+        "bounds": null
+      },
+      "nested": "a_in_b",
+      "weight_by": "none",
+      "confidence_level": 0.95,
+      "alpha": 0.05
+    },
+    "x_column_index": 0,
+    "x_column_title": "X",
+    "model_a": {
+      "available": true,
+      "equation": "linear",
+      "equation_label": "straight line",
+      "formula": "Y = Intercept + Slope * X",
+      "n": 24,
+      "y_count": 2,
+      "parameter_count": 2,
+      "fitted_parameter_count": 3,
+      "residual_degrees_of_freedom": 21,
+      "initial_values": {"Slope": -0.5},
+      "parameters": [{"name": "Slope", "estimate": -0.42779720279720274, "standard_error": 0.057545238446909133, "t": -7.4341025312091755, "p_value": 2.6152279779376676e-07, "ci_lower": -0.54746907736955053, "ci_upper": -0.30812532822485494, "fixed": false}],
+      "rss": 19.888595571095568,
+      "r_squared": 0.76124134968672785,
+      "adjusted_r_squared": 0.73850243060927334,
+      "residual_standard_error": 0.97317828766160797,
+      "aic": 71.59927319924418,
+      "aicc": 73.70453635713892,
+      "y_results": [{
+          "column_index": 1,
+          "title": "Y1",
+          "n_pairs": 12,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {"Intercept": 4},
+          "parameters": [{"name": "Intercept", "estimate": 7.20705128205128, "standard_error": 0.42319557627527438, "t": 17.030072349724509, "p_value": 9.0878367082995018e-14, "ci_lower": 6.3269679026017105, "ci_upper": 8.0871346615008495, "fixed": false}],
+          "r_squared": 0.74252064190945077
+        }, {
+          "column_index": 2,
+          "title": "Y2",
+          "n_pairs": 12,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {"Intercept": 4},
+          "parameters": [{"name": "Intercept", "estimate": 5.8487179487179475, "standard_error": 0.42319557799174357, "t": 13.820366404754953, "p_value": 5.1639353102610624e-12, "ci_lower": 4.9686345656987854, "ci_upper": 6.7288013317371096, "fixed": false}],
+          "r_squared": 0.64590781145451481
+        }]
+    },
+    "model_b": {
+      "available": true,
+      "equation": "linear",
+      "equation_label": "straight line",
+      "formula": "Y = Intercept + Slope * X",
+      "n": 24,
+      "y_count": 2,
+      "parameter_count": 2,
+      "fitted_parameter_count": 4,
+      "residual_degrees_of_freedom": 20,
+      "initial_values": {},
+      "parameters": [],
+      "rss": 14.010973193473189,
+      "r_squared": 0.83180104209515981,
+      "adjusted_r_squared": 0.80657119840943381,
+      "residual_standard_error": 0.83698784917922164,
+      "aic": 65.19193739680037,
+      "aicc": 68.525270730133698,
+      "y_results": [{
+          "column_index": 1,
+          "title": "Y1",
+          "n_pairs": 12,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {"Intercept": 4, "Slope": -0.5},
+          "parameters": [{"name": "Intercept", "estimate": 7.9955128205128219, "standard_error": 0.45450196975767304, "t": 17.591811152712477, "p_value": 1.2315356853922356e-13, "ci_lower": 7.0474383248879802, "ci_upper": 8.9435873161376627, "fixed": false}, {"name": "Slope", "estimate": -0.57115384615384623, "standard_error": 0.069992439703297146, "t": -8.1602219979044506, "p_value": 8.569069699067313e-08, "ci_lower": -0.71715551695988411, "ci_upper": -0.42515217534780836, "fixed": false}],
+          "r_squared": 0.79244329174787165
+        }, {
+          "column_index": 2,
+          "title": "Y2",
+          "n_pairs": 12,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {"Intercept": 4, "Slope": -0.5},
+          "parameters": [{"name": "Intercept", "estimate": 5.0602564102564109, "standard_error": 0.45450197101537215, "t": 11.133629187463443, "p_value": 5.0500572985811443e-10, "ci_lower": 4.1121819120080554, "ci_upper": 6.0083309085047665, "fixed": false}, {"name": "Slope", "estimate": -0.28444055944055946, "standard_error": 0.069992440618815335, "t": -4.0638754260570291, "p_value": 0.00060591064102526778, "ci_lower": -0.43044223215633481, "ci_upper": -0.13843888672478408, "fixed": false}],
+          "r_squared": 0.86584098325784353
+        }]
+    },
+    "aicc_comparison": {
+        "available": true,
+        "delta_aicc_a": 5.179265627005222,
+        "delta_aicc_b": 0,
+        "akaike_weight_a": 0.069808622504865525,
+        "akaike_weight_b": 0.93019137749513447,
+        "preferred": "b"
+      },
+    "extra_sum_of_squares_f": {
+        "available": true,
+        "f": 8.390027297119353,
+        "df_numerator": 1,
+        "df_denominator": 20,
+        "p_value": 0.0089223742551750185
+      }
+  },
+    {
+    "input": "input_main.csv",
+    "params": {
+      "model_a": {
+        "equation": "linear",
+        "shared_parameters": [],
+        "initial_values": {"Intercept": 4, "Slope": -0.5},
+        "fixed_values": null,
+        "bounds": null
+      },
+      "model_b": {
+        "equation": "linear",
+        "shared_parameters": ["Slope"],
+        "initial_values": {"Intercept": 4, "Slope": -0.5},
+        "fixed_values": null,
+        "bounds": null
+      },
+      "nested": "b_in_a",
+      "weight_by": "none",
+      "confidence_level": 0.95,
+      "alpha": 0.05
+    },
+    "x_column_index": 0,
+    "x_column_title": "X",
+    "model_a": {
+      "available": true,
+      "equation": "linear",
+      "equation_label": "straight line",
+      "formula": "Y = Intercept + Slope * X",
+      "n": 24,
+      "y_count": 2,
+      "parameter_count": 2,
+      "fitted_parameter_count": 4,
+      "residual_degrees_of_freedom": 20,
+      "initial_values": {},
+      "parameters": [],
+      "rss": 14.010973193473189,
+      "r_squared": 0.83180104209515981,
+      "adjusted_r_squared": 0.80657119840943381,
+      "residual_standard_error": 0.83698784917922164,
+      "aic": 65.19193739680037,
+      "aicc": 68.525270730133698,
+      "y_results": [{
+          "column_index": 1,
+          "title": "Y1",
+          "n_pairs": 12,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {"Intercept": 4, "Slope": -0.5},
+          "parameters": [{"name": "Intercept", "estimate": 7.9955128205128219, "standard_error": 0.45450196975767304, "t": 17.591811152712477, "p_value": 1.2315356853922356e-13, "ci_lower": 7.0474383248879802, "ci_upper": 8.9435873161376627, "fixed": false}, {"name": "Slope", "estimate": -0.57115384615384623, "standard_error": 0.069992439703297146, "t": -8.1602219979044506, "p_value": 8.569069699067313e-08, "ci_lower": -0.71715551695988411, "ci_upper": -0.42515217534780836, "fixed": false}],
+          "r_squared": 0.79244329174787165
+        }, {
+          "column_index": 2,
+          "title": "Y2",
+          "n_pairs": 12,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {"Intercept": 4, "Slope": -0.5},
+          "parameters": [{"name": "Intercept", "estimate": 5.0602564102564109, "standard_error": 0.45450197101537215, "t": 11.133629187463443, "p_value": 5.0500572985811443e-10, "ci_lower": 4.1121819120080554, "ci_upper": 6.0083309085047665, "fixed": false}, {"name": "Slope", "estimate": -0.28444055944055946, "standard_error": 0.069992440618815335, "t": -4.0638754260570291, "p_value": 0.00060591064102526778, "ci_lower": -0.43044223215633481, "ci_upper": -0.13843888672478408, "fixed": false}],
+          "r_squared": 0.86584098325784353
+        }]
+    },
+    "model_b": {
+      "available": true,
+      "equation": "linear",
+      "equation_label": "straight line",
+      "formula": "Y = Intercept + Slope * X",
+      "n": 24,
+      "y_count": 2,
+      "parameter_count": 2,
+      "fitted_parameter_count": 3,
+      "residual_degrees_of_freedom": 21,
+      "initial_values": {"Slope": -0.5},
+      "parameters": [{"name": "Slope", "estimate": -0.42779720279720274, "standard_error": 0.057545238446909133, "t": -7.4341025312091755, "p_value": 2.6152279779376676e-07, "ci_lower": -0.54746907736955053, "ci_upper": -0.30812532822485494, "fixed": false}],
+      "rss": 19.888595571095568,
+      "r_squared": 0.76124134968672785,
+      "adjusted_r_squared": 0.73850243060927334,
+      "residual_standard_error": 0.97317828766160797,
+      "aic": 71.59927319924418,
+      "aicc": 73.70453635713892,
+      "y_results": [{
+          "column_index": 1,
+          "title": "Y1",
+          "n_pairs": 12,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {"Intercept": 4},
+          "parameters": [{"name": "Intercept", "estimate": 7.20705128205128, "standard_error": 0.42319557627527438, "t": 17.030072349724509, "p_value": 9.0878367082995018e-14, "ci_lower": 6.3269679026017105, "ci_upper": 8.0871346615008495, "fixed": false}],
+          "r_squared": 0.74252064190945077
+        }, {
+          "column_index": 2,
+          "title": "Y2",
+          "n_pairs": 12,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {"Intercept": 4},
+          "parameters": [{"name": "Intercept", "estimate": 5.8487179487179475, "standard_error": 0.42319557799174357, "t": 13.820366404754953, "p_value": 5.1639353102610624e-12, "ci_lower": 4.9686345656987854, "ci_upper": 6.7288013317371096, "fixed": false}],
+          "r_squared": 0.64590781145451481
+        }]
+    },
+    "aicc_comparison": {
+        "available": true,
+        "delta_aicc_a": 0,
+        "delta_aicc_b": 5.179265627005222,
+        "akaike_weight_a": 0.93019137749513447,
+        "akaike_weight_b": 0.069808622504865525,
+        "preferred": "a"
+      },
+    "extra_sum_of_squares_f": {
+        "available": true,
+        "f": 8.390027297119353,
+        "df_numerator": 1,
+        "df_denominator": 20,
+        "p_value": 0.0089223742551750185
+      }
+  },
+    {
+    "input": "input_main.csv",
+    "params": {
+      "model_a": {
+        "equation": "linear",
+        "shared_parameters": ["Slope"],
+        "initial_values": {"Intercept": 8, "Slope": -0.5},
+        "fixed_values": null,
+        "bounds": null
+      },
+      "model_b": {
+        "equation": "one_phase_decay",
+        "shared_parameters": ["Plateau"],
+        "initial_values": {"Plateau": 3, "Span": 5, "k": 0.5},
+        "fixed_values": null,
+        "bounds": null
+      },
+      "nested": "none",
+      "weight_by": "none",
+      "confidence_level": 0.95,
+      "alpha": 0.05
+    },
+    "x_column_index": 0,
+    "x_column_title": "X",
+    "model_a": {
+      "available": true,
+      "equation": "linear",
+      "equation_label": "straight line",
+      "formula": "Y = Intercept + Slope * X",
+      "n": 24,
+      "y_count": 2,
+      "parameter_count": 2,
+      "fitted_parameter_count": 3,
+      "residual_degrees_of_freedom": 21,
+      "initial_values": {"Slope": -0.5},
+      "parameters": [{"name": "Slope", "estimate": -0.42779720279720274, "standard_error": 0.057545238446909147, "t": -7.4341025312091737, "p_value": 2.6152279779376819e-07, "ci_lower": -0.54746907736955053, "ci_upper": -0.30812532822485489, "fixed": false}],
+      "rss": 19.888595571095568,
+      "r_squared": 0.76124134968672785,
+      "adjusted_r_squared": 0.73850243060927334,
+      "residual_standard_error": 0.97317828766160797,
+      "aic": 71.59927319924418,
+      "aicc": 73.70453635713892,
+      "y_results": [{
+          "column_index": 1,
+          "title": "Y1",
+          "n_pairs": 12,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {"Intercept": 8},
+          "parameters": [{"name": "Intercept", "estimate": 7.2070512820512818, "standard_error": 0.42319557627527449, "t": 17.030072349724509, "p_value": 9.0878367082995018e-14, "ci_lower": 6.3269679026017123, "ci_upper": 8.0871346615008513, "fixed": false}],
+          "r_squared": 0.74252064190945077
+        }, {
+          "column_index": 2,
+          "title": "Y2",
+          "n_pairs": 12,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {"Intercept": 8},
+          "parameters": [{"name": "Intercept", "estimate": 5.8487179487179475, "standard_error": 0.42319557799174357, "t": 13.820366404754953, "p_value": 5.1639353102610624e-12, "ci_lower": 4.9686345656987854, "ci_upper": 6.7288013317371096, "fixed": false}],
+          "r_squared": 0.64590781145451481
+        }]
+    },
+    "model_b": {
+      "available": true,
+      "equation": "one_phase_decay",
+      "equation_label": "one-phase decay",
+      "formula": "Y = Plateau + Span * exp(-k * X)",
+      "n": 24,
+      "y_count": 2,
+      "parameter_count": 3,
+      "fitted_parameter_count": 5,
+      "residual_degrees_of_freedom": 19,
+      "initial_values": {"Plateau": 3},
+      "parameters": [{"name": "Plateau", "estimate": 2.5417695465787404, "standard_error": 0.061350863179517427, "t": 41.430053545315637, "p_value": 4.2929822573142875e-20, "ci_lower": 2.4133607141852975, "ci_upper": 2.6701783789721834, "fixed": false}],
+      "rss": 0.24787529040055481,
+      "r_squared": 0.99702430623768845,
+      "adjusted_r_squared": 0.99639784439299128,
+      "residual_standard_error": 0.11421938502644231,
+      "aic": -29.640150828503529,
+      "aicc": -24.698974357915294,
+      "y_results": [{
+          "column_index": 1,
+          "title": "Y1",
+          "n_pairs": 12,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {"Span": 5, "k": 0.5},
+          "parameters": [{"name": "Span", "estimate": 7.6078057520442348, "standard_error": 0.10500957033963773, "t": 72.448689461712164, "p_value": 1.1226192321452975e-24, "ci_lower": 7.3880181953802921, "ci_upper": 7.8275933087081775, "fixed": false}, {"name": "k", "estimate": 0.3181266240272409, "standard_error": 0.01012582836187156, "t": 31.417343120799398, "p_value": 7.6536750906645983e-18, "ci_lower": 0.29693302169503383, "ci_upper": 0.33932022635944797, "fixed": false}],
+          "r_squared": 0.99766940376609736
+        }, {
+          "column_index": 2,
+          "title": "Y2",
+          "n_pairs": 12,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {"Span": 5, "k": 0.5},
+          "parameters": [{"name": "Span", "estimate": 3.4273326133055599, "standard_error": 0.10576370187102095, "t": 32.405565923602019, "p_value": 4.2931590029748442e-18, "ci_lower": 3.2059666412062442, "ci_upper": 3.6486985854048757, "fixed": false}, {"name": "k", "estimate": 0.33251660223209434, "standard_error": 0.023855607306705939, "t": 13.938718807574524, "p_value": 1.9865087347952264e-11, "ci_lower": 0.2825862423066402, "ci_upper": 0.38244696215754848, "fixed": false}],
+          "r_squared": 0.99171703440523795
+        }]
+    },
+    "aicc_comparison": {
+        "available": true,
+        "delta_aicc_a": 98.40351071505421,
+        "delta_aicc_b": 0,
+        "akaike_weight_a": 4.2849834440438751e-22,
+        "akaike_weight_b": 1,
+        "preferred": "b"
+      },
+    "extra_sum_of_squares_f": {
+        "available": false,
+        "f": null,
+        "df_numerator": null,
+        "df_denominator": null,
+        "p_value": null
+      }
+  },
+    {
+    "input": "input_bounded.csv",
+    "params": {
+      "model_a": {
+        "equation": "linear",
+        "shared_parameters": ["Slope"],
+        "initial_values": {"Slope": 3},
+        "fixed_values": {"Intercept": 2},
+        "bounds": {"Slope": {"lower": 2.5, "upper": 3.5}}
+      },
+      "model_b": {
+        "equation": "linear",
+        "shared_parameters": ["Slope"],
+        "initial_values": {"Intercept": 2, "Slope": 3},
+        "fixed_values": null,
+        "bounds": {"Slope": {"lower": 2.5, "upper": 3.5}}
+      },
+      "nested": "a_in_b",
+      "weight_by": "none",
+      "confidence_level": 0.95,
+      "alpha": 0.05
+    },
+    "x_column_index": 0,
+    "x_column_title": "X",
+    "model_a": {
+      "available": true,
+      "equation": "linear",
+      "equation_label": "straight line",
+      "formula": "Y = Intercept + Slope * X",
+      "n": 16,
+      "y_count": 2,
+      "parameter_count": 2,
+      "fitted_parameter_count": 1,
+      "residual_degrees_of_freedom": 15,
+      "initial_values": {"Intercept": 2, "Slope": 3},
+      "parameters": [{"name": "Intercept", "estimate": 2, "standard_error": null, "t": null, "p_value": null, "ci_lower": null, "ci_upper": null, "fixed": true}, {"name": "Slope", "estimate": 3.0039215686110494, "standard_error": 0.0061798413975536022, "t": 486.08392600499491, "p_value": 6.7062919411868866e-33, "ci_lower": 2.9907495484726021, "ci_upper": 3.0170935887494967, "fixed": false}],
+      "rss": 0.23372549019607836,
+      "r_squared": 0.9996904421146231,
+      "adjusted_r_squared": 0.9996904421146231,
+      "residual_standard_error": 0.12482667722248006,
+      "aic": -18.213114030680931,
+      "aicc": -17.290037107604007,
+      "y_results": [{
+          "column_index": 1,
+          "title": "Y1",
+          "n_pairs": 8,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {},
+          "parameters": [],
+          "r_squared": 0.99991882534016141
+        }, {
+          "column_index": 2,
+          "title": "Y2",
+          "n_pairs": 8,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {},
+          "parameters": [],
+          "r_squared": 0.99946288404316308
+        }]
+    },
+    "model_b": {
+      "available": true,
+      "equation": "linear",
+      "equation_label": "straight line",
+      "formula": "Y = Intercept + Slope * X",
+      "n": 16,
+      "y_count": 2,
+      "parameter_count": 2,
+      "fitted_parameter_count": 3,
+      "residual_degrees_of_freedom": 13,
+      "initial_values": {"Slope": 3},
+      "parameters": [{"name": "Slope", "estimate": 2.9976190477639393, "standard_error": 0.014178473969909533, "t": 211.42042889281871, "p_value": 2.236557307510094e-24, "ci_lower": 2.966988317002873, "ci_upper": 3.0282497785250055, "fixed": false}],
+      "rss": 0.2195238095238102,
+      "r_squared": 0.99970925154030466,
+      "adjusted_r_squared": 0.99966452100804382,
+      "residual_standard_error": 0.12994786218498147,
+      "aic": -15.216099784724776,
+      "aicc": -11.579736148361139,
+      "y_results": [{
+          "column_index": 1,
+          "title": "Y1",
+          "n_pairs": 8,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {"Intercept": 2},
+          "parameters": [{"name": "Intercept", "estimate": 2.0607142844381636, "standard_error": 0.078623443082399894, "t": 26.2099216677457, "p_value": 1.2240666763172863e-12, "ci_lower": 1.8908586623397605, "ci_upper": 2.2305699065365667, "fixed": false}],
+          "r_squared": 0.99994881982295347
+        }, {
+          "column_index": 2,
+          "title": "Y2",
+          "n_pairs": 8,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {"Intercept": 2},
+          "parameters": [{"name": "Intercept", "estimate": 2.0107142850622735, "standard_error": 0.07862344203035676, "t": 25.573979377371067, "p_value": 1.6750135675991652e-12, "ci_lower": 1.8408586652366714, "ci_upper": 2.1805699048878755, "fixed": false}],
+          "r_squared": 0.99947054972181615
+        }]
+    },
+    "aicc_comparison": {
+        "available": true,
+        "delta_aicc_a": 0,
+        "delta_aicc_b": 5.7103009592428684,
+        "akaike_weight_a": 0.94558430779473712,
+        "akaike_weight_b": 0.054415692205262857,
+        "preferred": "a"
+      },
+    "extra_sum_of_squares_f": {
+        "available": true,
+        "f": 0.42050529539362186,
+        "df_numerator": 2,
+        "df_denominator": 13,
+        "p_value": 0.66533609327380983
+      }
+  },
+    {
+    "input": "input_weighted.csv",
+    "params": {
+      "model_a": {
+        "equation": "linear",
+        "shared_parameters": ["Slope"],
+        "initial_values": {"Slope": 3.2999999999999998},
+        "fixed_values": {"Intercept": 0},
+        "bounds": null
+      },
+      "model_b": {
+        "equation": "linear",
+        "shared_parameters": ["Slope"],
+        "initial_values": {"Intercept": 3, "Slope": 3.2999999999999998},
+        "fixed_values": null,
+        "bounds": null
+      },
+      "nested": "a_in_b",
+      "weight_by": "inverse_y_squared",
+      "confidence_level": 0.95,
+      "alpha": 0.05
+    },
+    "x_column_index": 0,
+    "x_column_title": "X",
+    "model_a": {
+      "available": true,
+      "equation": "linear",
+      "equation_label": "straight line",
+      "formula": "Y = Intercept + Slope * X",
+      "n": 17,
+      "y_count": 2,
+      "parameter_count": 2,
+      "fitted_parameter_count": 1,
+      "residual_degrees_of_freedom": 16,
+      "initial_values": {"Intercept": 0, "Slope": 3.2999999999999998},
+      "parameters": [{"name": "Intercept", "estimate": 0, "standard_error": null, "t": null, "p_value": null, "ci_lower": null, "ci_upper": null, "fixed": true}, {"name": "Slope", "estimate": 2.7927223025734182, "standard_error": 0.2320235314391593, "t": 12.036375298880923, "p_value": 1.969167184212641e-09, "ci_lower": 2.3008543887315152, "ci_upper": 3.2845902164153213, "fixed": false}],
+      "rss": 1.6907607397813513,
+      "r_squared": 0.61960323119196636,
+      "adjusted_r_squared": 0.61960323119196636,
+      "residual_standard_error": 0.3250731398260005,
+      "aic": 100.25958830907921,
+      "aicc": 101.11673116622207,
+      "y_results": [{
+          "column_index": 1,
+          "title": "Y1",
+          "n_pairs": 9,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 1,
+          "x_title": "X",
+          "initial_values": {},
+          "parameters": [],
+          "r_squared": 0.58961312600651805
+        }, {
+          "column_index": 2,
+          "title": "Y2",
+          "n_pairs": 9,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {},
+          "parameters": [],
+          "r_squared": 0.47644370918710421
+        }]
+    },
+    "model_b": {
+      "available": true,
+      "equation": "linear",
+      "equation_label": "straight line",
+      "formula": "Y = Intercept + Slope * X",
+      "n": 17,
+      "y_count": 2,
+      "parameter_count": 2,
+      "fitted_parameter_count": 3,
+      "residual_degrees_of_freedom": 14,
+      "initial_values": {"Slope": 3.2999999999999998},
+      "parameters": [{"name": "Slope", "estimate": 2.1258511727884475, "standard_error": 0.18055098871611577, "t": 11.774242766019793, "p_value": 1.193095118893398e-08, "ci_lower": 1.7386078156997247, "ci_upper": 2.5130945298771703, "fixed": false}],
+      "rss": 0.32538919873283723,
+      "r_squared": 0.92679212564457036,
+      "adjusted_r_squared": 0.91633385787950894,
+      "residual_standard_error": 0.15245355234881897,
+      "aic": 76.24508689144092,
+      "aicc": 79.578420224774248,
+      "y_results": [{
+          "column_index": 1,
+          "title": "Y1",
+          "n_pairs": 9,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 1,
+          "x_title": "X",
+          "initial_values": {"Intercept": 3},
+          "parameters": [{"name": "Intercept", "estimate": 1.4041550415311999, "standard_error": 0.62142437247349858, "t": 2.2595751047583539, "p_value": 0.04031893371620586, "ci_lower": 0.071332319902365215, "ci_upper": 2.7369777631600343, "fixed": false}],
+          "r_squared": 0.94065013840905909
+        }, {
+          "column_index": 2,
+          "title": "Y2",
+          "n_pairs": 9,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {"Intercept": 3},
+          "parameters": [{"name": "Intercept", "estimate": 6.3259688218327259, "standard_error": 0.83328926854407082, "t": 7.5915640110012523, "p_value": 2.5067666002644067e-06, "ci_lower": 4.5387410914746393, "ci_upper": 8.1131965521908125, "fixed": false}],
+          "r_squared": 0.88532301556491855
+        }]
+    },
+    "aicc_comparison": {
+        "available": true,
+        "delta_aicc_a": 21.538310941447818,
+        "delta_aicc_b": 0,
+        "akaike_weight_a": 2.1038078316702377e-05,
+        "akaike_weight_b": 0.99997896192168334,
+        "preferred": "b"
+      },
+    "extra_sum_of_squares_f": {
+        "available": true,
+        "f": 29.372827446515597,
+        "df_numerator": 2,
+        "df_denominator": 14,
+        "p_value": 9.7779282017123769e-06
+      }
+  },
+    {
+    "input": "input_missing.csv",
+    "params": {
+      "model_a": {
+        "equation": "linear",
+        "shared_parameters": ["Slope"],
+        "initial_values": {"Slope": 3},
+        "fixed_values": {"Intercept": 0},
+        "bounds": null
+      },
+      "model_b": {
+        "equation": "linear",
+        "shared_parameters": ["Slope"],
+        "initial_values": {"Intercept": 3, "Slope": 3},
+        "fixed_values": null,
+        "bounds": null
+      },
+      "nested": "a_in_b",
+      "weight_by": "none",
+      "confidence_level": 0.95,
+      "alpha": 0.05
+    },
+    "x_column_index": 0,
+    "x_column_title": "X",
+    "model_a": {
+      "available": true,
+      "equation": "linear",
+      "equation_label": "straight line",
+      "formula": "Y = Intercept + Slope * X",
+      "n": 14,
+      "y_count": 2,
+      "parameter_count": 2,
+      "fitted_parameter_count": 1,
+      "residual_degrees_of_freedom": 13,
+      "initial_values": {"Intercept": 0, "Slope": 3},
+      "parameters": [{"name": "Intercept", "estimate": 0, "standard_error": null, "t": null, "p_value": null, "ci_lower": null, "ci_upper": null, "fixed": true}, {"name": "Slope", "estimate": 2.9118457300275482, "standard_error": 0.2501193028166851, "t": 11.641827308952914, "p_value": 3.0031209058758077e-08, "ci_lower": 2.3714958278460561, "ci_upper": 3.4521956322090404, "fixed": false}],
+      "rss": 295.21906336088153,
+      "r_squared": 0.55063441966648319,
+      "adjusted_r_squared": 0.55063441966648319,
+      "residual_standard_error": 4.7654127544282892,
+      "aic": 86.411523673025584,
+      "aicc": 87.502432763934678,
+      "y_results": [{
+          "column_index": 1,
+          "title": "Y1",
+          "n_pairs": 7,
+          "missing_pairs": 1,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {},
+          "parameters": [],
+          "r_squared": -0.10996619719525924
+        }, {
+          "column_index": 2,
+          "title": "Y2",
+          "n_pairs": 7,
+          "missing_pairs": 1,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {},
+          "parameters": [],
+          "r_squared": 0.56217623403695383
+        }]
+    },
+    "model_b": {
+      "available": true,
+      "equation": "linear",
+      "equation_label": "straight line",
+      "formula": "Y = Intercept + Slope * X",
+      "n": 14,
+      "y_count": 2,
+      "parameter_count": 2,
+      "fitted_parameter_count": 3,
+      "residual_degrees_of_freedom": 11,
+      "initial_values": {"Slope": 3},
+      "parameters": [{"name": "Slope", "estimate": 2.4045289855072465, "standard_error": 0.21979173237792238, "t": 10.940033819710575, "p_value": 2.9914672314570041e-07, "ci_lower": 1.9207706442326065, "ci_upper": 2.8882873267818865, "fixed": false}],
+      "rss": 41.904096790890293,
+      "r_squared": 0.93621597955626668,
+      "adjusted_r_squared": 0.92461888493013333,
+      "residual_standard_error": 1.9517846563149301,
+      "aic": 63.078846681339343,
+      "aicc": 67.523291125783786,
+      "y_results": [{
+          "column_index": 1,
+          "title": "Y1",
+          "n_pairs": 7,
+          "missing_pairs": 1,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {"Intercept": 3},
+          "parameters": [{"name": "Intercept", "estimate": -0.77849378881987397, "standard_error": 1.2719429094758352, "t": -0.61205088924996598, "p_value": 0.55294478838225647, "ci_lower": -3.5780212570599699, "ci_upper": 2.0210336794202219, "fixed": false}],
+          "r_squared": 0.83307951515131862
+        }, {
+          "column_index": 2,
+          "title": "Y2",
+          "n_pairs": 7,
+          "missing_pairs": 1,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {"Intercept": 3},
+          "parameters": [{"name": "Intercept", "estimate": 6.9948757763975156, "standard_error": 1.1964557132132836, "t": 5.8463307075625863, "p_value": 0.00011148446418339908, "ci_lower": 4.3614945069082207, "ci_upper": 9.6282570458868104, "fixed": false}],
+          "r_squared": 0.94066666707220203
+        }]
+    },
+    "aicc_comparison": {
+        "available": true,
+        "delta_aicc_a": 19.979141638150892,
+        "delta_aicc_b": 0,
+        "akaike_weight_a": 4.5873786974373024e-05,
+        "akaike_weight_b": 0.99995412621302571,
+        "preferred": "b"
+      },
+    "extra_sum_of_squares_f": {
+        "available": true,
+        "f": 33.248117077608327,
+        "df_numerator": 2,
+        "df_denominator": 11,
+        "p_value": 2.1707833113273244e-05
+      }
+  },
+    {
+    "input": "input_tiny.csv",
+    "params": {
+      "model_a": {
+        "equation": "linear",
+        "shared_parameters": ["Intercept", "Slope"],
+        "initial_values": {"Intercept": 2, "Slope": 3.2000000000000002},
+        "fixed_values": null,
+        "bounds": null
+      },
+      "model_b": {
+        "equation": "exponential_growth",
+        "shared_parameters": ["Y0", "k"],
+        "initial_values": {"Y0": 3, "k": 0.5},
+        "fixed_values": null,
+        "bounds": null
+      },
+      "nested": "none",
+      "weight_by": "none",
+      "confidence_level": 0.95,
+      "alpha": 0.05
+    },
+    "x_column_index": 0,
+    "x_column_title": "X",
+    "model_a": {
+      "available": true,
+      "equation": "linear",
+      "equation_label": "straight line",
+      "formula": "Y = Intercept + Slope * X",
+      "n": 4,
+      "y_count": 2,
+      "parameter_count": 2,
+      "fitted_parameter_count": 2,
+      "residual_degrees_of_freedom": 2,
+      "initial_values": {"Intercept": 2, "Slope": 3.2000000000000002},
+      "parameters": [{"name": "Intercept", "estimate": 3.5999999999999988, "standard_error": 3.130495224977762, "t": 1.1499777962528508, "p_value": 0.36910033334220205, "ci_lower": -9.8694338252182234, "ci_upper": 17.069433825218223, "fixed": false}, {"name": "Slope", "estimate": 2.8999999988824139, "standard_error": 1.9798990435302453, "t": 1.4647211474538566, "p_value": 0.28059854936980055, "ci_lower": -5.6188180253913433, "ci_upper": 11.418818023156172, "fixed": false}],
+      "rss": 7.8400000000000034,
+      "r_squared": 0.5175384615384615,
+      "adjusted_r_squared": 0.27630769230769225,
+      "residual_standard_error": 1.9798989873223336,
+      "aic": 20.043286158607085,
+      "aicc": null,
+      "y_results": [{
+          "column_index": 1,
+          "title": "Y1",
+          "n_pairs": 2,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {},
+          "parameters": [],
+          "r_squared": 0.067776458831802944
+        }, {
+          "column_index": 2,
+          "title": "Y2",
+          "n_pairs": 2,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {},
+          "parameters": [],
+          "r_squared": 0.067776454366769601
+        }]
+    },
+    "model_b": {
+      "available": true,
+      "equation": "exponential_growth",
+      "equation_label": "exponential growth",
+      "formula": "Y = Y0 * exp(k * X)",
+      "n": 4,
+      "y_count": 2,
+      "parameter_count": 2,
+      "fitted_parameter_count": 2,
+      "residual_degrees_of_freedom": 2,
+      "initial_values": {"Y0": 3, "k": 0.5},
+      "parameters": [{"name": "Y0", "estimate": 4.4946808510049356, "standard_error": 2.0486285517704106, "t": 2.1939950251697233, "p_value": 0.15948228776726051, "ci_lower": -4.3198563795127081, "ci_upper": 13.30921808152258, "fixed": false}, {"name": "k", "estimate": 0.36890751238093306, "standard_error": 0.26186354186671473, "t": 1.4087776776833729, "p_value": 0.29425611518117267, "ci_lower": -0.75780037085374952, "ci_upper": 1.4956153956156157, "fixed": false}],
+      "rss": 7.8400000000000034,
+      "r_squared": 0.5175384615384615,
+      "adjusted_r_squared": 0.27630769230769225,
+      "residual_standard_error": 1.9798989873223336,
+      "aic": 20.043286158607085,
+      "aicc": null,
+      "y_results": [{
+          "column_index": 1,
+          "title": "Y1",
+          "n_pairs": 2,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {},
+          "parameters": [],
+          "r_squared": 0.067776456627393844
+        }, {
+          "column_index": 2,
+          "title": "Y2",
+          "n_pairs": 2,
+          "missing_pairs": 0,
+          "non_numeric_pairs": 0,
+          "weighted_out_pairs": 0,
+          "x_title": "X",
+          "initial_values": {},
+          "parameters": [],
+          "r_squared": 0.0677764565711787
+        }]
+    },
+    "aicc_comparison": {
+        "available": false,
+        "delta_aicc_a": null,
+        "delta_aicc_b": null,
+        "akaike_weight_a": null,
+        "akaike_weight_b": null,
+        "preferred": null
+      },
+    "extra_sum_of_squares_f": {
+        "available": false,
+        "f": null,
+        "df_numerator": null,
+        "df_denominator": null,
+        "p_value": null
+      }
+  }
+  ]
+}
+

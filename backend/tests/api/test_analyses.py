@@ -3933,8 +3933,7 @@ def test_repeated_measures_mixed_model_endpoint_defaults_validation_and_recomput
         assert default_result["likelihood_ratio"]["available"] is True
         assert default_result["residuals"]
         assert all(
-            residual["conditional_residual"] is not None
-            for residual in default_result["residuals"]
+            residual["conditional_residual"] is not None for residual in default_result["residuals"]
         )
         assert default_result["subject_random_effects"]
         assert len(default_result["subject_random_effects"]) == default_result["rows"]["subjects"]
@@ -4071,24 +4070,15 @@ def test_simple_linear_regression_endpoint(app_factory) -> None:
         assert "No pairs are flagged." in influence["note"]
         assert len(influence["points"]) == 5
         assert all(point["leverage"] is not None for point in influence["points"])
-        assert all(
-            point["standardized_residual"] is not None for point in influence["points"]
-        )
+        assert all(point["standardized_residual"] is not None for point in influence["points"])
         assert all(point["cooks_distance"] is not None for point in influence["points"])
-        assert all(
-            point["standardized_residual_flagged"] is False
-            for point in influence["points"]
-        )
-        assert all(
-            point["cooks_distance_flagged"] is False for point in influence["points"]
-        )
+        assert all(point["standardized_residual_flagged"] is False for point in influence["points"])
+        assert all(point["cooks_distance_flagged"] is False for point in influence["points"])
         prediction = data["y_results"][0]["prediction"]
         assert prediction["available"] is True
         assert prediction["x"] == 2.5
         assert (
-            prediction["confidence_lower"]
-            < prediction["fitted"]
-            < prediction["confidence_upper"]
+            prediction["confidence_lower"] < prediction["fitted"] < prediction["confidence_upper"]
         )
         assert prediction["prediction_lower"] < prediction["confidence_lower"]
         assert prediction["prediction_upper"] > prediction["confidence_upper"]
@@ -4188,14 +4178,10 @@ def test_multiple_linear_regression_endpoint(app_factory) -> None:
             },
         )
         assert updated.status_code == 200
-        recomputed = client.post(
-            f"/api/tables/{table['id']}/analyses/multiple-linear-regression"
-        )
+        recomputed = client.post(f"/api/tables/{table['id']}/analyses/multiple-linear-regression")
         assert recomputed.status_code == 200
         assert (
-            recomputed.json()["y_results"][0]["regression"]["coefficients"][1][
-                "estimate"
-            ]
+            recomputed.json()["y_results"][0]["regression"]["coefficients"][1]["estimate"]
             != original_coefficient
         )
 
@@ -4291,8 +4277,7 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
         ]
         assert set(fit["initial_values"]) == {"Plateau", "Span", "k"}
         assert all(
-            param["ci_lower"] < param["estimate"] < param["ci_upper"]
-            for param in fit["parameters"]
+            param["ci_lower"] < param["estimate"] < param["ci_upper"] for param in fit["parameters"]
         )
         assert len(fit["curve"]) == 100
         assert len(fit["confidence_band"]) == 100
@@ -4354,9 +4339,7 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
         assert constrained.status_code == 200
         constrained_data = constrained.json()
         assert constrained_data["params"]["fixed_values"] == {"Plateau": 2.0}
-        assert constrained_data["params"]["bounds"] == {
-            "Span": {"lower": 1.0, "upper": 20.0}
-        }
+        assert constrained_data["params"]["bounds"] == {"Span": {"lower": 1.0, "upper": 20.0}}
         constrained_fit = constrained_data["y_results"][0]["fit"]
         assert constrained_fit["parameter_count"] == 3
         assert constrained_fit["fitted_parameter_count"] == 2
@@ -4395,10 +4378,7 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
             f"/api/tables/{table['id']}/analyses/nonlinear-regression",
             json={"equation": "one_phase_decay"},
         ).json()
-        assert (
-            recomputed["y_results"][0]["fit"]["parameters"][0]["estimate"]
-            != original_plateau
-        )
+        assert recomputed["y_results"][0]["fit"]["parameters"][0]["estimate"] != original_plateau
 
         for payload in (
             {"equation": "unknown"},
@@ -4440,9 +4420,7 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
             columns=[{"title": "A", "role": "value", "group": None}],
             rows=[["1"], ["2"]],
         )
-        non_xy_response = client.post(
-            f"/api/tables/{non_xy['id']}/analyses/nonlinear-regression"
-        )
+        non_xy_response = client.post(f"/api/tables/{non_xy['id']}/analyses/nonlinear-regression")
         assert non_xy_response.status_code == 422
 
 
@@ -4535,8 +4513,7 @@ def test_nonlinear_regression_global_endpoint(app_factory) -> None:
         weighted_data = weighted.json()
         assert weighted_data["params"]["weight_by"] == "inverse_y_squared"
         assert all(
-            y_result["weighted_out_pairs"] == 0
-            for y_result in weighted_data["global_y_results"]
+            y_result["weighted_out_pairs"] == 0 for y_result in weighted_data["global_y_results"]
         )
 
         edited = client.patch(
@@ -4881,3 +4858,205 @@ def test_nonlinear_model_comparison_multi_y_and_owner_scoping(app_factory) -> No
             json=payload,
         )
         assert missing.status_code == 404
+
+
+def test_global_nonlinear_model_comparison_endpoint(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            kind="xy",
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Y1", "role": "y", "group": None},
+                {"title": "Y2", "role": "y", "group": None},
+            ],
+            rows=[
+                [str(x), str(2 + 3 * x + (0.2 if x % 2 else -0.2)), str(4 + 2 * x)]
+                for x in range(1, 9)
+            ],
+        )
+        payload = {
+            "model_a": {
+                "equation": "linear",
+                "shared_parameters": ["Slope"],
+                "initial_values": {"Slope": 3.0},
+                "fixed_values": {"Intercept": 0.0},
+            },
+            "model_b": {
+                "equation": "linear",
+                "shared_parameters": ["Slope"],
+                "initial_values": {"Intercept": 0.5, "Slope": 3.0},
+            },
+            "nested": "a_in_b",
+            "weight_by": "none",
+            "confidence_level": 0.95,
+            "alpha": 0.05,
+        }
+        response = client.post(
+            f"/api/tables/{table['id']}/analyses/global-nonlinear-model-comparison",
+            json=payload,
+        )
+        assert response.status_code == 200
+        result = response.json()
+        assert result["params"] == {
+            "model_a": {
+                "equation": "linear",
+                "shared_parameters": ["Slope"],
+                "initial_values": {"Slope": 3.0},
+                "fixed_values": {"Intercept": 0.0},
+                "bounds": None,
+            },
+            "model_b": {
+                "equation": "linear",
+                "shared_parameters": ["Slope"],
+                "initial_values": {"Intercept": 0.5, "Slope": 3.0},
+                "fixed_values": None,
+                "bounds": None,
+            },
+            "nested": "a_in_b",
+            "weight_by": "none",
+            "confidence_level": 0.95,
+            "alpha": 0.05,
+        }
+        assert result["model_a"]["n"] == 16
+        assert result["model_a"]["y_count"] == 2
+        assert result["model_a"]["fitted_parameter_count"] == 1
+        assert result["model_b"]["fitted_parameter_count"] == 3
+        assert [y["title"] for y in result["model_b"]["y_results"]] == ["Y1", "Y2"]
+        assert result["aicc_comparison"]["available"] is True
+        assert result["extra_sum_of_squares_f"]["available"] is True
+        assert result["extra_sum_of_squares_f"]["df_numerator"] == 2
+        names = {check["name"] for check in result["checks"]}
+        assert "model A: pooled residuals normality" in names
+        assert "model B: pooled residuals normality" in names
+        assert "Global comparison" in result["summary"]
+
+        original_aicc = result["model_b"]["aicc"]
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={"updates": [{"row": 0, "col": 1, "value": "20.0"}]},
+        )
+        assert edited.status_code == 200
+        recomputed = client.post(
+            f"/api/tables/{table['id']}/analyses/global-nonlinear-model-comparison",
+            json=payload,
+        )
+        assert recomputed.status_code == 200
+        assert recomputed.json()["model_b"]["aicc"] != original_aicc
+
+        for invalid_payload in (
+            {},
+            {**payload, "model_a": {"equation": "linear"}},
+            {
+                **payload,
+                "model_a": {
+                    "equation": "linear",
+                    "shared_parameters": ["Slope"],
+                    "fixed_values": {"Slope": 2.0},
+                },
+            },
+            {
+                **payload,
+                "model_a": {
+                    "equation": "linear",
+                    "shared_parameters": ["Slope"],
+                },
+                "model_b": {
+                    "equation": "linear",
+                    "shared_parameters": ["Intercept", "Slope"],
+                },
+                "nested": "a_in_b",
+            },
+            {**payload, "weight_by": "bad"},
+            {**payload, "confidence_level": 1.0},
+            {**payload, "alpha": 0.0},
+        ):
+            invalid = client.post(
+                f"/api/tables/{table['id']}/analyses/global-nonlinear-model-comparison",
+                json=invalid_payload,
+            )
+            assert invalid.status_code == 422, invalid_payload
+
+        one_y = _create_table(
+            client,
+            project_id,
+            kind="xy",
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Y", "role": "y", "group": None},
+            ],
+            rows=[["1", "2"], ["2", "4"]],
+        )
+        too_few = client.post(
+            f"/api/tables/{one_y['id']}/analyses/global-nonlinear-model-comparison",
+            json=payload,
+        )
+        assert too_few.status_code == 422
+        assert "at least two Y" in too_few.json()["detail"]
+
+        non_xy = _create_table(
+            client,
+            project_id,
+            kind="column",
+            columns=[{"title": "A", "role": "value", "group": None}],
+            rows=[["1"], ["2"]],
+        )
+        wrong_kind = client.post(
+            f"/api/tables/{non_xy['id']}/analyses/global-nonlinear-model-comparison",
+            json=payload,
+        )
+        assert wrong_kind.status_code == 422
+        missing = client.post(
+            "/api/tables/999/analyses/global-nonlinear-model-comparison",
+            json=payload,
+        )
+        assert missing.status_code == 404
+
+
+def test_global_nonlinear_model_comparison_owner_scoping(app_factory) -> None:
+    with app_factory("multi_user") as client:
+        client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
+        client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
+        project_id = _create_project(client, "Alice")
+        table = _create_table(
+            client,
+            project_id,
+            kind="xy",
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Y1", "role": "y", "group": None},
+                {"title": "Y2", "role": "y", "group": None},
+            ],
+            rows=[["1", "5", "7"], ["2", "8", "10"], ["3", "11", "13"]],
+        )
+        payload = {
+            "model_a": {
+                "equation": "linear",
+                "shared_parameters": ["Slope"],
+                "fixed_values": {"Intercept": 0.0},
+            },
+            "model_b": {
+                "equation": "linear",
+                "shared_parameters": ["Slope"],
+            },
+            "nested": "a_in_b",
+            "weight_by": "none",
+            "confidence_level": 0.95,
+            "alpha": 0.05,
+        }
+        allowed = client.post(
+            f"/api/tables/{table['id']}/analyses/global-nonlinear-model-comparison",
+            json=payload,
+        )
+        assert allowed.status_code == 200
+        client.post("/api/auth/logout")
+
+        client.post("/api/auth/register", json={"username": "bob", "password": "password456"})
+        client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
+        denied = client.post(
+            f"/api/tables/{table['id']}/analyses/global-nonlinear-model-comparison",
+            json=payload,
+        )
+        assert denied.status_code == 404

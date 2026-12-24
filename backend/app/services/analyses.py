@@ -97,6 +97,13 @@ from app.stats.newman_keuls import (
     compute_newman_keuls,
 )
 from app.stats.nonlinear_model_comparison import compute_nonlinear_model_comparison
+from app.stats.nonlinear_model_comparison_global import (
+    compute_global_nonlinear_model_comparison,
+)
+from app.stats.nonlinear_model_comparison_global_models import (
+    GlobalNonlinearModelComparisonParams,
+    GlobalNonlinearModelComparisonResult,
+)
 from app.stats.nonlinear_model_comparison_models import (
     NonlinearModelComparisonParams,
     NonlinearModelComparisonResult,
@@ -934,16 +941,21 @@ def nonlinear_regression_table(
     table: DataTable, params: NonlinearRegressionParams
 ) -> NonlinearRegressionResult:
     """Run nonlinear regression on a table snapshot."""
-    return compute_nonlinear_regression(
-        table_to_nonlinear_regression_input(table), params
-    )
+    return compute_nonlinear_regression(table_to_nonlinear_regression_input(table), params)
 
 
 def nonlinear_model_comparison_table(
     table: DataTable, params: NonlinearModelComparisonParams
 ) -> NonlinearModelComparisonResult:
     """Run nonlinear model comparison on a table snapshot."""
-    return compute_nonlinear_model_comparison(
+    return compute_nonlinear_model_comparison(table_to_nonlinear_regression_input(table), params)
+
+
+def global_nonlinear_model_comparison_table(
+    table: DataTable, params: GlobalNonlinearModelComparisonParams
+) -> GlobalNonlinearModelComparisonResult:
+    """Run global nonlinear model comparison on a table snapshot."""
+    return compute_global_nonlinear_model_comparison(
         table_to_nonlinear_regression_input(table), params
     )
 
@@ -971,6 +983,7 @@ __all__ = [
     "kruskal_wallis_table",
     "multiple_linear_regression_table",
     "multiple_t_table",
+    "global_nonlinear_model_comparison_table",
     "nonlinear_model_comparison_table",
     "nonlinear_regression_table",
     "one_sample_table",

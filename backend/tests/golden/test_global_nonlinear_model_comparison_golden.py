@@ -1,0 +1,171 @@
+import csv
+import json
+import math
+from pathlib import Path
+
+from app.stats.nonlinear_model_comparison_global import (
+    compute_global_nonlinear_model_comparison,
+)
+from app.stats.nonlinear_model_comparison_global_models import (
+    GlobalNonlinearModelComparisonParams,
+    GlobalNonlinearModelComparisonResult,
+)
+from app.stats.nonlinear_regression_models import (
+    NonlinearRegressionColumn,
+    NonlinearRegressionInput,
+)
+
+GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden" / "global_nonlinear_model_comparison"
+
+
+def _load_input(filename: str) -> NonlinearRegressionInput:
+    with (GOLDEN_DIR / filename).open(newline="", encoding="utf-8") as handle:
+        reader = csv.reader(handle)
+        header = next(reader)
+        rows = [[cell if cell != "" else None for cell in row] for row in reader]
+    return NonlinearRegressionInput(
+        table_id=1,
+        table_name="golden",
+        kind="xy",
+        columns=[
+            NonlinearRegressionColumn(title=title, role="x" if title == "X" else "y")
+            for title in header
+        ],
+        rows=rows,
+    )
+
+
+def _assert_close(
+    actual: float | None,
+    expected: float | None,
+    *,
+    label: str,
+    atol: float = 1e-6,
+    rtol: float = 1e-4,
+) -> None:
+    if expected is None:
+        assert actual is None, f"{label}: expected None, got {actual!r}"
+        return
+    assert actual is not None, f"{label}: expected {expected!r}, got None"
+    assert math.isclose(actual, expected, rel_tol=rtol, abs_tol=atol), (
+        f"{label}: expected {expected!r}, got {actual!r}"
+    )
+
+
+def _assert_parameters(got_parameters, want_parameters) -> None:
+    assert len(got_parameters) == len(want_parameters)
+    for got_param, want_param in zip(got_parameters, want_parameters, strict=True):
+        assert got_param.name == want_param["name"]
+        assert got_param.fixed is want_param["fixed"]
+        for field in ("estimate", "standard_error", "ci_lower", "ci_upper"):
+            _assert_close(
+                getattr(got_param, field),
+                want_param[field],
+                label=f"{got_param.name}.{field}",
+                atol=1e-5,
+            )
+        for field in ("t", "p_value"):
+            _assert_close(
+                getattr(got_param, field),
+                want_param[field],
+                label=f"{got_param.name}.{field}",
+                atol=2e-4,
+                rtol=1e-3,
+            )
+
+
+def _assert_model(got, want) -> None:
+    assert got.available is want["available"]
+    assert got.equation == want["equation"]
+    assert got.equation_label == want["equation_label"]
+    assert got.formula == want["formula"]
+    assert got.n == want["n"]
+    assert got.y_count == want["y_count"]
+    assert got.parameter_count == want["parameter_count"]
+    assert got.fitted_parameter_count == want["fitted_parameter_count"]
+    assert got.residual_degrees_of_freedom == want["residual_degrees_of_freedom"]
+    assert got.initial_values == want["initial_values"]
+    _assert_parameters(got.parameters, want["parameters"])
+    _assert_close(got.rss, want["rss"], label="rss", atol=1e-8)
+    _assert_close(got.r_squared, want["r_squared"], label="r_squared")
+    _assert_close(got.adjusted_r_squared, want["adjusted_r_squared"], label="adjusted_r")
+    _assert_close(
+        got.residual_standard_error,
+        want["residual_standard_error"],
+        label="residual_standard_error",
+    )
+    _assert_close(got.aic, want["aic"], label="aic", atol=1e-5, rtol=1e-5)
+    _assert_close(got.aicc, want["aicc"], label="aicc", atol=1e-5, rtol=1e-5)
+    if want["aicc"] is None:
+        assert got.note is not None
+    assert len(got.y_results) == len(want["y_results"])
+    for got_y, want_y in zip(got.y_results, want["y_results"], strict=True):
+        assert got_y.column_index == want_y["column_index"]
+        assert got_y.title == want_y["title"]
+        assert got_y.n_pairs == want_y["n_pairs"]
+        assert got_y.missing_pairs == want_y["missing_pairs"]
+        assert got_y.non_numeric_pairs == want_y["non_numeric_pairs"]
+        assert got_y.weighted_out_pairs == want_y["weighted_out_pairs"]
+        assert got_y.x_title == want_y["x_title"]
+        assert got_y.initial_values == want_y["initial_values"]
+        _assert_parameters(got_y.parameters, want_y["parameters"])
+        _assert_close(got_y.r_squared, want_y["r_squared"], label="y_r_squared")
+
+
+def test_global_nonlinear_model_comparison_golden_against_r_nls() -> None:
+    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    assert len(expected["cases"]) == 7
+    inputs: dict[str, NonlinearRegressionInput] = {}
+    for case in expected["cases"]:
+        params = GlobalNonlinearModelComparisonParams(**case["params"])
+        assert params.model_dump(mode="json") == case["params"]
+        if case["input"] not in inputs:
+            inputs[case["input"]] = _load_input(case["input"])
+        result: GlobalNonlinearModelComparisonResult = compute_global_nonlinear_model_comparison(
+            inputs[case["input"]], params
+        )
+        assert result.x_column_index == case["x_column_index"]
+        assert result.x_column_title == case["x_column_title"]
+        _assert_model(result.model_a, case["model_a"])
+        _assert_model(result.model_b, case["model_b"])
+
+        want_compare = case["aicc_comparison"]
+        assert result.aicc_comparison.available is want_compare["available"]
+        for field in (
+            "delta_aicc_a",
+            "delta_aicc_b",
+            "akaike_weight_a",
+            "akaike_weight_b",
+        ):
+            _assert_close(
+                getattr(result.aicc_comparison, field),
+                want_compare[field],
+                label=field,
+                atol=1e-5,
+                rtol=1e-5,
+            )
+        assert result.aicc_comparison.preferred == want_compare["preferred"]
+        if not want_compare["available"]:
+            assert result.aicc_comparison.note is not None
+
+        want_f = case["extra_sum_of_squares_f"]
+        assert result.extra_sum_of_squares_f.available is want_f["available"]
+        _assert_close(
+            result.extra_sum_of_squares_f.f,
+            want_f["f"],
+            label="f",
+            atol=1e-5,
+            rtol=1e-4,
+        )
+        assert result.extra_sum_of_squares_f.df_numerator == want_f["df_numerator"]
+        assert result.extra_sum_of_squares_f.df_denominator == want_f["df_denominator"]
+        _assert_close(
+            result.extra_sum_of_squares_f.p_value,
+            want_f["p_value"],
+            label="p_value",
+            atol=2e-4,
+            rtol=1e-3,
+        )
+        if not want_f["available"]:
+            assert result.extra_sum_of_squares_f.note is not None
+        json.dumps(result.model_dump(), allow_nan=False)

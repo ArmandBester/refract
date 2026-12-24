@@ -33,6 +33,7 @@ import TrendTestPanel from "./TrendTestPanel";
 import NewmanKeulsPanel from "./NewmanKeulsPanel";
 import VolcanoPanel from "./VolcanoPanel";
 import MultipleLinearRegressionPanel from "./MultipleLinearRegressionPanel";
+import GlobalNonlinearModelComparisonPanel from "./GlobalNonlinearModelComparisonPanel";
 import NonlinearModelComparisonPanel from "./NonlinearModelComparisonPanel";
 import NonlinearRegressionPanel from "./NonlinearRegressionPanel";
 import SimpleLinearRegressionPanel from "./SimpleLinearRegressionPanel";
@@ -70,6 +71,7 @@ export default function TablePage() {
 
   const table = tableQuery.data!;
   const xColumnCount = table.columns.filter((column) => column.role === "x").length;
+  const yColumnCount = table.columns.filter((column) => column.role === "y").length;
 
   return (
     <div className="stack">
@@ -118,6 +120,13 @@ export default function TablePage() {
             <NonlinearModelComparisonPanel
               tableId={table.id}
               revision={revision}
+            />
+          )}
+          {xColumnCount === 1 && yColumnCount >= 2 && (
+            <GlobalNonlinearModelComparisonPanel
+              tableId={table.id}
+              revision={revision}
+              yCount={yColumnCount}
             />
           )}
           {xColumnCount >= 2 && (
