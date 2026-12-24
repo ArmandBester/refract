@@ -729,6 +729,72 @@ def test_undo_does_not_overwrite_analysis_changed_after_bulk_recompute(
         assert second["result"]["columns"][0]["mean"] == 7.0
 
 
+def test_bulk_recompute_only_one_worker_claims_job(app_factory, monkeypatch) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _column_table(client, project_id)
+        table_id = table["id"]
+        for title in ("Summary A", "Summary B"):
+            _save(
+                client,
+                table_id,
+                {
+                    "analysis_key": "descriptive",
+                    "title": title,
+                    "params": {"confidence_level": 0.95, "frequency_bins": 10, "alpha": 0.05},
+                },
+            )
+        edited = client.patch(
+            f"/api/tables/{table_id}/cells",
+            json={"updates": [{"row": 0, "col": 0, "value": "10"}]},
+        )
+        assert edited.status_code == 200
+        session_factory = client.app.state.session_factory
+        with session_factory() as db:
+            table_row = db.get(DataTable, table_id)
+            assert table_row is not None
+            job, token = saved_service.start_recompute_job(db, table_row)
+            assert job.status == "running"
+            assert token is not None
+
+        calls: list[int] = []
+        calls_lock = threading.Lock()
+        real_run = saved_service._run_analysis
+
+        def counting_run(table, analysis_key, params):
+            with calls_lock:
+                calls.append(1)
+            return real_run(table, analysis_key, params)
+
+        monkeypatch.setattr(saved_service, "_run_analysis", counting_run)
+        started, release = _gate_first_analysis(monkeypatch)
+
+        def worker() -> None:
+            with session_factory() as db:
+                saved_service.run_recompute_job(db, table_id, token)
+
+        threads = [threading.Thread(target=worker) for _ in range(2)]
+        try:
+            for thread in threads:
+                thread.start()
+            assert started.wait(timeout=5)
+            deadline = time.monotonic() + 5
+            while sum(thread.is_alive() for thread in threads) > 1:
+                assert time.monotonic() < deadline, "second worker did not stop"
+                time.sleep(0.01)
+            assert calls == []
+        finally:
+            release.set()
+            for thread in threads:
+                thread.join(timeout=5)
+
+        assert len(calls) == 2
+        finished = _wait_recompute_job(client, table_id)
+        assert finished["status"] == "completed"
+        assert finished["processed"] == 2
+        assert finished["recomputed"] == 2
+
+
 def test_restart_marks_running_recompute_job_as_interrupted(tmp_path: Path) -> None:
     url = f"sqlite:///{tmp_path / 'restart.db'}"
     engine = create_engine_from_url(url)

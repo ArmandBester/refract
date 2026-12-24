@@ -27,6 +27,10 @@ def test_migrations_upgrade_fresh_database(tmp_path: Path, monkeypatch) -> None:
     tables = set(inspector.get_table_names())
     table_columns = {column["name"] for column in inspector.get_columns("tables")}
     saved_columns = {column["name"] for column in inspector.get_columns("saved_analyses")}
+    job_columns = {
+        column["name"]
+        for column in inspector.get_columns("saved_analysis_recompute_jobs")
+    }
     engine.dispose()
     assert {
         "alembic_version",
@@ -40,6 +44,7 @@ def test_migrations_upgrade_fresh_database(tmp_path: Path, monkeypatch) -> None:
     assert "graph_settings" in table_columns
     assert "volcano_graph_settings" in table_columns
     assert "version" in saved_columns
+    assert {"claim_token", "claimed"} <= job_columns
 
     settings = Settings(
         auth_mode="single_user", database_url=url, static_dir=str(tmp_path / "static")

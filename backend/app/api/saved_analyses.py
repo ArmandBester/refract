@@ -120,10 +120,10 @@ def recompute_stale_saved_analyses(
     db: DbDep,
 ) -> SavedAnalysisRecomputeJobOut:
     table = _get_owned_table(current_user, db, table_id)
-    job, should_start = service.start_recompute_job(db, table)
-    if should_start:
+    job, claim_token = service.start_recompute_job(db, table)
+    if claim_token is not None:
         request.app.state.recompute_executor.submit(
-            run_bulk_recompute_job, request.app.state.session_factory, table.id
+            run_bulk_recompute_job, request.app.state.session_factory, table.id, claim_token
         )
     return _job_out(job)
 
