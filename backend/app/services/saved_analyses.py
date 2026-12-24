@@ -274,27 +274,16 @@ def _item_payload(
     }
 
 
-def _failed_item(
-    saved: SavedAnalysis, previous_summary: str, error: str
+def _not_recomputed_item(
+    saved: SavedAnalysis, previous_summary: str, status: str, error: str
 ) -> dict[str, Any]:
     return _item_payload(
         saved,
-        status="failed",
+        status=status,
         stale=True,
         changed_sections=[],
         previous_summary=previous_summary,
         error=error,
-    )
-
-
-def _skipped_item(saved: SavedAnalysis, previous_summary: str) -> dict[str, Any]:
-    return _item_payload(
-        saved,
-        status="skipped",
-        stale=True,
-        changed_sections=[],
-        previous_summary=previous_summary,
-        error=_CHANGED_DURING_JOB,
     )
 
 
@@ -315,7 +304,7 @@ def _recompute_one(
             table, saved.analysis_key, saved.params
         )
     except SavedAnalysisError as exc:
-        return _failed_item(saved, previous_summary, str(exc)), None
+        return _not_recomputed_item(saved, previous_summary, "failed", str(exc)), None
     changed_sections = sorted(
         key
         for key in set(previous_result) | set(result_payload)
@@ -337,7 +326,9 @@ def _recompute_one(
     )
     db.commit()
     if saved_id is None:
-        return _skipped_item(saved, previous_summary), None
+        return _not_recomputed_item(
+            saved, previous_summary, "skipped", _CHANGED_DURING_JOB
+        ), None
     db.refresh(saved)
     item = _item_payload(
         saved,
