@@ -79,7 +79,6 @@ class NonlinearModelComparisonFit(BaseModel):
     residual_degrees_of_freedom: int | None = None
     initial_values: dict[str, float] = Field(default_factory=dict)
     parameters: list[NonlinearParameterResult] = Field(default_factory=list)
-    observations: list[NonlinearCurvePoint] = Field(default_factory=list)
     curve: list[NonlinearCurvePoint] = Field(default_factory=list)
     rss: float | None = None
     r_squared: float | None = None
@@ -117,6 +116,7 @@ class NonlinearModelComparisonYResult(BaseModel):
     non_numeric_pairs: int
     weighted_out_pairs: int = 0
     x_title: str
+    observations: list[NonlinearCurvePoint] = Field(default_factory=list)
     model_a: NonlinearModelComparisonFit
     model_b: NonlinearModelComparisonFit
     aicc_comparison: NonlinearAiccComparison

@@ -130,7 +130,6 @@ def _assert_model(got, want) -> None:
         assert got_y.x_title == want_y["x_title"]
         assert got_y.initial_values == want_y["initial_values"]
         _assert_parameters(got_y.parameters, want_y["parameters"])
-        _assert_points(got_y.observations, want_y["observations"], "observations")
         _assert_points(got_y.curve, want_y["curve"], "curve")
         _assert_close(got_y.r_squared, want_y["r_squared"], label="y_r_squared")
 
@@ -149,6 +148,13 @@ def test_global_nonlinear_model_comparison_golden_against_r_nls() -> None:
         )
         assert result.x_column_index == case["x_column_index"]
         assert result.x_column_title == case["x_column_title"]
+        assert len(result.observations) == len(case["observations"])
+        for got_obs, want_obs in zip(
+            result.observations, case["observations"], strict=True
+        ):
+            assert got_obs.column_index == want_obs["column_index"]
+            assert got_obs.title == want_obs["title"]
+            _assert_points(got_obs.points, want_obs["points"], "observations")
         _assert_model(result.model_a, case["model_a"])
         _assert_model(result.model_b, case["model_b"])
 
@@ -210,6 +216,9 @@ def test_global_nonlinear_model_comparison_plot_golden_against_r_nls() -> None:
         model_b = case["model_b"]
         y_results_a = model_a["y_results"]
         y_results_b = model_b["y_results"]
+        observations_by_column = {
+            item["column_index"]: item["points"] for item in case["observations"]
+        }
         assert len(plot.data) == 3 * len(y_results_a)
         for panel_index, want_a in enumerate(y_results_a):
             want_b = y_results_b[panel_index]
@@ -219,7 +228,11 @@ def test_global_nonlinear_model_comparison_plot_golden_against_r_nls() -> None:
             curve_b = plot.data[offset + 2]
             assert observations["name"] == "Observed points"
             assert observations["mode"] == "markers"
-            _assert_trace_points(observations, want_a["observations"], "obs")
+            _assert_trace_points(
+                observations,
+                observations_by_column[want_a["column_index"]],
+                "obs",
+            )
             assert curve_a["name"] == (
                 f"Model A: {model_a['equation_label']}"
             )

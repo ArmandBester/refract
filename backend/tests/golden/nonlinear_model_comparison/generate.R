@@ -295,7 +295,6 @@ fit_model <- function(spec, x, y, weights) {
   } else {
     curve_values <- as.numeric(eval(str2lang(rhs), envir = list(x = grid)))
   }
-  observations_json <- points_json(x, y)
   curve_json <- points_json(grid, curve_values)
 
   rss <- sum(weights * residuals_values^2)
@@ -329,7 +328,6 @@ fit_model <- function(spec, x, y, weights) {
     residual_degrees_of_freedom = df,
     initial_values_json = json_number_map(full_start, "{}"),
     parameter_json = parameter_json,
-    observations_json = observations_json,
     curve_json = curve_json,
     rss = rss,
     r_squared = r_squared,
@@ -353,7 +351,6 @@ model_json <- function(model, indent) {
     indent, sprintf('  "residual_degrees_of_freedom": %d,\n', model$residual_degrees_of_freedom),
     indent, sprintf('  "initial_values": %s,\n', model$initial_values_json),
     indent, sprintf('  "parameters": [%s],\n', model$parameter_json),
-    indent, sprintf('  "observations": %s,\n', model$observations_json),
     indent, sprintf('  "curve": %s,\n', model$curve_json),
     indent, sprintf('  "rss": %.17g,\n', model$rss),
     indent, sprintf('  "r_squared": %.17g,\n', model$r_squared),
@@ -399,6 +396,7 @@ for (i in seq_along(cases)) {
     x <- x_pair[weighted$valid]
     y <- y_pair[weighted$valid]
     weights <- weighted$weights[weighted$valid]
+    observations_json <- points_json(x, y)
     model_a <- fit_model(case$model_a, x, y, weights)
     model_b <- fit_model(case$model_b, x, y, weights)
 
@@ -495,6 +493,7 @@ for (i in seq_along(cases)) {
       '        "non_numeric_pairs": 0,\n',
       sprintf('        "weighted_out_pairs": %d,\n', weighted_out_pairs),
       '        "x_title": "X",\n',
+      sprintf('        "observations": %s,\n', observations_json),
       '        "model_a": ', model_json(model_a, "        "), ",\n",
       '        "model_b": ', model_json(model_b, "        "), ",\n",
       '        "aicc_comparison": ', aicc_comparison_json, ",\n",

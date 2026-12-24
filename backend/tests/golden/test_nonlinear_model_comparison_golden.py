@@ -101,7 +101,6 @@ def _assert_model(got, want) -> None:
         assert got.note is not None
     else:
         assert got.note is None or "AICc" not in got.note
-    _assert_points(got.observations, want["observations"], "observations")
     _assert_points(got.curve, want["curve"], "curve")
 
 
@@ -127,6 +126,7 @@ def test_nonlinear_model_comparison_golden_against_r_nls() -> None:
             assert got.non_numeric_pairs == want["non_numeric_pairs"]
             assert got.weighted_out_pairs == want["weighted_out_pairs"]
             assert got.x_title == want["x_title"]
+            _assert_points(got.observations, want["observations"], "observations")
             _assert_model(got.model_a, want["model_a"])
             _assert_model(got.model_b, want["model_b"])
 
@@ -193,7 +193,7 @@ def test_nonlinear_model_comparison_plot_golden_against_r_nls() -> None:
             curve_b = plot.data[offset + 2]
             assert observations["name"] == "Observed points"
             assert observations["mode"] == "markers"
-            _assert_trace_points(observations, want["model_a"]["observations"], "obs")
+            _assert_trace_points(observations, want["observations"], "obs")
             assert curve_a["name"] == (
                 f"Model A: {want['model_a']['equation_label']}"
             )

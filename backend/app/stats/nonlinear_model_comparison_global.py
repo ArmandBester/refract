@@ -8,6 +8,7 @@ from app.stats.column_data import cell_at, classify_cell
 from app.stats.nonlinear_model_comparison_global_fit import fit_global_comparison_model
 from app.stats.nonlinear_model_comparison_global_models import (
     GlobalComparisonFitResult,
+    GlobalComparisonObservedSeries,
     GlobalNonlinearModelComparisonInputError,
     GlobalNonlinearModelComparisonParams,
     GlobalNonlinearModelComparisonResult,
@@ -18,7 +19,11 @@ from app.stats.nonlinear_model_comparison_stats import (
     nested_f_test,
 )
 from app.stats.nonlinear_regression_global_helpers import YSeriesData, build_checks
-from app.stats.nonlinear_regression_models import NonlinearRegressionInput
+from app.stats.nonlinear_regression_models import (
+    NonlinearCurvePoint,
+    NonlinearRegressionInput,
+)
+from app.stats.nonlinear_regression_weights import apply_weights
 
 
 def _summary(
@@ -127,6 +132,20 @@ def compute_global_nonlinear_model_comparison(
             )
         )
 
+    observations: list[GlobalComparisonObservedSeries] = []
+    for item in series:
+        weighted = apply_weights(params.weight_by, item.xs, item.ys)
+        observations.append(
+            GlobalComparisonObservedSeries(
+                column_index=item.column_index,
+                title=item.title,
+                points=[
+                    NonlinearCurvePoint(x=float(x), y=float(y))
+                    for x, y in zip(weighted.xs, weighted.ys, strict=True)
+                ],
+            )
+        )
+
     computation_a = fit_global_comparison_model(
         params.model_a,
         params.confidence_level,
@@ -162,6 +181,7 @@ def compute_global_nonlinear_model_comparison(
         params=params,
         x_column_index=x_index,
         x_column_title=x_title,
+        observations=observations,
         model_a=model_a,
         model_b=model_b,
         aicc_comparison=aicc_comparison,

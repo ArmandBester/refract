@@ -3327,7 +3327,6 @@ export interface NonlinearModelComparisonFit {
   residual_degrees_of_freedom: number | null;
   initial_values: Record<string, number>;
   parameters: NonlinearParameterResult[];
-  observations: NonlinearCurvePoint[];
   curve: NonlinearCurvePoint[];
   rss: number | null;
   r_squared: number | null;
@@ -3365,6 +3364,7 @@ export interface NonlinearModelComparisonYResult {
   non_numeric_pairs: number;
   weighted_out_pairs: number;
   x_title: string;
+  observations: NonlinearCurvePoint[];
   model_a: NonlinearModelComparisonFit;
   model_b: NonlinearModelComparisonFit;
   aicc_comparison: NonlinearAiccComparison;
@@ -3424,7 +3424,6 @@ export interface GlobalComparisonYResult {
   x_title: string;
   initial_values: Record<string, number>;
   parameters: NonlinearParameterResult[];
-  observations: NonlinearCurvePoint[];
   curve: NonlinearCurvePoint[];
   r_squared: number | null;
   diagnostics: NonlinearDiagnostics;
@@ -3452,6 +3451,12 @@ export interface GlobalComparisonFit {
   y_results: GlobalComparisonYResult[];
 }
 
+export interface GlobalComparisonObservedSeries {
+  column_index: number;
+  title: string;
+  points: NonlinearCurvePoint[];
+}
+
 export interface GlobalNonlinearModelComparisonResult {
   table_id: number;
   table_name: string;
@@ -3459,6 +3464,7 @@ export interface GlobalNonlinearModelComparisonResult {
   params: GlobalNonlinearModelComparisonParams;
   x_column_index: number;
   x_column_title: string;
+  observations: GlobalComparisonObservedSeries[];
   model_a: GlobalComparisonFit;
   model_b: GlobalComparisonFit;
   aicc_comparison: NonlinearAiccComparison;

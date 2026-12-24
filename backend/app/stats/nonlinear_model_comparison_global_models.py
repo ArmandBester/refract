@@ -73,7 +73,6 @@ class GlobalComparisonYResult(BaseModel):
     x_title: str
     initial_values: dict[str, float] = Field(default_factory=dict)
     parameters: list[NonlinearParameterResult] = Field(default_factory=list)
-    observations: list[NonlinearCurvePoint] = Field(default_factory=list)
     curve: list[NonlinearCurvePoint] = Field(default_factory=list)
     r_squared: float | None = None
     diagnostics: ResidualDiagnostics
@@ -101,6 +100,12 @@ class GlobalComparisonFitResult(BaseModel):
     y_results: list[GlobalComparisonYResult] = Field(default_factory=list)
 
 
+class GlobalComparisonObservedSeries(BaseModel):
+    column_index: int
+    title: str
+    points: list[NonlinearCurvePoint] = Field(default_factory=list)
+
+
 class GlobalNonlinearModelComparisonResult(BaseModel):
     table_id: int
     table_name: str
@@ -108,6 +113,7 @@ class GlobalNonlinearModelComparisonResult(BaseModel):
     params: GlobalNonlinearModelComparisonParams
     x_column_index: int
     x_column_title: str
+    observations: list[GlobalComparisonObservedSeries] = Field(default_factory=list)
     model_a: GlobalComparisonFitResult
     model_b: GlobalComparisonFitResult
     aicc_comparison: NonlinearAiccComparison
@@ -119,6 +125,7 @@ class GlobalNonlinearModelComparisonResult(BaseModel):
 
 __all__ = [
     "GlobalComparisonFitResult",
+    "GlobalComparisonObservedSeries",
     "GlobalComparisonYResult",
     "GlobalNonlinearModelComparisonInputError",
     "GlobalNonlinearModelComparisonParams",

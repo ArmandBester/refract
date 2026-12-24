@@ -1095,8 +1095,8 @@ _Last updated: 2026-12-24_
   figure with one panel per Y column showing observed points, fitted curve, and
   confidence band. Both nonlinear model comparison results add `plot`, a figure
   with one panel per Y column showing observed points and both fitted model
-  curves (model A and model B). Comparison model results add per-Y
-  `observations` and `curve` points (100 grid points over observed X), matching
+  curves (model A and model B). Comparison results add per-Y `observations`
+  once per Y column and per-model `curve` points (100 grid points over observed X), matching
   the existing global fit curve fields. Figures are attached in the analysis
   services and rendered in the result views with `PlotlyChart`. R golden
   fixtures now emit observations and predicted curves from `nls` for both

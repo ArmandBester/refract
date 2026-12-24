@@ -372,7 +372,6 @@ fit_global_model <- function(spec, long, case, group_titles) {
     curve_values <- as.numeric(
       predict(fit, newdata = data.frame(x = grid_x, g = g))
     )
-    observations_json <- points_json(long$x[group_mask], y_group)
     curve_json <- points_json(grid_x, curve_values)
 
     y_entries[g] <- sprintf(
@@ -386,7 +385,6 @@ fit_global_model <- function(spec, long, case, group_titles) {
           "x_title": "X",
           "initial_values": {%s},
           "parameters": [%s],
-          "observations": %s,
           "curve": %s,
           "r_squared": %.17g
         }',
@@ -397,7 +395,6 @@ fit_global_model <- function(spec, long, case, group_titles) {
       case$y_weighted_out[[g]],
       y_start_json,
       y_param_json,
-      observations_json,
       curve_json,
       r2_group
     )
@@ -499,6 +496,19 @@ for (i in seq_along(cases)) {
     y_weighted_out[[g]] <- sum(!weighted$valid & long$g == g)
   }
   long <- long[weighted$valid, ]
+  observation_entries <- vapply(
+    seq_along(group_titles),
+    function(g) {
+      group_mask <- long$g == g
+      sprintf(
+        '{"column_index": %d, "title": "%s", "points": %s}',
+        g,
+        group_titles[[g]],
+        points_json(long$x[group_mask], long$y[group_mask])
+      )
+    },
+    character(1)
+  )
 
   case$y_n_pairs <- y_n_pairs
   case$y_missing <- y_missing
@@ -603,6 +613,7 @@ for (i in seq_along(cases)) {
     "    },\n",
     '    "x_column_index": 0,\n',
     '    "x_column_title": "X",\n',
+    '    "observations": [', paste(observation_entries, collapse = ", "), "],\n",
     '    "model_a": ', model_a$json, ",\n",
     '    "model_b": ', model_b$json, ",\n",
     '    "aicc_comparison": ', aicc_comparison_json, ",\n",

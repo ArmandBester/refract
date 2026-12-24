@@ -90,13 +90,9 @@ def fit_global_comparison_model(
                 non_numeric_pairs=item.non_numeric_pairs,
                 weighted_out_pairs=weighted_counts[index],
                 x_title=x_title,
-                observations=[
-                    NonlinearCurvePoint(x=float(x), y=float(y))
-                    for x, y in zip(weighted.xs, weighted.ys, strict=True)
-                ],
                 diagnostics=ResidualDiagnostics(),
             )
-            for index, (item, weighted) in enumerate(prepared)
+            for index, (item, _) in enumerate(prepared)
         ]
         fit = GlobalComparisonFitResult(
             available=False,
@@ -242,9 +238,7 @@ def fit_global_comparison_model(
         raw = weighted.ys - predicted
         raw_y_residuals.append(raw)
         weighted_y_residuals.append(np.sqrt(weighted.weights) * raw)
-        grid = np.linspace(
-            float(weighted.xs.min()), float(weighted.xs.max()), CURVE_GRID_POINTS
-        )
+        grid = np.linspace(float(weighted.xs.min()), float(weighted.xs.max()), CURVE_GRID_POINTS)
         predicted_grid = evaluator.curve(y_index, grid, theta)
         if bool(np.all(np.isfinite(predicted_grid))):
             curves.append(
@@ -368,10 +362,6 @@ def fit_global_comparison_model(
                         t_critical,
                     )
                     for name in per_y_names
-                ],
-                observations=[
-                    NonlinearCurvePoint(x=float(x), y=float(y))
-                    for x, y in zip(weighted.xs, weighted.ys, strict=True)
                 ],
                 curve=curves[y_index],
                 r_squared=group_r2,

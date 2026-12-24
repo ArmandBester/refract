@@ -65,7 +65,7 @@ The test is unavailable with a note when `nested = "none"`, either model is unav
 ### Other result fields
 
 - Per Y counts: `n_pairs`, `missing_pairs`, `non_numeric_pairs`, `weighted_out_pairs`.
-- Per Y `model_a`, `model_b`, `aicc_comparison`, and `extra_sum_of_squares_f`.
+- Per Y `observations` (observed X/Y points once per Y column), `model_a`, `model_b`, `aicc_comparison`, and `extra_sum_of_squares_f`. Each model result also includes its 100-point fitted `curve`.
 - Assumption checks for each Y and each model: residual normality (Shapiro-Wilk) and residual independence (sign runs test) using weighted residuals and the explicit `alpha`. Unavailable fits return `not_applicable` checks.
 - Plain-language `summary` per Y with AICc values, preferred model, and nested F result when available.
 - `plot`: a Plotly figure built in Python with one panel per Y column showing observed points and both fitted model curves (model A and model B, with explicit colors). A failed model is omitted from its panel; `plot` is `null` when both models have no curve.
@@ -74,7 +74,7 @@ If one model fails, the other model result stays available. Comparison fields ar
 
 ## R validation
 
-Golden fixture: `backend/tests/golden/nonlinear_model_comparison/` with base R `generate.R`, committed `expected.json`, and `test_nonlinear_model_comparison_golden.py`. R computes fits with `nls` (reduced formulas for fixed parameters and `algorithm = "port"` for bounds), `AIC(fit)` for AIC, `AICc = AIC + 2*K*(K+1)/(n-K-1)` with `K = length(coef(fit)) + 1`, and `pf` for the nested F p-value. Seven cases cover nested `a_in_b` and `b_in_a`, non-nested AICc-only comparison, bounded and fixed specifications, weighted nested comparison with `nls(..., weights = w)`, AICc unavailable for small `n`, and multiple Y columns with a missing pair. The fixture also checks per-model observations and fitted curves from R `predict`, and a golden test compares the result plot traces against those R values.
+Golden fixture: `backend/tests/golden/nonlinear_model_comparison/` with base R `generate.R`, committed `expected.json`, and `test_nonlinear_model_comparison_golden.py`. R computes fits with `nls` (reduced formulas for fixed parameters and `algorithm = "port"` for bounds), `AIC(fit)` for AIC, `AICc = AIC + 2*K*(K+1)/(n-K-1)` with `K = length(coef(fit)) + 1`, and `pf` for the nested F p-value. Seven cases cover nested `a_in_b` and `b_in_a`, non-nested AICc-only comparison, bounded and fixed specifications, weighted nested comparison with `nls(..., weights = w)`, AICc unavailable for small `n`, and multiple Y columns with a missing pair. The fixture also checks per-Y observations and per-model fitted curves from R `predict`, and a golden test compares the result plot traces against those R values.
 
 Known differences and conventions:
 

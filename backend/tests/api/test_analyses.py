@@ -4698,7 +4698,7 @@ def test_nonlinear_model_comparison_endpoint(app_factory) -> None:
             "Model A: one-phase decay",
             "Model B: one-phase decay",
         ]
-        assert len(model_a["observations"]) == 10
+        assert len(data["y_results"][0]["observations"]) == 10
         assert len(model_a["curve"]) == 100
 
         weighted = client.post(
@@ -4958,7 +4958,7 @@ def test_global_nonlinear_model_comparison_endpoint(app_factory) -> None:
         )
         assert len(result["plot"]["data"]) == 6
         assert len(result["model_b"]["y_results"][0]["curve"]) == 100
-        assert len(result["model_b"]["y_results"][0]["observations"]) == 8
+        assert len(result["observations"][0]["points"]) == 8
 
         original_aicc = result["model_b"]["aicc"]
         edited = client.patch(

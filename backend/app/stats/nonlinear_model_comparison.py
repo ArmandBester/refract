@@ -72,10 +72,6 @@ def _fit_result(fit: NonlinearFit, sum_log_weights: float) -> NonlinearModelComp
         residual_degrees_of_freedom=fit.residual_degrees_of_freedom,
         initial_values=fit.initial_values or {},
         parameters=_parameter_results(fit),
-        observations=[
-            NonlinearCurvePoint(x=point.x, y=point.fitted + point.residual)
-            for point in fit.residual_points
-        ],
         curve=[NonlinearCurvePoint(x=x, y=y) for x, y in fit.curve],
         rss=rss,
         r_squared=fit.r_squared,
@@ -204,6 +200,11 @@ def compute_nonlinear_model_comparison(
         fit_b = _fit_model(item, params.model_b, params)
         model_a = _fit_result(fit_a, sum_log_weights)
         model_b = _fit_result(fit_b, sum_log_weights)
+        raw_fit = fit_a if fit_a.residual_points else fit_b
+        observations = [
+            NonlinearCurvePoint(x=point.x, y=point.fitted + point.residual)
+            for point in raw_fit.residual_points
+        ]
         aicc_comparison = compare_aicc(model_a.aicc, model_b.aicc)
         f_result = nested_f_test(
             params.nested,
@@ -241,6 +242,7 @@ def compute_nonlinear_model_comparison(
                 non_numeric_pairs=non_numeric_pairs,
                 weighted_out_pairs=fit_a.weighted_out_pairs,
                 x_title=x_title,
+                observations=observations,
                 model_a=model_a,
                 model_b=model_b,
                 aicc_comparison=aicc_comparison,

@@ -61,7 +61,6 @@ def _build_figure(title: str, x_title: str, panels: Sequence[_Panel]) -> FigureP
         cols=1,
         shared_xaxes=True,
         vertical_spacing=0.08,
-        row_heights=[1.0 / rows] * rows,
     )
     legend_names: set[str] = set()
 
@@ -142,10 +141,9 @@ def _build_figure(title: str, x_title: str, panels: Sequence[_Panel]) -> FigureP
     layout = style_layout(
         GraphStyle(),
         showlegend=True,
-        margin={"l": 70, "r": 30, "t": 80 if title else 60, "b": 75},
+        margin={"l": 70, "r": 30, "t": 80, "b": 75},
     )
-    if title:
-        layout["title"] = {"text": escape_text(title), "x": 0.5}
+    layout["title"] = {"text": escape_text(title), "x": 0.5}
     layout["height"] = max(360, 280 * rows)
     for panel_index, panel in enumerate(visible_panels):
         key = "yaxis" if panel_index == 0 else f"yaxis{panel_index + 1}"
@@ -227,8 +225,7 @@ def build_model_comparison_plot(
                     color=MODEL_B_COLOR,
                 )
             )
-        observations = yr.model_a.observations or yr.model_b.observations
-        panels.append(_Panel(title=yr.title, observations=observations, curves=curves))
+        panels.append(_Panel(title=yr.title, observations=yr.observations, curves=curves))
     return _build_figure(
         "Nonlinear model comparison",
         result.x_column_title,
@@ -241,6 +238,7 @@ def build_global_comparison_plot(
 ) -> FigurePayload | None:
     """Plot observed points and both global fitted model curves per Y column."""
     panels: list[_Panel] = []
+    observations_by_column = {item.column_index: item.points for item in result.observations}
     model_b_results = {yr.column_index: yr for yr in result.model_b.y_results}
     for yr_a in result.model_a.y_results:
         yr_b = model_b_results.get(yr_a.column_index)
@@ -261,10 +259,13 @@ def build_global_comparison_plot(
                     color=MODEL_B_COLOR,
                 )
             )
-        observations = yr_a.observations
-        if not observations and yr_b is not None:
-            observations = yr_b.observations
-        panels.append(_Panel(title=yr_a.title, observations=observations, curves=curves))
+        panels.append(
+            _Panel(
+                title=yr_a.title,
+                observations=observations_by_column.get(yr_a.column_index, []),
+                curves=curves,
+            )
+        )
     return _build_figure(
         "Global nonlinear model comparison",
         result.x_column_title,

@@ -63,7 +63,8 @@ fitted parameter count, and `df = N - P`. For each model the result reports:
 - `available`, equation key/label/formula, `n` (total paired rows), `y_count`,
   `parameter_count` (equation parameter names), `fitted_parameter_count`,
   residual degrees of freedom, and resolved initial values.
-- `parameters`: shared and fixed parameter table. `y_results` contains per-Y counts, per-Y initial values, per-Y free parameter table, per-Y `observations` and `curve` points (100 grid points over that Y column's observed X range), per-Y R squared, and per-Y residual diagnostics.
+- `parameters`: shared and fixed parameter table. `y_results` contains per-Y counts, per-Y initial values, per-Y free parameter table, per-Y `curve` points (100 grid points over that Y column's observed X range), per-Y R squared, and per-Y residual diagnostics.
+- `observations`: one entry per Y column with the weighted-in observed X/Y `points` shared by both models.
 - Parameter table entries: estimate, standard error from
   `inv(J'J) * WRSS / df` with weighted Jacobian `J`, t statistic, p-value,
   confidence interval at `confidence_level`, and a `fixed` flag.
@@ -103,8 +104,8 @@ The comparison fields reuse the per-Y model comparison rules:
 `result.plot` is a Plotly figure built in Python with one panel per Y column
 showing the observed points and both fitted model curves (model A and model B,
 with explicit colors). A failed model is omitted from its panel. The plot is
-`null` when no model has a curve. The plotted values use the same per-Y curves
-and observations returned in the model results.
+`null` when no model has a curve. The plotted values use `result.observations`
+and the per-Y curves returned in the model results.
 
 ### Checks and summary
 
