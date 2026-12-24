@@ -3,8 +3,6 @@ from __future__ import annotations
 import os
 import threading
 import time
-from collections.abc import Callable, Iterator
-from contextlib import AbstractContextManager
 
 import pytest
 from fastapi.testclient import TestClient
@@ -24,10 +22,8 @@ pytestmark = [
 
 
 @pytest.fixture
-def postgres_client(
-    postgres_app_factory: Callable[..., AbstractContextManager[TestClient]],
-) -> Iterator[TestClient]:
-    with postgres_app_factory("single_user") as client:
+def postgres_client(postgres_app_factory):
+    with postgres_app_factory() as client:
         yield client
 
 

@@ -79,19 +79,6 @@ def _run_migrations(url: str) -> None:
             os.environ["DATABASE_URL"] = previous
 
 
-@contextmanager
-def _postgres_client(mode: str, static_dir: str) -> Iterator[TestClient]:
-    with _postgres_schema_url() as url:
-        _run_migrations(url)
-        settings = Settings(
-            auth_mode=mode,  # type: ignore[arg-type]
-            database_url=url,
-            static_dir=static_dir,
-        )
-        with TestClient(create_app(settings)) as client:
-            yield client
-
-
 @pytest.fixture
 def sqlite_app_factory(tmp_path: Path) -> Callable[..., TestClient]:
     def build(mode: str = "multi_user", **overrides: object) -> TestClient:
@@ -121,8 +108,17 @@ def postgres_app_factory(
 ) -> Callable[..., AbstractContextManager[TestClient]]:
     static_dir = str(tmp_path / "static")
 
-    def build(mode: str = "single_user") -> AbstractContextManager[TestClient]:
-        return _postgres_client(mode, static_dir)
+    @contextmanager
+    def build(mode: str = "single_user") -> Iterator[TestClient]:
+        with _postgres_schema_url() as url:
+            _run_migrations(url)
+            settings = Settings(
+                auth_mode=mode,  # type: ignore[arg-type]
+                database_url=url,
+                static_dir=static_dir,
+            )
+            with TestClient(create_app(settings)) as client:
+                yield client
 
     return build
 
