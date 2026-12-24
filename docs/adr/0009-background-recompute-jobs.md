@@ -30,7 +30,8 @@ the reusable process-pool and Server-Sent Events infrastructure is not built yet
   starts and writes a saved result only if the row still exists with the same version, so a
   concurrent change, rename, delete, or single recompute is never overwritten; that item is
   reported as failed with a conflict message. The worker commits each saved result and job
-  progress, and stores each successful undo snapshot as it goes. Unexpected worker errors
+  progress, and stores each successful undo snapshot with the new version as it goes.
+  Unexpected worker errors
   mark the job `failed` and keep committed progress. Shutdown waits for active workers
   before disposing the database engine.
 - **Progress:** `GET /api/tables/{table_id}/saved-analyses/recompute-stale` returns the
@@ -42,8 +43,10 @@ the reusable process-pool and Server-Sent Events infrastructure is not built yet
   marked `failed` with an interrupted message. A restart cannot leave a table stuck with
   polling and undo blocked. Committed progress and undo snapshots stay in place.
 - **Undo:** undo returns 409 while a job is running. After the job finishes, undo restores
-  the stored batch and marks the job's `undo_available` flag false. Failed items keep their
-  old snapshots, stay stale, and are left out of the undo batch.
+  the stored batch and marks the job's `undo_available` flag false. Undo restores an item
+  only if its version still matches the version written by the bulk job, so a later change
+  or single recompute is not overwritten. Failed items keep their old snapshots, stay stale,
+  and are left out of the undo batch.
 
 ## Consequences
 

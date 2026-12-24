@@ -682,6 +682,53 @@ def test_bulk_recompute_skips_renamed_and_deleted_saved_analyses(
         assert client.get(f"/api/saved-analyses/{saved_ids[2]}").status_code == 404
 
 
+def test_undo_does_not_overwrite_analysis_changed_after_bulk_recompute(
+    app_factory,
+) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _column_table(client, project_id)
+        table_id = table["id"]
+        saved_ids = [
+            _save(
+                client,
+                table_id,
+                {
+                    "analysis_key": "descriptive",
+                    "title": title,
+                    "params": {"confidence_level": 0.95, "frequency_bins": 10, "alpha": 0.05},
+                },
+            )["id"]
+            for title in ("Summary A", "Summary B")
+        ]
+        edited = client.patch(
+            f"/api/tables/{table_id}/cells",
+            json={"updates": [{"row": 0, "col": 0, "value": "10"}]},
+        )
+        assert edited.status_code == 200
+        started = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
+        assert started.status_code == 202
+        finished = _wait_recompute_job(client, table_id)
+        assert finished["status"] == "completed"
+        assert finished["recomputed"] == 2
+
+        edited_again = client.patch(
+            f"/api/tables/{table_id}/cells",
+            json={"updates": [{"row": 0, "col": 0, "value": "16"}]},
+        )
+        assert edited_again.status_code == 200
+        concurrent = client.post(f"/api/saved-analyses/{saved_ids[1]}/recompute")
+        assert concurrent.status_code == 200
+
+        undone = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale/undo")
+        assert undone.status_code == 200
+        assert undone.json()["restored"] == 1
+        first = client.get(f"/api/saved-analyses/{saved_ids[0]}").json()
+        assert first["result"]["columns"][0]["mean"] == 2.0
+        second = client.get(f"/api/saved-analyses/{saved_ids[1]}").json()
+        assert second["result"]["columns"][0]["mean"] == 7.0
+
+
 def test_restart_marks_running_recompute_job_as_interrupted(tmp_path: Path) -> None:
     url = f"sqlite:///{tmp_path / 'restart.db'}"
     engine = create_engine_from_url(url)
@@ -726,6 +773,7 @@ def test_restart_marks_running_recompute_job_as_interrupted(tmp_path: Path) -> N
             "table_fingerprint": saved_row.table_fingerprint,
         }
         saved_service.recompute_saved_analysis(db, saved_row)
+        snapshot["version"] = saved_row.version
         saved_service._store_recompute_batch(db, table_row, [snapshot])
         db.add(
             SavedAnalysisRecomputeJob(

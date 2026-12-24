@@ -268,6 +268,7 @@ def _recompute_one(
         "result": previous_result,
         "summary": previous_summary,
         "table_fingerprint": saved.table_fingerprint,
+        "version": expected_version + 1,
     }
     try:
         _, params_resolved, result_payload, summary = _run_analysis(
@@ -374,7 +375,7 @@ def undo_recompute_batch(db: Session, table: DataTable, batch: SavedAnalysisReco
     restored = 0
     for entry in batch.entries:
         saved = saved_by_id.get(int(entry["saved_id"]))
-        if saved is None:
+        if saved is None or entry.get("version") != saved.version:
             continue
         saved.result = entry["result"]
         saved.summary = entry["summary"]

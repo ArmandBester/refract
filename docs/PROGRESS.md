@@ -1273,8 +1273,10 @@ panel and trace counts. Result views update their residual plot caption.
   the current table. Saved analyses now carry an integer `version` column (migration
   `0010_saved_analysis_version`) that changes on edits, single recomputes, and undo; the
   bulk worker writes only when the version still matches the job start, so concurrent
-  changes or deletes are not overwritten. On backend startup, any job left in the `running` state is marked
-  `failed` with an interrupted message, so a restart cannot leave polling and undo blocked.
+  changes or deletes are not overwritten. Undo uses the same version check and skips saved
+  analyses changed after the bulk job. On backend startup, any job left in the `running`
+  state is marked `failed` with an interrupted message, so a restart cannot leave polling
+  and undo blocked.
 - Added one-click undo for bulk stale recompute: `POST
   /api/tables/{table_id}/saved-analyses/recompute-stale/undo` restores the previous result,
   summary, and fingerprint stored in `saved_analysis_recompute_batches` (migration
