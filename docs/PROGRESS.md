@@ -1288,7 +1288,8 @@ panel and trace counts. Result views update their residual plot caption.
   /api/tables/{table_id}/saved-analyses/recompute-stale/undo` restores the previous result,
   summary, and fingerprint stored in `saved_analysis_recompute_batches` (migration
   `0007_saved_recompute_batches`). The bulk response includes `undo_available`; the summary
-  shows an “Undo recompute” button and reports the restored count. A failed   recompute item was not changed, so it is not stored in the undo batch.
+  shows an “Undo recompute” button and reports the restored and skipped counts. A failed
+  recompute item was not changed, so it is not stored in the undo batch.
 - Changed staleness to use an input fingerprint per saved analysis (migration
   `0008_input_fingerprints` backfills existing rows). Two-group comparisons read only the
   rows of their selected groups, so edits to unrelated columns do not mark them stale; all

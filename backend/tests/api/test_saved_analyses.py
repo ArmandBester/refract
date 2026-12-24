@@ -430,7 +430,7 @@ def test_bulk_recompute_updates_stale_and_keeps_failed_snapshot(app_factory) -> 
 
         undone = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale/undo")
         assert undone.status_code == 200
-        assert undone.json() == {"table_id": table_id, "restored": 1}
+        assert undone.json() == {"table_id": table_id, "restored": 1, "skipped": 0}
         descriptive_undone = client.get(f"/api/saved-analyses/{descriptive['id']}").json()
         assert descriptive_undone["params"] == descriptive_before["params"]
         assert descriptive_undone["result"] == descriptive_before["result"]
@@ -626,6 +626,7 @@ def test_bulk_recompute_does_not_overwrite_concurrent_single_recompute(
         undone = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale/undo")
         assert undone.status_code == 200
         assert undone.json()["restored"] == 1
+        assert undone.json()["skipped"] == 0
         assert client.get(f"/api/saved-analyses/{second['id']}").json()["result"]["columns"][
             0
         ]["mean"] == 7.0
@@ -729,6 +730,7 @@ def test_undo_does_not_overwrite_analysis_changed_after_bulk_recompute(
         undone = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale/undo")
         assert undone.status_code == 200
         assert undone.json()["restored"] == 1
+        assert undone.json()["skipped"] == 1
         first = client.get(f"/api/saved-analyses/{saved_ids[0]}").json()
         assert first["result"]["columns"][0]["mean"] == 2.0
         second = client.get(f"/api/saved-analyses/{saved_ids[1]}").json()
@@ -878,7 +880,7 @@ def test_restart_marks_running_recompute_job_as_interrupted(tmp_path: Path) -> N
 
         undone = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale/undo")
         assert undone.status_code == 200
-        assert undone.json() == {"table_id": table_id, "restored": 1}
+        assert undone.json() == {"table_id": table_id, "restored": 1, "skipped": 0}
         restored = client.get(f"/api/saved-analyses/{saved['id']}").json()
         assert restored["stale"] is True
 

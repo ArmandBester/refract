@@ -51,8 +51,9 @@ the reusable process-pool and Server-Sent Events infrastructure is not built yet
 - **Undo:** undo returns 409 while a job is running. After the job finishes, undo restores
   the stored batch and marks the job's `undo_available` flag false. Undo restores an item
   only if its version still matches the version written by the bulk job, so a later change
-  or single recompute is not overwritten. Failed items keep their old snapshots, stay stale,
-  and are left out of the undo batch.
+  or single recompute is not overwritten; those entries are counted as `skipped` in the
+  undo response. Failed items keep their old snapshots, stay stale, and are left out of the
+  undo batch.
 
 ## Consequences
 

@@ -426,12 +426,16 @@ def interrupt_running_recompute_jobs(db: Session) -> None:
     db.commit()
 
 
-def undo_recompute_batch(db: Session, table: DataTable, batch: SavedAnalysisRecomputeBatch) -> int:
+def undo_recompute_batch(
+    db: Session, table: DataTable, batch: SavedAnalysisRecomputeBatch
+) -> tuple[int, int]:
     saved_by_id = {saved.id: saved for saved in list_saved_analyses(db, table)}
     restored = 0
+    skipped = 0
     for entry in batch.entries:
         saved = saved_by_id.get(int(entry["saved_id"]))
         if saved is None or entry.get("version") != saved.version:
+            skipped += 1
             continue
         saved.result = entry["result"]
         saved.summary = entry["summary"]
@@ -444,7 +448,7 @@ def undo_recompute_batch(db: Session, table: DataTable, batch: SavedAnalysisReco
     db.flush()
     db.delete(batch)
     db.commit()
-    return restored
+    return restored, skipped
 
 
 def delete_saved_analysis(db: Session, saved: SavedAnalysis) -> None:

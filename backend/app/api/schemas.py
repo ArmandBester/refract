@@ -190,3 +190,4 @@ class SavedAnalysisRecomputeJobOut(BaseModel):
 class SavedAnalysisRecomputeUndoOut(BaseModel):
     table_id: int
     restored: int
+    skipped: int

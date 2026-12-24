@@ -3695,6 +3695,7 @@ export async function getStaleRecomputeJob(
 export interface SavedAnalysisRecomputeUndoResult {
   table_id: number;
   restored: number;
+  skipped: number;
 }
 
 export function undoStaleSavedAnalyses(

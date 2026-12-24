@@ -28,7 +28,10 @@ export default function SavedAnalysesSection({
   const [pending, setPending] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [undoing, setUndoing] = useState(false);
-  const [undoRestored, setUndoRestored] = useState<number | null>(null);
+  const [undoResult, setUndoResult] = useState<{
+    restored: number;
+    skipped: number;
+  } | null>(null);
   const [itemPending, setItemPending] = useState<number | null>(null);
 
   const listQuery = useQuery({
@@ -73,7 +76,7 @@ export default function SavedAnalysesSection({
   const handleRecomputeStale = async () => {
     setPending(true);
     setActionError(null);
-    setUndoRestored(null);
+    setUndoResult(null);
     try {
       const response = await recomputeStaleSavedAnalyses(tableId);
       queryClient.setQueryData(["saved-recompute-job", tableId], response);
@@ -112,7 +115,7 @@ export default function SavedAnalysesSection({
     setActionError(null);
     try {
       const response = await undoStaleSavedAnalyses(tableId);
-      setUndoRestored(response.restored);
+      setUndoResult({ restored: response.restored, skipped: response.skipped });
       queryClient.setQueryData<SavedAnalysisRecomputeJob | null>(
         ["saved-recompute-job", tableId],
         (current) => (current ? { ...current, undo_available: false } : current),
@@ -180,10 +183,12 @@ export default function SavedAnalysesSection({
               </button>
             </p>
           )}
-          {undoRestored !== null && (
+          {undoResult !== null && (
             <p className="saved-recompute-undo-result">
-              <strong>Undo finished.</strong> Restored {undoRestored} previous result
-              {undoRestored === 1 ? "" : "s"}.
+              <strong>Undo finished.</strong> Restored {undoResult.restored} previous result
+              {undoResult.restored === 1 ? "" : "s"}.
+              {undoResult.skipped > 0 &&
+                ` Skipped ${undoResult.skipped} result${undoResult.skipped === 1 ? "" : "s"} that changed or was deleted after the job.`}
             </p>
           )}
           {job.items.length > 0 && (

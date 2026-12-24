@@ -166,9 +166,11 @@ def undo_stale_recompute(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No bulk recompute to undo",
         )
+    restored, skipped = service.undo_recompute_batch(db, table, batch)
     return SavedAnalysisRecomputeUndoOut(
         table_id=table.id,
-        restored=service.undo_recompute_batch(db, table, batch),
+        restored=restored,
+        skipped=skipped,
     )
 
 
