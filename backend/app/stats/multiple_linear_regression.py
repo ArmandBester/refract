@@ -42,9 +42,11 @@ def _coefficient_results(
             p_value=coefficient.p_value,
             ci_lower=coefficient.ci_lower,
             ci_upper=coefficient.ci_upper,
-            vif=variance_inflation_factors[index - 1] if index > 0 else None,
+            vif=vif,
         )
-        for index, (term, coefficient) in enumerate(zip(terms, fit_coefficients, strict=True))
+        for term, coefficient, vif in zip(
+            terms, fit_coefficients, [None, *variance_inflation_factors], strict=True
+        )
     ]
 
 
@@ -57,55 +59,40 @@ def _influence_results(
             note=fit.note or "Regression is not available.",
         )
     threshold = fit.cooks_distance_threshold
-    points: list[MultipleLinearResidualPoint] = []
-    standardized_flagged: list[int] = []
-    cooks_flagged: list[int] = []
-    unit_leverage = False
-    for index, (
-        fitted,
-        leverage,
-        residual,
-        standardized,
-        cooks,
-    ) in enumerate(
-        zip(
+    points = [
+        MultipleLinearResidualPoint(
+            fitted=fitted,
+            leverage=leverage,
+            residual=residual,
+            standardized_residual=standardized,
+            cooks_distance=cooks,
+            standardized_residual_flagged=(
+                standardized is not None and abs(standardized) > STANDARDIZED_RESIDUAL_THRESHOLD
+            ),
+            cooks_distance_flagged=cooks is not None and cooks > threshold,
+        )
+        for fitted, leverage, residual, standardized, cooks in zip(
             fit.fitted,
             fit.leverage,
             fit.residuals,
             fit.standardized_residuals,
             fit.cooks_distances,
             strict=True,
-        ),
-        start=1,
-    ):
-        standardized_is_flagged = (
-            standardized is not None and abs(standardized) > STANDARDIZED_RESIDUAL_THRESHOLD
         )
-        cooks_is_flagged = cooks is not None and cooks > threshold
-        if standardized_is_flagged:
-            standardized_flagged.append(index)
-        if cooks_is_flagged:
-            cooks_flagged.append(index)
-        if leverage >= 1.0:
-            unit_leverage = True
-        points.append(
-            MultipleLinearResidualPoint(
-                fitted=fitted,
-                leverage=leverage,
-                residual=residual,
-                standardized_residual=standardized,
-                cooks_distance=cooks,
-                standardized_residual_flagged=standardized_is_flagged,
-                cooks_distance_flagged=cooks_is_flagged,
-            )
-        )
+    ]
+    standardized_flagged = [
+        index for index, point in enumerate(points, start=1) if point.standardized_residual_flagged
+    ]
+    cooks_flagged = [
+        index for index, point in enumerate(points, start=1) if point.cooks_distance_flagged
+    ]
     note_parts: list[str] = []
     if fit.residual_standard_error == 0.0:
         note_parts.append(
             "Residual standard error is zero; standardized residuals and "
             "Cook's distance are undefined."
         )
-    elif unit_leverage:
+    elif any(leverage >= 1.0 for leverage in fit.leverage):
         note_parts.append(
             "A point has leverage 1; its standardized residual and Cook's distance are undefined."
         )

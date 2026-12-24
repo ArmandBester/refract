@@ -72,15 +72,19 @@ def test_influence_values_follow_rules_and_flags_outlier() -> None:
             assert point.cooks_distance_flagged is (expected_cooks > threshold)
         else:
             assert point.cooks_distance is None
-    flagged = [
+    standardized_flagged = [
         index
         for index, point in enumerate(yr.residual_points, start=1)
-        if point.standardized_residual_flagged or point.cooks_distance_flagged
+        if point.standardized_residual_flagged
     ]
-    assert flagged
-    assert any(str(index) in yr.influence.note for index in flagged)
-    assert any(point.standardized_residual_flagged for point in yr.residual_points)
-    assert any(point.cooks_distance_flagged for point in yr.residual_points)
+    cooks_flagged = [
+        index
+        for index, point in enumerate(yr.residual_points, start=1)
+        if point.cooks_distance_flagged
+    ]
+    assert standardized_flagged and cooks_flagged
+    for index in standardized_flagged + cooks_flagged:
+        assert str(index) in yr.influence.note
     json.dumps(result.model_dump(), allow_nan=False)
 
 

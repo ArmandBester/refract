@@ -87,6 +87,7 @@ export default function MultipleLinearRegressionResultView({
       {result.y_results.map((yr) => {
         const reg = yr.regression;
         const diag = yr.diagnostics;
+        const influence = yr.influence;
         return (
           <section key={yr.column_index} className="descriptive-column">
             <h3>
@@ -189,66 +190,57 @@ export default function MultipleLinearRegressionResultView({
               <Stat label="Runs p-value" value={formatP(diag.runs_p_value)} />
             </dl>
 
-            <div>
-              <h4>Residuals and influence</h4>
-              {yr.influence.available ? (
-                <>
-                  <dl className="stat-grid">
-                    <Stat
-                      label="Standardized residual threshold"
-                      value={formatNumber(
-                        yr.influence.standardized_residual_threshold,
-                      )}
-                    />
-                    <Stat
-                      label="Cook's distance threshold"
-                      value={formatNumber(
-                        yr.influence.cooks_distance_threshold,
-                      )}
-                    />
-                  </dl>
-                  <div className="table-scroll">
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>Pair</th>
-                          <th>Residual</th>
-                          <th>Standardized residual</th>
-                          <th>Leverage</th>
-                          <th>Cook's distance</th>
-                          <th>Flag</th>
+            <h4>Residuals and influence</h4>
+            {influence.available ? (
+              <>
+                <dl className="stat-grid">
+                  <Stat
+                    label="Standardized residual threshold"
+                    value={formatNumber(influence.standardized_residual_threshold)}
+                  />
+                  <Stat
+                    label="Cook's distance threshold"
+                    value={formatNumber(influence.cooks_distance_threshold)}
+                  />
+                </dl>
+                <div className="table-scroll">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Pair</th>
+                        <th>Residual</th>
+                        <th>Standardized residual</th>
+                        <th>Leverage</th>
+                        <th>Cook's distance</th>
+                        <th>Flag</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {yr.residual_points.map((point, index) => (
+                        <tr key={index}>
+                          <td>{index + 1}</td>
+                          <td>{formatNumber(point.residual)}</td>
+                          <td>{formatNumber(point.standardized_residual)}</td>
+                          <td>{formatNumber(point.leverage)}</td>
+                          <td>{formatNumber(point.cooks_distance)}</td>
+                          <td>
+                            {point.standardized_residual_flagged ||
+                            point.cooks_distance_flagged
+                              ? "Check"
+                              : ""}
+                          </td>
                         </tr>
-                      </thead>
-                      <tbody>
-                        {yr.residual_points.map((point, index) => (
-                          <tr key={index}>
-                            <td>{index + 1}</td>
-                            <td>{formatNumber(point.residual)}</td>
-                            <td>{formatNumber(point.standardized_residual)}</td>
-                            <td>{formatNumber(point.leverage)}</td>
-                            <td>{formatNumber(point.cooks_distance)}</td>
-                            <td>
-                              {point.standardized_residual_flagged ||
-                              point.cooks_distance_flagged
-                                ? "Check"
-                                : ""}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  {yr.influence.note && (
-                    <p className="muted">{yr.influence.note}</p>
-                  )}
-                </>
-              ) : (
-                <p className="muted">
-                  Not available
-                  {yr.influence.note ? `: ${yr.influence.note}` : "."}
-                </p>
-              )}
-            </div>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {influence.note && <p className="muted">{influence.note}</p>}
+              </>
+            ) : (
+              <p className="muted">
+                Not available{influence.note ? `: ${influence.note}` : "."}
+              </p>
+            )}
           </section>
         );
       })}
