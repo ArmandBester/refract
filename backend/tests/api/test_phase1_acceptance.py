@@ -9,6 +9,11 @@ import app.services.graphs as graph_service
 from app.graphs.export import RenderedGraphExport
 
 
+@pytest.fixture
+def app_factory(both_backends_app_factory):
+    return both_backends_app_factory
+
+
 def _create_project(client, name: str = "Acceptance") -> int:
     response = client.post("/api/projects", json={"name": name})
     assert response.status_code == 201

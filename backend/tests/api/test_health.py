@@ -2,7 +2,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+import pytest
 from fastapi.testclient import TestClient
+
+
+@pytest.fixture
+def app_factory(both_backends_app_factory):
+    return both_backends_app_factory
 
 
 def test_health_single_user(app_factory: Callable[..., TestClient]) -> None:

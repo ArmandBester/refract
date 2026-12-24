@@ -8,6 +8,11 @@ import pytest
 import app.graphs.export as export_module
 
 
+@pytest.fixture
+def app_factory(both_backends_app_factory):
+    return both_backends_app_factory
+
+
 def _figure() -> dict[str, object]:
     return {
         "data": [
