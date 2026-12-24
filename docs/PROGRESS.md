@@ -1283,7 +1283,8 @@ panel and trace counts. Result views update their residual plot caption.
   the job before running, so two workers cannot run one table job at once. On backend
   startup, any job left in the `running`
   state is marked `failed` with an interrupted message, so a restart cannot leave polling
-  and undo blocked.
+  and undo blocked. If the executor rejects a worker submission, the start request marks
+  the job `failed` with the error message.
 - Added one-click undo for bulk stale recompute: `POST
   /api/tables/{table_id}/saved-analyses/recompute-stale/undo` restores the previous result,
   summary, and fingerprint stored in `saved_analysis_recompute_batches` (migration

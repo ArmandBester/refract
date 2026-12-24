@@ -21,7 +21,9 @@ the reusable process-pool and Server-Sent Events infrastructure is not built yet
   resets the table's job, clears the previous undo batch, and returns `202` with the job
   state. If a job for the table is already running, the request returns that job without
   starting another. The reset uses a conditional update so only one request can claim a
-  start, and a new row relies on the unique `table_id` index. When no stale results exist,
+  start, and a new row relies on the unique `table_id` index. If the executor rejects the
+  worker submission, the job is marked `failed` with the error message, so it does not
+  block later starts or undo. When no stale results exist,
   the job is immediately `completed` with a zero total.
 - **Worker:** the API submits the job to a small in-process `ThreadPoolExecutor` owned by
   the app lifespan. The worker opens its own database session and atomically claims the
