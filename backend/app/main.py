@@ -23,6 +23,7 @@ from app.api import (
 from app.core.config import Settings
 from app.db.session import create_engine_from_url, make_session_factory
 from app.services.auth import ensure_single_user
+from app.services.saved_analyses import interrupt_running_recompute_jobs
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
@@ -36,9 +37,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.settings = resolved
         app.state.engine = engine
         app.state.session_factory = make_session_factory(engine)
-        if resolved.auth_mode == "single_user":
-            with app.state.session_factory() as db:
+        with app.state.session_factory() as db:
+            if resolved.auth_mode == "single_user":
                 ensure_single_user(db, resolved.single_user_username)
+            interrupt_running_recompute_jobs(db)
         executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="refract-job")
         app.state.recompute_executor = executor
         try:

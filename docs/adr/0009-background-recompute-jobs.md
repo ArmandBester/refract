@@ -31,6 +31,9 @@ the reusable process-pool and Server-Sent Events infrastructure is not built yet
   status is `running`, shows processed counts and finished items, and refreshes the saved
   list and details when the job finishes. Reloading the page reconnects to the running
   job.
+- **Startup recovery:** when the backend starts, any job left in the `running` state is
+  marked `failed` with an interrupted message. A restart cannot leave a table stuck with
+  polling and undo blocked. Committed progress and undo snapshots stay in place.
 - **Undo:** undo returns 409 while a job is running. After the job finishes, undo restores
   the stored batch and marks the job's `undo_available` flag false. Failed items keep their
   old snapshots, stay stale, and are left out of the undo batch.

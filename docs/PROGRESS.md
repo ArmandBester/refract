@@ -1268,7 +1268,9 @@ panel and trace counts. Result views update their residual plot caption.
   snapshot for failed items. The saved section shows a button when stale cards exist, polls
   progress, and shows a summary of changed, unchanged, and failed results after the job ends.
   Job state is stored in `saved_analysis_recompute_jobs` (migration `0009_recompute_jobs`) and
-  runs on a small app-level thread pool; see ADR 0009.
+  runs on a small app-level thread pool; see ADR 0009. On backend startup, any job left in
+  the `running` state is marked `failed` with an interrupted message, so a restart cannot
+  leave polling and undo blocked.
 - Added one-click undo for bulk stale recompute: `POST
   /api/tables/{table_id}/saved-analyses/recompute-stale/undo` restores the previous result,
   summary, and fingerprint stored in `saved_analysis_recompute_batches` (migration

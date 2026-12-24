@@ -2,8 +2,16 @@ from __future__ import annotations
 
 import threading
 import time
+from pathlib import Path
+
+from fastapi.testclient import TestClient
 
 import app.services.saved_analyses as saved_service
+from app.core.config import Settings
+from app.db.base import Base
+from app.db.session import create_engine_from_url, make_session_factory
+from app.main import create_app
+from app.models import DataTable, SavedAnalysis, SavedAnalysisRecomputeJob
 
 
 def _create_project(client, name: str = "Saved analyses") -> int:
@@ -495,6 +503,95 @@ def test_bulk_recompute_runs_in_background_with_progress(app_factory, monkeypatc
         again = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
         assert again.status_code == 202
         assert again.json()["total_stale"] == 0
+
+
+def test_restart_marks_running_recompute_job_as_interrupted(tmp_path: Path) -> None:
+    url = f"sqlite:///{tmp_path / 'restart.db'}"
+    engine = create_engine_from_url(url)
+    Base.metadata.create_all(engine)
+    engine.dispose()
+    settings = Settings(
+        auth_mode="single_user",
+        database_url=url,
+        static_dir=str(tmp_path / "static"),
+    )
+
+    with TestClient(create_app(settings)) as client:
+        project_id = _create_project(client)
+        table = _column_table(client, project_id)
+        table_id = table["id"]
+        saved = _save(
+            client,
+            table_id,
+            {
+                "analysis_key": "descriptive",
+                "params": {"confidence_level": 0.95, "frequency_bins": 10, "alpha": 0.05},
+            },
+        )
+        other_table = _column_table(client, project_id)
+        edited = client.patch(
+            f"/api/tables/{table_id}/cells",
+            json={"updates": [{"row": 0, "col": 0, "value": "10"}]},
+        )
+        assert edited.status_code == 200
+
+    engine = create_engine_from_url(url)
+    session_factory = make_session_factory(engine)
+    with session_factory() as db:
+        table_row = db.get(DataTable, table_id)
+        assert table_row is not None
+        saved_row = db.get(SavedAnalysis, saved["id"])
+        assert saved_row is not None
+        snapshot = {
+            "saved_id": saved_row.id,
+            "result": saved_row.result,
+            "summary": saved_row.summary,
+            "table_fingerprint": saved_row.table_fingerprint,
+        }
+        saved_service.recompute_saved_analysis(db, saved_row)
+        saved_service._store_recompute_batch(db, table_row, [snapshot])
+        db.add(
+            SavedAnalysisRecomputeJob(
+                table_id=table_id,
+                status="running",
+                total_stale=1,
+                processed=1,
+                recomputed=1,
+                changed=1,
+                undo_available=True,
+            )
+        )
+        db.add(SavedAnalysisRecomputeJob(table_id=other_table["id"], status="completed"))
+        db.commit()
+    engine.dispose()
+
+    with TestClient(create_app(settings)) as client:
+        recovered = client.get(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
+        assert recovered.status_code == 200
+        body = recovered.json()
+        assert body["status"] == "failed"
+        assert body["error"] == saved_service.INTERRUPTED_ERROR
+        assert body["processed"] == 1
+
+        other = client.get(
+            f"/api/tables/{other_table['id']}/saved-analyses/recompute-stale"
+        )
+        assert other.status_code == 200
+        assert other.json()["status"] == "completed"
+
+        undone = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale/undo")
+        assert undone.status_code == 200
+        assert undone.json() == {"table_id": table_id, "restored": 1}
+        restored = client.get(f"/api/saved-analyses/{saved['id']}").json()
+        assert restored["stale"] is True
+
+        restarted = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
+        assert restarted.status_code == 202
+        assert restarted.json()["status"] == "running"
+        assert restarted.json()["total_stale"] == 1
+        finished = _wait_recompute_job(client, table_id)
+        assert finished["status"] == "completed"
+        assert finished["recomputed"] == 1
 
 
 def test_saved_analysis_pinned_order_and_table_cascade(app_factory) -> None:
