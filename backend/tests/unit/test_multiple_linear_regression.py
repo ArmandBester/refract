@@ -118,11 +118,13 @@ def test_alpha_is_echoed_and_used_by_checks() -> None:
     assert low.params.confidence_level == 0.95
     low_checks = {check.name: check for check in low.checks}
     high_checks = {check.name: check for check in high.checks}
-    assert set(low_checks) == {
+    residual_names = {
         "Y: residual normality",
         "Y: residual independence",
     }
-    for name, check in high_checks.items():
+    assert set(low_checks) == residual_names | {"Y: predictor collinearity"}
+    for name in residual_names:
+        check = high_checks[name]
         assert "alpha = 0.5" in check.detail
         p_value = (
             low.y_results[0].diagnostics.shapiro_wilk_p_value

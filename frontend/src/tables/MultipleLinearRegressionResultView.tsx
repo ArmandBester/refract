@@ -137,6 +137,7 @@ export default function MultipleLinearRegressionResultView({
                         <th>t</th>
                         <th>p-value</th>
                         <th>{confidencePercent}% CI</th>
+                        <th>VIF</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -153,11 +154,18 @@ export default function MultipleLinearRegressionResultView({
                               coefficient.ci_upper,
                             )}
                           </td>
+                          <td>{formatNumber(coefficient.vif)}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
+                {reg.vif_threshold !== null && (
+                  <p className="muted">
+                    Predictor collinearity is screened by VIF; values above{" "}
+                    {reg.vif_threshold} are flagged in the assumption checks.
+                  </p>
+                )}
               </>
             ) : (
               <p className="muted">
@@ -182,28 +190,63 @@ export default function MultipleLinearRegressionResultView({
             </dl>
 
             <div>
-              <h4>Residuals</h4>
-              {diag.residuals.length > 0 ? (
-                <div className="table-scroll">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Pair</th>
-                        <th>Residual</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {diag.residuals.map((residual, index) => (
-                        <tr key={index}>
-                          <td>{index + 1}</td>
-                          <td>{formatNumber(residual)}</td>
+              <h4>Residuals and influence</h4>
+              {yr.influence.available ? (
+                <>
+                  <dl className="stat-grid">
+                    <Stat
+                      label="Standardized residual threshold"
+                      value={formatNumber(
+                        yr.influence.standardized_residual_threshold,
+                      )}
+                    />
+                    <Stat
+                      label="Cook's distance threshold"
+                      value={formatNumber(
+                        yr.influence.cooks_distance_threshold,
+                      )}
+                    />
+                  </dl>
+                  <div className="table-scroll">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>Pair</th>
+                          <th>Residual</th>
+                          <th>Standardized residual</th>
+                          <th>Leverage</th>
+                          <th>Cook's distance</th>
+                          <th>Flag</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody>
+                        {yr.residual_points.map((point, index) => (
+                          <tr key={index}>
+                            <td>{index + 1}</td>
+                            <td>{formatNumber(point.residual)}</td>
+                            <td>{formatNumber(point.standardized_residual)}</td>
+                            <td>{formatNumber(point.leverage)}</td>
+                            <td>{formatNumber(point.cooks_distance)}</td>
+                            <td>
+                              {point.standardized_residual_flagged ||
+                              point.cooks_distance_flagged
+                                ? "Check"
+                                : ""}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {yr.influence.note && (
+                    <p className="muted">{yr.influence.note}</p>
+                  )}
+                </>
               ) : (
-                <p className="muted">No residuals computed.</p>
+                <p className="muted">
+                  Not available
+                  {yr.influence.note ? `: ${yr.influence.note}` : "."}
+                </p>
               )}
             </div>
           </section>

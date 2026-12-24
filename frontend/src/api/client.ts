@@ -3112,6 +3112,9 @@ export interface MultipleLinearResidualPoint {
   leverage: number;
   residual: number;
   standardized_residual: number | null;
+  cooks_distance: number | null;
+  standardized_residual_flagged: boolean;
+  cooks_distance_flagged: boolean;
 }
 
 export interface MultipleLinearRegressionResult {
@@ -3137,6 +3140,7 @@ export interface MultipleLinearRegressionResult {
       residual_standard_error: number | null;
       f_statistic: number | null;
       f_p_value: number | null;
+      vif_threshold: number | null;
       coefficients: {
         term: string;
         estimate: number | null;
@@ -3145,6 +3149,7 @@ export interface MultipleLinearRegressionResult {
         p_value: number | null;
         ci_lower: number | null;
         ci_upper: number | null;
+        vif: number | null;
       }[];
       note?: string | null;
     };
@@ -3156,6 +3161,12 @@ export interface MultipleLinearRegressionResult {
       runs_z: number | null;
       runs_p_value: number | null;
       residuals: number[];
+    };
+    influence: {
+      available: boolean;
+      standardized_residual_threshold: number | null;
+      cooks_distance_threshold: number | null;
+      note?: string | null;
     };
     residual_points: MultipleLinearResidualPoint[];
   }[];

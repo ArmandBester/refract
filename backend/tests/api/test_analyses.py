@@ -4162,10 +4162,29 @@ def test_multiple_linear_regression_endpoint(app_factory) -> None:
             coef["ci_lower"] < coef["estimate"] < coef["ci_upper"]
             for coef in regression["coefficients"]
         )
+        assert regression["vif_threshold"] == 5.0
+        assert regression["coefficients"][0]["vif"] is None
+        assert all(
+            coef["vif"] is not None and coef["vif"] > 1.0 for coef in regression["coefficients"][1:]
+        )
         assert len(result["diagnostics"]["residuals"]) == 10
         assert len(result["residual_points"]) == 10
         assert all(0.0 < point["leverage"] < 1.0 for point in result["residual_points"])
         assert result["residual_points"][0]["standardized_residual"] is not None
+        assert all(
+            point["cooks_distance"] is not None and point["cooks_distance"] >= 0.0
+            for point in result["residual_points"]
+        )
+        assert all(
+            isinstance(point["standardized_residual_flagged"], bool)
+            and isinstance(point["cooks_distance_flagged"], bool)
+            for point in result["residual_points"]
+        )
+        influence = result["influence"]
+        assert influence["available"] is True
+        assert influence["standardized_residual_threshold"] == 2.0
+        assert influence["cooks_distance_threshold"] > 0.0
+        assert "Pairs are flagged" in influence["note"]
         residual_plot = data["residual_plot"]
         assert residual_plot is not None
         assert residual_plot["layout"]["title"]["text"] == ("Residuals: multiple linear regression")
@@ -4183,6 +4202,8 @@ def test_multiple_linear_regression_endpoint(app_factory) -> None:
         checks = {check["name"]: check for check in data["checks"]}
         assert "Response: residual normality" in checks
         assert "Response: residual independence" in checks
+        assert "Response: predictor collinearity" in checks
+        assert "VIF" in checks["Response: predictor collinearity"]["detail"]
         assert "alpha = 0.01" in checks["Response: residual normality"]["detail"]
 
         original_coefficient = regression["coefficients"][1]["estimate"]

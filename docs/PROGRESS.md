@@ -1173,6 +1173,29 @@ leverage panel, null standardized residuals, order gaps, and option echo.
 residual figure with `PlotlyChart`. Docs updated:
 `docs/stats/multiple-linear-regression.md`.
 
+### Phase 3 — Multiple linear regression influence and collinearity (slice 55)
+
+- Added per-Y influence diagnostics to multiple linear regression. Each residual
+  point now has Cook's distance (`rstandard^2 * h / ((k + 1) * (1 - h))`), a
+  standardized-residual flag at `|rstandard| > 2`, and a Cook's flag against
+  `F(0.5; k + 1, residual df)`. Results add `influence` with thresholds,
+  availability, and a note listing flagged pair numbers. Values are null when
+  residual SE is zero or leverage is 1.
+- Added predictor VIF (`1 / (1 - R_j^2)`) from the existing scaled SVD, with
+  coefficients carrying `vif` and results echoing the fixed screening threshold
+  `vif_threshold = 5`. Added one collinearity assumption check per Y (`passed`
+  when all VIF <= 5, `warning` above 5, `not_applicable` when unavailable).
+  Diagnostics use each Y column's own complete rows.
+- R golden generator now emits Cook's distances, VIF from base R auxiliary
+  regressions, `influence.measures` flags, and an outlier example with the first
+  Y raised by 5. Regenerated `expected.json`; golden, unit, and API tests cover
+  values, flags, thresholds, VIF scaling and per-Y rows, constant Y, unavailable
+  fits, and endpoint fields.
+- Frontend `client.ts` types and `MultipleLinearRegressionResultView` add a VIF
+  column to the coefficient table and replace the residuals table with a
+  combined residuals and influence table, thresholds, and note. Docs updated:
+  `docs/stats/multiple-linear-regression.md`.
+
 ### Phase 3 — Residual order and normal Q-Q plots (slice 53)
 
 - Extended the shared residual plot builder in
@@ -1209,9 +1232,10 @@ panel and trace counts. Result views update their residual plot caption.
    (slice 48), global nonlinear model comparison (slice 49), and result plots
    for global nonlinear fits and model comparisons (slice 50), residual plots
    for nonlinear fits and model comparisons (slice 51), and residual plots    for simple linear regression (slice 52), residual order and normal Q-Q
-   plots for those regression analyses (slice 53), and multiple linear
-   regression residual plots (slice 54). Next Phase 3 slice: pick the
-   next roadmap item from `docs/playbook/roadmap.md`.
+   plots for those regression analyses (slice 53), multiple linear regression
+   residual plots (slice 54), and multiple linear regression influence and
+   collinearity diagnostics (slice 55). Next Phase 3 slice: pick the next
+   roadmap item from `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 

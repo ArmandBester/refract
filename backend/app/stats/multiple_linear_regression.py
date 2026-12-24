@@ -8,11 +8,15 @@ from app.stats.column_data import cell_at, classify_cell
 from app.stats.common import shapiro_wilk, sign_runs_test
 from app.stats.multiple_linear_regression_checks import build_checks
 from app.stats.multiple_linear_regression_fit import (
+    STANDARDIZED_RESIDUAL_THRESHOLD,
+    VIF_THRESHOLD,
     FittedCoefficient,
+    MultipleLinearFit,
     fit_multiple_linear,
 )
 from app.stats.multiple_linear_regression_models import (
     CoefficientResult,
+    MultipleLinearInfluenceDiagnostics,
     MultipleLinearRegressionDiagnostics,
     MultipleLinearRegressionFitResult,
     MultipleLinearRegressionInput,
@@ -27,6 +31,7 @@ from app.stats.multiple_linear_regression_models import (
 def _coefficient_results(
     fit_coefficients: tuple[FittedCoefficient, ...],
     terms: list[str],
+    variance_inflation_factors: tuple[float, ...],
 ) -> list[CoefficientResult]:
     return [
         CoefficientResult(
@@ -37,9 +42,97 @@ def _coefficient_results(
             p_value=coefficient.p_value,
             ci_lower=coefficient.ci_lower,
             ci_upper=coefficient.ci_upper,
+            vif=variance_inflation_factors[index - 1] if index > 0 else None,
         )
-        for term, coefficient in zip(terms, fit_coefficients, strict=True)
+        for index, (term, coefficient) in enumerate(zip(terms, fit_coefficients, strict=True))
     ]
+
+
+def _influence_results(
+    fit: MultipleLinearFit,
+) -> tuple[list[MultipleLinearResidualPoint], MultipleLinearInfluenceDiagnostics]:
+    if not fit.available or fit.cooks_distance_threshold is None:
+        return [], MultipleLinearInfluenceDiagnostics(
+            available=False,
+            note=fit.note or "Regression is not available.",
+        )
+    threshold = fit.cooks_distance_threshold
+    points: list[MultipleLinearResidualPoint] = []
+    standardized_flagged: list[int] = []
+    cooks_flagged: list[int] = []
+    unit_leverage = False
+    for index, (
+        fitted,
+        leverage,
+        residual,
+        standardized,
+        cooks,
+    ) in enumerate(
+        zip(
+            fit.fitted,
+            fit.leverage,
+            fit.residuals,
+            fit.standardized_residuals,
+            fit.cooks_distances,
+            strict=True,
+        ),
+        start=1,
+    ):
+        standardized_is_flagged = (
+            standardized is not None and abs(standardized) > STANDARDIZED_RESIDUAL_THRESHOLD
+        )
+        cooks_is_flagged = cooks is not None and cooks > threshold
+        if standardized_is_flagged:
+            standardized_flagged.append(index)
+        if cooks_is_flagged:
+            cooks_flagged.append(index)
+        if leverage >= 1.0:
+            unit_leverage = True
+        points.append(
+            MultipleLinearResidualPoint(
+                fitted=fitted,
+                leverage=leverage,
+                residual=residual,
+                standardized_residual=standardized,
+                cooks_distance=cooks,
+                standardized_residual_flagged=standardized_is_flagged,
+                cooks_distance_flagged=cooks_is_flagged,
+            )
+        )
+    note_parts: list[str] = []
+    if fit.residual_standard_error == 0.0:
+        note_parts.append(
+            "Residual standard error is zero; standardized residuals and "
+            "Cook's distance are undefined."
+        )
+    elif unit_leverage:
+        note_parts.append(
+            "A point has leverage 1; its standardized residual and Cook's distance are undefined."
+        )
+    coefficient_count = fit.predictor_count + 1
+    note_parts.append(
+        f"Pairs are flagged when |standardized residual| > "
+        f"{STANDARDIZED_RESIDUAL_THRESHOLD:g} or Cook's distance > "
+        f"{threshold:.4g} (Cook's threshold = F(0.5; {coefficient_count}, "
+        f"{fit.residual_degrees_of_freedom}) from R influence.measures)."
+    )
+    flagged_parts: list[str] = []
+    if standardized_flagged:
+        flagged_parts.append(
+            "standardized residual " + ", ".join(str(index) for index in standardized_flagged)
+        )
+    if cooks_flagged:
+        flagged_parts.append("Cook's distance " + ", ".join(str(index) for index in cooks_flagged))
+    if flagged_parts:
+        note_parts.append("Flagged pairs: " + "; ".join(flagged_parts) + ".")
+    else:
+        note_parts.append("No pairs are flagged.")
+    return points, MultipleLinearInfluenceDiagnostics(
+        available=True,
+        standardized_residual_threshold=STANDARDIZED_RESIDUAL_THRESHOLD,
+        cooks_distance_threshold=threshold,
+        note=" ".join(note_parts),
+    )
 
 
 def compute_multiple_linear_regression(
@@ -114,26 +207,12 @@ def compute_multiple_linear_regression(
                 shapiro_stat = normality.statistic
                 shapiro_p = normality.p_value
         runs_test = sign_runs_test(residuals_list)
-        coefficients = _coefficient_results(fit.coefficients, terms) if fit.available else []
-        residual_points = (
-            [
-                MultipleLinearResidualPoint(
-                    fitted=fitted,
-                    leverage=leverage,
-                    residual=residual,
-                    standardized_residual=standardized,
-                )
-                for fitted, leverage, residual, standardized in zip(
-                    fit.fitted,
-                    fit.leverage,
-                    fit.residuals,
-                    fit.standardized_residuals,
-                    strict=True,
-                )
-            ]
+        coefficients = (
+            _coefficient_results(fit.coefficients, terms, fit.variance_inflation_factors)
             if fit.available
             else []
         )
+        residual_points, influence = _influence_results(fit)
         y_results.append(
             MultipleLinearRegressionYResult(
                 column_index=y_index,
@@ -151,6 +230,7 @@ def compute_multiple_linear_regression(
                     residual_standard_error=fit.residual_standard_error,
                     f_statistic=fit.f_statistic,
                     f_p_value=fit.f_p_value,
+                    vif_threshold=VIF_THRESHOLD if fit.available else None,
                     coefficients=coefficients,
                     note=fit.note,
                 ),
@@ -163,6 +243,7 @@ def compute_multiple_linear_regression(
                     runs_p_value=runs_test.p_value,
                     residuals=residuals_list,
                 ),
+                influence=influence,
                 residual_points=residual_points,
             )
         )

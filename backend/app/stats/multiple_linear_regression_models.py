@@ -39,6 +39,7 @@ class CoefficientResult(BaseModel):
     p_value: float | None = None
     ci_lower: float | None = None
     ci_upper: float | None = None
+    vif: float | None = None
 
 
 class MultipleLinearRegressionFitResult(BaseModel):
@@ -51,6 +52,7 @@ class MultipleLinearRegressionFitResult(BaseModel):
     residual_standard_error: float | None = None
     f_statistic: float | None = None
     f_p_value: float | None = None
+    vif_threshold: float | None = None
     coefficients: list[CoefficientResult] = Field(default_factory=list)
     note: str | None = None
 
@@ -70,6 +72,16 @@ class MultipleLinearResidualPoint(BaseModel):
     leverage: float
     residual: float
     standardized_residual: float | None = None
+    cooks_distance: float | None = None
+    standardized_residual_flagged: bool = False
+    cooks_distance_flagged: bool = False
+
+
+class MultipleLinearInfluenceDiagnostics(BaseModel):
+    available: bool
+    standardized_residual_threshold: float | None = None
+    cooks_distance_threshold: float | None = None
+    note: str | None = None
 
 
 class MultipleLinearRegressionYResult(BaseModel):
@@ -80,6 +92,7 @@ class MultipleLinearRegressionYResult(BaseModel):
     non_numeric_rows: int
     regression: MultipleLinearRegressionFitResult
     diagnostics: MultipleLinearRegressionDiagnostics
+    influence: MultipleLinearInfluenceDiagnostics
     residual_points: list[MultipleLinearResidualPoint] = Field(default_factory=list)
 
 
@@ -103,6 +116,7 @@ __all__ = [
     "MultipleLinearRegressionFitResult",
     "MultipleLinearRegressionInput",
     "MultipleLinearRegressionInputError",
+    "MultipleLinearInfluenceDiagnostics",
     "MultipleLinearRegressionParams",
     "MultipleLinearResidualPoint",
     "MultipleLinearRegressionResult",

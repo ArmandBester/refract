@@ -10,6 +10,9 @@ from scipy import stats
 
 from app.stats.column_data import power_of_two_scale
 
+STANDARDIZED_RESIDUAL_THRESHOLD = 2.0
+VIF_THRESHOLD = 5.0
+
 
 @dataclass(frozen=True)
 class FittedCoefficient:
@@ -37,6 +40,9 @@ class MultipleLinearFit:
     leverage: tuple[float, ...] = ()
     residuals: tuple[float, ...] = ()
     standardized_residuals: tuple[float | None, ...] = ()
+    cooks_distance_threshold: float | None = None
+    cooks_distances: tuple[float | None, ...] = ()
+    variance_inflation_factors: tuple[float, ...] = ()
     note: str | None = None
 
 
@@ -60,6 +66,9 @@ def _all_finite(fit: MultipleLinearFit) -> bool:
         *fit.leverage,
         *fit.residuals,
         *fit.standardized_residuals,
+        fit.cooks_distance_threshold,
+        *fit.cooks_distances,
+        *fit.variance_inflation_factors,
     ]
     for coefficient in fit.coefficients:
         values.extend(
@@ -112,6 +121,7 @@ def fit_multiple_linear(
         return _unavailable("Predictors are collinear; regression is undefined.", n, k)
 
     inverse = (vt.T / (singular_values * singular_values)) @ vt
+    variance_inflation_factors = np.sum(xs * xs, axis=0) * np.diag(inverse)
     slope_scaled = vt.T @ ((u.T @ ys) / singular_values)
     residual_scaled = ys - xs @ slope_scaled
     rss_scaled = float(np.dot(residual_scaled, residual_scaled))
@@ -125,14 +135,21 @@ def fit_multiple_linear(
     residual_se = residual_root_scaled * y_scale
     fitted = response - residuals
     leverage = 1.0 / n + np.sum(u * u, axis=1)
+    coefficient_count = k + 1
+    cooks_threshold = float(stats.f.ppf(0.5, coefficient_count, df))
     standardized_residuals: list[float | None] = []
+    cooks_distances: list[float | None] = []
     for residual_value, h_value in zip(residuals, leverage, strict=True):
-        if residual_se > 0.0 and float(h_value) < 1.0:
-            standardized_residuals.append(
-                float(residual_value) / (residual_se * math.sqrt(1.0 - float(h_value)))
+        h = float(h_value)
+        if residual_se > 0.0 and h < 1.0:
+            standardized = float(residual_value) / (residual_se * math.sqrt(1.0 - h))
+            standardized_residuals.append(standardized)
+            cooks_distances.append(
+                standardized * standardized * h / (coefficient_count * (1.0 - h))
             )
         else:
             standardized_residuals.append(None)
+            cooks_distances.append(None)
     t_critical = float(stats.t.ppf((1.0 + confidence_level) / 2.0, df))
 
     mean_scaled = x_means / x_scales
@@ -186,6 +203,9 @@ def fit_multiple_linear(
         leverage=tuple(float(value) for value in leverage),
         residuals=tuple(float(value) for value in residuals),
         standardized_residuals=tuple(standardized_residuals),
+        cooks_distance_threshold=cooks_threshold,
+        cooks_distances=tuple(cooks_distances),
+        variance_inflation_factors=tuple(float(value) for value in variance_inflation_factors),
     )
     if not _all_finite(fit):
         return _unavailable("The model could not be computed within floating-point limits.", n, k)
@@ -193,6 +213,8 @@ def fit_multiple_linear(
 
 
 __all__ = [
+    "STANDARDIZED_RESIDUAL_THRESHOLD",
+    "VIF_THRESHOLD",
     "FittedCoefficient",
     "MultipleLinearFit",
     "fit_multiple_linear",

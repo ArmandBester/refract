@@ -56,7 +56,9 @@ def test_multiple_linear_regression_golden() -> None:
         assert result.x_column_indices == case["x_column_indices"]
         assert result.x_column_titles == case["x_column_titles"]
         assert len(result.y_results) == len(case["y_results"])
-        for got, want in zip(result.y_results, case["y_results"], strict=True):
+        for y_index, (got, want) in enumerate(
+            zip(result.y_results, case["y_results"], strict=True)
+        ):
             assert got.column_index == want["column_index"]
             assert got.title == want["title"]
             assert got.n_rows == want["n_rows"]
@@ -81,6 +83,7 @@ def test_multiple_linear_regression_golden() -> None:
             )
             _assert_close(reg.f_statistic, want_reg["f_statistic"], label="f")
             _assert_close(reg.f_p_value, want_reg["f_p_value"], label="f_p")
+            assert reg.vif_threshold == want_reg["vif_threshold"]
             assert len(reg.coefficients) == len(want_reg["coefficients"])
             for got_coef, want_coef in zip(reg.coefficients, want_reg["coefficients"], strict=True):
                 assert got_coef.term == want_coef["term"]
@@ -91,6 +94,7 @@ def test_multiple_linear_regression_golden() -> None:
                     "p_value",
                     "ci_lower",
                     "ci_upper",
+                    "vif",
                 ):
                     _assert_close(
                         getattr(got_coef, field),
@@ -136,6 +140,47 @@ def test_multiple_linear_regression_golden() -> None:
                     want_point["standardized_residual"],
                     label="point.standardized_residual",
                 )
+                _assert_close(
+                    got_point.cooks_distance,
+                    want_point["cooks_distance"],
+                    label="point.cooks_distance",
+                )
+                assert (
+                    got_point.standardized_residual_flagged
+                    is want_point["standardized_residual_flagged"]
+                )
+                assert got_point.cooks_distance_flagged is want_point["cooks_distance_flagged"]
+            assert got.influence.available is True
+            _assert_close(
+                got.influence.standardized_residual_threshold,
+                want["influence"]["standardized_residual_threshold"],
+                label="influence.std_threshold",
+            )
+            _assert_close(
+                got.influence.cooks_distance_threshold,
+                want["influence"]["cooks_distance_threshold"],
+                label="influence.cooks_threshold",
+            )
+            assert got.influence.note is not None
+
+            outlier_rows = [list(row) for row in rows]
+            outlier_column = want["column_index"]
+            outlier_rows[0][outlier_column] = str(float(rows[0][outlier_column]) + 5.0)  # type: ignore[arg-type]
+            outlier_result = compute_multiple_linear_regression(
+                data.model_copy(update={"rows": outlier_rows}), params
+            )
+            outlier_yr = outlier_result.y_results[y_index]
+            want_outlier = want["influence_outlier_example"]
+            assert [
+                point.standardized_residual_flagged for point in outlier_yr.residual_points
+            ] == want_outlier["standardized_residual_flagged"]
+            assert [
+                point.cooks_distance_flagged for point in outlier_yr.residual_points
+            ] == want_outlier["cooks_distance_flagged"]
+        checks = {check.name: check for check in result.checks}
+        y1_check = checks["Y1: predictor collinearity"]
+        assert y1_check.status == "warning"
+        assert "exceeds 5" in y1_check.detail
 
 
 def test_multiple_linear_regression_residual_plot_golden_against_r_lm() -> None:
