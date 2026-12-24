@@ -123,7 +123,6 @@ def create_saved_analysis(
         table_fingerprint=input_fingerprint(table, payload.analysis_key, params_resolved),
         pinned=payload.pinned,
         pinned_at=now if payload.pinned else None,
-        version=1,
     )
     db.add(saved)
     db.commit()
@@ -270,14 +269,6 @@ def _recompute_one(
         "summary": previous_summary,
         "table_fingerprint": saved.table_fingerprint,
     }
-    current = db.scalar(
-        select(SavedAnalysis)
-        .where(SavedAnalysis.id == saved.id)
-        .execution_options(populate_existing=True)
-    )
-    if current is None or current.version != expected_version:
-        return _failed_item(saved, previous_summary, _CHANGED_DURING_JOB), None
-    saved = current
     try:
         _, params_resolved, result_payload, summary = _run_analysis(
             table, saved.analysis_key, saved.params
@@ -335,12 +326,11 @@ def run_recompute_job(db: Session, table_id: int) -> None:
         return
     table = _table_snapshot(table)
     stale = _stale_saved_analyses(db, table)
-    expected_versions = {saved.id: saved.version for saved in stale}
     job.total_stale = len(stale)
     db.commit()
     undo_entries: list[dict[str, Any]] = []
     for saved in stale:
-        item, undo_entry = _recompute_one(db, table, saved, expected_versions[saved.id])
+        item, undo_entry = _recompute_one(db, table, saved, saved.version)
         if undo_entry is not None:
             undo_entries.append(undo_entry)
         job.items = [*job.items, item]
