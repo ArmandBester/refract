@@ -1121,7 +1121,7 @@ with their curve colors. Failed models are omitted. Results carry the figure in
 - R golden generators for both comparison fixtures now emit residual points from
 `nls` fitted values, raw residuals, weights, and residual standard error, and
 the regenerated `expected.json` files are checked by golden tests for fields,
-bars, and residual plot traces. Nonlinear regression golden tests also check
+curves, and residual plot traces. Nonlinear regression golden tests also check
 the residual plot traces against R values. Unit and API tests cover trace
 structure, colors, legend, failed-model omission, `null` plots, and option
 echo.

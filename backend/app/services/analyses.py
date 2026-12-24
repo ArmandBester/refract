@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from pydantic import BaseModel
+
 from app.graphs.mixed_model_diagnostics import build_residual_figure
+from app.graphs.models import FigurePayload
 from app.graphs.nonlinear_fit_plots import (
     build_global_comparison_plot,
     build_global_fit_plot,
@@ -947,21 +950,29 @@ def table_to_nonlinear_regression_input(
     )
 
 
+def _with_plots[ResultT: BaseModel](
+    result: ResultT, plots: dict[str, FigurePayload | None]
+) -> ResultT:
+    updates: dict[str, object] = {
+        key: plot.model_dump() for key, plot in plots.items() if plot is not None
+    }
+    if not updates:
+        return result
+    return result.model_copy(update=updates)
+
+
 def nonlinear_regression_table(
     table: DataTable, params: NonlinearRegressionParams
 ) -> NonlinearRegressionResult:
     """Run nonlinear regression on a table snapshot and plot global fits."""
     result = compute_nonlinear_regression(table_to_nonlinear_regression_input(table), params)
-    updates: dict[str, object] = {}
-    plot = build_global_fit_plot(result)
-    if plot is not None:
-        updates["global_plot"] = plot.model_dump()
-    residual_plot = build_fit_residual_plot(result)
-    if residual_plot is not None:
-        updates["residual_plot"] = residual_plot.model_dump()
-    if updates:
-        result = result.model_copy(update=updates)
-    return result
+    return _with_plots(
+        result,
+        {
+            "global_plot": build_global_fit_plot(result),
+            "residual_plot": build_fit_residual_plot(result),
+        },
+    )
 
 
 def nonlinear_model_comparison_table(
@@ -969,16 +980,13 @@ def nonlinear_model_comparison_table(
 ) -> NonlinearModelComparisonResult:
     """Run nonlinear model comparison on a table snapshot and plot both models."""
     result = compute_nonlinear_model_comparison(table_to_nonlinear_regression_input(table), params)
-    updates: dict[str, object] = {}
-    plot = build_model_comparison_plot(result)
-    if plot is not None:
-        updates["plot"] = plot.model_dump()
-    residual_plot = build_comparison_residual_plot(result)
-    if residual_plot is not None:
-        updates["residual_plot"] = residual_plot.model_dump()
-    if updates:
-        result = result.model_copy(update=updates)
-    return result
+    return _with_plots(
+        result,
+        {
+            "plot": build_model_comparison_plot(result),
+            "residual_plot": build_comparison_residual_plot(result),
+        },
+    )
 
 
 def global_nonlinear_model_comparison_table(
@@ -988,16 +996,13 @@ def global_nonlinear_model_comparison_table(
     result = compute_global_nonlinear_model_comparison(
         table_to_nonlinear_regression_input(table), params
     )
-    updates: dict[str, object] = {}
-    plot = build_global_comparison_plot(result)
-    if plot is not None:
-        updates["plot"] = plot.model_dump()
-    residual_plot = build_global_comparison_residual_plot(result)
-    if residual_plot is not None:
-        updates["residual_plot"] = residual_plot.model_dump()
-    if updates:
-        result = result.model_copy(update=updates)
-    return result
+    return _with_plots(
+        result,
+        {
+            "plot": build_global_comparison_plot(result),
+            "residual_plot": build_global_comparison_residual_plot(result),
+        },
+    )
 
 
 def rout_table(table: DataTable, params: RoutParams) -> RoutResult:
