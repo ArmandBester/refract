@@ -133,7 +133,6 @@ def recompute_stale_saved_analyses(
         except Exception as exc:
             logger.exception("Could not submit bulk recompute job for table %s", table.id)
             service.fail_recompute_job(db, table.id, str(exc) or type(exc).__name__)
-            db.refresh(job)
     return _job_out(job)
 
 

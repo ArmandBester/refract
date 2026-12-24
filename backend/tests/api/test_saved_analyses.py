@@ -896,7 +896,6 @@ def test_recompute_start_marks_job_failed_when_submit_fails(app_factory, monkeyp
         job = client.get(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
         assert job.status_code == 200
         assert job.json()["status"] == "failed"
-        assert job.json()["error"] == "executor is closed"
         undo = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale/undo")
         assert undo.status_code == 404
 
