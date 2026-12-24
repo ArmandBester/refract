@@ -273,67 +273,71 @@ export default function GlobalNonlinearModelComparisonPanel({
           />
         </div>
 
-        <div>
-          <label htmlFor="gnmc-equation-a">Model A equation</label>
-          <select
-            id="gnmc-equation-a"
-            value={equationA}
-            onChange={(event) => {
-              const next = event.target.value as NonlinearEquation;
-              setEquationA(next);
-              setDraftsA(emptyNonlinearConstraintDrafts(next));
-              setInitialA({});
-              setSharedA([]);
-            }}
-          >
-            {NONLINEAR_EQUATION_OPTIONS.map((option) => (
-              <option key={option.key} value={option.key}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+        <div className="nonlinear-model-block">
+          <div>
+            <label htmlFor="gnmc-equation-a">Model A equation</label>
+            <select
+              id="gnmc-equation-a"
+              value={equationA}
+              onChange={(event) => {
+                const next = event.target.value as NonlinearEquation;
+                setEquationA(next);
+                setDraftsA(emptyNonlinearConstraintDrafts(next));
+                setInitialA({});
+                setSharedA([]);
+              }}
+            >
+              {NONLINEAR_EQUATION_OPTIONS.map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <NonlinearConstraintControls
+            idPrefix="gnmc-a"
+            equation={equationA}
+            drafts={draftsA}
+            onChange={setDraftsA}
+            sharedParameters={sharedA}
+            onSharedChange={setSharedA}
+            initialValues={initialA}
+            onInitialChange={setInitialA}
+          />
         </div>
-        <NonlinearConstraintControls
-          idPrefix="gnmc-a"
-          equation={equationA}
-          drafts={draftsA}
-          onChange={setDraftsA}
-          sharedParameters={sharedA}
-          onSharedChange={setSharedA}
-          initialValues={initialA}
-          onInitialChange={setInitialA}
-        />
 
-        <div>
-          <label htmlFor="gnmc-equation-b">Model B equation</label>
-          <select
-            id="gnmc-equation-b"
-            value={equationB}
-            onChange={(event) => {
-              const next = event.target.value as NonlinearEquation;
-              setEquationB(next);
-              setDraftsB(emptyNonlinearConstraintDrafts(next));
-              setInitialB({});
-              setSharedB([]);
-            }}
-          >
-            {NONLINEAR_EQUATION_OPTIONS.map((option) => (
-              <option key={option.key} value={option.key}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+        <div className="nonlinear-model-block">
+          <div>
+            <label htmlFor="gnmc-equation-b">Model B equation</label>
+            <select
+              id="gnmc-equation-b"
+              value={equationB}
+              onChange={(event) => {
+                const next = event.target.value as NonlinearEquation;
+                setEquationB(next);
+                setDraftsB(emptyNonlinearConstraintDrafts(next));
+                setInitialB({});
+                setSharedB([]);
+              }}
+            >
+              {NONLINEAR_EQUATION_OPTIONS.map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <NonlinearConstraintControls
+            idPrefix="gnmc-b"
+            equation={equationB}
+            drafts={draftsB}
+            onChange={setDraftsB}
+            sharedParameters={sharedB}
+            onSharedChange={setSharedB}
+            initialValues={initialB}
+            onInitialChange={setInitialB}
+          />
         </div>
-        <NonlinearConstraintControls
-          idPrefix="gnmc-b"
-          equation={equationB}
-          drafts={draftsB}
-          onChange={setDraftsB}
-          sharedParameters={sharedB}
-          onSharedChange={setSharedB}
-          initialValues={initialB}
-          onInitialChange={setInitialB}
-        />
 
         <div className="graph-form-actions">
           <button type="submit">Compare global models</button>

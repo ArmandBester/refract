@@ -176,7 +176,8 @@ export function selectedNonlinearSharedParameters(
 ): string[] {
   return nonlinearParameterNames(equation).filter(
     (name) =>
-      sharedParameters.includes(name) && !fixedValues?.[name],
+      sharedParameters.includes(name) &&
+      !(fixedValues && name in fixedValues),
   );
 }
 
@@ -282,7 +283,7 @@ export function parseNonlinearInitialValues(
   fixedValues?: Record<string, number> | null,
 ): { initial_values: Record<string, number> | null; error: string | null } {
   const freeNames = nonlinearParameterNames(equation).filter(
-    (name) => !fixedValues?.[name],
+    (name) => !(fixedValues && name in fixedValues),
   );
   const filled = freeNames.filter((name) => (drafts[name] ?? "").trim() !== "");
   if (filled.length === 0) return { initial_values: null, error: null };
