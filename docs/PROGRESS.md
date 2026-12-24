@@ -1303,7 +1303,9 @@ panel and trace counts. Result views update their residual plot caption.
 
 - Tests: unit tests for the registry and fingerprint; API tests for CRUD, staleness, recompute,
   failed recompute, background bulk recompute progress, undo, pinned order, validation,
-  limits, cascade delete, authentication, and multi-user ownership. Docs: ADR 0008, ADR 0009,
+  limits, cascade delete, authentication, and multi-user ownership. Postgres-backed API
+  tests cover bulk recompute start claims, cancellation, and simultaneous requests when
+  `REFRACT_TEST_DATABASE_URL` is set. Docs: ADR 0008, ADR 0009,
   and ADR 0004 update.
 
 ## Next
