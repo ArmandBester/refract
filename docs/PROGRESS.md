@@ -1304,9 +1304,9 @@ panel and trace counts. Result views update their residual plot caption.
 - Tests: unit tests for the registry and fingerprint; API tests for CRUD, staleness, recompute,
   failed recompute, background bulk recompute progress, undo, pinned order, validation,
   limits, cascade delete, authentication, and multi-user ownership. With
-  `REFRACT_TEST_DATABASE_URL` set, the analyses, project, table, auth, graph-settings, and
-  saved-analysis API modules run on both SQLite and Postgres, plus Postgres-specific
-  simultaneous-request tests. Docs: ADR 0008, ADR 0009, and ADR 0004 update.
+  `REFRACT_TEST_DATABASE_URL` set, the analyses, project, table, auth, graph-settings, graph,
+  graph-export, and saved-analysis API modules run on both SQLite and Postgres, plus
+  Postgres-specific simultaneous-request tests. Docs: ADR 0008, ADR 0009, and ADR 0004 update.
 
 ## Next
 

@@ -3,7 +3,14 @@ from __future__ import annotations
 import json
 import struct
 
+import pytest
+
 import app.graphs.export as export_module
+
+
+@pytest.fixture
+def app_factory(both_backends_app_factory):
+    return both_backends_app_factory
 
 
 def _create_project(client, name: str = "Exports") -> int:

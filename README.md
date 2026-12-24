@@ -73,8 +73,8 @@ cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy
 cd frontend && pnpm lint && pnpm build
 ```
 
-The analyses, saved-analysis, project, table, auth, and graph-settings API test modules also
-run
+The analyses, saved-analysis, project, table, auth, graph-settings, graph, and graph-export
+API test modules also run
 against Postgres when `REFRACT_TEST_DATABASE_URL` points to a test database, for example
 `postgresql+psycopg://refract:refract@127.0.0.1:5432/refract_test`.
 The URL must use PostgreSQL and the database name must end in `_test`.

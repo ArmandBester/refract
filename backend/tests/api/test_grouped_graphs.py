@@ -3,6 +3,11 @@ from __future__ import annotations
 import pytest
 
 
+@pytest.fixture
+def app_factory(both_backends_app_factory):
+    return both_backends_app_factory
+
+
 def _create_project(client, name: str = "Grouped graphs") -> int:
     response = client.post("/api/projects", json={"name": name})
     assert response.status_code == 201
