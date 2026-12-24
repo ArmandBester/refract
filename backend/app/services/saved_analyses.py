@@ -24,10 +24,10 @@ from app.services.analysis_inputs import analysis_input_fingerprint
 from app.services.analysis_registry import ANALYSIS_SPECS, AnalysisSpec
 
 MAX_SAVED_ANALYSES = 50
-_CHANGED_DURING_JOB = (
-    "Saved analysis changed after the bulk recompute started; it was not overwritten."
-)
-_DELETED_DURING_JOB = "Saved analysis was deleted after the bulk recompute started."
+_SKIP_MESSAGES = {
+    "changed": "Saved analysis changed after the bulk recompute started; it was not overwritten.",
+    "deleted": "Saved analysis was deleted after the bulk recompute started.",
+}
 
 
 class SavedAnalysisError(ValueError):
@@ -335,12 +335,9 @@ def _recompute_one(
     db.commit()
     if saved_id is None:
         exists = db.scalar(select(SavedAnalysis.id).where(SavedAnalysis.id == saved.id))
-        if exists is None:
-            return _not_recomputed_item(
-                saved, previous_summary, "skipped", _DELETED_DURING_JOB, "deleted"
-            ), None
+        reason = "deleted" if exists is None else "changed"
         return _not_recomputed_item(
-            saved, previous_summary, "skipped", _CHANGED_DURING_JOB, "changed"
+            saved, previous_summary, "skipped", _SKIP_MESSAGES[reason], reason
         ), None
     db.refresh(saved)
     item = _item_payload(
