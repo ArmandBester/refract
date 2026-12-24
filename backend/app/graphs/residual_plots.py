@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Protocol
 
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
@@ -63,15 +64,29 @@ def _axis_key(prefix: str, index: int) -> str:
     return prefix if index == 1 else f"{prefix}{index}"
 
 
-def _series(name: str, points: Sequence[ResidualPoint], color: str) -> list[_Series]:
+class _ResidualFields(Protocol):
+    fitted: float
+    standardized_residual: float | None
+
+
+def _series_values(
+    name: str,
+    points: Sequence[_ResidualFields],
+    x_values: Sequence[float],
+    color: str,
+) -> list[_Series]:
     plotted: list[_PlotPoint] = []
-    for order, point in enumerate(points, start=1):
+    for order, (x_value, point) in enumerate(zip(x_values, points, strict=True), start=1):
         value = point.standardized_residual
         if value is not None:
-            plotted.append(_PlotPoint(point.x, point.fitted, value, order))
+            plotted.append(_PlotPoint(x_value, point.fitted, value, order))
     if not plotted:
         return []
     return [_Series(name=name, points=plotted, color=color)]
+
+
+def _series(name: str, points: Sequence[ResidualPoint], color: str) -> list[_Series]:
+    return _series_values(name, points, [point.x for point in points], color)
 
 
 def normal_qq_points(values: Sequence[float]) -> list[tuple[float, float]]:
@@ -127,8 +142,7 @@ def _build_figure(
     x_title: str,
     panels: Sequence[_Panel],
     *,
-    first_panel_label: str = "residual vs X",
-    first_x_label: str = "X",
+    first_panel_label: str = PANEL_LABELS[0],
 ) -> FigurePayload | None:
     visible_panels = [panel for panel in panels if panel.series]
     if not visible_panels:
@@ -166,7 +180,7 @@ def _build_figure(
                 series,
                 [point.x for point in series.points],
                 y_values,
-                first_x_label,
+                escape_text(x_title),
                 row=top_row,
                 col=1,
                 panel_label=panel_label,
@@ -378,17 +392,10 @@ def build_multiple_linear_residual_plot(
     panels = [
         _Panel(
             title=yr.title,
-            series=_series(
+            series=_series_values(
                 "Residuals",
-                [
-                    ResidualPoint(
-                        x=point.leverage,
-                        fitted=point.fitted,
-                        residual=point.residual,
-                        standardized_residual=point.standardized_residual,
-                    )
-                    for point in yr.residual_points
-                ],
+                yr.residual_points,
+                [point.leverage for point in yr.residual_points],
                 MODEL_A_COLOR,
             ),
         )
@@ -399,7 +406,6 @@ def build_multiple_linear_residual_plot(
         "Leverage",
         panels,
         first_panel_label="residual vs leverage",
-        first_x_label="Leverage",
     )
 
 
