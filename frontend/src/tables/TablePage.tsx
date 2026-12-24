@@ -23,6 +23,7 @@ import OneSamplePanel from "./OneSamplePanel";
 import OneWayAnovaPanel from "./OneWayAnovaPanel";
 import TwoGroupPanel from "./TwoGroupPanel";
 import RoutPanel from "./RoutPanel";
+import SavedAnalysesSection from "./SavedAnalysesSection";
 import TableEditor from "./TableEditor";
 import FisherLSDPanel from "./FisherLSDPanel";
 import HolmSidakPanel from "./HolmSidakPanel";
@@ -86,6 +87,7 @@ export default function TablePage() {
         </p>
       </div>
       <TableEditor key={table.id} initialTable={table} onSaved={handleSaved} />
+      <SavedAnalysesSection tableId={table.id} revision={revision} />
       {table.kind === "column" ? (
         <>
           <GraphPanel tableId={table.id} revision={revision} />

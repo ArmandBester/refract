@@ -3569,3 +3569,74 @@ export function computeGlobalNonlinearModelComparison(
     },
   );
 }
+
+export interface SavedAnalysisSummary {
+  id: number;
+  table_id: number;
+  analysis_key: string;
+  analysis_label: string;
+  title: string;
+  summary: string;
+  pinned: boolean;
+  stale: boolean;
+  pinned_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SavedAnalysisDetail extends SavedAnalysisSummary {
+  params: Record<string, unknown>;
+  result: Record<string, unknown>;
+}
+
+export interface SavedAnalysisCreateRequest {
+  analysis_key: string;
+  title?: string;
+  params: object;
+  pinned: boolean;
+}
+
+export interface SavedAnalysisUpdateRequest {
+  title?: string;
+  pinned?: boolean;
+}
+
+export function listSavedAnalyses(
+  tableId: number | string,
+): Promise<SavedAnalysisSummary[]> {
+  return apiFetch<SavedAnalysisSummary[]>(`/api/tables/${tableId}/saved-analyses`);
+}
+
+export function createSavedAnalysis(
+  tableId: number | string,
+  payload: SavedAnalysisCreateRequest,
+): Promise<SavedAnalysisSummary> {
+  return apiFetch<SavedAnalysisSummary>(`/api/tables/${tableId}/saved-analyses`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getSavedAnalysis(id: number): Promise<SavedAnalysisDetail> {
+  return apiFetch<SavedAnalysisDetail>(`/api/saved-analyses/${id}`);
+}
+
+export function updateSavedAnalysis(
+  id: number,
+  payload: SavedAnalysisUpdateRequest,
+): Promise<SavedAnalysisSummary> {
+  return apiFetch<SavedAnalysisSummary>(`/api/saved-analyses/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function recomputeSavedAnalysis(id: number): Promise<SavedAnalysisSummary> {
+  return apiFetch<SavedAnalysisSummary>(`/api/saved-analyses/${id}/recompute`, {
+    method: "POST",
+  });
+}
+
+export function deleteSavedAnalysis(id: number): Promise<void> {
+  return apiFetch<void>(`/api/saved-analyses/${id}`, { method: "DELETE" });
+}

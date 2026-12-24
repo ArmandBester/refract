@@ -9,7 +9,16 @@ from fastapi import FastAPI, HTTPException, Request, Response, status
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import analyses, auth, exports, graphs, health, projects, tables
+from app.api import (
+    analyses,
+    auth,
+    exports,
+    graphs,
+    health,
+    projects,
+    saved_analyses,
+    tables,
+)
 from app.core.config import Settings
 from app.db.session import create_engine_from_url, make_session_factory
 from app.services.auth import ensure_single_user
@@ -60,6 +69,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(analyses.router)
     app.include_router(graphs.router)
     app.include_router(exports.router)
+    app.include_router(saved_analyses.router)
 
     static_dir = Path(resolved.static_dir)
     assets_dir = static_dir / "assets"

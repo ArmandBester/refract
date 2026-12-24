@@ -105,6 +105,8 @@ Docker image includes it. See `docs/graphs/export.md`.
   exports, Chromium runtime, and per-table export defaults.
 - [docs/adr/0007-graph-settings.md](docs/adr/0007-graph-settings.md) — persisted
   per-table graph core/style settings.
+- [docs/adr/0008-saved-analyses.md](docs/adr/0008-saved-analyses.md) — saved analysis
+  snapshots, staleness fingerprints, and pinned result cards.
 - [docs/stats/descriptive.md](docs/stats/descriptive.md) — descriptive statistics
   formulas, references, and validation.
 - [docs/stats/two-group.md](docs/stats/two-group.md) — two-group test parameters,

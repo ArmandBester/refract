@@ -66,10 +66,11 @@ to request computed results without moving any statistical logic into TypeScript
   Factor A simple effects at each Factor B level, paired within-group and
   unpaired between-group comparisons with raw and adjusted p-values, confidence
   intervals, effect sizes and intervals, and `rejected` flags.
-- **Persistence:** none yet. Each request recomputes from the current saved table, so
-  results immediately reflect edits. Later slices may store analyses, cache by table
-  content hash, and push invalidation updates while keeping the same pure compute
-  functions and result/params schemas.
+- **Persistence:** analysis endpoints still compute on demand and do not persist results.
+  Slice 57 adds explicit saved analysis snapshots through `/api/tables/{table_id}/saved-analyses`
+  and `/api/saved-analyses/{id}` using a table content fingerprint and the same pure compute
+  functions (ADR 0008). Later slices may add content-hash caching and background invalidation
+  updates.
 - **Frontend:** for Column tables the table page renders descriptive, one-sample,
   two-group, multiple-t-test, one-way-ANOVA, Tukey HSD,   Games-Howell, Tamhane T2, Dunnett,   Kruskal-Wallis, Friedman, Nemenyi, Dunn post-hoc,
   volcano graph, and ROUT panels. Grouped tables render a grouped graph panel,

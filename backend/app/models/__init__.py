@@ -1,6 +1,7 @@
 from app.db.base import Base
 from app.models.project import Project
+from app.models.saved_analysis import SavedAnalysis
 from app.models.table import DataTable
 from app.models.user import AuthSession, User
 
-__all__ = ["AuthSession", "Base", "DataTable", "Project", "User"]
+__all__ = ["AuthSession", "Base", "DataTable", "Project", "SavedAnalysis", "User"]

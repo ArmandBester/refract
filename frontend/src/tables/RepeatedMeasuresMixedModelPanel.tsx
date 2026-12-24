@@ -5,6 +5,7 @@ import {
   type RepeatedMeasuresMixedModelParams,
 } from "../api/client";
 import RepeatedMeasuresMixedModelResultView from "./RepeatedMeasuresMixedModelResultView";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 
 const DEFAULT_PARAMS: RepeatedMeasuresMixedModelParams = { alpha: 0.05, adjustment: "holm" };
 
@@ -40,7 +41,16 @@ export default function RepeatedMeasuresMixedModelPanel({
       </button>
       {resultQuery.isLoading && <p>Loading…</p>}
       {resultQuery.isError && <p>Analysis failed.</p>}
-      {resultQuery.data && <RepeatedMeasuresMixedModelResultView result={resultQuery.data} />}
+      {resultQuery.data && (
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="repeated-measures-mixed-model"
+            params={resultQuery.data.params}
+          />
+          <RepeatedMeasuresMixedModelResultView result={resultQuery.data} />
+        </>
+      )}
     </section>
   );
 }

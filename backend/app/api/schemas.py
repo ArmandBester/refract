@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -125,3 +125,34 @@ class TableOut(BaseModel):
     rows: list[list[CellValue]]
     created_at: datetime
     updated_at: datetime
+
+
+class SavedAnalysisCreate(BaseModel):
+    analysis_key: str = Field(min_length=1, max_length=64)
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    params: dict[str, Any]
+    pinned: bool = False
+
+
+class SavedAnalysisUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    pinned: bool | None = None
+
+
+class SavedAnalysisSummaryOut(BaseModel):
+    id: int
+    table_id: int
+    analysis_key: str
+    analysis_label: str
+    title: str
+    summary: str
+    pinned: bool
+    stale: bool
+    pinned_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class SavedAnalysisDetailOut(SavedAnalysisSummaryOut):
+    params: dict[str, Any]
+    result: dict[str, Any]

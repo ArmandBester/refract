@@ -261,4 +261,4 @@ def _summary(y_results: list[MultipleLinearRegressionYResult]) -> str:
     return " ".join(parts)
 
 
-__all__ = ["compute_multiple_linear_regression"]
+__all__ = ["MultipleLinearRegressionInputError", "compute_multiple_linear_regression"]

@@ -8,6 +8,7 @@ import {
   type OneWayAnovaTest,
 } from "../api/client";
 import OneWayAnovaResultView from "./OneWayAnovaResultView";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 
 const DEFAULT_PARAMS: OneWayAnovaParams = {
   test: "ordinary",
@@ -96,7 +97,16 @@ export default function OneWayAnovaPanel({
       {resultQuery.isError && <p className="error">{errorMessage(resultQuery.error)}</p>}
       {resultQuery.isLoading && <p>Computing one-way ANOVA…</p>}
 
-      {resultQuery.data && <OneWayAnovaResultView result={resultQuery.data} />}
+      {resultQuery.data && (
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="one-way-anova"
+            params={resultQuery.data.params}
+          />
+          <OneWayAnovaResultView result={resultQuery.data} />
+        </>
+      )}
     </section>
   );
 }

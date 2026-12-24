@@ -390,3 +390,6 @@ def _summary(y_results: list[SimpleLinearRegressionYResult]) -> str:
             else f"{yr.title}: not available (n = {yr.n_pairs})."
         )
     return " ".join(parts)
+
+
+__all__ = ["SimpleLinearRegressionInputError", "compute_simple_linear_regression"]

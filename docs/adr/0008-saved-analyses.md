@@ -1,0 +1,70 @@
+# ADR 0008: Saved analyses and pinned result cards
+
+- **Status:** Accepted
+- **Date:** 2026-12-24
+
+## Context
+
+Analysis endpoints are on-demand and recompute from the current table snapshot. Results live
+only in the inline panels on a table page, so users cannot keep, pin, rename, or reopen a result
+later. The domain model already lists `Project -> Data tables -> Analyses -> Results`, and
+analysis functions are pure `(table snapshot, parameters) -> result JSON` functions. The first
+step toward persistent analyses is to store explicit options and a result snapshot without
+changing the compute layer or adding background jobs.
+
+## Decision
+
+- **Storage:** a new `saved_analyses` table (migration `0006_saved_analyses`) with:
+  - `id`;
+  - `table_id` (foreign key to `tables.id`, cascade delete, indexed);
+  - `analysis_key` (the existing analysis route key);
+  - `title` (user-visible title, 1 to 200 characters);
+  - `params` (resolved analysis options as JSON);
+  - `result` (full result snapshot as JSON, deferred from list queries);
+  - `summary` (plain-language result text copied from the snapshot);
+  - `table_fingerprint` (SHA-256 of table kind, columns, and rows at save time);
+  - `pinned`, `pinned_at`, `created_at`, `updated_at`.
+- **Ownership and limits:** ownership is inherited through `table_id -> project_id -> owner_id`.
+  Each table may have at most 50 saved analyses. Table renames do not mark results stale; data
+  or column changes do. Last write wins, like tables.
+- **Freshness:** a saved result is `stale` when its stored fingerprint differs from the current
+  table fingerprint. Stale results keep their old snapshot and summary until the user
+  explicitly recomputes them. A failed recompute returns 422 and keeps the old snapshot.
+- **Server-side compute:** a registry in `app/services/analysis_registry.py` maps every analysis
+  key to its label, params model, and existing service runner. Save requests send only the key
+  and params; the server validates the params, recomputes from the current table, and stores
+  the result. Client-provided result data is never accepted.
+- **API:** all routes use existing authentication and owner checks:
+  - `GET /api/tables/{table_id}/saved-analyses` returns summaries (no `result` or `params`),
+    pinned first by `pinned_at` descending, then newest update.
+  - `POST /api/tables/{table_id}/saved-analyses` creates a saved analysis and returns 201 with
+    its summary. Body: `{analysis_key, title?, params, pinned}`; omitted title defaults to the
+    analysis label.
+  - `GET /api/saved-analyses/{id}` returns the summary plus `params` and `result`.
+  - `PATCH /api/saved-analyses/{id}` updates `title` or `pinned` and returns the summary.
+  - `POST /api/saved-analyses/{id}/recompute` recomputes with stored params on the current
+    table and returns the summary.
+  - `DELETE /api/saved-analyses/{id}` returns 204.
+  - Missing or unowned tables/records return 404; invalid keys, params, analysis input, blank
+    titles, or the record limit return 422.
+- **Frontend:** a shared save control adds a "Pin to table page" checkbox and saves the echoed
+  result params from a panel. Saved and pinned cards appear between the table editor and the
+  live analysis panels. Cards are collapsed by default and show title, analysis label, summary,
+  update time, stale badge, and actions. Expanding loads the detail record and renders the
+  existing result view through a frontend key registry. Unsupported keys show a safe fallback
+  message instead of crashing. Table saves refresh the list so stale badges update; results are
+  not auto-recomputed.
+- **Initial panel coverage:** save controls are wired into descriptive statistics, one-way
+  ANOVA, simple linear regression, and the repeated-measures mixed model. Backend save support
+  covers every analysis key; more panels will be wired in follow-up work.
+
+## Consequences
+
+- Users can keep and pin result snapshots without changing any statistical computation or
+  adding golden fixtures.
+- Saved snapshots add storage proportional to result JSON; list queries avoid loading the large
+  `result` column. There is no separate result cache or background invalidation yet.
+- Saved results for inline-only analyses (`one-sample` and `rout`) show the summary fallback in
+  saved cards until dedicated result views are extracted.
+- The table fingerprint helper can later support content-hash caching and background
+  recomputation.

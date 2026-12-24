@@ -1,0 +1,136 @@
+import type { ReactNode } from "react";
+
+import type {
+  DescriptiveResult,
+  DunnPosthocResult,
+  DunnettResult,
+  DunnettT3Result,
+  FisherLSDResult,
+  FriedmanResult,
+  GamesHowellResult,
+  GlobalNonlinearModelComparisonResult,
+  HolmSidakResult,
+  KruskalWallisResult,
+  MultipleLinearRegressionResult,
+  MultipleTResult,
+  NemenyiResult,
+  NewmanKeulsResult,
+  NonlinearModelComparisonResult,
+  NonlinearRegressionResult,
+  OneWayAnovaResult,
+  RepeatedMeasuresAnovaResult,
+  RepeatedMeasuresMixedModelResult,
+  RepeatedMeasuresPosthocResult,
+  RepeatedMeasuresSimpleEffectsResult,
+  RepeatedMeasuresTwoWayAnovaResult,
+  SimpleLinearRegressionResult,
+  TamhaneT2Result,
+  TrendTestResult,
+  TukeyHsdResult,
+  TwoGroupResult,
+  TwoWayAnovaResult,
+} from "../api/client";
+import DescriptiveResultView from "./DescriptiveResultView";
+import DunnPosthocResultView from "./DunnPosthocResultView";
+import DunnettResultView from "./DunnettResultView";
+import DunnettT3ResultView from "./DunnettT3ResultView";
+import FisherLSDResultView from "./FisherLSDResultView";
+import FriedmanResultView from "./FriedmanResultView";
+import GamesHowellResultView from "./GamesHowellResultView";
+import GlobalNonlinearModelComparisonResultView from "./GlobalNonlinearModelComparisonResultView";
+import HolmSidakResultView from "./HolmSidakResultView";
+import KruskalWallisResultView from "./KruskalWallisResultView";
+import MultipleLinearRegressionResultView from "./MultipleLinearRegressionResultView";
+import MultipleTTestResultView from "./MultipleTTestResultView";
+import NemenyiResultView from "./NemenyiResultView";
+import NewmanKeulsResultView from "./NewmanKeulsResultView";
+import NonlinearModelComparisonResultView from "./NonlinearModelComparisonResultView";
+import NonlinearRegressionResultView from "./NonlinearRegressionResultView";
+import OneWayAnovaResultView from "./OneWayAnovaResultView";
+import RepeatedMeasuresAnovaResultView from "./RepeatedMeasuresAnovaResultView";
+import RepeatedMeasuresMixedModelResultView from "./RepeatedMeasuresMixedModelResultView";
+import RepeatedMeasuresPosthocResultView from "./RepeatedMeasuresPosthocResultView";
+import RepeatedMeasuresSimpleEffectsResultView from "./RepeatedMeasuresSimpleEffectsResultView";
+import RepeatedMeasuresTwoWayAnovaResultView from "./RepeatedMeasuresTwoWayAnovaResultView";
+import SimpleLinearRegressionResultView from "./SimpleLinearRegressionResultView";
+import TamhaneT2ResultView from "./TamhaneT2ResultView";
+import TrendTestResultView from "./TrendTestResultView";
+import TukeyHsdResultView from "./TukeyHsdResultView";
+import TwoGroupResultView from "./TwoGroupResultView";
+import TwoWayAnovaResultView from "./TwoWayAnovaResultView";
+
+const VIEWS: Record<string, (result: unknown) => ReactNode> = {
+  descriptive: (result) => <DescriptiveResultView result={result as DescriptiveResult} />,
+  "two-group": (result) => <TwoGroupResultView result={result as TwoGroupResult} />,
+  "multiple-t-tests": (result) => (
+    <MultipleTTestResultView result={result as MultipleTResult} />
+  ),
+  "one-way-anova": (result) => <OneWayAnovaResultView result={result as OneWayAnovaResult} />,
+  "tukey-hsd": (result) => <TukeyHsdResultView result={result as TukeyHsdResult} />,
+  "games-howell": (result) => (
+    <GamesHowellResultView result={result as GamesHowellResult} />
+  ),
+  "tamhane-t2": (result) => <TamhaneT2ResultView result={result as TamhaneT2Result} />,
+  dunnett: (result) => <DunnettResultView result={result as DunnettResult} />,
+  "kruskal-wallis": (result) => (
+    <KruskalWallisResultView result={result as KruskalWallisResult} />
+  ),
+  friedman: (result) => <FriedmanResultView result={result as FriedmanResult} />,
+  nemenyi: (result) => <NemenyiResultView result={result as NemenyiResult} />,
+  "dunn-posthoc": (result) => (
+    <DunnPosthocResultView result={result as DunnPosthocResult} />
+  ),
+  "two-way-anova": (result) => <TwoWayAnovaResultView result={result as TwoWayAnovaResult} />,
+  "repeated-measures-anova": (result) => (
+    <RepeatedMeasuresAnovaResultView result={result as RepeatedMeasuresAnovaResult} />
+  ),
+  "repeated-measures-two-way-anova": (result) => (
+    <RepeatedMeasuresTwoWayAnovaResultView
+      result={result as RepeatedMeasuresTwoWayAnovaResult}
+    />
+  ),
+  "repeated-measures-simple-effects": (result) => (
+    <RepeatedMeasuresSimpleEffectsResultView
+      result={result as RepeatedMeasuresSimpleEffectsResult}
+    />
+  ),
+  "repeated-measures-posthoc": (result) => (
+    <RepeatedMeasuresPosthocResultView result={result as RepeatedMeasuresPosthocResult} />
+  ),
+  "repeated-measures-mixed-model": (result) => (
+    <RepeatedMeasuresMixedModelResultView
+      result={result as RepeatedMeasuresMixedModelResult}
+    />
+  ),
+  "simple-linear-regression": (result) => (
+    <SimpleLinearRegressionResultView result={result as SimpleLinearRegressionResult} />
+  ),
+  "multiple-linear-regression": (result) => (
+    <MultipleLinearRegressionResultView result={result as MultipleLinearRegressionResult} />
+  ),
+  "nonlinear-regression": (result) => (
+    <NonlinearRegressionResultView result={result as NonlinearRegressionResult} />
+  ),
+  "nonlinear-model-comparison": (result) => (
+    <NonlinearModelComparisonResultView
+      result={result as NonlinearModelComparisonResult}
+    />
+  ),
+  "global-nonlinear-model-comparison": (result) => (
+    <GlobalNonlinearModelComparisonResultView
+      result={result as GlobalNonlinearModelComparisonResult}
+    />
+  ),
+  "trend-test": (result) => <TrendTestResultView result={result as TrendTestResult} />,
+  "newman-keuls": (result) => (
+    <NewmanKeulsResultView result={result as NewmanKeulsResult} />
+  ),
+  "fisher-lsd": (result) => <FisherLSDResultView result={result as FisherLSDResult} />,
+  "holm-sidak": (result) => <HolmSidakResultView result={result as HolmSidakResult} />,
+  "dunnett-t3": (result) => <DunnettT3ResultView result={result as DunnettT3Result} />,
+};
+
+export function renderSavedResult(key: string, result: unknown): ReactNode | null {
+  const render = VIEWS[key];
+  return render ? render(result) : null;
+}

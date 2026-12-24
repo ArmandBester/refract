@@ -6,6 +6,7 @@ import {
   computeSimpleLinearRegression,
   type SimpleLinearRegressionParams,
 } from "../api/client";
+import SaveAnalysisControl from "./SaveAnalysisControl";
 import SimpleLinearRegressionResultView from "./SimpleLinearRegressionResultView";
 
 const DEFAULT_PARAMS: SimpleLinearRegressionParams = {
@@ -129,7 +130,16 @@ export default function SimpleLinearRegressionPanel({
       {resultQuery.isError && <p className="error">{errorMessage(resultQuery.error)}</p>}
       {resultQuery.isLoading && <p>Computing simple linear regression…</p>}
 
-      {resultQuery.data && <SimpleLinearRegressionResultView result={resultQuery.data} />}
+      {resultQuery.data && (
+        <>
+          <SaveAnalysisControl
+            tableId={tableId}
+            analysisKey="simple-linear-regression"
+            params={resultQuery.data.params}
+          />
+          <SimpleLinearRegressionResultView result={resultQuery.data} />
+        </>
+      )}
     </section>
   );
 }

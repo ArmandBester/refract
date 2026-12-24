@@ -1244,6 +1244,28 @@ panel and trace counts. Result views update their residual plot caption.
   exports, and no console errors.
 - Docs updated: `docs/graphs/export.md`.
 
+### Phase 3 — Saved analyses and pinned result cards (slice 57)
+
+- Added the `saved_analyses` table (migration `0006_saved_analyses`) with table ownership,
+  analysis key, title, resolved params, deferred result snapshot, summary, table content
+  fingerprint, pin state, and timestamps. Cascade delete follows the table. Each table allows
+  at most 50 saved analyses.
+- Added `backend/app/services/analysis_registry.py`, mapping every analysis key to its label,
+  params model, and existing service runner. Save and recompute requests always validate params
+  and compute on the server from the current table; client result data is never stored.
+- Added saved-analysis routes for list, create, detail, title/pin update, recompute, and delete.
+  Lists return summaries without result/params, put pinned cards first, and mark `stale` when
+  the table content fingerprint changes. Stale results keep their snapshot until recompute;
+  failed recomputes return 422 and keep the previous snapshot.
+- Added frontend client calls, a shared `SaveAnalysisControl`, saved/pinned cards section with
+  expand, rename, pin/unpin, recompute, and delete actions, and a key-to-result-view registry.
+  Save controls are wired into descriptive statistics, one-way ANOVA, simple linear regression,
+  and the repeated-measures mixed model. Inline-only one-sample/ROUT results fall back to the
+  summary in saved cards.
+- Tests: unit tests for the registry and fingerprint; API tests for CRUD, staleness, recompute,
+  failed recompute, pinned order, validation, limits, cascade delete, authentication, and
+  multi-user ownership. Docs: ADR 0008 and ADR 0004 update.
+
 ## Next
 
 1. Phase 2 work is complete through slice 37 (including the repeated-measures
@@ -1260,9 +1282,9 @@ panel and trace counts. Result views update their residual plot caption.
    for nonlinear fits and model comparisons (slice 51), and residual plots    for simple linear regression (slice 52), residual order and normal Q-Q
    plots for those regression analyses (slice 53), multiple linear regression
    residual plots (slice 54), and multiple linear regression influence and
-   collinearity diagnostics (slice 55), and analysis figure and diagnostic table
-   exports (slice 56). Next Phase 3 slice: pick the next roadmap item from
-   `docs/playbook/roadmap.md`.
+   collinearity diagnostics (slice 55),    and analysis figure and diagnostic table
+   exports (slice 56), and saved analyses with pinned result cards (slice 57). Next Phase 3
+   slice: pick the next roadmap item from `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 

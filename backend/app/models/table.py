@@ -10,6 +10,7 @@ from app.db.base import Base
 
 if TYPE_CHECKING:
     from app.models.project import Project
+    from app.models.saved_analysis import SavedAnalysis
 
 
 class DataTable(Base):
@@ -32,3 +33,6 @@ class DataTable(Base):
     )
 
     project: Mapped[Project] = relationship(back_populates="tables")
+    saved_analyses: Mapped[list[SavedAnalysis]] = relationship(
+        back_populates="table", cascade="all, delete-orphan", passive_deletes=True
+    )
