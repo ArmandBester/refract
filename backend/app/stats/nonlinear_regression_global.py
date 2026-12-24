@@ -39,6 +39,7 @@ from app.stats.nonlinear_regression_uncertainty import residual_points as build_
 from app.stats.nonlinear_regression_weights import (
     WeightChoice,
     apply_weights,
+    weighted_fit_stats,
     weighted_out_note,
 )
 
@@ -278,17 +279,15 @@ def fit_global_nonlinear(
         weighted_y_residuals.append(np.sqrt(weighted.weights) * raw)
     residuals_all = np.concatenate(weighted_y_residuals)
     pooled_y = np.concatenate([weighted.ys for _, weighted in prepared])
+    pooled_raw_residuals = np.concatenate(raw_y_residuals)
     pooled_weights = np.concatenate([weighted.weights for _, weighted in prepared])
 
-    rss = float(np.sum(residuals_all**2))
+    rss, r_squared = weighted_fit_stats(
+        pooled_y, pooled_raw_residuals, pooled_weights
+    )
     df = total_n - fitted_count
     sigma2 = rss / df
     residual_se = math.sqrt(sigma2)
-    weighted_mean = float(
-        np.sum(pooled_weights * pooled_y) / np.sum(pooled_weights)
-    )
-    tss = float(np.sum(pooled_weights * (pooled_y - weighted_mean) ** 2))
-    r_squared = 1.0 - rss / tss if tss > 0.0 else None
     adjusted_r_squared = (
         1.0 - (1.0 - r_squared) * (total_n - 1) / df
         if r_squared is not None
@@ -374,16 +373,9 @@ def fit_global_nonlinear(
         residuals_list = [float(value) for value in weighted_y_residuals[y_index]]
         normality = shapiro_wilk(np.asarray(residuals_list, dtype=float))
         runs_test = sign_runs_test(residuals_list)
-        group_rss = float(
-            np.sum(weighted.weights * raw_y_residuals[y_index] ** 2)
+        _, group_r2 = weighted_fit_stats(
+            weighted.ys, raw_y_residuals[y_index], weighted.weights
         )
-        group_mean = float(
-            np.sum(weighted.weights * weighted.ys) / np.sum(weighted.weights)
-        )
-        group_tss = float(
-            np.sum(weighted.weights * (weighted.ys - group_mean) ** 2)
-        )
-        group_r2 = 1.0 - group_rss / group_tss if group_tss > 0.0 else None
         grid = np.linspace(
             float(weighted.xs.min()),
             float(weighted.xs.max()),

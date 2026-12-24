@@ -30,6 +30,7 @@ from app.stats.nonlinear_regression_uncertainty import residual_points as build_
 from app.stats.nonlinear_regression_weights import (
     WeightChoice,
     apply_weights,
+    weighted_fit_stats,
     weighted_out_note,
 )
 
@@ -293,13 +294,10 @@ def fit_nonlinear(
     residuals_array = ys - predicted
     weighted_residuals = sqrt_weights * residuals_array
 
-    rss = float(np.sum(weights * residuals_array**2))
+    rss, r_squared = weighted_fit_stats(ys, residuals_array, weights)
     df = n - fitted_count
     sigma2 = rss / df
     residual_se = math.sqrt(sigma2)
-    weighted_mean = float(np.sum(weights * ys) / np.sum(weights))
-    tss = float(np.sum(weights * (ys - weighted_mean) ** 2))
-    r_squared = 1.0 - rss / tss if tss > 0.0 else None
     adjusted_r_squared = (
         1.0 - (1.0 - r_squared) * (n - 1) / df if r_squared is not None else None
     )

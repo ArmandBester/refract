@@ -13,12 +13,6 @@ WeightChoice = Literal[
     "inverse_y_squared",
     "inverse_x_squared",
 ]
-WEIGHT_CHOICES: tuple[WeightChoice, ...] = (
-    "none",
-    "inverse_y",
-    "inverse_y_squared",
-    "inverse_x_squared",
-)
 
 
 @dataclass(frozen=True)
@@ -72,10 +66,20 @@ def apply_weights(
     )
 
 
+def weighted_fit_stats(
+    ys: np.ndarray, residuals: np.ndarray, weights: np.ndarray
+) -> tuple[float, float | None]:
+    """Return weighted RSS and weighted R squared around the weighted mean."""
+    rss = float(np.sum(weights * residuals**2))
+    weighted_mean = float(np.sum(weights * ys) / np.sum(weights))
+    tss = float(np.sum(weights * (ys - weighted_mean) ** 2))
+    return rss, (1.0 - rss / tss if tss > 0.0 else None)
+
+
 __all__ = [
-    "WEIGHT_CHOICES",
     "WeightChoice",
     "WeightedRows",
     "apply_weights",
+    "weighted_fit_stats",
     "weighted_out_note",
 ]

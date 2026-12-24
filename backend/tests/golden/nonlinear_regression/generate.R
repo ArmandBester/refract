@@ -290,6 +290,29 @@ json_residual_points <- function(
   )
 }
 
+weight_vector <- function(weight_by, x, y) {
+  if (weight_by == "none") {
+    return(list(valid = rep(TRUE, length(x)), weights = rep(1, length(x))))
+  }
+  if (weight_by == "inverse_x_squared") {
+    valid <- is.finite(x) & x != 0
+    weights <- rep(1, length(x))
+    weights[valid] <- 1 / (x[valid]^2)
+  } else if (weight_by == "inverse_y") {
+    valid <- is.finite(y) & y > 0
+    weights <- rep(1, length(x))
+    weights[valid] <- 1 / y[valid]
+  } else if (weight_by == "inverse_y_squared") {
+    valid <- is.finite(y) & y > 0
+    weights <- rep(1, length(x))
+    weights[valid] <- 1 / (y[valid]^2)
+  } else {
+    stop("unknown weight_by")
+  }
+  valid <- valid & is.finite(weights) & weights > 0
+  list(valid = valid, weights = weights)
+}
+
 for (i in seq_along(cases)) {
   case <- cases[[i]]
   data <- read.csv(file.path(base_dir, case$input), check.names = FALSE)
@@ -297,25 +320,9 @@ for (i in seq_along(cases)) {
   y <- as.numeric(data[["Y"]])
   n_pairs <- length(x)
   weight_by <- if (is.null(case$weight_by)) "none" else case$weight_by
-  if (weight_by == "none") {
-    valid_weight <- rep(TRUE, length(x))
-    weights <- rep(1, length(x))
-  } else if (weight_by == "inverse_y") {
-    valid_weight <- is.finite(y) & y > 0
-    weights <- rep(1, length(x))
-    weights[valid_weight] <- 1 / y[valid_weight]
-  } else if (weight_by == "inverse_y_squared") {
-    valid_weight <- is.finite(y) & y > 0
-    weights <- rep(1, length(x))
-    weights[valid_weight] <- 1 / (y[valid_weight]^2)
-  } else if (weight_by == "inverse_x_squared") {
-    valid_weight <- is.finite(x) & x != 0
-    weights <- rep(1, length(x))
-    weights[valid_weight] <- 1 / (x[valid_weight]^2)
-  } else {
-    stop("unknown weight_by")
-  }
-  valid_weight <- valid_weight & is.finite(weights) & weights > 0
+  weighted <- weight_vector(weight_by, x, y)
+  valid_weight <- weighted$valid
+  weights <- weighted$weights
   weighted_out_pairs <- sum(!valid_weight)
   x <- x[valid_weight]
   y <- y[valid_weight]
@@ -669,25 +676,9 @@ for (i in seq_along(global_cases)) {
     sum(long$g == 2)
   )
   weight_by <- if (is.null(case$weight_by)) "none" else case$weight_by
-  if (weight_by == "none") {
-    valid_weight <- rep(TRUE, nrow(long))
-    long$weight <- rep(1, nrow(long))
-  } else if (weight_by == "inverse_y") {
-    valid_weight <- is.finite(long$y) & long$y > 0
-    long$weight <- rep(1, nrow(long))
-    long$weight[valid_weight] <- 1 / long$y[valid_weight]
-  } else if (weight_by == "inverse_y_squared") {
-    valid_weight <- is.finite(long$y) & long$y > 0
-    long$weight <- rep(1, nrow(long))
-    long$weight[valid_weight] <- 1 / (long$y[valid_weight]^2)
-  } else if (weight_by == "inverse_x_squared") {
-    valid_weight <- is.finite(long$x) & long$x != 0
-    long$weight <- rep(1, nrow(long))
-    long$weight[valid_weight] <- 1 / (long$x[valid_weight]^2)
-  } else {
-    stop("unknown weight_by")
-  }
-  valid_weight <- valid_weight & is.finite(long$weight) & long$weight > 0
+  weighted <- weight_vector(weight_by, long$x, long$y)
+  valid_weight <- weighted$valid
+  long$weight <- weighted$weights
   weighted_out_by_group <- c(
     original_n_by_group[1] - sum(valid_weight & long$g == 1),
     original_n_by_group[2] - sum(valid_weight & long$g == 2)
