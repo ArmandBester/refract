@@ -14,15 +14,17 @@ from app.db.base import Base
 from app.db.session import create_engine_from_url
 from app.main import create_app
 
+REQUIRE_POSTGRES_TESTS = os.environ.get("REFRACT_REQUIRE_POSTGRES_TESTS") == "1"
+
 
 @pytest.hookimpl(hookwrapper=True)
-def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[None]) -> Iterator[None]:
+def pytest_runtest_makereport(item: pytest.Item) -> Iterator[None]:
     outcome = yield
     report = outcome.get_result()
     if (
-        report.skipped
+        REQUIRE_POSTGRES_TESTS
+        and report.skipped
         and item.get_closest_marker("postgres") is not None
-        and os.environ.get("REFRACT_REQUIRE_POSTGRES_TESTS") == "1"
     ):
         report.outcome = "failed"
         report.longrepr = f"Postgres test was skipped: {report.nodeid}"
