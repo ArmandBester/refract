@@ -103,8 +103,7 @@ def build_nonlinear_global_figure(
     ):
         residual_x = [point.x for point in y_result.residual_points]
         residual_y = [
-            float(point.standardized_residual or 0.0)
-            for point in y_result.residual_points
+            point.standardized_residual for point in y_result.residual_points
         ]
         figure.add_trace(
             residual_trace(

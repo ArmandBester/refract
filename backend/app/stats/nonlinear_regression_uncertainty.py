@@ -27,7 +27,7 @@ class ResidualPoint:
     x: float
     fitted: float
     residual: float
-    standardized_residual: float | None
+    standardized_residual: float
 
 
 def numeric_jacobian(
@@ -105,6 +105,7 @@ def band_points_for_function(
 def confidence_band_points(
     equation: NonlinearEquation,
     grid: np.ndarray,
+    curve: np.ndarray,
     values: dict[str, float],
     free_names: list[str],
     covariance: np.ndarray | None,
@@ -121,12 +122,9 @@ def confidence_band_points(
             trial[name] = float(value)
         return evaluate_equation(equation, grid, trial)
 
-    try:
-        curve = evaluate(theta)
-        gradient = numeric_jacobian(evaluate, theta)
-    except (ValueError, FloatingPointError, np.linalg.LinAlgError):
-        return []
-    return band_points_from_gradient(grid, curve, gradient, covariance, t_critical)
+    return band_points_for_function(
+        evaluate, grid, curve, theta, covariance, t_critical
+    )
 
 
 def residual_points(

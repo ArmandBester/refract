@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -101,7 +102,7 @@ def add_band(
 
 def residual_trace(
     xs: list[float],
-    ys: list[float],
+    ys: Sequence[float | None],
     *,
     name: str,
     style: XyGraphStyle,

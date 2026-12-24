@@ -147,16 +147,12 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
         col=1,
     )
     figure.add_trace(
-        go.Scatter(
-            x=observed_x,
-            y=[point.standardized_residual for point in influence.points],
-            mode="markers",
+        residual_trace(
+            observed_x,
+            [point.standardized_residual for point in influence.points],
             name="Standardized residuals",
-            marker=marker,
-            hovertemplate=(
-                "Standardized residual<br>X: %{x}<br>"
-                "Standardized residual: %{y}<extra></extra>"
-            ),
+            style=style,
+            showlegend=True,
         ),
         row=2,
         col=1,
@@ -179,34 +175,38 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
     threshold_color = "#b23a48"
     x_min = min(observed_x)
     x_max = max(observed_x)
-
-    def threshold_shape(xref: str, yref: str, value: float) -> dict[str, Any]:
-        return {
-            "type": "line",
-            "xref": xref,
-            "yref": yref,
-            "x0": x_min,
-            "x1": x_max,
-            "y0": value,
-            "y1": value,
-            "line": {"color": threshold_color, "width": 1.0, "dash": "dash"},
-        }
-
-    shapes: list[dict[str, Any]] = [
+    shapes, annotations = residual_threshold_shapes(
+        x_min,
+        x_max,
+        "x2",
+        "y2",
+        threshold=standardized_threshold,
+    )
+    shapes.append(
         {
             "type": "line",
-            "xref": "x2",
-            "yref": "y2",
+            "xref": "x3",
+            "yref": "y3",
             "x0": x_min,
             "x1": x_max,
-            "y0": 0.0,
-            "y1": 0.0,
-            "line": {"color": "#6b7280", "width": 1.0, "dash": "dash"},
-        },
-        threshold_shape("x2", "y2", standardized_threshold),
-        threshold_shape("x2", "y2", -standardized_threshold),
-        threshold_shape("x3", "y3", cooks_threshold),
-    ]
+            "y0": cooks_threshold,
+            "y1": cooks_threshold,
+            "line": {"color": threshold_color, "width": 1.0, "dash": "dash"},
+        }
+    )
+    annotations.append(
+        {
+            "xref": "x3",
+            "yref": "y3",
+            "x": x_max,
+            "y": cooks_threshold,
+            "xanchor": "right",
+            "yanchor": "bottom",
+            "text": f"Cook's D = {cooks_threshold:.4g}",
+            "showarrow": False,
+            "font": {"size": 11, "color": threshold_color},
+        }
+    )
     layout = style_layout(style, showlegend=True, shapes=shapes)
     layout["margin"] = {"l": 70, "r": 30, "t": 80 if style.title else 60, "b": 75}
     layout["xaxis3"] = {
@@ -225,30 +225,7 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
         "automargin": True,
         "title": {"text": "Cook's distance"},
     }
-    layout["annotations"] = [
-        {
-            "xref": "x2",
-            "yref": "y2",
-            "x": x_max,
-            "y": standardized_threshold,
-            "xanchor": "right",
-            "yanchor": "bottom",
-            "text": f"±{standardized_threshold:g}",
-            "showarrow": False,
-            "font": {"size": 11, "color": threshold_color},
-        },
-        {
-            "xref": "x3",
-            "yref": "y3",
-            "x": x_max,
-            "y": cooks_threshold,
-            "xanchor": "right",
-            "yanchor": "bottom",
-            "text": f"Cook's D = {cooks_threshold:.4g}",
-            "showarrow": False,
-            "font": {"size": 11, "color": threshold_color},
-        },
-    ]
+    layout["annotations"] = annotations
     graph_notes = (
         [f"Influence diagnostics: {influence.note}"] if influence.note else []
     )
@@ -313,8 +290,7 @@ def _build_nonlinear_figure(scene: XySeriesScene, params: XyGraphParams) -> Buil
     figure.add_trace(point_trace(scene, style=style), row=1, col=1)
     residual_x = [point.x for point in fit.residual_points]
     residual_y = [
-        float(point.standardized_residual or 0.0)
-        for point in fit.residual_points
+        point.standardized_residual for point in fit.residual_points
     ]
     figure.add_trace(
         residual_trace(

@@ -188,7 +188,7 @@ class NonlinearResidualPoint(BaseModel):
     x: float
     fitted: float
     residual: float
-    standardized_residual: float | None = None
+    standardized_residual: float
 
 
 class NonlinearFitResult(BaseModel):

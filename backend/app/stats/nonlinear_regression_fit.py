@@ -370,6 +370,7 @@ def fit_nonlinear(
         confidence_band_points(
             equation,
             grid,
+            curve_predicted,
             values,
             free_names,
             covariance_matrix,
