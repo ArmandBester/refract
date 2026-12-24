@@ -44,9 +44,10 @@ def _assert_close(
 
 def test_nonlinear_regression_golden_against_r_nls() -> None:
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
-    assert len(expected["cases"]) == 11
+    assert len(expected["cases"]) == 14
     for case in expected["cases"]:
         params = NonlinearRegressionParams(**case["params"])
+        assert params.weight_by == case["params"]["weight_by"]
         data = NonlinearRegressionInput(
             table_id=1,
             table_name="golden",
@@ -67,6 +68,7 @@ def test_nonlinear_regression_golden_against_r_nls() -> None:
             assert got.n_pairs == want["n_pairs"]
             assert got.missing_pairs == want["missing_pairs"]
             assert got.non_numeric_pairs == want["non_numeric_pairs"]
+            assert got.weighted_out_pairs == want["weighted_out_pairs"]
             assert got.x_title == want["x_title"]
             fit = got.fit
             want_fit = want["fit"]
@@ -273,10 +275,11 @@ def _assert_diagnostics(diag, want_diag) -> None:
 
 def test_nonlinear_regression_global_golden_against_r_nls() -> None:
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
-    assert len(expected["global_cases"]) == 4
+    assert len(expected["global_cases"]) == 5
     data = _load_global_input()
     for case in expected["global_cases"]:
         params = NonlinearRegressionParams(**case["params"])
+        assert params.weight_by == case["params"]["weight_by"]
         result = compute_nonlinear_regression(data, params)
         assert result.x_column_index == case["x_column_index"]
         assert result.x_column_title == case["x_column_title"]
@@ -313,6 +316,7 @@ def test_nonlinear_regression_global_golden_against_r_nls() -> None:
             assert got.n_pairs == want["n_pairs"]
             assert got.missing_pairs == want["missing_pairs"]
             assert got.non_numeric_pairs == want["non_numeric_pairs"]
+            assert got.weighted_out_pairs == want["weighted_out_pairs"]
             assert got.x_title == want["x_title"]
             assert got.initial_values == want["initial_values"]
             _assert_parameters(got.parameters, want["parameters"])
@@ -356,10 +360,12 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
                 fixed_values=params["fixed_values"],
                 bounds=params["bounds"],
                 shared_parameters=params["shared_parameters"],
+                weight_by=params["weight_by"],
                 style={"series_styles": series_styles},
             ),
         )
         assert result.params.shared_parameters == params["shared_parameters"]
+        assert result.params.weight_by == params["weight_by"]
         assert len(result.series) == len(case["global_y_results"])
         y_count = len(case["global_y_results"])
         assert len(result.figure.data) == y_count * 5

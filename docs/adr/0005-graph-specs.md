@@ -24,7 +24,8 @@ and Grouped table graphs.
     Python.
   - `XyGraphParams` for XY tables (`graph_type` in `scatter`, `line`, `regression`,
     `nonlinear`; explicit `confidence_level` for bands, nonlinear fit options
-    including explicit `interpolation_y` target Y lists, and nested `XyGraphStyle`,
+    including explicit `interpolation_y` target Y lists and `weight_by` weighting
+    choices, and nested `XyGraphStyle`,
     which adds explicit `line_width`, `series_styles` (ordered per-series colors and
     point shapes with repetition for extra series), and uses `"X"`/`"Y"` axis-title
     defaults).

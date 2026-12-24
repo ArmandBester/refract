@@ -26,6 +26,7 @@ from app.graphs.xy_figure_common import (
 )
 from app.stats.nonlinear_regression_global import fit_global_nonlinear
 from app.stats.nonlinear_regression_global_helpers import YSeriesData
+from app.stats.nonlinear_regression_weights import weighted_out_note
 
 
 def _global_series_data(scene: XySeriesScene) -> YSeriesData:
@@ -57,6 +58,7 @@ def build_nonlinear_global_figure(
         x_title=x_title,
         series=[_global_series_data(scene) for scene in scenes],
         interpolation_y=params.interpolation_y,
+        weight_by=params.weight_by,
     )
     fit = computation.fit
     if not fit.available:
@@ -169,12 +171,15 @@ def build_nonlinear_global_figure(
     }
     layout["annotations"] = annotations
     graph_notes = [f"Curve fit: {fit.note}"] if fit.note else []
+    series_results = []
+    for scene, y_result in zip(scenes, computation.y_results, strict=True):
+        notes = row_notes(scene)
+        if y_result.weighted_out_pairs > 0:
+            notes.append(weighted_out_note(y_result.weighted_out_pairs))
+        series_results.append(series_result(scene, available=True, notes=notes))
     return BuiltXyFigure(
         figure=serialize_figure(figure, layout),
-        series=[
-            series_result(scene, available=True, notes=row_notes(scene))
-            for scene in scenes
-        ],
+        series=series_results,
         notes=graph_notes,
     )
 

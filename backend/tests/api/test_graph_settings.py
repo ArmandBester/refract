@@ -104,6 +104,7 @@ def _custom_payloads() -> dict[str, dict]:
             "bounds": None,
             "shared_parameters": None,
             "interpolation_y": None,
+            "weight_by": "none",
             "style": {
                 **style,
                 "line_width": 3.5,
@@ -330,6 +331,7 @@ def test_xy_nonlinear_constraint_settings_roundtrip(app_factory) -> None:
             "bounds": {"Slope": {"lower": 1.0, "upper": 2.0}},
             "shared_parameters": ["Slope"],
             "interpolation_y": [7.0],
+            "weight_by": "inverse_y_squared",
             "style": _custom_payloads()["xy"]["style"],
         }
         saved = client.put(
@@ -343,6 +345,7 @@ def test_xy_nonlinear_constraint_settings_roundtrip(app_factory) -> None:
         }
         assert saved.json()["params"]["shared_parameters"] == ["Slope"]
         assert saved.json()["params"]["interpolation_y"] == [7.0]
+        assert saved.json()["params"]["weight_by"] == "inverse_y_squared"
         loaded = client.get(f"/api/tables/{table['id']}/graphs/xy/settings")
         assert loaded.status_code == 200
         assert loaded.json() == saved.json()

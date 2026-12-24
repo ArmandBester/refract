@@ -393,6 +393,25 @@ def test_nonlinear_graph_draws_interpolated_points_and_error_bars() -> None:
     json.dumps(result.model_dump(), allow_nan=False)
 
 
+def test_nonlinear_graph_applies_weighting_and_reports_excluded_rows() -> None:
+    rows = [[str(x), str(10.0 - 1.5 * x)] for x in range(6)]
+    result = run_xy(
+        [("X", "x"), ("Y", "y")],
+        rows,
+        graph_type="nonlinear",
+        equation="linear",
+        weight_by="inverse_x_squared",
+    )
+    assert result.params.weight_by == "inverse_x_squared"
+    assert result.series[0].available is True
+    assert any("excluded" in note for note in result.series[0].notes)
+    curve = result.figure.data[2]
+    assert curve["x"][0] == 1.0
+    residual_trace = result.figure.data[4]
+    assert residual_trace["x"] == [1.0, 2.0, 3.0, 4.0, 5.0]
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
 def test_global_nonlinear_graph_draws_interpolations_with_series_style() -> None:
     style = XyGraphStyle(
         series_styles=[
@@ -693,6 +712,8 @@ def test_invalid_inputs_and_params_are_rejected() -> None:
             "shared_parameters": ["Slope"],
         },
         {"graph_type": "line", "shared_parameters": ["Slope"]},
+        {"graph_type": "line", "weight_by": "inverse_y"},
+        {"graph_type": "nonlinear", "equation": "linear", "weight_by": "bad"},
         {"graph_type": "line", "interpolation_y": [1.0]},
         {"graph_type": "nonlinear", "equation": "linear", "interpolation_y": [1.0] * 21},
         {"graph_type": "nonlinear", "equation": "linear", "interpolation_y": ["a"]},

@@ -1,6 +1,7 @@
 import type {
   NonlinearEquation,
   NonlinearParameterBounds,
+  NonlinearWeightBy,
 } from "../api/client";
 
 export interface NonlinearEquationOption {
@@ -176,6 +177,29 @@ export function selectedNonlinearSharedParameters(
     (name) =>
       sharedParameters.includes(name) && !fixedValues?.[name],
   );
+}
+
+export const NONLINEAR_WEIGHT_OPTIONS: {
+  key: NonlinearWeightBy;
+  label: string;
+}[] = [
+  { key: "none", label: "No weighting" },
+  { key: "inverse_y", label: "1/Y" },
+  { key: "inverse_y_squared", label: "1/Y^2" },
+  { key: "inverse_x_squared", label: "1/X^2" },
+];
+
+export function nonlinearWeightLabel(choice: NonlinearWeightBy): string {
+  return (
+    NONLINEAR_WEIGHT_OPTIONS.find((option) => option.key === choice)?.label ??
+    choice
+  );
+}
+
+export function nonlinearWeightSummary(
+  choice?: NonlinearWeightBy | null,
+): string {
+  return choice ? `weighting ${nonlinearWeightLabel(choice)}` : "";
 }
 
 export const MAX_INTERPOLATION_TARGETS = 20;

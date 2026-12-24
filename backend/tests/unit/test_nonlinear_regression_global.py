@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import math
 
+import numpy as np
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -178,6 +179,77 @@ def test_global_interpolation_uses_joint_fit_uncertainty() -> None:
     assert no_targets.params.interpolation_y is None
     assert all(yr.interpolations == [] for yr in no_targets.global_y_results)
     json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_weighted_global_fit_uses_joint_weights() -> None:
+    noise = [0.1, -0.1, 0.05, -0.05, 0.1, -0.1]
+    rows = [
+        [
+            str(x),
+            str(10.0 + 2.0 * x + noise[x - 1]),
+            str(5.0 + 2.0 * x - noise[x - 1]),
+        ]
+        for x in range(1, 7)
+    ]
+    result = compute(
+        rows,
+        equation="linear",
+        shared_parameters=["Slope"],
+        weight_by="inverse_y_squared",
+        interpolation_y=[15.0],
+    )
+    assert result.params.weight_by == "inverse_y_squared"
+    fit = result.global_fit
+    assert fit is not None and fit.available is True
+    assert fit.n == 12
+    assert [yr.weighted_out_pairs for yr in result.global_y_results] == [0, 0]
+
+    xs = np.arange(1.0, 7.0)
+    y1 = np.asarray([row[1] for row in rows], dtype=float)
+    y2 = np.asarray([row[2] for row in rows], dtype=float)
+    ys = np.concatenate([y1, y2])
+    weights = 1.0 / ys**2
+    design = np.zeros((12, 3))
+    design[:6, 0] = 1.0
+    design[6:, 1] = 1.0
+    design[:6, 2] = xs
+    design[6:, 2] = xs
+    normal = design.T @ (weights[:, None] * design)
+    beta = np.linalg.solve(normal, design.T @ (weights * ys))
+    predicted = design @ beta
+    rss = float(np.sum(weights * (ys - predicted) ** 2))
+    weighted_mean = float(np.sum(weights * ys) / np.sum(weights))
+    tss = float(np.sum(weights * (ys - weighted_mean) ** 2))
+    assert fit.parameters[0].estimate == pytest.approx(beta[2], rel=1e-4, abs=1e-5)
+    assert fit.r_squared == pytest.approx(1.0 - rss / tss, rel=1e-4)
+    for y_result, intercept in zip(result.global_y_results, (beta[0], beta[1]), strict=True):
+        assert y_result.parameters[0].estimate == pytest.approx(intercept, rel=1e-4, abs=1e-5)
+        assert len(y_result.interpolations) == 1
+        assert y_result.interpolations[0].ci_lower is not None
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_weighted_global_fit_excludes_invalid_rows_per_y() -> None:
+    rows = [
+        [str(x), "0" if x == 1 else str(2.0 + 3.0 * x), str(5.0 + 3.0 * x)]
+        for x in range(1, 7)
+    ]
+    result = compute(
+        rows,
+        equation="linear",
+        shared_parameters=["Slope"],
+        weight_by="inverse_y_squared",
+    )
+    fit = result.global_fit
+    assert fit is not None and fit.available is True
+    assert fit.n == 11
+    y1, y2 = result.global_y_results
+    assert (y1.n_pairs, y1.weighted_out_pairs) == (6, 1)
+    assert (y2.n_pairs, y2.weighted_out_pairs) == (6, 0)
+    assert len(y1.residual_points) == 5
+    assert len(y2.residual_points) == 6
+    assert fit.note is not None
+    assert "excluded" in fit.note
 
 
 def test_shared_parameter_validation_errors() -> None:

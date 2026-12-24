@@ -143,18 +143,23 @@ def residual_points(
     ys: np.ndarray,
     residuals: np.ndarray,
     residual_se: float,
+    *,
+    diagnostic_residuals: np.ndarray | None = None,
 ) -> list[ResidualPoint]:
     """Return observed-X residual points with standardized residuals."""
+    source = residuals if diagnostic_residuals is None else diagnostic_residuals
     return [
         ResidualPoint(
             x=float(x_value),
             fitted=float(y_value - residual),
             residual=float(residual),
             standardized_residual=(
-                float(residual / residual_se) if residual_se > 0.0 else 0.0
+                float(diagnostic / residual_se) if residual_se > 0.0 else 0.0
             ),
         )
-        for x_value, y_value, residual in zip(xs, ys, residuals, strict=True)
+        for x_value, y_value, residual, diagnostic in zip(
+            xs, ys, residuals, source, strict=True
+        )
     ]
 
 

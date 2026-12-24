@@ -61,6 +61,7 @@ def test_xy_graph_defaults_echo_and_preserve_row_order(app_factory) -> None:
             "bounds": None,
             "shared_parameters": None,
             "interpolation_y": None,
+            "weight_by": "none",
             "style": {
                 "color": "#2f6f9f",
                 "background_color": "#ffffff",
@@ -290,6 +291,19 @@ def test_xy_nonlinear_graph_endpoint(app_factory) -> None:
         assert marker_trace["marker"]["symbol"] == "x"
         assert marker_trace["y"] == [7.0]
         assert marker_trace["error_x"]["array"][0] > 0.0
+
+        weighted = client.post(
+            f"/api/tables/{table['id']}/graphs/xy",
+            json={
+                "graph_type": "nonlinear",
+                "equation": "linear",
+                "weight_by": "inverse_y_squared",
+            },
+        )
+        assert weighted.status_code == 200
+        weighted_data = weighted.json()
+        assert weighted_data["params"]["weight_by"] == "inverse_y_squared"
+        assert weighted_data["series"][0]["available"] is True
 
         constrained = client.post(
             f"/api/tables/{table['id']}/graphs/xy",
@@ -522,6 +536,12 @@ def test_xy_graph_rejects_invalid_params_and_non_xy_tables(app_factory) -> None:
                 "shared_parameters": ["Slope"],
             },
             {"graph_type": "line", "interpolation_y": [1.0]},
+            {"graph_type": "line", "weight_by": "inverse_y"},
+            {
+                "graph_type": "nonlinear",
+                "equation": "linear",
+                "weight_by": "bad",
+            },
             {
                 "graph_type": "nonlinear",
                 "equation": "linear",

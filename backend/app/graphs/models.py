@@ -16,6 +16,7 @@ from app.stats.nonlinear_regression_models import (
     validate_nonlinear_constraints,
     validate_shared_parameters,
 )
+from app.stats.nonlinear_regression_weights import WeightChoice
 
 ColumnGraphType = Literal[
     "dot", "bar", "box", "violin", "qq", "histogram", "effect-size", "rank-interval"
@@ -148,6 +149,7 @@ class XyGraphParams(BaseModel):
     bounds: dict[str, NonlinearParameterBounds] | None = None
     shared_parameters: list[str] | None = None
     interpolation_y: list[float] | None = None
+    weight_by: WeightChoice = "none"
     style: XyGraphStyle = Field(default_factory=XyGraphStyle)
 
     @model_validator(mode="after")
@@ -162,10 +164,12 @@ class XyGraphParams(BaseModel):
                 or self.bounds is not None
                 or self.shared_parameters is not None
                 or self.interpolation_y is not None
+                or self.weight_by != "none"
             ):
                 raise ValueError(
                     "Initial values, fixed values, bounds, shared parameters, "
-                    "and interpolation targets are only available for nonlinear graphs."
+                    "interpolation targets, and weighting are only available for "
+                    "nonlinear graphs."
                 )
             return self
         if self.equation is not None:

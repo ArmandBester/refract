@@ -7,6 +7,7 @@ import {
   getXyGraphSettings,
   saveXyGraphSettings,
   type NonlinearEquation,
+  type NonlinearWeightBy,
   type XyGraphParams,
   type XyGraphType,
 } from "../api/client";
@@ -29,6 +30,7 @@ import GraphStyleControls from "./GraphStyleControls";
 import NonlinearConstraintControls from "./NonlinearConstraintControls";
 import {
   NONLINEAR_EQUATION_OPTIONS,
+  NONLINEAR_WEIGHT_OPTIONS,
   emptyNonlinearConstraintDrafts,
   interpolationTargetsDraft,
   nonlinearConstraintDraftsFromParams,
@@ -36,6 +38,7 @@ import {
   nonlinearEquationLabel,
   nonlinearInterpolationSummary,
   nonlinearSharedSummary,
+  nonlinearWeightSummary,
   parseInterpolationTargets,
   parseNonlinearConstraintDrafts,
   selectedNonlinearSharedParameters,
@@ -52,6 +55,7 @@ const DEFAULT_PARAMS: XyGraphParams = {
   bounds: null,
   shared_parameters: null,
   interpolation_y: null,
+  weight_by: "none",
   style: DEFAULT_XY_STYLE,
 };
 
@@ -131,6 +135,9 @@ function XyGraphPanelContent({
     );
   const [sharedParameters, setSharedParameters] = useState<string[]>(
     initialParams.shared_parameters ?? [],
+  );
+  const [weightBy, setWeightBy] = useState<NonlinearWeightBy>(
+    initialParams.weight_by ?? "none",
   );
   const [interpolationDraft, setInterpolationDraft] = useState(() =>
     interpolationTargetsDraft(initialParams.interpolation_y),
@@ -218,6 +225,7 @@ function XyGraphPanelContent({
       bounds,
       shared_parameters: shared,
       interpolation_y: interpolation,
+      weight_by: graphType === "nonlinear" ? weightBy : "none",
       style: {
         ...parsedStyle.style,
         series_styles: parsedSeriesStyles.styles,
@@ -250,6 +258,7 @@ function XyGraphPanelContent({
   const interpolationSummary = nonlinearInterpolationSummary(
     data?.params.interpolation_y,
   );
+  const weightSummary = nonlinearWeightSummary(data?.params.weight_by);
   const seriesItems = data?.series ?? [];
   const seriesDraftAt = (
     drafts: XySeriesStyleDraft[],
@@ -311,6 +320,24 @@ function XyGraphPanelContent({
               <option value="nonlinear">Nonlinear curve</option>
             </select>
           </div>
+          {graphType === "nonlinear" && (
+            <div>
+              <label htmlFor="xy-weight">Weighting</label>
+              <select
+                id="xy-weight"
+                value={weightBy}
+                onChange={(event) =>
+                  setWeightBy(event.target.value as NonlinearWeightBy)
+                }
+              >
+                {NONLINEAR_WEIGHT_OPTIONS.map((option) => (
+                  <option key={option.key} value={option.key}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           {graphType === "nonlinear" && (
             <div>
               <label htmlFor="xy-interpolation">Interpolation Y values</label>
@@ -480,7 +507,7 @@ function XyGraphPanelContent({
                 sharedSummary ? ` ${sharedSummary}.` : ""
               }${constraintSummary ? ` ${constraintSummary}.` : ""}${
                 interpolationSummary ? ` ${interpolationSummary}.` : ""
-              }`}
+              }${weightSummary ? ` ${weightSummary}.` : ""}`}
             {data.params.style.series_styles.length > 0 &&
               " Per-series colors and point shapes apply in Y-column order."}
           </p>

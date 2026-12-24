@@ -12,6 +12,7 @@ import {
   nonlinearEquationLabel,
   nonlinearInterpolationSummary,
   nonlinearSharedSummary,
+  nonlinearWeightSummary,
 } from "./nonlinearEquations";
 
 function formatNumber(value: number | null | undefined, digits = 6): string {
@@ -185,6 +186,7 @@ export default function NonlinearRegressionResultView({
   const interpolationSummary = nonlinearInterpolationSummary(
     params.interpolation_y,
   );
+  const weightSummary = nonlinearWeightSummary(params.weight_by);
 
   return (
     <div className="descriptive-results">
@@ -194,6 +196,7 @@ export default function NonlinearRegressionResultView({
         {sharedSummary ? ` ${sharedSummary}.` : ""}
         {constraintSummary ? ` ${constraintSummary}.` : ""}
         {interpolationSummary ? ` ${interpolationSummary}.` : ""}
+        {weightSummary ? ` ${weightSummary}.` : ""}
       </p>
 
       <div>
@@ -284,6 +287,7 @@ export default function NonlinearRegressionResultView({
                 <Stat label="n pairs" value={yr.n_pairs} />
                 <Stat label="Missing pairs" value={yr.missing_pairs} />
                 <Stat label="Non-numeric pairs" value={yr.non_numeric_pairs} />
+                <Stat label="Weighted-out pairs" value={yr.weighted_out_pairs} />
                 <Stat label="R squared" value={formatNumber(yr.r_squared)} />
               </dl>
               {result.global_fit?.available && (
@@ -327,6 +331,7 @@ export default function NonlinearRegressionResultView({
               <Stat label="n pairs" value={yr.n_pairs} />
               <Stat label="Missing pairs" value={yr.missing_pairs} />
               <Stat label="Non-numeric pairs" value={yr.non_numeric_pairs} />
+              <Stat label="Weighted-out pairs" value={yr.weighted_out_pairs} />
               <Stat label="Equation" value={fit.equation_label} />
             </dl>
             <p className="muted">{fit.formula}</p>

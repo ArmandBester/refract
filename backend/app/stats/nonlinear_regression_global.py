@@ -21,8 +21,6 @@ from app.stats.nonlinear_regression_global_helpers import (
     GlobalCurveEvaluator,
     GlobalFitComputation,
     YSeriesData,
-    build_checks,
-    global_summary,
     parameter_result,
 )
 from app.stats.nonlinear_regression_interpolation import interpolate_curve
@@ -34,13 +32,15 @@ from app.stats.nonlinear_regression_models import (
     NonlinearInterpolationResult,
     NonlinearParameterBounds,
     NonlinearParameterResult,
-    NonlinearRegressionInput,
-    NonlinearRegressionParams,
-    NonlinearRegressionResult,
     NonlinearResidualPoint,
 )
 from app.stats.nonlinear_regression_uncertainty import band_points_for_function
 from app.stats.nonlinear_regression_uncertainty import residual_points as build_residual_points
+from app.stats.nonlinear_regression_weights import (
+    WeightChoice,
+    apply_weights,
+    weighted_out_note,
+)
 
 
 class _NonFiniteModel(Exception):
@@ -57,6 +57,7 @@ def fit_global_nonlinear(
     x_title: str,
     series: list[YSeriesData],
     interpolation_y: list[float] | None = None,
+    weight_by: WeightChoice = "none",
 ) -> GlobalFitComputation:
     """Fit shared and per-Y parameter groups across multiple Y columns."""
     definition = EQUATIONS[equation]
@@ -78,12 +79,19 @@ def fit_global_nonlinear(
         for name in per_y_names
     ]
     fitted_count = len(entries)
-    total_n = sum(item.n_pairs for item in series)
+    prepared = [
+        (item, apply_weights(weight_by, item.xs, item.ys)) for item in series
+    ]
+    weighted_counts = [weighted.weighted_out_pairs for _, weighted in prepared]
+    excluded_total = sum(weighted_counts)
+    total_n = sum(weighted.xs.size for _, weighted in prepared)
 
     def fail(
         note: str,
         start_echo: dict[str, float] | None = None,
     ) -> GlobalFitComputation:
+        if excluded_total > 0:
+            note = f"{note} {weighted_out_note(excluded_total)}"
         y_results = [
             NonlinearGlobalYResult(
                 column_index=item.column_index,
@@ -91,10 +99,11 @@ def fit_global_nonlinear(
                 n_pairs=item.n_pairs,
                 missing_pairs=item.missing_pairs,
                 non_numeric_pairs=item.non_numeric_pairs,
+                weighted_out_pairs=weighted_counts[index],
                 x_title=x_title,
                 diagnostics=ResidualDiagnostics(),
             )
-            for item in series
+            for index, item in enumerate(series)
         ]
         fit = NonlinearGlobalFitResult(
             available=False,
@@ -116,12 +125,20 @@ def fit_global_nonlinear(
             "Every Y column needs at least one valid X-Y pair for a shared fit; "
             f"no pairs for: {', '.join(empty_titles)}."
         )
+    weighted_empty = [
+        item.title for item, weighted in prepared if weighted.xs.size == 0
+    ]
+    if weighted_empty:
+        return fail(
+            "After weighting, every Y column needs at least one valid X-Y pair "
+            f"for a shared fit; no pairs for: {', '.join(weighted_empty)}."
+        )
     if total_n < fitted_count + 1:
         return fail(
             f"At least {fitted_count + 1} paired observations across all Y columns "
             f"are required for this shared fit ({fitted_count} fitted parameters)."
         )
-    pooled_x = np.concatenate([item.xs for item in series])
+    pooled_x = np.concatenate([weighted.xs for _, weighted in prepared])
     if float(pooled_x.min()) == float(pooled_x.max()):
         return fail("X has zero variance; curve fitting is undefined.")
 
@@ -132,12 +149,12 @@ def fit_global_nonlinear(
             for _ in series
         ]
     else:
-        pooled_y = np.concatenate([item.ys for item in series])
+        pooled_y = np.concatenate([weighted.ys for _, weighted in prepared])
         automatic_shared = default_initial_values(equation, pooled_x, pooled_y)
         shared_start = {name: automatic_shared[name] for name in shared_names}
         per_y_start = []
-        for item in series:
-            automatic = default_initial_values(equation, item.xs, item.ys)
+        for _, weighted in prepared:
+            automatic = default_initial_values(equation, weighted.xs, weighted.ys)
             per_y_start.append({name: automatic[name] for name in per_y_names})
 
     bound_map: dict[str, NonlinearParameterBounds] = dict(bounds or {})
@@ -186,7 +203,7 @@ def fit_global_nonlinear(
 
     def residual(theta: np.ndarray) -> np.ndarray:
         residual_parts: list[np.ndarray] = []
-        for y_index, item in enumerate(series):
+        for y_index, (_, weighted) in enumerate(prepared):
             values: dict[str, float] = {}
             for name in all_names:
                 if name in fixed:
@@ -195,10 +212,15 @@ def fit_global_nonlinear(
                     values[name] = float(theta[shared_index[name]])
                 else:
                     values[name] = float(theta[per_y_index[(y_index, name)]])
-            predicted = evaluate_equation(equation, item.xs, values)
+            predicted = evaluate_equation(equation, weighted.xs, values)
             if not bool(np.all(np.isfinite(predicted))):
                 raise _NonFiniteModel
-            residual_parts.append(np.asarray(item.ys - predicted, dtype=float))
+            residual_parts.append(
+                np.asarray(
+                    np.sqrt(weighted.weights) * (weighted.ys - predicted),
+                    dtype=float,
+                )
+            )
         return np.concatenate(residual_parts)
 
     try:
@@ -239,16 +261,33 @@ def fit_global_nonlinear(
         }
         for y_index in range(len(series))
     ]
-    residuals_all = np.asarray(result.fun, dtype=float)
-    split_points = np.cumsum([item.n_pairs for item in series])[:-1]
-    y_residuals = list(np.split(residuals_all, split_points))
-    pooled_y = np.concatenate([item.ys for item in series])
+    evaluator = GlobalCurveEvaluator(
+        equation,
+        all_names,
+        fixed,
+        shared_set,
+        shared_index,
+        per_y_index,
+    )
+    raw_y_residuals: list[np.ndarray] = []
+    weighted_y_residuals: list[np.ndarray] = []
+    for y_index, (_, weighted) in enumerate(prepared):
+        predicted = evaluator.curve(y_index, weighted.xs, theta)
+        raw = weighted.ys - predicted
+        raw_y_residuals.append(raw)
+        weighted_y_residuals.append(np.sqrt(weighted.weights) * raw)
+    residuals_all = np.concatenate(weighted_y_residuals)
+    pooled_y = np.concatenate([weighted.ys for _, weighted in prepared])
+    pooled_weights = np.concatenate([weighted.weights for _, weighted in prepared])
 
     rss = float(np.sum(residuals_all**2))
     df = total_n - fitted_count
     sigma2 = rss / df
     residual_se = math.sqrt(sigma2)
-    tss = float(np.sum((pooled_y - float(pooled_y.mean())) ** 2))
+    weighted_mean = float(
+        np.sum(pooled_weights * pooled_y) / np.sum(pooled_weights)
+    )
+    tss = float(np.sum(pooled_weights * (pooled_y - weighted_mean) ** 2))
     r_squared = 1.0 - rss / tss if tss > 0.0 else None
     adjusted_r_squared = (
         1.0 - (1.0 - r_squared) * (total_n - 1) / df
@@ -293,6 +332,9 @@ def fit_global_nonlinear(
     if bound_notes:
         bound_note = " ".join(bound_notes)
         note = f"{note} {bound_note}" if note else bound_note
+    if excluded_total > 0:
+        weight_note = weighted_out_note(excluded_total)
+        note = f"{note} {weight_note}" if note else weight_note
 
     t_critical = (
         float(stats.t.ppf((1.0 + confidence_level) / 2.0, df))
@@ -325,26 +367,27 @@ def fit_global_nonlinear(
                 )
             )
 
-    evaluator = GlobalCurveEvaluator(
-        equation,
-        all_names,
-        fixed,
-        shared_set,
-        shared_index,
-        per_y_index,
-    )
     global_y_results: list[NonlinearGlobalYResult] = []
     curves_missing = False
     bands_missing = False
-    for y_index, item in enumerate(series):
-        residuals_list = [float(value) for value in y_residuals[y_index]]
+    for y_index, (item, weighted) in enumerate(prepared):
+        residuals_list = [float(value) for value in weighted_y_residuals[y_index]]
         normality = shapiro_wilk(np.asarray(residuals_list, dtype=float))
         runs_test = sign_runs_test(residuals_list)
-        group_rss = float(np.sum(y_residuals[y_index] ** 2))
-        group_tss = float(np.sum((item.ys - float(item.ys.mean())) ** 2))
+        group_rss = float(
+            np.sum(weighted.weights * raw_y_residuals[y_index] ** 2)
+        )
+        group_mean = float(
+            np.sum(weighted.weights * weighted.ys) / np.sum(weighted.weights)
+        )
+        group_tss = float(
+            np.sum(weighted.weights * (weighted.ys - group_mean) ** 2)
+        )
         group_r2 = 1.0 - group_rss / group_tss if group_tss > 0.0 else None
         grid = np.linspace(
-            float(item.xs.min()), float(item.xs.max()), CURVE_GRID_POINTS
+            float(weighted.xs.min()),
+            float(weighted.xs.max()),
+            CURVE_GRID_POINTS,
         )
         curve_predicted = evaluator.curve(y_index, grid, theta)
         if bool(np.all(np.isfinite(curve_predicted))):
@@ -371,8 +414,8 @@ def fit_global_nonlinear(
                 NonlinearInterpolationResult.model_validate(point, from_attributes=True)
                 for point in interpolate_curve(
                     partial(evaluator.curve, y_index),
-                    float(item.xs.min()),
-                    float(item.xs.max()),
+                    float(weighted.xs.min()),
+                    float(weighted.xs.max()),
                     theta,
                     covariance_matrix,
                     t_critical,
@@ -386,6 +429,7 @@ def fit_global_nonlinear(
                 n_pairs=item.n_pairs,
                 missing_pairs=item.missing_pairs,
                 non_numeric_pairs=item.non_numeric_pairs,
+                weighted_out_pairs=weighted_counts[y_index],
                 x_title=x_title,
                 initial_values=per_y_start[y_index],
                 parameters=[
@@ -407,7 +451,11 @@ def fit_global_nonlinear(
                 residual_points=[
                     NonlinearResidualPoint.model_validate(point, from_attributes=True)
                     for point in build_residual_points(
-                        item.xs, item.ys, y_residuals[y_index], residual_se
+                        weighted.xs,
+                        weighted.ys,
+                        raw_y_residuals[y_index],
+                        residual_se,
+                        diagnostic_residuals=weighted_y_residuals[y_index],
                     )
                 ],
                 interpolations=interpolations,
@@ -475,43 +523,4 @@ def fit_global_nonlinear(
     )
 
 
-def compute_global_nonlinear(
-    data: NonlinearRegressionInput,
-    params: NonlinearRegressionParams,
-    x_index: int,
-    x_title: str,
-    series: list[YSeriesData],
-) -> NonlinearRegressionResult:
-    """Return the analysis result for a shared-parameter global fit."""
-    definition = EQUATIONS[params.equation]
-    shared_set = set(params.shared_parameters or [])
-    shared_names = [name for name in definition.parameters if name in shared_set]
-    computation = fit_global_nonlinear(
-        equation=params.equation,
-        confidence_level=params.confidence_level,
-        initial_values=params.initial_values,
-        fixed_values=params.fixed_values,
-        bounds=params.bounds,
-        shared_parameters=params.shared_parameters or [],
-        x_title=x_title,
-        series=series,
-        interpolation_y=params.interpolation_y,
-    )
-    return NonlinearRegressionResult(
-        table_id=data.table_id,
-        table_name=data.table_name,
-        kind=data.kind,
-        params=params,
-        x_column_index=x_index,
-        x_column_title=x_title,
-        y_results=[],
-        global_fit=computation.fit,
-        global_y_results=computation.y_results,
-        checks=build_checks(
-            computation.y_results, params.alpha, computation.pooled_normality
-        ),
-        summary=global_summary(computation.fit, shared_names),
-    )
-
-
-__all__ = ["compute_global_nonlinear", "fit_global_nonlinear"]
+__all__ = ["fit_global_nonlinear"]

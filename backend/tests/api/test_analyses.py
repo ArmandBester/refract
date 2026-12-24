@@ -4271,12 +4271,14 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
             "bounds": None,
             "shared_parameters": None,
             "interpolation_y": None,
+            "weight_by": "none",
         }
         assert data["x_column_index"] == 0
         assert data["x_column_title"] == "Time"
         result = data["y_results"][0]
         assert result["title"] == "Signal"
         assert result["n_pairs"] == 9
+        assert result["weighted_out_pairs"] == 0
         fit = result["fit"]
         assert fit["available"] is True
         assert fit["equation_label"] == "one-phase decay"
@@ -4315,6 +4317,16 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
         assert points[0]["target_y"] == 4.5
         assert 0.0 < points[0]["x"] < 8.0
         assert points[0]["ci_lower"] < points[0]["x"] < points[0]["ci_upper"]
+
+        weighted = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json={"equation": "one_phase_decay", "weight_by": "inverse_y_squared"},
+        )
+        assert weighted.status_code == 200
+        weighted_data = weighted.json()
+        assert weighted_data["params"]["weight_by"] == "inverse_y_squared"
+        assert weighted_data["y_results"][0]["weighted_out_pairs"] == 0
+        assert weighted_data["y_results"][0]["fit"]["available"] is True
 
         explicit = client.post(
             f"/api/tables/{table['id']}/analyses/nonlinear-regression",
@@ -4413,6 +4425,7 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
             },
             {"equation": "linear", "interpolation_y": [1.0] * 21},
             {"equation": "linear", "interpolation_y": ["a"]},
+            {"equation": "linear", "weight_by": "bad"},
         ):
             invalid = client.post(
                 f"/api/tables/{table['id']}/analyses/nonlinear-regression",
@@ -4508,6 +4521,23 @@ def test_nonlinear_regression_global_endpoint(app_factory) -> None:
             assert 1.0 < points[0]["x"] < 6.0
             assert points[0]["ci_lower"] is not None
             assert points[0]["ci_upper"] is not None
+
+        weighted = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json={
+                "equation": "linear",
+                "shared_parameters": ["Slope"],
+                "initial_values": {"Intercept": 1.0, "Slope": 1.0},
+                "weight_by": "inverse_y_squared",
+            },
+        )
+        assert weighted.status_code == 200
+        weighted_data = weighted.json()
+        assert weighted_data["params"]["weight_by"] == "inverse_y_squared"
+        assert all(
+            y_result["weighted_out_pairs"] == 0
+            for y_result in weighted_data["global_y_results"]
+        )
 
         edited = client.patch(
             f"/api/tables/{table['id']}/cells",

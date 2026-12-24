@@ -988,6 +988,24 @@ _Last updated: 2026-12-24_
   failures, validation, recomputation, and JSON safety. Documentation:
   `docs/graphs/xy.md`, `docs/stats/nonlinear-regression.md`.
 
+- Slice 47: Weighted nonlinear regression with explicit `weight_by` choices
+  (`none`, `inverse_y`, `inverse_y_squared`, `inverse_x_squared`) on separate
+  and global fits and nonlinear XY graphs. Rows with undefined or non-positive
+  weights are excluded and counted in `weighted_out_pairs`; fits add a note.
+  Weighted fits use `sum(w_i e_i^2)` minimization, weighted covariance
+  `s^2 inv(J_w' J_w)`, weighted R squared and residual standard error, weighted
+  diagnostics residuals, and raw residual points with weighted standardized
+  residuals. Confidence bands and interpolation intervals use the weighted
+  covariance. `NonlinearRegressionParams` and `XyGraphParams` echo `weight_by`;
+  settings persist it and panels add an explicit selector and excluded-row
+  count. R golden fixture adds weighted separate cases (including a two-root
+  Gaussian case and an `inverse_x_squared` case with an excluded row) and a
+  weighted global case using `nls(..., weights = w)`, weighted `vcov`, and
+  weighted formulas. Unit, API, settings, graph, and golden tests cover weights,
+  exclusions, validation, interpolation, graph notes, and JSON safety.
+  Documentation: `docs/stats/nonlinear-regression.md`, `docs/graphs/xy.md`,
+  `docs/adr/0005-graph-specs.md`.
+
 - Slice 46: Nonlinear interpolation of unknown X values with delta-method
   confidence intervals. `NonlinearRegressionParams` and `XyGraphParams` add explicit
   `interpolation_y` target lists (up to 20 finite values, echoed in params). Fits
@@ -1043,8 +1061,9 @@ _Last updated: 2026-12-24_
    (slice 41), shared-parameter global fits across Y columns (slice 42), XY
    graph support for global nonlinear fits (slice 43), and nonlinear confidence
    bands and residual plots (slice 44), per-series XY colors and marker shapes
-   (slice 45), and nonlinear interpolation of unknown X values (slice 46). Next
-   Phase 3 slice: pick the next roadmap item from `docs/playbook/roadmap.md`.
+   (slice 45), nonlinear interpolation of unknown X values (slice 46), and
+   weighted nonlinear regression (slice 47). Next Phase 3 slice: pick the next
+   roadmap item from `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 

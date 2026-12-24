@@ -27,6 +27,11 @@ from app.stats.nonlinear_regression_uncertainty import (
     curve_function,
 )
 from app.stats.nonlinear_regression_uncertainty import residual_points as build_residual_points
+from app.stats.nonlinear_regression_weights import (
+    WeightChoice,
+    apply_weights,
+    weighted_out_note,
+)
 
 CURVE_GRID_POINTS = 100
 BOUND_TOLERANCE = 1e-6
@@ -64,6 +69,7 @@ class NonlinearFit:
     confidence_band: tuple[BandPoint, ...] = ()
     residual_points: tuple[ResidualPoint, ...] = ()
     interpolations: tuple[InterpolationPoint, ...] = ()
+    weighted_out_pairs: int = 0
     note: str | None = None
 
 
@@ -78,8 +84,11 @@ def _unavailable(
     fitted_parameter_count: int,
     note: str,
     initial_values: dict[str, float],
+    weighted_out_pairs: int = 0,
 ) -> NonlinearFit:
     definition = EQUATIONS[equation]
+    if weighted_out_pairs > 0:
+        note = f"{note} {weighted_out_note(weighted_out_pairs)}"
     return NonlinearFit(
         available=False,
         equation=equation,
@@ -89,6 +98,7 @@ def _unavailable(
         parameter_count=parameter_count,
         fitted_parameter_count=fitted_parameter_count,
         initial_values=initial_values,
+        weighted_out_pairs=weighted_out_pairs,
         note=note,
     )
 
@@ -108,8 +118,15 @@ def fit_nonlinear(
     fixed_values: dict[str, float] | None = None,
     bounds: dict[str, NonlinearParameterBounds] | None = None,
     interpolation_y: list[float] | None = None,
+    weight_by: WeightChoice = "none",
 ) -> NonlinearFit:
     """Fit one equation by nonlinear least squares, with plain-language failures."""
+    weighted = apply_weights(weight_by, xs, ys)
+    xs = weighted.xs
+    ys = weighted.ys
+    weights = weighted.weights
+    sqrt_weights = np.sqrt(weights)
+    weighted_out = weighted.weighted_out_pairs
     definition = EQUATIONS[equation]
     parameter_names = definition.parameters
     parameter_count = len(parameter_names)
@@ -130,6 +147,7 @@ def fit_nonlinear(
             f"At least {fitted_count + 1} paired observations are required for the "
             f"{definition.label} equation ({fitted_count} fitted parameters).",
             {**fixed, **resolved_start},
+            weighted_out_pairs=weighted_out,
         )
     if float(xs.min()) == float(xs.max()):
         return _unavailable(
@@ -139,6 +157,7 @@ def fit_nonlinear(
             fitted_count,
             "X has zero variance; curve fitting is undefined.",
             {**fixed, **resolved_start},
+            weighted_out_pairs=weighted_out,
         )
     if initial_values is None:
         automatic = default_initial_values(equation, xs, ys)
@@ -180,6 +199,7 @@ def fit_nonlinear(
             fitted_count,
             f"{prefix} for: {', '.join(outside)}. Provide starting values within the bounds.",
             {**fixed, **resolved_start},
+            weighted_out_pairs=weighted_out,
         )
 
     start_echo = {
@@ -200,7 +220,7 @@ def fit_nonlinear(
         predicted = evaluate_equation(equation, xs, values)
         if not bool(np.all(np.isfinite(predicted))):
             raise _NonFiniteModel
-        return np.asarray(predicted - ys, dtype=float)
+        return np.asarray(sqrt_weights * (predicted - ys), dtype=float)
 
     result = None
     note: str | None = None
@@ -224,6 +244,7 @@ def fit_nonlinear(
                 fitted_count,
                 "The curve could not be evaluated with these data and starting values.",
                 start_echo,
+                weighted_out_pairs=weighted_out,
             )
         except (ValueError, FloatingPointError, np.linalg.LinAlgError):
             return _unavailable(
@@ -233,6 +254,7 @@ def fit_nonlinear(
                 fitted_count,
                 "The fit could not be computed with these data.",
                 start_echo,
+                weighted_out_pairs=weighted_out,
             )
         if not bool(result.success):
             return _unavailable(
@@ -243,6 +265,7 @@ def fit_nonlinear(
                 "The fit did not converge. Check that the equation matches the data, "
                 "or try other starting values.",
                 start_echo,
+                weighted_out_pairs=weighted_out,
             )
         free_values = {
             name: float(value)
@@ -264,15 +287,18 @@ def fit_nonlinear(
             fitted_count,
             "The fit did not produce finite parameter values.",
             start_echo,
+            weighted_out_pairs=weighted_out,
         )
     predicted = evaluate_equation(equation, xs, values)
     residuals_array = ys - predicted
+    weighted_residuals = sqrt_weights * residuals_array
 
-    rss = float(np.sum(residuals_array**2))
+    rss = float(np.sum(weights * residuals_array**2))
     df = n - fitted_count
     sigma2 = rss / df
     residual_se = math.sqrt(sigma2)
-    tss = float(np.sum((ys - float(ys.mean())) ** 2))
+    weighted_mean = float(np.sum(weights * ys) / np.sum(weights))
+    tss = float(np.sum(weights * (ys - weighted_mean) ** 2))
     r_squared = 1.0 - rss / tss if tss > 0.0 else None
     adjusted_r_squared = (
         1.0 - (1.0 - r_squared) * (n - 1) / df if r_squared is not None else None
@@ -315,6 +341,9 @@ def fit_nonlinear(
     if bound_notes:
         bound_note = " ".join(bound_notes)
         note = f"{note} {bound_note}" if note else bound_note
+    if weighted_out > 0:
+        weight_note = weighted_out_note(weighted_out)
+        note = f"{note} {weight_note}" if note else weight_note
 
     t_critical = (
         float(stats.t.ppf((1.0 + confidence_level) / 2.0, df))
@@ -388,7 +417,13 @@ def fit_nonlinear(
         band_note = "Confidence bands are not available."
         note = f"{note} {band_note}" if note else band_note
     residual_point_list = tuple(
-        build_residual_points(xs, ys, residuals_array, residual_se)
+        build_residual_points(
+            xs,
+            ys,
+            residuals_array,
+            residual_se,
+            diagnostic_residuals=weighted_residuals,
+        )
     )
     interpolation_points: tuple[InterpolationPoint, ...] = ()
     if interpolation_y:
@@ -410,6 +445,7 @@ def fit_nonlinear(
         adjusted_r_squared,
         residual_se,
         *[float(value) for value in residuals_array],
+        *[float(value) for value in weighted_residuals],
     ]
     all_finite = all(value is None or math.isfinite(value) for value in numeric_values) and all(
         math.isfinite(point) for pair in curve for point in pair
@@ -422,6 +458,7 @@ def fit_nonlinear(
             fitted_count,
             "The fit did not produce finite results.",
             start_echo,
+            weighted_out_pairs=weighted_out,
         )
 
     return NonlinearFit(
@@ -438,11 +475,12 @@ def fit_nonlinear(
         r_squared=r_squared,
         adjusted_r_squared=adjusted_r_squared,
         residual_standard_error=residual_se,
-        residuals=tuple(float(value) for value in residuals_array),
+        residuals=tuple(float(value) for value in weighted_residuals),
         curve=tuple(curve),
         confidence_band=confidence_band,
         residual_points=residual_point_list,
         interpolations=interpolation_points,
+        weighted_out_pairs=weighted_out,
         note=note,
     )
 

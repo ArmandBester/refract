@@ -32,6 +32,7 @@ from app.graphs.xy_figure_common import (
 )
 from app.graphs.xy_nonlinear_global import build_nonlinear_global_figure
 from app.stats.nonlinear_regression_fit import fit_nonlinear
+from app.stats.nonlinear_regression_weights import weighted_out_note
 from app.stats.simple_linear_regression_bands import (
     REGRESSION_BAND_GRID_POINTS,
     compute_regression_bands,
@@ -255,11 +256,14 @@ def _build_nonlinear_figure(scene: XySeriesScene, params: XyGraphParams) -> Buil
         params.fixed_values,
         params.bounds,
         params.interpolation_y,
+        params.weight_by,
     )
     if not fit.available:
         return unavailable_figure(
             [scene], params, fit.note or "Curve fit is not available."
         )
+    if fit.weighted_out_pairs > 0:
+        notes.append(weighted_out_note(fit.weighted_out_pairs))
 
     figure = make_subplots(
         rows=2,

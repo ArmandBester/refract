@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import math
 
+import numpy as np
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -459,6 +460,101 @@ def test_interpolation_targets_are_validated() -> None:
         NonlinearRegressionParams(equation="linear", interpolation_y=[float("inf")])
     with pytest.raises(ValidationError, match="finite"):
         NonlinearRegressionParams(equation="linear", interpolation_y=[float("nan")])
+
+
+def test_weighted_fit_uses_weights_and_echoes_choice() -> None:
+    ys = [2.1, 3.9, 6.2, 7.8, 10.1, 12.2]
+    rows = [[str(index + 1), str(y)] for index, y in enumerate(ys)]
+    result = compute(
+        rows,
+        equation="linear",
+        weight_by="inverse_y_squared",
+        interpolation_y=[10.0],
+    )
+    assert result.params.weight_by == "inverse_y_squared"
+    fit = result.y_results[0].fit
+    assert fit.available is True
+    assert result.y_results[0].weighted_out_pairs == 0
+    assert result.y_results[0].n_pairs == len(rows)
+    assert fit.n == len(rows)
+
+    xs = np.arange(1.0, len(rows) + 1.0)
+    values = np.asarray(ys, dtype=float)
+    weights = 1.0 / values**2
+    design = np.column_stack([np.ones_like(xs), xs])
+    normal = design.T @ (weights[:, None] * design)
+    beta = np.linalg.solve(normal, design.T @ (weights * values))
+    predicted = design @ beta
+    raw_residuals = values - predicted
+    weighted_residuals = np.sqrt(weights) * raw_residuals
+    rss = float(np.sum(weights * raw_residuals**2))
+    residual_se = math.sqrt(rss / (len(rows) - 2))
+    weighted_mean = float(np.sum(weights * values) / np.sum(weights))
+    tss = float(np.sum(weights * (values - weighted_mean) ** 2))
+
+    assert fit.parameters[0].estimate == pytest.approx(beta[0], rel=1e-5, abs=1e-6)
+    assert fit.parameters[1].estimate == pytest.approx(beta[1], rel=1e-5, abs=1e-6)
+    assert fit.residual_standard_error == pytest.approx(residual_se, rel=1e-5)
+    assert fit.r_squared == pytest.approx(1.0 - rss / tss, rel=1e-5)
+    diagnostics = result.y_results[0].diagnostics
+    assert diagnostics.residuals == pytest.approx(
+        [float(value) for value in weighted_residuals], rel=1e-5, abs=1e-7
+    )
+    for point, raw, weighted in zip(
+        fit.residual_points, raw_residuals, weighted_residuals, strict=True
+    ):
+        assert point.residual == pytest.approx(float(raw), abs=1e-6)
+        assert point.standardized_residual == pytest.approx(
+            float(weighted) / residual_se, rel=1e-5, abs=1e-7
+        )
+    assert len(fit.interpolations) == 1
+    assert fit.interpolations[0].ci_lower is not None
+
+    unweighted = compute(rows, equation="linear", weight_by="none").y_results[0].fit
+    default = compute(rows, equation="linear").y_results[0].fit
+    assert unweighted.parameters == default.parameters
+    assert unweighted.parameters[1].estimate != pytest.approx(
+        fit.parameters[1].estimate, rel=1e-4
+    )
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_weighted_invalid_rows_are_excluded_and_counted() -> None:
+    rows = [[str(x), str(10.0 - 1.5 * x)] for x in range(6)]
+    result = compute(rows, equation="linear", weight_by="inverse_x_squared")
+    y_result = result.y_results[0]
+    assert y_result.n_pairs == 6
+    assert y_result.weighted_out_pairs == 1
+    assert y_result.fit.available is True
+    assert y_result.fit.n == 5
+    assert len(y_result.fit.residual_points) == 5
+    assert len(y_result.diagnostics.residuals) == 5
+    assert y_result.fit.note is not None
+    assert "excluded" in y_result.fit.note
+
+    negative = [[str(x), str(y)] for x, y in enumerate([-1.0, 2.0, 3.0, 4.0, 5.0, 6.0], start=1)]
+    inverse_y = compute(
+        negative, equation="linear", weight_by="inverse_y"
+    ).y_results[0]
+    assert inverse_y.weighted_out_pairs == 1
+    assert inverse_y.fit.n == 5
+    assert inverse_y.fit.note is not None
+    assert "excluded" in inverse_y.fit.note
+
+    all_invalid = compute(
+        [[str(x), str(-float(x))] for x in range(1, 6)],
+        equation="linear",
+        weight_by="inverse_y_squared",
+    ).y_results[0]
+    assert all_invalid.weighted_out_pairs == 5
+    assert all_invalid.fit.available is False
+    assert all_invalid.fit.note is not None
+    assert "excluded" in all_invalid.fit.note
+
+
+def test_weight_choice_validation() -> None:
+    with pytest.raises(ValidationError):
+        NonlinearRegressionParams(equation="linear", weight_by="bad")  # type: ignore[arg-type]
 
 
 def test_fixed_and_bound_validation_errors() -> None:

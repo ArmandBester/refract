@@ -6,9 +6,14 @@ import numpy as np
 
 from app.stats.column_data import cell_at, classify_cell
 from app.stats.common import ResidualDiagnostics, shapiro_wilk, sign_runs_test
+from app.stats.nonlinear_regression_equations import EQUATIONS
 from app.stats.nonlinear_regression_fit import NonlinearFit, fit_nonlinear
-from app.stats.nonlinear_regression_global import compute_global_nonlinear
-from app.stats.nonlinear_regression_global_helpers import YSeriesData
+from app.stats.nonlinear_regression_global import fit_global_nonlinear
+from app.stats.nonlinear_regression_global_helpers import (
+    YSeriesData,
+    build_checks,
+    global_summary,
+)
 from app.stats.nonlinear_regression_models import (
     NonlinearBandPoint,
     NonlinearCurvePoint,
@@ -76,6 +81,46 @@ def _fit_result(fit: NonlinearFit) -> NonlinearFitResult:
             for point in fit.interpolations
         ],
         note=fit.note,
+    )
+
+
+def compute_global_nonlinear(
+    data: NonlinearRegressionInput,
+    params: NonlinearRegressionParams,
+    x_index: int,
+    x_title: str,
+    series: list[YSeriesData],
+) -> NonlinearRegressionResult:
+    """Return the analysis result for a shared-parameter global fit."""
+    definition = EQUATIONS[params.equation]
+    shared_set = set(params.shared_parameters or [])
+    shared_names = [name for name in definition.parameters if name in shared_set]
+    computation = fit_global_nonlinear(
+        equation=params.equation,
+        confidence_level=params.confidence_level,
+        initial_values=params.initial_values,
+        fixed_values=params.fixed_values,
+        bounds=params.bounds,
+        shared_parameters=params.shared_parameters or [],
+        x_title=x_title,
+        series=series,
+        interpolation_y=params.interpolation_y,
+        weight_by=params.weight_by,
+    )
+    return NonlinearRegressionResult(
+        table_id=data.table_id,
+        table_name=data.table_name,
+        kind=data.kind,
+        params=params,
+        x_column_index=x_index,
+        x_column_title=x_title,
+        y_results=[],
+        global_fit=computation.fit,
+        global_y_results=computation.y_results,
+        checks=build_checks(
+            computation.y_results, params.alpha, computation.pooled_normality
+        ),
+        summary=global_summary(computation.fit, shared_names),
     )
 
 
@@ -153,6 +198,7 @@ def compute_nonlinear_regression(
             params.fixed_values,
             params.bounds,
             params.interpolation_y,
+            params.weight_by,
         )
         residuals_list = list(fit.residuals)
         normality = shapiro_wilk(np.asarray(residuals_list, dtype=float))
@@ -164,6 +210,7 @@ def compute_nonlinear_regression(
                 n_pairs=item.n_pairs,
                 missing_pairs=item.missing_pairs,
                 non_numeric_pairs=item.non_numeric_pairs,
+                weighted_out_pairs=fit.weighted_out_pairs,
                 x_title=x_title,
                 fit=_fit_result(fit),
                 diagnostics=ResidualDiagnostics(

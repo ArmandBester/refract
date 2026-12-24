@@ -2533,6 +2533,12 @@ export interface NonlinearParameterBounds {
   upper?: number | null;
 }
 
+export type NonlinearWeightBy =
+  | "none"
+  | "inverse_y"
+  | "inverse_y_squared"
+  | "inverse_x_squared";
+
 export interface XyGraphParams {
   graph_type: XyGraphType;
   confidence_level: number;
@@ -2542,6 +2548,7 @@ export interface XyGraphParams {
   bounds?: Record<string, NonlinearParameterBounds> | null;
   shared_parameters?: string[] | null;
   interpolation_y?: number[] | null;
+  weight_by?: NonlinearWeightBy;
   style: XyGraphStyle;
 }
 
@@ -3161,6 +3168,7 @@ export interface NonlinearRegressionParams {
   bounds?: Record<string, NonlinearParameterBounds> | null;
   shared_parameters?: string[] | null;
   interpolation_y?: number[] | null;
+  weight_by?: NonlinearWeightBy;
 }
 
 export interface NonlinearParameterResult {
@@ -3221,6 +3229,7 @@ export interface NonlinearRegressionYResult {
   n_pairs: number;
   missing_pairs: number;
   non_numeric_pairs: number;
+  weighted_out_pairs: number;
   x_title: string;
   fit: NonlinearFitResult;
   diagnostics: NonlinearDiagnostics;
@@ -3250,6 +3259,7 @@ export interface NonlinearGlobalYResult {
   n_pairs: number;
   missing_pairs: number;
   non_numeric_pairs: number;
+  weighted_out_pairs: number;
   x_title: string;
   initial_values: Record<string, number>;
   parameters: NonlinearParameterResult[];

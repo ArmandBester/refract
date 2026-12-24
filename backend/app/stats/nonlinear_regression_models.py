@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, model_validator
 from app.stats.common import AssumptionCheck, ResidualDiagnostics
 from app.stats.nonlinear_regression_equations import EQUATIONS, NonlinearEquation
 from app.stats.nonlinear_regression_interpolation import MAX_INTERPOLATION_TARGETS
+from app.stats.nonlinear_regression_weights import WeightChoice
 
 
 class NonlinearRegressionInputError(ValueError):
@@ -150,6 +151,7 @@ class NonlinearRegressionParams(BaseModel):
     bounds: dict[str, NonlinearParameterBounds] | None = None
     shared_parameters: list[str] | None = None
     interpolation_y: list[float] | None = None
+    weight_by: WeightChoice = "none"
 
     @model_validator(mode="after")
     def _validate_constraints(self) -> NonlinearRegressionParams:
@@ -240,6 +242,7 @@ class NonlinearRegressionYResult(BaseModel):
     n_pairs: int
     missing_pairs: int
     non_numeric_pairs: int
+    weighted_out_pairs: int = 0
     x_title: str
     fit: NonlinearFitResult
     diagnostics: ResidualDiagnostics
@@ -269,6 +272,7 @@ class NonlinearGlobalYResult(BaseModel):
     n_pairs: int
     missing_pairs: int
     non_numeric_pairs: int
+    weighted_out_pairs: int = 0
     x_title: str
     initial_values: dict[str, float] = Field(default_factory=dict)
     parameters: list[NonlinearParameterResult] = Field(default_factory=list)

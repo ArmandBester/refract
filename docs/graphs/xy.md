@@ -34,9 +34,10 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `bounds` | `null` | object or `null` | Optional `{lower, upper}` bounds for free parameters of a nonlinear equation |
 | `shared_parameters` | `null` | list of names or `null` | Optional non-fixed equation parameter names to fit as one shared value across all Y columns |
 | `interpolation_y` | `null` | list of up to 20 finite numbers or `null` | Optional target Y values to mark interpolated X values with confidence interval bars |
+| `weight_by` | `"none"` | `"none"`, `"inverse_y"`, `"inverse_y_squared"`, `"inverse_x_squared"` | Optional weighting for nonlinear fits; rows with undefined weights are excluded and reported in series notes |
 | `style` | see below | `XyGraphStyle` | Explicit display style |
 
-`initial_values`, `fixed_values`, `bounds`, `shared_parameters`, and `interpolation_y` are rejected for non-nonlinear graph types. They follow the validation rules in `docs/stats/nonlinear-regression.md`. When `shared_parameters` is non-empty, the graph requires at least two Y columns; without shared parameters, a nonlinear graph still requires exactly one Y column.
+`initial_values`, `fixed_values`, `bounds`, `shared_parameters`, `interpolation_y`, and non-`none` `weight_by` are rejected for non-nonlinear graph types. They follow the validation rules in `docs/stats/nonlinear-regression.md`. When `shared_parameters` is non-empty, the graph requires at least two Y columns; without shared parameters, a nonlinear graph still requires exactly one Y column.
 
 `XyGraphStyle` has the shared `GraphStyle` fields plus two XY fields:
 
@@ -140,7 +141,7 @@ Reference: base R `lm` and `predict(fit, interval = "confidence")` /
 Reference: base R `nls`; see `docs/stats/nonlinear-regression.md`.
 
 - Without shared parameters, requires exactly one Y column and an explicit `equation`; zero or multiple Y columns return 422, and a missing equation returns 422. With non-empty `shared_parameters`, requires at least two Y columns and uses the shared-parameter global fit.
-- Uses the shared backend nonlinear regression fit on the valid X-Y pairs, including optional `initial_values`, `fixed_values`, `bounds`, and `shared_parameters`. The result echoes these params.
+- Uses the shared backend nonlinear regression fit on the valid X-Y pairs, including optional `initial_values`, `fixed_values`, `bounds`, `shared_parameters`, `interpolation_y`, and `weight_by`. The result echoes these params. Rows excluded by weighting add a per-series note with the count.
 - For a single-Y fit that is available, the figure has two stacked panels that share X. The top panel draws the confidence band (two filled traces named `<level>% confidence band`), the fitted curve (`lines`, 100 grid points over the observed X range, named `Fitted <equation label>`), and the observed points (`markers`, named with the Y column title). The bottom panel draws `Standardized residuals` against observed X, with a zero line, dashed lines at `-2` and `+2`, and a `±2` label.
 - For a global fit that is available, the top panel draws each Y column in table order: its confidence band (`<level>% confidence band: <Y title>`), its fitted curve (`Fitted <Y title>: <equation label>`), and its observed points (named with the Y column title). Below the top panel there is one stacked residual panel per Y column, named `<Y title>: standardized residuals`, with Y axis title `Standardized residual: <Y title>` and the same zero and `±2` threshold lines. The last panel has the X axis title.
 - Confidence bands use the fit's delta-method limits and display color with alpha `0.28`, the same fill as regression confidence bands. If the fit has no band points (all parameters fixed or singular covariance), the band traces are omitted and the fit note appears in graph notes. Residual panels are still drawn.
@@ -172,7 +173,8 @@ hidden and only the notes are shown.
   pair classification and notes, scatter vs line gap behavior with edge trimming,
   unavailable series/table notes,   explicit style application and HTML escaping, per-series style order, repetition,
   single-series fallback, shared nonlinear trace styles, nonlinear interpolation
-  markers and error bars, validation errors, extreme finite values, strict JSON, and
+  markers and error bars, weighting and excluded-row notes, validation errors,
+  extreme finite values, strict JSON, and
   Hypothesis row-order/JSON checks.
 - **API tests:** `backend/tests/api/test_xy_graphs.py` covers defaults and explicit
   param echo, row order, line params, recomputation after cell edits, 422 validation

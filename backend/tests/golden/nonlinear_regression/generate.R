@@ -104,6 +104,36 @@ cases <- list(
       Slope = 1.7175757575757578
     ),
     interpolation_y = c(10)
+  ),
+  list(
+    input = "input_linear.csv",
+    equation = "linear",
+    label = "straight line",
+    formula = "Y = Intercept + Slope * X",
+    formula_rhs = "Intercept + Slope * x",
+    start = c(Intercept = 0, Slope = 1),
+    weight_by = "inverse_y_squared",
+    interpolation_y = c(5.5)
+  ),
+  list(
+    input = "input_gaussian.csv",
+    equation = "gaussian",
+    label = "Gaussian",
+    formula = "Y = Baseline + Amplitude * exp(-0.5 * ((X - Mean) / SD)^2)",
+    formula_rhs = "Baseline + Amplitude * exp(-0.5 * ((x - Mean) / SD)^2)",
+    start = c(Baseline = 2, Amplitude = 8, Mean = 1, SD = 2),
+    weight_by = "inverse_y",
+    interpolation_y = c(6)
+  ),
+  list(
+    input = "input_one_phase_decay.csv",
+    equation = "one_phase_decay",
+    label = "one-phase decay",
+    formula = "Y = Plateau + Span * exp(-k * X)",
+    formula_rhs = "Plateau + Span * exp(-k * x)",
+    start = c(Plateau = 1.5, Span = 8.5, k = 0.4),
+    weight_by = "inverse_x_squared",
+    interpolation_y = c(4)
   )
 )
 
@@ -245,9 +275,12 @@ json_interpolations <- function(
   paste0("[", paste(entries, collapse = ", "), "]")
 }
 
-json_residual_points <- function(x, y, residuals_values, residual_se) {
+json_residual_points <- function(
+  x, y, residuals_values, residual_se, diagnostic_residuals = NULL
+) {
   fitted <- y - residuals_values
-  standardized <- if (residual_se > 0) residuals_values / residual_se else residuals_values * 0
+  source <- if (is.null(diagnostic_residuals)) residuals_values else diagnostic_residuals
+  standardized <- if (residual_se > 0) source / residual_se else source * 0
   paste(
     sprintf(
       '{"x": %.17g, "fitted": %.17g, "residual": %.17g, "standardized_residual": %.17g}',
@@ -262,6 +295,31 @@ for (i in seq_along(cases)) {
   data <- read.csv(file.path(base_dir, case$input), check.names = FALSE)
   x <- as.numeric(data[["X"]])
   y <- as.numeric(data[["Y"]])
+  n_pairs <- length(x)
+  weight_by <- if (is.null(case$weight_by)) "none" else case$weight_by
+  if (weight_by == "none") {
+    valid_weight <- rep(TRUE, length(x))
+    weights <- rep(1, length(x))
+  } else if (weight_by == "inverse_y") {
+    valid_weight <- is.finite(y) & y > 0
+    weights <- rep(1, length(x))
+    weights[valid_weight] <- 1 / y[valid_weight]
+  } else if (weight_by == "inverse_y_squared") {
+    valid_weight <- is.finite(y) & y > 0
+    weights <- rep(1, length(x))
+    weights[valid_weight] <- 1 / (y[valid_weight]^2)
+  } else if (weight_by == "inverse_x_squared") {
+    valid_weight <- is.finite(x) & x != 0
+    weights <- rep(1, length(x))
+    weights[valid_weight] <- 1 / (x[valid_weight]^2)
+  } else {
+    stop("unknown weight_by")
+  }
+  valid_weight <- valid_weight & is.finite(weights) & weights > 0
+  weighted_out_pairs <- sum(!valid_weight)
+  x <- x[valid_weight]
+  y <- y[valid_weight]
+  weights <- weights[valid_weight]
   n <- length(x)
   parameter_names <- names(case$start)
   p <- length(parameter_names)
@@ -285,6 +343,7 @@ for (i in seq_along(cases)) {
       formula = as.formula(paste("y ~", rhs)),
       data = data.frame(x = x, y = y),
       start = free_start,
+      weights = weights,
       control = nls.control(maxiter = 200, minFactor = 1e-12)
     )
     if (length(bounds) > 0) {
@@ -355,14 +414,16 @@ for (i in seq_along(cases)) {
     collapse = ", "
   )
 
-  rss <- sum(residuals_values^2)
-  tss <- sum((y - mean(y))^2)
+  rss <- sum(weights * residuals_values^2)
+  weighted_mean <- sum(weights * y) / sum(weights)
+  tss <- sum(weights * (y - weighted_mean)^2)
   r_squared <- 1 - rss / tss
   adjusted_r_squared <- 1 - (1 - r_squared) * (n - 1) / df
   residual_se <- sqrt(rss / df)
+  weighted_residuals <- sqrt(weights) * residuals_values
 
-  sh <- shapiro.test(residuals_values)
-  res_signs <- sign(residuals_values)
+  sh <- shapiro.test(weighted_residuals)
+  res_signs <- sign(weighted_residuals)
   res_signs <- res_signs[res_signs != 0]
   runs <- 1 + sum(diff(res_signs) != 0)
   n_pos <- sum(res_signs > 0)
@@ -383,7 +444,7 @@ for (i in seq_along(cases)) {
     sprintf('{"x": %.17g, "y": %.17g}', grid, curve_y),
     collapse = ", "
   )
-  residuals_json <- paste(sprintf("%.17g", residuals_values), collapse = ", ")
+  residuals_json <- paste(sprintf("%.17g", weighted_residuals), collapse = ", ")
   single_fn <- function(x_value, theta) {
     if (length(theta) > 0) {
       values <- stats::setNames(as.list(theta), free_names)
@@ -413,7 +474,7 @@ for (i in seq_along(cases)) {
     t_critical
   )
   residual_points_json <- json_residual_points(
-    x, y, residuals_values, residual_se
+    x, y, residuals_values, residual_se, weighted_residuals
   )
   start_json <- paste(
     sprintf('"%s": %.17g', parameter_names, as.numeric(case$start)),
@@ -434,6 +495,7 @@ for (i in seq_along(cases)) {
       "fixed_values": %s,
       "bounds": %s,
       "interpolation_y": %s,
+      "weight_by": "%s",
       "initial_values": {%s}
     },
     "x_column_index": 0,
@@ -445,6 +507,7 @@ for (i in seq_along(cases)) {
         "n_pairs": %d,
         "missing_pairs": 0,
         "non_numeric_pairs": 0,
+        "weighted_out_pairs": %d,
         "x_title": "X",
         "fit": {
           "available": true,
@@ -484,8 +547,10 @@ for (i in seq_along(cases)) {
     json_number_map(fixed),
     json_bounds(bounds),
     json_targets(interpolation_targets),
+    weight_by,
     free_start_json,
-    n,
+    n_pairs,
+    weighted_out_pairs,
     case$equation,
     case$label,
     case$formula,
@@ -569,6 +634,17 @@ global_cases <- list(
     start = c(Span = 5, k = 0.5),
     r_map = list(Y1 = c(k = "k1"), Y2 = c(k = "k2")),
     interpolation_y = c(4)
+  ),
+  list(
+    equation = "linear",
+    label = "straight line",
+    shared = c("Slope"),
+    fixed = list(),
+    bounds = list(),
+    start = c(Intercept = 4, Slope = 0.1),
+    r_map = list(Y1 = c(Intercept = "Intercept1"), Y2 = c(Intercept = "Intercept2")),
+    interpolation_y = c(10),
+    weight_by = "inverse_y_squared"
   )
 )
 
@@ -588,6 +664,35 @@ for (i in seq_along(global_cases)) {
     data.frame(x = global_data$X, y = global_data$Y2, g = 2)
   )
   long <- long[!is.na(long$y), ]
+  original_n_by_group <- c(
+    sum(long$g == 1),
+    sum(long$g == 2)
+  )
+  weight_by <- if (is.null(case$weight_by)) "none" else case$weight_by
+  if (weight_by == "none") {
+    valid_weight <- rep(TRUE, nrow(long))
+    long$weight <- rep(1, nrow(long))
+  } else if (weight_by == "inverse_y") {
+    valid_weight <- is.finite(long$y) & long$y > 0
+    long$weight <- rep(1, nrow(long))
+    long$weight[valid_weight] <- 1 / long$y[valid_weight]
+  } else if (weight_by == "inverse_y_squared") {
+    valid_weight <- is.finite(long$y) & long$y > 0
+    long$weight <- rep(1, nrow(long))
+    long$weight[valid_weight] <- 1 / (long$y[valid_weight]^2)
+  } else if (weight_by == "inverse_x_squared") {
+    valid_weight <- is.finite(long$x) & long$x != 0
+    long$weight <- rep(1, nrow(long))
+    long$weight[valid_weight] <- 1 / (long$x[valid_weight]^2)
+  } else {
+    stop("unknown weight_by")
+  }
+  valid_weight <- valid_weight & is.finite(long$weight) & long$weight > 0
+  weighted_out_by_group <- c(
+    original_n_by_group[1] - sum(valid_weight & long$g == 1),
+    original_n_by_group[2] - sum(valid_weight & long$g == 2)
+  )
+  long <- long[valid_weight, ]
   n <- nrow(long)
 
   start <- numeric(0)
@@ -623,6 +728,7 @@ for (i in seq_along(global_cases)) {
     formula = as.formula(paste("y ~", rhs)),
     data = long,
     start = start,
+    weights = long$weight,
     control = nls.control(maxiter = 200, minFactor = 1e-12)
   )
   if (length(bounds) > 0) {
@@ -693,8 +799,10 @@ for (i in seq_along(global_cases)) {
   global_start_json <- paste(global_init_parts, collapse = ", ")
 
   residuals_all <- residuals(fit)
-  rss <- sum(residuals_all^2)
-  tss <- sum((long$y - mean(long$y))^2)
+  weighted_all <- sqrt(long$weight) * residuals_all
+  rss <- sum(long$weight * residuals_all^2)
+  weighted_mean <- sum(long$weight * long$y) / sum(long$weight)
+  tss <- sum(long$weight * (long$y - weighted_mean)^2)
   r_squared <- 1 - rss / tss
   adjusted_r_squared <- 1 - (1 - r_squared) * (n - 1) / df
   residual_se <- sqrt(rss / df)
@@ -721,9 +829,12 @@ for (i in seq_along(global_cases)) {
     title <- global_groups[[g]]
     y_group <- long$y[long$g == g]
     x_group <- long$x[long$g == g]
+    weight_group <- long$weight[long$g == g]
     res_group <- residuals_all[long$g == g]
-    rss_group <- sum(res_group^2)
-    tss_group <- sum((y_group - mean(y_group))^2)
+    weighted_res_group <- weighted_all[long$g == g]
+    rss_group <- sum(weight_group * res_group^2)
+    group_mean <- sum(weight_group * y_group) / sum(weight_group)
+    tss_group <- sum(weight_group * (y_group - group_mean)^2)
     r2_group <- 1 - rss_group / tss_group
     grid <- seq(min(x_group), max(x_group), length.out = 100)
     curve_y <- as.numeric(predict(fit, newdata = data.frame(x = grid, g = g)))
@@ -737,7 +848,7 @@ for (i in seq_along(global_cases)) {
     half_g <- t_critical * sqrt(pmax(0, variance_g))
     band_json_g <- json_band(grid, curve_y - half_g, curve_y + half_g)
     residual_points_json_g <- json_residual_points(
-      x_group, y_group, res_group, residual_se
+      x_group, y_group, res_group, residual_se, weighted_res_group
     )
     global_interpolation_targets <- if (is.null(case$interpolation_y)) NULL else case$interpolation_y
     interpolations_json_g <- json_interpolations(
@@ -750,8 +861,8 @@ for (i in seq_along(global_cases)) {
       joint_covariance,
       t_critical
     )
-    sh_group <- shapiro.test(res_group)
-    res_signs <- sign(res_group)
+    sh_group <- shapiro.test(weighted_res_group)
+    res_signs <- sign(weighted_res_group)
     res_signs <- res_signs[res_signs != 0]
     runs <- NULL
     expected_runs <- NA_real_
@@ -794,6 +905,7 @@ for (i in seq_along(global_cases)) {
         "n_pairs": %d,
         "missing_pairs": %d,
         "non_numeric_pairs": 0,
+        "weighted_out_pairs": %d,
         "x_title": "X",
         "initial_values": {%s},
         "parameters": [%s],
@@ -814,8 +926,9 @@ for (i in seq_along(global_cases)) {
       }',
       g,
       title,
-      sum(!is.na(y_group)),
+      original_n_by_group[g],
       sum(is.na(original_column)),
+      weighted_out_by_group[g],
       y_start_json,
       y_param_json,
       r2_group,
@@ -829,7 +942,7 @@ for (i in seq_along(global_cases)) {
       optional_number(expected_runs),
       optional_number(runs_z),
       optional_number(runs_p),
-      paste(sprintf("%.17g", res_group), collapse = ", ")
+      paste(sprintf("%.17g", weighted_res_group), collapse = ", ")
     )
   }
 
@@ -849,6 +962,7 @@ for (i in seq_along(global_cases)) {
       "fixed_values": %s,
       "bounds": %s,
       "interpolation_y": %s,
+      "weight_by": "%s",
       "initial_values": {%s}
     },
     "x_column_index": 0,
@@ -878,6 +992,7 @@ for (i in seq_along(global_cases)) {
     json_number_map(fixed),
     json_bounds(bounds),
     json_targets(global_interpolation_targets),
+    weight_by,
     paste(params_start_parts, collapse = ", "),
     case$equation,
     case$label,

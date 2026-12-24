@@ -6,10 +6,12 @@ import {
   computeNonlinearRegression,
   type NonlinearEquation,
   type NonlinearRegressionParams,
+  type NonlinearWeightBy,
 } from "../api/client";
 import NonlinearConstraintControls from "./NonlinearConstraintControls";
 import {
   NONLINEAR_EQUATION_OPTIONS,
+  NONLINEAR_WEIGHT_OPTIONS,
   emptyNonlinearConstraintDrafts,
   parseInterpolationTargets,
   parseNonlinearConstraintDrafts,
@@ -51,6 +53,7 @@ export default function NonlinearRegressionPanel({
       emptyNonlinearConstraintDrafts(DEFAULT_PARAMS.equation),
     );
   const [sharedParameters, setSharedParameters] = useState<string[]>([]);
+  const [weightBy, setWeightBy] = useState<NonlinearWeightBy>("none");
   const [interpolationDraft, setInterpolationDraft] = useState("");
   const [applied, setApplied] = useState<NonlinearRegressionParams>(DEFAULT_PARAMS);
   const [formError, setFormError] = useState<string | null>(null);
@@ -100,6 +103,7 @@ export default function NonlinearRegressionPanel({
       bounds: constraints.bounds,
       shared_parameters: shared.length > 0 ? shared : null,
       interpolation_y: interpolation.values,
+      weight_by: weightBy,
     });
   };
 
@@ -166,6 +170,22 @@ export default function NonlinearRegressionPanel({
             value={draft.alpha}
             onChange={(event) => setDraft({ ...draft, alpha: event.target.value })}
           />
+        </div>
+        <div>
+          <label htmlFor="nlr-weight">Weighting</label>
+          <select
+            id="nlr-weight"
+            value={weightBy}
+            onChange={(event) =>
+              setWeightBy(event.target.value as NonlinearWeightBy)
+            }
+          >
+            {NONLINEAR_WEIGHT_OPTIONS.map((option) => (
+              <option key={option.key} value={option.key}>
+                {option.label}
+              </option>
+            ))}
+          </select>
         </div>
         <div>
           <label htmlFor="nlr-interpolation">Interpolation Y values</label>
