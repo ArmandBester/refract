@@ -296,6 +296,14 @@ def _not_recomputed_item(
     )
 
 
+def _skipped_item(
+    saved: SavedAnalysis, previous_summary: str, reason: str
+) -> dict[str, Any]:
+    return _not_recomputed_item(
+        saved, previous_summary, "skipped", _SKIP_MESSAGES[reason], reason
+    )
+
+
 def _recompute_one(
     db: Session, table: DataTable, saved: SavedAnalysis, expected_version: int
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
@@ -303,9 +311,7 @@ def _recompute_one(
     try:
         previous_result = saved.result
     except ObjectDeletedError:
-        return _not_recomputed_item(
-            saved, previous_summary, "skipped", _SKIP_MESSAGES["deleted"], "deleted"
-        ), None
+        return _skipped_item(saved, previous_summary, "deleted"), None
     previous_snapshot = {
         "saved_id": saved.id,
         "result": previous_result,
@@ -342,9 +348,7 @@ def _recompute_one(
     if saved_id is None:
         exists = db.scalar(select(SavedAnalysis.id).where(SavedAnalysis.id == saved.id))
         reason = "deleted" if exists is None else "changed"
-        return _not_recomputed_item(
-            saved, previous_summary, "skipped", _SKIP_MESSAGES[reason], reason
-        ), None
+        return _skipped_item(saved, previous_summary, reason), None
     db.refresh(saved)
     item = _item_payload(
         saved,
