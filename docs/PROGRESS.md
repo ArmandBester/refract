@@ -1304,9 +1304,9 @@ panel and trace counts. Result views update their residual plot caption.
 - Tests: unit tests for the registry and fingerprint; API tests for CRUD, staleness, recompute,
   failed recompute, background bulk recompute progress, undo, pinned order, validation,
   limits, cascade delete, authentication, and multi-user ownership. With
-  `REFRACT_TEST_DATABASE_URL` set, the full saved-analysis API module also runs on
-  Postgres, plus Postgres-specific simultaneous-request tests. Docs: ADR 0008, ADR 0009,
-  and ADR 0004 update.
+  `REFRACT_TEST_DATABASE_URL` set, the project, table, auth, graph-settings, and
+  saved-analysis API modules run on both SQLite and Postgres, plus Postgres-specific
+  simultaneous-request tests. Docs: ADR 0008, ADR 0009, and ADR 0004 update.
 
 ## Next
 
@@ -1335,8 +1335,8 @@ panel and trace counts. Result views update their residual plot caption.
 - No login rate limiting or account lockout yet in `multi_user` mode.
 - `single_user` mode is unauthenticated; it binds to `127.0.0.1` in compose and logs a
   warning, but does not block non-local clients if the bind is changed.
-- `multi_user` Postgres mode has API coverage via SQLite in pytest and a compose smoke
-  path; a dedicated Postgres service-container pytest job is not set up yet.
+- Multi-user Postgres API behavior is covered for projects, tables, auth, graph settings,
+  and saved analyses; the remaining API test modules still use SQLite in pytest.
 - Grid chosen (Glide Data Grid, ADR 0002). Table editing, Column descriptive
   statistics, one-sample t/Wilcoxon tests, two-group comparisons, multiple t tests with
   FDR/Bonferroni adjustment, ordinary/Welch one-way ANOVA, Kruskal-Wallis, ROUT

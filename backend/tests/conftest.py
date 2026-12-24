@@ -34,6 +34,20 @@ elif REQUIRE_POSTGRES_TESTS:
         "REFRACT_TEST_DATABASE_URL must be set when REFRACT_REQUIRE_POSTGRES_TESTS=1"
     )
 
+_BACKENDS = [
+    "sqlite",
+    pytest.param(
+        "postgres",
+        marks=[
+            pytest.mark.postgres,
+            pytest.mark.skipif(
+                not POSTGRES_TEST_URL,
+                reason="Set REFRACT_TEST_DATABASE_URL to run Postgres tests",
+            ),
+        ],
+    ),
+]
+
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item: pytest.Item) -> Iterator[None]:
@@ -102,6 +116,20 @@ def app_factory(sqlite_app_factory: Callable[..., TestClient]) -> Callable[..., 
     return sqlite_app_factory
 
 
+@pytest.fixture(params=_BACKENDS)
+def database_backend(request: pytest.FixtureRequest) -> str:
+    return str(request.param)
+
+
+@pytest.fixture
+def both_backends_app_factory(
+    database_backend: str,
+    sqlite_app_factory: Callable[..., TestClient],
+    postgres_app_factory: Callable[..., AbstractContextManager[TestClient]],
+) -> Callable[..., AbstractContextManager[TestClient]]:
+    return sqlite_app_factory if database_backend == "sqlite" else postgres_app_factory
+
+
 @pytest.fixture
 def postgres_app_factory(
     tmp_path: Path,
@@ -109,13 +137,14 @@ def postgres_app_factory(
     static_dir = str(tmp_path / "static")
 
     @contextmanager
-    def build(mode: str = "single_user") -> Iterator[TestClient]:
+    def build(mode: str = "single_user", **overrides: object) -> Iterator[TestClient]:
         with _postgres_schema_url() as url:
             _run_migrations(url)
             settings = Settings(
                 auth_mode=mode,  # type: ignore[arg-type]
                 database_url=url,
                 static_dir=static_dir,
+                **overrides,
             )
             with TestClient(create_app(settings)) as client:
                 yield client

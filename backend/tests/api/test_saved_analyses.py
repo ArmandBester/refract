@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 import threading
 import time
 from pathlib import Path
@@ -16,29 +15,17 @@ from app.db.session import create_engine_from_url, make_session_factory
 from app.main import create_app
 from app.models import DataTable, SavedAnalysis, SavedAnalysisRecomputeJob
 
-_BACKENDS = [
-    "sqlite",
-    pytest.param(
-        "postgres",
-        marks=[
-            pytest.mark.postgres,
-            pytest.mark.skipif(
-                not os.environ.get("REFRACT_TEST_DATABASE_URL"),
-                reason="Set REFRACT_TEST_DATABASE_URL to run Postgres tests",
-            ),
-        ],
-    ),
-]
+
+@pytest.fixture
+def app_factory(both_backends_app_factory):
+    return both_backends_app_factory
 
 
-@pytest.fixture(params=_BACKENDS)
-def app_factory(request: pytest.FixtureRequest, sqlite_app_factory, postgres_app_factory):
-    return sqlite_app_factory if request.param == "sqlite" else postgres_app_factory
-
-
-@pytest.fixture(params=_BACKENDS)
-def restart_database_url(request: pytest.FixtureRequest, tmp_path: Path) -> str:
-    if request.param == "sqlite":
+@pytest.fixture
+def restart_database_url(
+    request: pytest.FixtureRequest, database_backend: str, tmp_path: Path
+) -> str:
+    if database_backend == "sqlite":
         return f"sqlite:///{tmp_path / 'restart.db'}"
     return str(request.getfixturevalue("postgres_database_url"))
 

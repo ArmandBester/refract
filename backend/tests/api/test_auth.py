@@ -2,9 +2,15 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from sqlalchemy import update
 
 from app.models import AuthSession
+
+
+@pytest.fixture
+def app_factory(both_backends_app_factory):
+    return both_backends_app_factory
 
 
 def test_single_user_lands_authenticated(app_factory) -> None:

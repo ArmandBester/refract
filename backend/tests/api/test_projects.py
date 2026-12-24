@@ -1,5 +1,12 @@
 from __future__ import annotations
 
+import pytest
+
+
+@pytest.fixture
+def app_factory(both_backends_app_factory):
+    return both_backends_app_factory
+
 
 def test_single_user_project_crud(app_factory) -> None:
     with app_factory("single_user") as client:
