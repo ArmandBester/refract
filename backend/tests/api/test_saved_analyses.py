@@ -667,7 +667,7 @@ def test_bulk_recompute_skips_renamed_and_deleted_saved_analyses(
                 f"/api/saved-analyses/{saved_ids[1]}", json={"title": "Renamed during job"}
             )
             assert renamed.status_code == 200
-            deleted = client.delete(f"/api/saved-analyses/{saved_ids[2]}")
+            deleted = client.delete(f"/api/saved-analyses/{saved_ids[0]}")
             assert deleted.status_code == 204
         finally:
             release.set()
@@ -679,15 +679,15 @@ def test_bulk_recompute_skips_renamed_and_deleted_saved_analyses(
         assert finished["failed"] == 0
         assert finished["skipped"] == 2
         by_id = {item["id"]: item for item in finished["items"]}
-        assert by_id[saved_ids[0]]["status"] == "recomputed"
+        assert by_id[saved_ids[2]]["status"] == "recomputed"
         assert by_id[saved_ids[1]]["status"] == "skipped"
         assert by_id[saved_ids[1]]["skip_reason"] == "changed"
-        assert by_id[saved_ids[2]]["status"] == "skipped"
-        assert by_id[saved_ids[2]]["skip_reason"] == "deleted"
+        assert by_id[saved_ids[0]]["status"] == "skipped"
+        assert by_id[saved_ids[0]]["skip_reason"] == "deleted"
         renamed_detail = client.get(f"/api/saved-analyses/{saved_ids[1]}").json()
         assert renamed_detail["title"] == "Renamed during job"
         assert renamed_detail["result"]["columns"][0]["mean"] == 2.0
-        assert client.get(f"/api/saved-analyses/{saved_ids[2]}").status_code == 404
+        assert client.get(f"/api/saved-analyses/{saved_ids[0]}").status_code == 404
 
 
 def test_undo_does_not_overwrite_analysis_changed_after_bulk_recompute(

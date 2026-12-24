@@ -8,6 +8,7 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy import case, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import ObjectDeletedError
 
 from app.api.schemas import (
     SavedAnalysisCreate,
@@ -299,7 +300,12 @@ def _recompute_one(
     db: Session, table: DataTable, saved: SavedAnalysis, expected_version: int
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
     previous_summary = saved.summary
-    previous_result = saved.result
+    try:
+        previous_result = saved.result
+    except ObjectDeletedError:
+        return _not_recomputed_item(
+            saved, previous_summary, "skipped", _SKIP_MESSAGES["deleted"], "deleted"
+        ), None
     previous_snapshot = {
         "saved_id": saved.id,
         "result": previous_result,
