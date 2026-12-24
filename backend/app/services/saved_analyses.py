@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 from datetime import UTC, datetime
 from typing import Any
 
@@ -282,11 +283,23 @@ def _recompute_one(
     return item, previous_snapshot
 
 
+def _table_snapshot(table: DataTable) -> DataTable:
+    return DataTable(
+        id=table.id,
+        project_id=table.project_id,
+        name=table.name,
+        kind=table.kind,
+        columns=copy.deepcopy(table.columns),
+        rows=copy.deepcopy(table.rows),
+    )
+
+
 def run_recompute_job(db: Session, table_id: int) -> None:
     job = get_recompute_job(db, table_id)
     table = db.get(DataTable, table_id)
     if job is None or table is None or job.status != "running":
         return
+    table = _table_snapshot(table)
     stale = _stale_saved_analyses(db, table)
     job.total_stale = len(stale)
     db.commit()

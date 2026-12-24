@@ -22,9 +22,11 @@ the reusable process-pool and Server-Sent Events infrastructure is not built yet
   starting another. When no stale results exist, the job is immediately `completed` with a
   zero total.
 - **Worker:** the API submits the job to a small in-process `ThreadPoolExecutor` owned by
-  the app lifespan. The worker opens its own database session, recomputes one stale result
-  at a time, commits each saved result and job progress, and stores each successful undo
-  snapshot as it goes. Unexpected worker errors mark the job `failed` and keep committed
+  the app lifespan. The worker opens its own database session, copies the table state when
+  the job starts, and recomputes one stale result at a time against that copy. Saved results
+  and fingerprints use the copied state, so edits made during the run leave those results
+  stale against the current table. The worker commits each saved result and job progress,
+  and stores each successful undo snapshot as it goes. Unexpected worker errors mark the job `failed` and keep committed
   progress. Shutdown waits for active workers before disposing the database engine.
 - **Progress:** `GET /api/tables/{table_id}/saved-analyses/recompute-stale` returns the
   current job (404 when none exists). The frontend polls this route every 500 ms while the

@@ -505,6 +505,71 @@ def test_bulk_recompute_runs_in_background_with_progress(app_factory, monkeypatc
         assert again.json()["total_stale"] == 0
 
 
+def test_bulk_recompute_uses_table_state_from_job_start(app_factory, monkeypatch) -> None:
+    started = threading.Event()
+    release = threading.Event()
+    lock = threading.Lock()
+    blocked = False
+    original_run = saved_service._run_analysis
+
+    def slow_run(table, analysis_key, params):
+        nonlocal blocked
+        with lock:
+            should_block = not blocked
+            blocked = True
+        if should_block:
+            started.set()
+            if not release.wait(timeout=5):
+                raise RuntimeError("test gate timed out")
+        return original_run(table, analysis_key, params)
+
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _column_table(client, project_id)
+        table_id = table["id"]
+        saved_ids = [
+            _save(
+                client,
+                table_id,
+                {
+                    "analysis_key": "descriptive",
+                    "title": title,
+                    "params": {"confidence_level": 0.95, "frequency_bins": 10, "alpha": 0.05},
+                },
+            )["id"]
+            for title in ("Summary A", "Summary B")
+        ]
+        edited = client.patch(
+            f"/api/tables/{table_id}/cells",
+            json={"updates": [{"row": 0, "col": 0, "value": "10"}]},
+        )
+        assert edited.status_code == 200
+        monkeypatch.setattr(saved_service, "_run_analysis", slow_run)
+
+        started_response = client.post(f"/api/tables/{table_id}/saved-analyses/recompute-stale")
+        assert started_response.status_code == 202
+        try:
+            assert started.wait(timeout=5)
+            mid_edit = client.patch(
+                f"/api/tables/{table_id}/cells",
+                json={"updates": [{"row": 0, "col": 0, "value": "20"}]},
+            )
+            assert mid_edit.status_code == 200
+        finally:
+            release.set()
+
+        finished = _wait_recompute_job(client, table_id)
+        assert finished["status"] == "completed"
+        assert finished["recomputed"] == 2
+        assert finished["failed"] == 0
+        for saved_id in saved_ids:
+            detail = client.get(f"/api/saved-analyses/{saved_id}").json()
+            assert detail["stale"] is True
+            assert detail["result"]["columns"][0]["mean"] == 5.0
+        listed = client.get(f"/api/tables/{table_id}/saved-analyses").json()
+        assert all(item["stale"] is True for item in listed)
+
+
 def test_restart_marks_running_recompute_job_as_interrupted(tmp_path: Path) -> None:
     url = f"sqlite:///{tmp_path / 'restart.db'}"
     engine = create_engine_from_url(url)
