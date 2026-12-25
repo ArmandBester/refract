@@ -138,11 +138,11 @@ def fit_global_comparison_model(
         per_y_start = [{name: initial_values[name] for name in per_y_names} for _ in series]
     else:
         pooled_y = np.concatenate([weighted.ys for _, weighted in prepared])
-        automatic_shared = default_initial_values(spec.equation, pooled_x, pooled_y)
+        automatic_shared = default_initial_values(spec.equation, pooled_x, pooled_y, fixed)
         shared_start = {name: automatic_shared[name] for name in shared_names}
         per_y_start = []
         for _, weighted in prepared:
-            automatic = default_initial_values(spec.equation, weighted.xs, weighted.ys)
+            automatic = default_initial_values(spec.equation, weighted.xs, weighted.ys, fixed)
             per_y_start.append({name: automatic[name] for name in per_y_names})
 
     bound_map: dict[str, NonlinearParameterBounds] = dict(spec.bounds or {})

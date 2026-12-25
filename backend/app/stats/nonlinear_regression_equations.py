@@ -107,6 +107,7 @@ def default_initial_values(
     equation: NonlinearEquation,
     xs: np.ndarray,
     ys: np.ndarray,
+    fixed_values: dict[str, float] | None = None,
 ) -> dict[str, float]:
     """Return deterministic starting values from the observed X and Y range."""
     x_min = float(xs.min())
@@ -118,6 +119,16 @@ def default_initial_values(
     if equation == "linear":
         x_mean = float(xs.mean())
         y_mean = float(ys.mean())
+        fixed = fixed_values or {}
+        if "Slope" in fixed:
+            slope = float(fixed["Slope"])
+            intercept = float(np.mean(ys - slope * xs))
+            return {"Intercept": intercept, "Slope": slope}
+        if "Intercept" in fixed:
+            intercept = float(fixed["Intercept"])
+            sxx = float(np.sum((xs - x_mean) ** 2))
+            slope = float(np.sum((xs - x_mean) * (ys - intercept)) / sxx) if sxx > 0 else 0.0
+            return {"Intercept": intercept, "Slope": slope}
         sxx = float(np.sum((xs - x_mean) ** 2))
         slope = float(np.sum((xs - x_mean) * (ys - y_mean)) / sxx) if sxx > 0 else 0.0
         return {"Intercept": y_mean - slope * x_mean, "Slope": slope}

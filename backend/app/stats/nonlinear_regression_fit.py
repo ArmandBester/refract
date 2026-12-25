@@ -157,7 +157,7 @@ def fit_nonlinear(
             weighted_out_pairs=weighted_out,
         )
     if initial_values is None:
-        automatic = default_initial_values(equation, xs, ys)
+        automatic = default_initial_values(equation, xs, ys, fixed)
         resolved_start = {name: automatic[name] for name in free_names}
 
     lower_bounds = np.asarray(
