@@ -82,6 +82,35 @@ def evaluate_equation(
             return np.asarray(values["Bmax"] * x / _safe_denominator(denominator), dtype=float)
         if equation == "power":
             return np.asarray(values["a"] * _positive_power(x, values["b"]), dtype=float)
+        if equation == "logarithmic":
+            logs = np.log(np.where(x > 0.0, x, 1e-300))
+            return np.asarray(values["a"] + values["b"] * logs, dtype=float)
+        if equation == "quadratic":
+            return np.asarray(values["a"] + values["b"] * x + values["c"] * x * x, dtype=float)
+        if equation == "exponential_decay":
+            return np.asarray(values["Y0"] * _clipped_exp(-values["k"] * x), dtype=float)
+        if equation == "weibull":
+            scale = values["Scale"]
+            safe_scale = scale if abs(scale) > 1e-300 else 1e-300
+            ratio = np.abs(x / safe_scale)
+            powered = _positive_power(ratio, values["Shape"])
+            return np.asarray(values["Span"] * _clipped_exp(-powered), dtype=float)
+        if equation == "inhibitor_dose_response":
+            ic50 = values["IC50"]
+            safe_ic50 = ic50 if abs(ic50) > 1e-300 else 1e-300
+            denominator = _safe_denominator(1.0 + x / safe_ic50)
+            return np.asarray(
+                values["Bottom"] + (values["Top"] - values["Bottom"]) / denominator,
+                dtype=float,
+            )
+        if equation == "inverse_x":
+            return np.asarray(values["a"] + values["b"] / _safe_denominator(x), dtype=float)
+        if equation == "sine_wave":
+            return np.asarray(
+                values["Baseline"]
+                + values["Amplitude"] * np.sin(values["Frequency"] * x + values["Phase"]),
+                dtype=float,
+            )
         raise ValueError(f"Unknown equation: {equation}")
 
 

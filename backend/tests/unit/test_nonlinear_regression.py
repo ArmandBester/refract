@@ -133,6 +133,37 @@ def test_all_equations_recover_clean_parameters_with_auto_starts() -> None:
             [[str(x), str(2.5 * x**1.7)] for x in [1, 2, 3, 4, 5, 6, 8, 10]],
             {"a": 2.5, "b": 1.7},
         ),
+        "logarithmic": (
+            [[str(x), str(3.0 + 2.5 * math.log(x))] for x in [0.5, 1, 1.5, 2, 3, 4, 6, 8, 10]],
+            {"a": 3.0, "b": 2.5},
+        ),
+        "quadratic": (
+            [[str(x / 2), str(1.5 - 0.8 * (x / 2) + 0.35 * (x / 2) ** 2)] for x in range(-6, 9)],
+            {"a": 1.5, "b": -0.8, "c": 0.35},
+        ),
+        "exponential_decay": (
+            [[str(x / 2), str(5.0 * math.exp(-0.6 * (x / 2)))] for x in range(0, 13)],
+            {"Y0": 5.0, "k": 0.6},
+        ),
+        "weibull": (
+            [[str(x / 2), str(12.0 * math.exp(-(((x / 2) / 4.0) ** 2)))] for x in range(0, 17)],
+            {"Span": 12.0, "Scale": 4.0, "Shape": 2.0},
+        ),
+        "inhibitor_dose_response": (
+            [[str(x), str(10.0 + 80.0 / (1.0 + x / 4.0))] for x in [0, 1, 2, 4, 8, 16, 32]],
+            {"Bottom": 10.0, "Top": 90.0, "IC50": 4.0},
+        ),
+        "inverse_x": (
+            [[str(x), str(2.0 + 10.0 / x)] for x in [1, 2, 3, 4, 5, 6, 8, 10, 12, 16]],
+            {"a": 2.0, "b": 10.0},
+        ),
+        "sine_wave": (
+            [
+                [str(i * math.pi / 6), str(4.0 + 3.0 * math.sin(i * math.pi / 6 + 0.5))]
+                for i in range(13)
+            ],
+            {"Baseline": 4.0, "Amplitude": 3.0, "Frequency": 1.0, "Phase": 0.5},
+        ),
     }
     assert set(cases) == set(EQUATION_KEYS)
     for equation, (rows, truth) in cases.items():
@@ -738,12 +769,41 @@ def test_new_equation_evaluators_guard_overflow_and_zero_denominators() -> None:
         "hill": {"Vmax": 10.0, "Kh": 0.0, "h": 2.0},
         "one_site_binding": {"Bmax": 10.0, "Kd": 0.0},
         "power": {"a": 2.0, "b": 1.5},
+        "logarithmic": {"a": 1.0, "b": 2.0},
+        "quadratic": {"a": 1.0, "b": 2.0, "c": 3.0},
+        "exponential_decay": {"Y0": 5.0, "k": 2.0},
+        "weibull": {"Span": 2.0, "Scale": 0.0, "Shape": 2.0},
+        "inhibitor_dose_response": {"Bottom": 1.0, "Top": 9.0, "IC50": 0.0},
+        "inverse_x": {"a": 1.0, "b": 2.0},
+        "sine_wave": {"Baseline": 1.0, "Amplitude": 2.0, "Frequency": 2.0, "Phase": 0.5},
     }
     for equation, values in cases.items():
         result = evaluate_equation(equation, x, values)  # type: ignore[arg-type]
         assert np.all(np.isfinite(result)), equation
     starts = default_initial_values("power", np.array([1.0, 2.0, 3.0]), np.array([2.0, 4.0, 6.0]))
     assert all(math.isfinite(value) for value in starts.values())
+
+
+def test_logarithmic_and_inverse_x_exclude_invalid_x_rows() -> None:
+    log_rows = [["0", "0"], ["-2", "3"]]
+    log_rows.extend([str(x), str(3.0 + 2.5 * math.log(x))] for x in [0.5, 1, 2, 4, 8])
+    log_result = compute(log_rows, equation="logarithmic").y_results[0]
+    assert log_result.domain_out_pairs == 2
+    assert log_result.fit.available is True
+    assert log_result.fit.n == 5
+    assert log_result.fit.note is not None and "X must be positive" in log_result.fit.note
+    assert log_result.fit.parameters[0].estimate == pytest.approx(3.0, rel=1e-6)
+    assert log_result.fit.parameters[1].estimate == pytest.approx(2.5, rel=1e-6)
+
+    inverse_rows = [["0", "0"], ["-2", str(2.0 + 10.0 / -2)], ["-4", str(2.0 + 10.0 / -4)]]
+    inverse_rows.extend([str(x), str(2.0 + 10.0 / x)] for x in [1, 2, 4, 8, 10])
+    inverse_result = compute(inverse_rows, equation="inverse_x").y_results[0]
+    assert inverse_result.domain_out_pairs == 1
+    assert inverse_result.fit.available is True
+    assert inverse_result.fit.n == 7
+    assert inverse_result.fit.note is not None and "X must not be zero" in inverse_result.fit.note
+    assert inverse_result.fit.parameters[0].estimate == pytest.approx(2.0, rel=1e-6)
+    assert inverse_result.fit.parameters[1].estimate == pytest.approx(10.0, rel=1e-6)
 
 
 def test_power_equation_excludes_non_positive_x_rows() -> None:

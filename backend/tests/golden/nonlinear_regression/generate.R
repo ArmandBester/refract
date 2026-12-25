@@ -192,6 +192,63 @@ cases <- list(
     formula = "Y = a * X^b",
     formula_rhs = "a * x^b",
     start = c(a = 2.5, b = 1.7)
+  ),
+  list(
+    input = "input_logarithmic.csv",
+    equation = "logarithmic",
+    label = "logarithmic",
+    formula = "Y = a + b * ln(X)",
+    formula_rhs = "a + b * log(x)",
+    start = c(a = 3, b = 2.5)
+  ),
+  list(
+    input = "input_quadratic.csv",
+    equation = "quadratic",
+    label = "quadratic",
+    formula = "Y = a + b*X + c*X^2",
+    formula_rhs = "a + b * x + c * x^2",
+    start = c(a = 1.5, b = -0.8, c = 0.35)
+  ),
+  list(
+    input = "input_exponential_decay.csv",
+    equation = "exponential_decay",
+    label = "exponential decay",
+    formula = "Y = Y0 * exp(-k * X)",
+    formula_rhs = "Y0 * exp(-k * x)",
+    start = c(Y0 = 5, k = 0.6)
+  ),
+  list(
+    input = "input_weibull.csv",
+    equation = "weibull",
+    label = "Weibull",
+    formula = "Y = Span * exp(-(X / Scale)^Shape)",
+    formula_rhs = "Span * exp(-(x / Scale)^Shape)",
+    start = c(Span = 12, Scale = 4, Shape = 2)
+  ),
+  list(
+    input = "input_inhibitor_dose_response.csv",
+    equation = "inhibitor_dose_response",
+    label = "inhibitor dose-response",
+    formula = "Y = Bottom + (Top - Bottom) / (1 + X / IC50)",
+    formula_rhs = "Bottom + (Top - Bottom) / (1 + x / IC50)",
+    start = c(Bottom = 10, Top = 90, IC50 = 4),
+    interpolation_y = c(30)
+  ),
+  list(
+    input = "input_inverse_x.csv",
+    equation = "inverse_x",
+    label = "inverse X",
+    formula = "Y = a + b / X",
+    formula_rhs = "a + b / x",
+    start = c(a = 2, b = 10)
+  ),
+  list(
+    input = "input_sine_wave.csv",
+    equation = "sine_wave",
+    label = "sine wave",
+    formula = "Y = Baseline + Amplitude * sin(Frequency * X + Phase)",
+    formula_rhs = "Baseline + Amplitude * sin(Frequency * x + Phase)",
+    start = c(Baseline = 4, Amplitude = 3, Frequency = 1.2, Phase = 0.5)
   )
 )
 

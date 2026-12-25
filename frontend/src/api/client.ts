@@ -2359,7 +2359,14 @@ export type NonlinearEquation =
   | "gompertz"
   | "hill"
   | "one_site_binding"
-  | "power";
+  | "power"
+  | "logarithmic"
+  | "quadratic"
+  | "exponential_decay"
+  | "weibull"
+  | "inhibitor_dose_response"
+  | "inverse_x"
+  | "sine_wave";
 
 export type XyGraphType = "scatter" | "line" | "regression" | "nonlinear";
 

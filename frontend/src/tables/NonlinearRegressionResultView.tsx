@@ -333,6 +333,9 @@ export default function NonlinearRegressionResultView({
                 <Stat label="Missing pairs" value={yr.missing_pairs} />
                 <Stat label="Non-numeric pairs" value={yr.non_numeric_pairs} />
                 <Stat label="Weighted-out pairs" value={yr.weighted_out_pairs} />
+                {yr.domain_out_pairs > 0 && (
+                  <Stat label="Excluded X pairs" value={yr.domain_out_pairs} />
+                )}
                 <Stat label="R squared" value={formatNumber(yr.r_squared)} />
               </dl>
               {result.global_fit?.available && (
@@ -395,6 +398,9 @@ export default function NonlinearRegressionResultView({
               <Stat label="Missing pairs" value={yr.missing_pairs} />
               <Stat label="Non-numeric pairs" value={yr.non_numeric_pairs} />
               <Stat label="Weighted-out pairs" value={yr.weighted_out_pairs} />
+              {yr.domain_out_pairs > 0 && (
+                <Stat label="Excluded X pairs" value={yr.domain_out_pairs} />
+              )}
               <Stat label="Equation" value={fit.equation_label} />
             </dl>
             <p className="muted">{fit.formula}</p>

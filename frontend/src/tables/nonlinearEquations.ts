@@ -73,6 +73,41 @@ export const NONLINEAR_EQUATION_OPTIONS: NonlinearEquationOption[] = [
     label: "Power",
     parameters: ["a", "b"],
   },
+  {
+    key: "logarithmic",
+    label: "Logarithmic",
+    parameters: ["a", "b"],
+  },
+  {
+    key: "quadratic",
+    label: "Quadratic",
+    parameters: ["a", "b", "c"],
+  },
+  {
+    key: "exponential_decay",
+    label: "Exponential decay",
+    parameters: ["Y0", "k"],
+  },
+  {
+    key: "weibull",
+    label: "Weibull",
+    parameters: ["Span", "Scale", "Shape"],
+  },
+  {
+    key: "inhibitor_dose_response",
+    label: "Inhibitor dose-response",
+    parameters: ["Bottom", "Top", "IC50"],
+  },
+  {
+    key: "inverse_x",
+    label: "Inverse X",
+    parameters: ["a", "b"],
+  },
+  {
+    key: "sine_wave",
+    label: "Sine wave",
+    parameters: ["Baseline", "Amplitude", "Frequency", "Phase"],
+  },
 ];
 
 export function nonlinearEquationLabel(equation: NonlinearEquation): string {

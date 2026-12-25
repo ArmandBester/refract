@@ -5191,6 +5191,30 @@ def test_nonlinear_regression_new_equations_endpoint(app_factory) -> None:
             ["0", "0"],
             *[[str(x), str(2.5 * x**1.7)] for x in [1, 2, 3, 4, 5, 6, 8, 10]],
         ],
+        "logarithmic": [
+            ["0", "0"],
+            *[[str(x), str(3.0 + 2.5 * math.log(x))] for x in [0.5, 1, 1.5, 2, 3, 4, 6, 8]],
+        ],
+        "quadratic": [
+            [str(x / 2), str(1.5 - 0.8 * (x / 2) + 0.35 * (x / 2) ** 2)] for x in range(-6, 9)
+        ],
+        "exponential_decay": [
+            [str(x / 2), str(5.0 * math.exp(-0.6 * (x / 2)))] for x in range(0, 13)
+        ],
+        "weibull": [
+            [str(x / 2), str(12.0 * math.exp(-(((x / 2) / 4.0) ** 2)))] for x in range(0, 17)
+        ],
+        "inhibitor_dose_response": [
+            [str(x), str(10.0 + 80.0 / (1.0 + x / 4.0))] for x in [0, 1, 2, 4, 8, 16, 32]
+        ],
+        "inverse_x": [
+            ["0", "0"],
+            *[[str(x), str(2.0 + 10.0 / x)] for x in [1, 2, 3, 4, 5, 6, 8, 10]],
+        ],
+        "sine_wave": [
+            [str(i * math.pi / 6), str(4.0 + 3.0 * math.sin(i * math.pi / 6 + 0.5))]
+            for i in range(13)
+        ],
     }
     with app_factory("single_user") as client:
         project_id = _create_project(client)
@@ -5217,7 +5241,7 @@ def test_nonlinear_regression_new_equations_endpoint(app_factory) -> None:
             assert fit["available"] is True, equation
             assert fit["equation"] == equation
             assert fit["r_squared"] == pytest.approx(1.0, abs=1e-8)
-            if equation == "power":
+            if equation in {"power", "logarithmic", "inverse_x"}:
                 assert y_result["domain_out_pairs"] == 1
                 assert fit["domain_out_pairs"] == 1
             else:

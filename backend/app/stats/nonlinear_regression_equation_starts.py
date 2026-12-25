@@ -134,6 +134,64 @@ def default_initial_values(
         if not math.isfinite(a) or a == 0.0:
             a = 1.0
         return {"a": a, "b": 1.0}
+    if equation == "logarithmic":
+        logs = np.log(np.where(xs > 0.0, xs, 1e-300))
+        log_mean = float(logs.mean())
+        y_mean = float(ys.mean())
+        sxx = float(np.sum((logs - log_mean) ** 2))
+        b = float(np.sum((logs - log_mean) * (ys - y_mean)) / sxx) if sxx > 0 else 0.0
+        a = y_mean - b * log_mean
+        if not (math.isfinite(a) and math.isfinite(b)):
+            a, b = y_mean, 0.0
+        return {"a": a, "b": b}
+    if equation == "quadratic":
+        design = np.column_stack([np.ones_like(xs), xs, xs * xs])
+        try:
+            coefficients, *_ = np.linalg.lstsq(design, ys, rcond=None)
+            a, b, c = (float(value) for value in coefficients)
+            if all(math.isfinite(value) for value in (a, b, c)):
+                return {"a": a, "b": b, "c": c}
+        except np.linalg.LinAlgError:
+            pass
+        return {"a": float(np.mean(ys)), "b": 0.0, "c": 0.0}
+    if equation == "exponential_decay":
+        y_start = float(ys[int(np.argmin(xs))])
+        y_end = float(ys[int(np.argmax(xs))])
+        if abs(y_start) < 1e-6:
+            y_start = 1.0
+        default_k = 1.0 / x_span if x_span > 0 else 1.0
+        k = (
+            -math.log(abs(y_end / y_start)) / x_span
+            if y_start * y_end > 0 and x_span > 0
+            else default_k
+        )
+        return {"Y0": y_start, "k": k if abs(k) >= 1e-6 else default_k}
+    if equation == "weibull":
+        span = float(ys[int(np.argmin(xs))])
+        if abs(span) < 1e-6:
+            span = 1.0
+        return {"Span": span, "Scale": _median_scale(xs, x_span), "Shape": 1.0}
+    if equation == "inhibitor_dose_response":
+        top = y_max if y_max != y_min else y_min + 1.0
+        return {"Bottom": y_min, "Top": top, "IC50": _median_scale(xs, x_span)}
+    if equation == "inverse_x":
+        reciprocal = 1.0 / xs
+        design = np.column_stack([np.ones_like(reciprocal), reciprocal])
+        try:
+            coefficients, *_ = np.linalg.lstsq(design, ys, rcond=None)
+            a, b = (float(value) for value in coefficients)
+            if math.isfinite(a) and math.isfinite(b):
+                return {"a": a, "b": b}
+        except np.linalg.LinAlgError:
+            pass
+        return {"a": float(np.mean(ys)), "b": 0.0}
+    if equation == "sine_wave":
+        return {
+            "Baseline": float(np.mean(ys)),
+            "Amplitude": y_span / 2.0 if y_span > 0 else 1.0,
+            "Frequency": (2.0 * math.pi) / x_span if x_span > 0 else 1.0,
+            "Phase": 0.0,
+        }
     raise ValueError(f"Unknown equation: {equation}")
 
 

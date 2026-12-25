@@ -2,11 +2,11 @@
 
 ## Scope
 
-This analysis is available for XY tables with exactly one X column and at least one Y column. Without shared parameters, each Y column is fitted separately. With `shared_parameters`, one joint fit is made across all Y columns. Rows with a missing or non-numeric X or Y value are excluded for that Y column and counted in the result. With a weighting choice other than `none`, rows whose weight is undefined are excluded and counted in `weighted_out_pairs`. For the `power` equation, rows with `X <= 0` are excluded for that Y column, counted in `domain_out_pairs`, and described in a note.
+This analysis is available for XY tables with exactly one X column and at least one Y column. Without shared parameters, each Y column is fitted separately. With `shared_parameters`, one joint fit is made across all Y columns. Rows with a missing or non-numeric X or Y value are excluded for that Y column and counted in the result. With a weighting choice other than `none`, rows whose weight is undefined are excluded and counted in `weighted_out_pairs`. For the `power` and `logarithmic` equations, rows with `X <= 0` are excluded for that Y column, counted in `domain_out_pairs`, and described in a note. For the `inverse_x` equation, rows with `X = 0` are excluded and counted the same way.
 
 ## Equations
 
-The backend supports 13 one-click equations. The equation key, label, formula, and parameter names are echoed in each result.
+The backend supports 20 one-click equations. The equation key, label, formula, and parameter names are echoed in each result.
 
 | Key | Equation | Parameters |
 | --- | --- | --- |
@@ -23,8 +23,15 @@ The backend supports 13 one-click equations. The equation key, label, formula, a
 | `hill` | `Y = Vmax * X^h / (Kh^h + X^h)` | `Vmax`, `Kh`, `h` |
 | `one_site_binding` | `Y = Bmax * X / (Kd + X)` | `Bmax`, `Kd` |
 | `power` | `Y = a * X^b` | `a`, `b` |
+| `logarithmic` | `Y = a + b * ln(X)` | `a`, `b` |
+| `quadratic` | `Y = a + b*X + c*X^2` | `a`, `b`, `c` |
+| `exponential_decay` | `Y = Y0 * exp(-k * X)` | `Y0`, `k` |
+| `weibull` | `Y = Span * exp(-(X / Scale)^Shape)` | `Span`, `Scale`, `Shape` |
+| `inhibitor_dose_response` | `Y = Bottom + (Top - Bottom) / (1 + X / IC50)` | `Bottom`, `Top`, `IC50` |
+| `inverse_x` | `Y = a + b / X` | `a`, `b` |
+| `sine_wave` | `Y = Baseline + Amplitude * sin(Frequency * X + Phase)` | `Baseline`, `Amplitude`, `Frequency`, `Phase` |
 
-The four-parameter logistic and three-parameter logistic equations expect `X` in log units, as written in the formula (`LogEC50`). The `power` equation needs `X > 0`.
+The four-parameter logistic and three-parameter logistic equations expect `X` in log units, as written in the formula (`LogEC50`). The `power` and `logarithmic` equations need `X > 0`; `inverse_x` needs `X != 0`.
 
 ## Parameters
 
@@ -99,7 +106,7 @@ The XY graph family has a `nonlinear` graph type. Without shared parameters it r
 
 Values are checked against base R 4.6.2 `nls` with explicit starting values and `summary(nls)` for parameter estimates, standard errors, t statistics, and p-values. Fixed-parameter cases use a reduced R formula with the fixed value substituted. Bounded cases use `nls(..., algorithm = "port", lower = ..., upper = ...)`. Weighted cases use `nls(..., weights = w)` with weights computed from observed X or Y; rows with undefined weights are excluded before fitting. Confidence intervals use the Wald interval `estimate +/- qt((1 + confidence_level)/2, n - p) * SE`, where `p` is the fitted parameter count. Weighted R squared, adjusted R squared, residual standard error, and fitted curve use base R formulas and `predict`. Confidence bands use weighted `vcov(fit)` and a central-difference gradient with relative step `1e-6 * max(1, |theta|)` in both R and Python. Residual points use raw residual `y - fitted` and standardized residuals `sqrt(w) * residual / weighted residual standard error`; diagnostics residuals and `shapiro.test` use `sqrt(w) * residual` (base R `nls` residuals are raw). Interpolated roots use a 1001-point scan plus base R `uniroot` (tolerance `1e-12`); interpolation intervals use the delta-method formula with weighted `vcov(fit)` and central-difference steps in X and theta. Residual normality uses `shapiro.test`; residual independence uses the same base R sign-based runs-test formula as the linear regression fixtures.
 
-The golden fixture lives in `backend/tests/golden/nonlinear_regression/` and covers all six equations with one noisy data set each, plus fixed parameters, interior bounds, an active bound, fixed plus bounds, all parameters fixed, and weighted cases for `inverse_y`, `inverse_y_squared`, and `inverse_x_squared` (including excluded rows). Selected cases and all five global cases include explicit `interpolation_y` targets, including a two-root Gaussian case and an all-fixed case with no interval; global weighted coverage adds an `inverse_y_squared` case. Because R `nls` and SciPy use different iterative steps, golden comparisons allow 1e-4 relative tolerance (1e-5 absolute) for estimates, standard errors, confidence intervals, residuals, curve values, and residual points, 2e-4 relative tolerance for confidence band limits and interpolation intervals, 1e-5 relative tolerance for interpolation X values, and 1e-3 relative tolerance (2e-4 absolute) for t statistics and p-values. Standardized residuals allow 1e-3 absolute tolerance. Unit and API tests cover auto starting values, explicit starting values, fixed parameters, bounds, active-bound notes, safe failures, option echo, missing and non-numeric counts, weighted fits, weight exclusions, confidence bands, residual points, graph options and settings, and JSON safety.
+The golden fixture lives in `backend/tests/golden/nonlinear_regression/` and covers all 20 equations with one noisy data set each, plus fixed parameters, interior bounds, an active bound, fixed plus bounds, all parameters fixed, and weighted cases for `inverse_y`, `inverse_y_squared`, and `inverse_x_squared` (including excluded rows). Unit and API tests also cover X-domain exclusions (`X <= 0` for `power` and `logarithmic`, `X = 0` for `inverse_x`) and guarded evaluation for extreme values and zero denominators. Selected cases and all five global cases include explicit `interpolation_y` targets, including a two-root Gaussian case and an all-fixed case with no interval; global weighted coverage adds an `inverse_y_squared` case. Because R `nls` and SciPy use different iterative steps, golden comparisons allow 1e-4 relative tolerance (1e-5 absolute) for estimates, standard errors, confidence intervals, residuals, curve values, and residual points, 2e-4 relative tolerance for confidence band limits and interpolation intervals, 1e-5 relative tolerance for interpolation X values, and 1e-3 relative tolerance (2e-4 absolute) for t statistics and p-values. Standardized residuals allow 1e-3 absolute tolerance. Unit and API tests cover auto starting values, explicit starting values, fixed parameters, bounds, active-bound notes, safe failures, option echo, missing and non-numeric counts, weighted fits, weight exclusions, confidence bands, residual points, graph options and settings, and JSON safety.
 
 ## Known limitations
 

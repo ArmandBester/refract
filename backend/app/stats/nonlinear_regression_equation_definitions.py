@@ -21,6 +21,13 @@ NonlinearEquation = Literal[
     "hill",
     "one_site_binding",
     "power",
+    "logarithmic",
+    "quadratic",
+    "exponential_decay",
+    "weibull",
+    "inhibitor_dose_response",
+    "inverse_x",
+    "sine_wave",
 ]
 
 
@@ -111,12 +118,54 @@ EQUATIONS: dict[NonlinearEquation, EquationDefinition] = {
         formula="Y = a * X^b",
         parameters=("a", "b"),
     ),
+    "logarithmic": EquationDefinition(
+        key="logarithmic",
+        label="logarithmic",
+        formula="Y = a + b * ln(X)",
+        parameters=("a", "b"),
+    ),
+    "quadratic": EquationDefinition(
+        key="quadratic",
+        label="quadratic",
+        formula="Y = a + b*X + c*X^2",
+        parameters=("a", "b", "c"),
+    ),
+    "exponential_decay": EquationDefinition(
+        key="exponential_decay",
+        label="exponential decay",
+        formula="Y = Y0 * exp(-k * X)",
+        parameters=("Y0", "k"),
+    ),
+    "weibull": EquationDefinition(
+        key="weibull",
+        label="Weibull",
+        formula="Y = Span * exp(-(X / Scale)^Shape)",
+        parameters=("Span", "Scale", "Shape"),
+    ),
+    "inhibitor_dose_response": EquationDefinition(
+        key="inhibitor_dose_response",
+        label="inhibitor dose-response",
+        formula="Y = Bottom + (Top - Bottom) / (1 + X / IC50)",
+        parameters=("Bottom", "Top", "IC50"),
+    ),
+    "inverse_x": EquationDefinition(
+        key="inverse_x",
+        label="inverse X",
+        formula="Y = a + b / X",
+        parameters=("a", "b"),
+    ),
+    "sine_wave": EquationDefinition(
+        key="sine_wave",
+        label="sine wave",
+        formula="Y = Baseline + Amplitude * sin(Frequency * X + Phase)",
+        parameters=("Baseline", "Amplitude", "Frequency", "Phase"),
+    ),
 }
 
 EQUATION_KEYS: tuple[NonlinearEquation, ...] = tuple(EQUATIONS)
 
-POSITIVE_X_EQUATIONS: frozenset[NonlinearEquation] = frozenset({"power"})
-NONZERO_X_EQUATIONS: frozenset[NonlinearEquation] = frozenset()
+POSITIVE_X_EQUATIONS: frozenset[NonlinearEquation] = frozenset({"power", "logarithmic"})
+NONZERO_X_EQUATIONS: frozenset[NonlinearEquation] = frozenset({"inverse_x"})
 
 
 def equation_x_excluded(equation: NonlinearEquation, xs: np.ndarray) -> np.ndarray:
