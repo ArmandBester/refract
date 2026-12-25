@@ -67,14 +67,12 @@ find_roots <- function(fn, x_min, x_max, target) {
   unique_roots
 }
 
-interpolation_interval <- function(
-  fn, fn_theta, root, theta, covariance, t_critical
-) {
+interpolation_interval <- function(fn_theta, root, theta, covariance, t_critical) {
   if (is.null(covariance) || length(theta) == 0) {
     return(c(NA_real_, NA_real_))
   }
   x_step <- 1e-6 * max(1, abs(root))
-  slope <- (fn(root + x_step) - fn(root - x_step)) / (2 * x_step)
+  slope <- (fn_theta(root + x_step, theta) - fn_theta(root - x_step, theta)) / (2 * x_step)
   gradient <- vapply(
     seq_along(theta),
     function(i) {
@@ -95,16 +93,14 @@ interpolation_interval <- function(
 }
 
 json_interpolations <- function(
-  targets, fn, x_min, x_max, fn_theta, theta, covariance, t_critical
+  targets, fn_theta, x_min, x_max, theta, covariance, t_critical
 ) {
   if (is.null(targets) || length(targets) == 0) return("[]")
   entries <- character(0)
   for (target in targets) {
-    roots <- find_roots(fn, x_min, x_max, target)
+    roots <- find_roots(function(xv) fn_theta(xv, theta), x_min, x_max, target)
     for (root in roots) {
-      ci <- interpolation_interval(
-        fn, fn_theta, root, theta, covariance, t_critical
-      )
+      ci <- interpolation_interval(fn_theta, root, theta, covariance, t_critical)
       lower <- if (is.na(ci[1])) "null" else num(ci[1])
       upper <- if (is.na(ci[2])) "null" else num(ci[2])
       entries <- c(
@@ -116,7 +112,6 @@ json_interpolations <- function(
       )
     }
   }
-  if (length(entries) == 0) return("[]")
   paste0("[", paste(entries, collapse = ", "), "]")
 }
 
@@ -236,13 +231,11 @@ run_case <- function(id, input_name, expression, parameters, initial_values,
     }
     eval_rhs(expression, xv, values)
   }
-  fn_theta <- function(xv, th) fn_curve(xv, th)
   interpolations_json <- json_interpolations(
     interpolation_y,
-    function(xv) fn_curve(xv, theta),
+    fn_curve,
     min(data$x),
     max(data$x),
-    fn_theta,
     theta,
     covariance,
     t_critical

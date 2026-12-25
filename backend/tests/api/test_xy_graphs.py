@@ -418,9 +418,11 @@ def test_xy_nonlinear_custom_graph_endpoint(app_factory) -> None:
         assert interpolated_traces[6]["y"] == [7.0]
         assert interpolated_traces[6]["error_x"]["array"][0] > 0.0
 
-        for invalid in ({**payload, "initial_values": None},):
-            rejected = client.post(f"/api/tables/{table['id']}/graphs/xy", json=invalid)
-            assert rejected.status_code == 422
+        rejected = client.post(
+            f"/api/tables/{table['id']}/graphs/xy",
+            json={**payload, "initial_values": None},
+        )
+        assert rejected.status_code == 422
         single_shared = client.post(
             f"/api/tables/{table['id']}/graphs/xy",
             json={
