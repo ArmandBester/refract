@@ -4,13 +4,7 @@ type AnalysisJobStatus = "queued" | "running" | "completed" | "failed";
 
 interface AnalysisJobResponse {
   id: string;
-  table_id: number;
-  analysis_key: string;
   status: AnalysisJobStatus;
-  params: Record<string, unknown>;
-  created_at: string;
-  updated_at: string;
-  cached: boolean;
   error_status: number | null;
   error_detail: string | null;
 }
@@ -53,9 +47,6 @@ export async function runAnalysisJob<T>(
       body: JSON.stringify({ analysis_key: analysisKey, params }),
     },
   );
-  if (job.status === "completed") return fetchResult<T>(job.id);
-  if (job.status === "failed") throw jobError(job);
-  if (typeof EventSource === "undefined") return pollUntilDone<T>(job.id);
 
   return new Promise<T>((resolve, reject) => {
     let settled = false;
@@ -95,10 +86,9 @@ export async function runAnalysisJob<T>(
         finish(() => reject(new ApiError(status, detail)));
         return;
       }
-      if (settled) return;
-      settled = true;
-      source.close();
-      void pollUntilDone<T>(job.id).then(resolve, reject);
+      finish(() => {
+        void pollUntilDone<T>(job.id).then(resolve, reject);
+      });
     });
   });
 }

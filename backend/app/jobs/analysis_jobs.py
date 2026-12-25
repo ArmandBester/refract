@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.jobs.analysis_executor import (
@@ -40,8 +40,6 @@ class AnalysisJobSnapshot:
     analysis_key: str
     status: AnalysisJobStatus
     params: dict[str, Any]
-    created_at: datetime
-    updated_at: datetime
     result: dict[str, Any] | None
     error_status: int | None
     error_detail: str | None
@@ -64,13 +62,6 @@ class _JobRecord:
     error_detail: str | None = None
     cached: bool = False
     version: int = 0
-
-
-@dataclass
-class _PreparedJob:
-    record: _JobRecord
-    table: DataTable
-    params: dict[str, Any]
 
 
 def _error_for(exc: Exception) -> tuple[int, str]:
@@ -101,8 +92,6 @@ def _snapshot(record: _JobRecord) -> AnalysisJobSnapshot:
         analysis_key=record.analysis_key,
         status=record.status,
         params=dict(record.params),
-        created_at=record.created_at,
-        updated_at=record.updated_at,
         result=record.result,
         error_status=record.error_status,
         error_detail=record.error_detail,
@@ -156,17 +145,13 @@ class AnalysisJobManager:
         for job_id in expired:
             del self._jobs[job_id]
 
-    def prune(self) -> None:
-        with self._condition:
-            self._prune_locked(self._clock())
-
-    def _prepare(
+    def start(
         self,
         user_id: int,
         table: DataTable,
         analysis_key: str,
-        params_payload: BaseModel | dict[str, Any],
-    ) -> _PreparedJob:
+        params_payload: dict[str, Any],
+    ) -> AnalysisJobSnapshot:
         spec = ANALYSIS_SPECS.get(analysis_key)
         if spec is None:
             raise AnalysisInputError(f"Unknown analysis key: {analysis_key}")
@@ -176,6 +161,7 @@ class AnalysisJobManager:
             first = exc.errors()[0]["msg"] if exc.errors() else str(exc)
             raise AnalysisInputError(f"Invalid analysis parameters: {first}") from exc
         params = resolved.model_dump(mode="json")
+        table_copy = _copy_table(table)
         now = self._clock()
         record = _JobRecord(
             id=str(uuid.uuid4()),
@@ -187,23 +173,11 @@ class AnalysisJobManager:
             created_at=now,
             updated_at=now,
         )
-        return _PreparedJob(record=record, table=_copy_table(table), params=params)
-
-    def start(
-        self,
-        user_id: int,
-        table: DataTable,
-        analysis_key: str,
-        params_payload: BaseModel | dict[str, Any],
-    ) -> AnalysisJobSnapshot:
-        prepared = self._prepare(user_id, table, analysis_key, params_payload)
-        record = prepared.record
         with self._condition:
             if self._closed:
                 raise AnalysisJobCapacityError("Analysis job manager is closed.")
-            now = self._clock()
             self._prune_locked(now)
-            while len(self._jobs) >= self._max_jobs:
+            if len(self._jobs) >= self._max_jobs:
                 terminal = [job for job in self._jobs.values() if job.status in TERMINAL_STATUSES]
                 if not terminal:
                     raise AnalysisJobCapacityError("Too many analysis jobs are active.")
@@ -212,7 +186,7 @@ class AnalysisJobManager:
             self._jobs[record.id] = record
             snapshot = _snapshot(record)
         try:
-            self._runner.submit(self._run, record.id, prepared.table, analysis_key, prepared.params)
+            self._runner.submit(self._run, record.id, table_copy, analysis_key, params)
         except RuntimeError as exc:
             with self._condition:
                 current = self._jobs.get(record.id)

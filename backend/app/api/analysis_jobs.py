@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import AsyncIterator
-from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, status
@@ -38,8 +37,6 @@ class AnalysisJobOut(BaseModel):
     analysis_key: str
     status: AnalysisJobStatus
     params: dict[str, Any]
-    created_at: datetime
-    updated_at: datetime
     cached: bool
     error_status: int | None
     error_detail: str | None
@@ -59,8 +56,6 @@ def _job_out(snapshot: AnalysisJobSnapshot) -> AnalysisJobOut:
         analysis_key=snapshot.analysis_key,
         status=snapshot.status,
         params=snapshot.params,
-        created_at=snapshot.created_at,
-        updated_at=snapshot.updated_at,
         cached=snapshot.cached,
         error_status=snapshot.error_status,
         error_detail=snapshot.error_detail,

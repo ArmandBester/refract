@@ -3,12 +3,10 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.jobs.analysis_executor import (
@@ -23,12 +21,6 @@ from app.jobs.analysis_jobs import (
     AnalysisJobManager,
 )
 from app.models import DataTable
-
-
-@dataclass
-class FakeExecution:
-    result: dict[str, Any]
-    cached: bool = False
 
 
 class FakeScope:
@@ -54,7 +46,7 @@ class FakeExecutor:
         db: Session,
         table: DataTable,
         analysis_key: str,
-        params_payload: BaseModel | dict[str, Any],
+        params_payload: dict[str, Any],
     ) -> AnalysisExecution:
         self.calls.append(
             {
@@ -70,7 +62,7 @@ class FakeExecutor:
         db: Session,
         table: DataTable,
         analysis_key: str,
-        params_payload: BaseModel | dict[str, Any],
+        params_payload: dict[str, Any],
     ) -> AnalysisExecution:
         return AnalysisExecution(
             params={"confidence_level": 0.95, "frequency_bins": 10, "alpha": 0.05},
@@ -102,7 +94,7 @@ class Gate:
             db: Session,
             table: DataTable,
             analysis_key: str,
-            params_payload: BaseModel | dict[str, Any],
+            params_payload: dict[str, Any],
         ) -> AnalysisExecution:
             self.started.set()
             if not self.release.wait(timeout=5):
@@ -280,7 +272,7 @@ def test_expired_finished_jobs_are_removed_but_running_jobs_stay() -> None:
         db: Session,
         table: DataTable,
         analysis_key: str,
-        params_payload: BaseModel | dict[str, Any],
+        params_payload: dict[str, Any],
     ) -> AnalysisExecution:
         if table.id == 2:
             gate.started.set()
@@ -298,7 +290,6 @@ def test_expired_finished_jobs_are_removed_but_running_jobs_stay() -> None:
         assert gate.started.wait(timeout=5)
 
         clock.advance(601)
-        manager.prune()
         assert manager.snapshot(finished.id, 7) is None
         assert manager.snapshot(running.id, 7) is not None
         assert len(manager) == 1
