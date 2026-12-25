@@ -28,6 +28,22 @@ read_input <- function(name) {
   )
 }
 
+number_map_json <- function(values) {
+  if (is.null(values) || length(values) == 0) return("null")
+  paste0(
+    "{",
+    paste(
+      vapply(
+        names(values),
+        function(name) sprintf('"%s": %s', name, num(values[[name]])),
+        character(1)
+      ),
+      collapse = ", "
+    ),
+    "}"
+  )
+}
+
 substitute_fixed <- function(rhs, fixed) {
   if (length(fixed) == 0) return(rhs)
   for (name in names(fixed)) {
@@ -159,22 +175,7 @@ run_case <- function(id, input_name, equation, parameter, fixed_values, bounds, 
   t_critical <- qt((1 + confidence_level) / 2, df)
   ci_lower <- difference - t_critical * se_diff
   ci_upper <- difference + t_critical * se_diff
-  fixed_json <- if (length(fixed_values) == 0) {
-    "null"
-  } else {
-    paste0(
-      "{",
-      paste(
-        vapply(
-          names(fixed_values),
-          function(name) sprintf('"%s": %s', name, num(fixed_values[[name]])),
-          character(1)
-        ),
-        collapse = ", "
-      ),
-      "}"
-    )
-  }
+  fixed_json <- number_map_json(fixed_values)
   bounds_json <- if (length(bounds) == 0) {
     "null"
   } else {
@@ -191,22 +192,7 @@ run_case <- function(id, input_name, equation, parameter, fixed_values, bounds, 
       "}"
     )
   }
-  initial_json <- if (is.null(initial_values)) {
-    "null"
-  } else {
-    paste0(
-      "{",
-      paste(
-        vapply(
-          names(initial_values),
-          function(name) sprintf('"%s": %s', name, num(initial_values[[name]])),
-          character(1)
-        ),
-        collapse = ", "
-      ),
-      "}"
-    )
-  }
+  initial_json <- number_map_json(initial_values)
   custom_json <- if (is.null(custom_equation)) {
     "null"
   } else {
