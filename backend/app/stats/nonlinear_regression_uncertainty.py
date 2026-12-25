@@ -66,15 +66,13 @@ def band_points_from_gradient(
         variance = np.einsum("ij,jk,ik->i", gradient, covariance, gradient)
     except (ValueError, FloatingPointError, np.linalg.LinAlgError):
         return []
-    total_variance = np.maximum(variance, 0.0) + extra_variance
     if not (
         bool(np.all(np.isfinite(gradient)))
         and bool(np.all(np.isfinite(variance)))
-        and bool(np.all(np.isfinite(total_variance)))
         and bool(np.all(np.isfinite(curve)))
     ):
         return []
-    half_width = t_critical * np.sqrt(total_variance)
+    half_width = t_critical * np.sqrt(np.maximum(variance, 0.0) + extra_variance)
     if not bool(np.all(np.isfinite(half_width))):
         return []
     return [

@@ -32,6 +32,28 @@ def _load_input(filename: str) -> list[list[str | None]]:
     return [[cell if cell != "" else None for cell in row] for row in rows[1:]]
 
 
+def _assert_graph_band(
+    lower_trace: dict,
+    upper_trace: dict,
+    want: list[dict],
+    *,
+    label: str,
+    name: str,
+) -> None:
+    assert upper_trace["name"] == name
+    assert upper_trace["fill"] == "tonexty"
+    assert len(lower_trace["y"]) == len(want)
+    for lower_value, upper_value, want_point in zip(
+        lower_trace["y"], upper_trace["y"], want, strict=True
+    ):
+        _assert_close(
+            lower_value, want_point["lower"], label=f"{label}.lower", atol=2e-4, rtol=2e-4
+        )
+        _assert_close(
+            upper_value, want_point["upper"], label=f"{label}.upper", atol=2e-4, rtol=2e-4
+        )
+
+
 def _assert_close(
     actual: float | None,
     expected: float | None,
@@ -524,43 +546,27 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
             assert got_series.missing == want_y["missing_pairs"]
             assert got_series.non_numeric == want_y["non_numeric_pairs"]
             assert got_series.available is True
-            prediction_lower = prediction_upper = None
             if want_y["prediction_band"]:
-                prediction_lower = result.figure.data[offset]
-                prediction_upper = result.figure.data[offset + 1]
-                assert prediction_upper["name"] == (
-                    f"{level:g}% prediction band: {want_y['title']}"
-                )
-                assert prediction_upper["fill"] == "tonexty"
-                assert len(prediction_lower["y"]) == len(want_y["prediction_band"])
-                for lower_value, upper_value, want_point in zip(
-                    prediction_lower["y"],
-                    prediction_upper["y"],
+                _assert_graph_band(
+                    result.figure.data[offset],
+                    result.figure.data[offset + 1],
                     want_y["prediction_band"],
-                    strict=True,
-                ):
-                    _assert_close(
-                        lower_value,
-                        want_point["lower"],
-                        label="prediction.lower",
-                        atol=2e-4,
-                        rtol=2e-4,
-                    )
-                    _assert_close(
-                        upper_value,
-                        want_point["upper"],
-                        label="prediction.upper",
-                        atol=2e-4,
-                        rtol=2e-4,
-                    )
+                    label="prediction",
+                    name=f"{level:g}% prediction band: {want_y['title']}",
+                )
                 offset += 2
             band_lower = result.figure.data[offset]
             band_upper = result.figure.data[offset + 1]
             curve_trace = result.figure.data[offset + 2]
             point_trace = result.figure.data[offset + 3]
             offset += 4
-            assert band_upper["name"] == f"{level:g}% confidence band: {want_y['title']}"
-            assert band_upper["fill"] == "tonexty"
+            _assert_graph_band(
+                band_lower,
+                band_upper,
+                want_y["confidence_band"],
+                label="band",
+                name=f"{level:g}% confidence band: {want_y['title']}",
+            )
             assert curve_trace["name"] == (
                 f"Fitted {want_y['title']}: {case['global_fit']['equation_label']}"
             )
@@ -577,23 +583,6 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
             ):
                 _assert_close(got_x, want_point["x"], label="curve.x")
                 _assert_close(got_y, want_point["y"], label="curve.y")
-            for lower_values, upper_values, want_point in zip(
-                band_lower["y"], band_upper["y"], want_y["confidence_band"], strict=True
-            ):
-                _assert_close(
-                    lower_values,
-                    want_point["lower"],
-                    label="band.lower",
-                    atol=2e-4,
-                    rtol=2e-4,
-                )
-                _assert_close(
-                    upper_values,
-                    want_point["upper"],
-                    label="band.upper",
-                    atol=2e-4,
-                    rtol=2e-4,
-                )
             expected_points = [
                 (float(row[0]), float(row[y_index]))
                 for row in rows
