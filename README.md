@@ -4,7 +4,7 @@ Open-source, browser-based tool for scientific data analysis and publication-qua
 graphing: structured data tables → analyses with plain-language results → graphs that
 update live. Licensed under [AGPL-3.0](LICENSE).
 
-This repository is in **Phase 2**: the Phase 0 foundations (both auth modes, project
+This repository is in **Phase 3**: the Phase 0 foundations (both auth modes, project
 CRUD, Docker, CI) plus Column/XY/Grouped data tables with a spreadsheet-style grid,
 paste-from-Excel, CSV/TSV import, server-computed descriptive statistics, one-sample
 t/Wilcoxon tests, ROUT outlier detection, two-group comparisons (Student/Welch/paired t,
@@ -14,13 +14,16 @@ adjustment, ordinary or Welch one-way ANOVA, Tukey HSD, Games-Howell, Tamhane T2
 Dunnett, and Dunn post-hoc comparisons, Kruskal-Wallis, Friedman, Nemenyi, one-way
 repeated-measures ANOVA, two-way ANOVA, repeated-measures two-way ANOVA (mixed
 design), repeated-measures simple-effects post-hoc tests, and repeated-measures
-post-hoc pairwise tests on Grouped tables,
-plus backend-built
-Plotly graphs for Column
+post-hoc pairwise tests on Grouped tables, simple linear and multiple linear
+regression, nonlinear curve fitting (fixed values, bounds, shared-parameter global
+fits, weighting, interpolation, model comparison, confidence bands, and residual
+plots), saved analyses with pinned result cards, and async analysis jobs with SSE
+progress, plus backend-built Plotly graphs for Column
 (dot, bar with error bars, box-and-whisker, violin, QQ, frequency histogram), XY
-(scatter, line), Grouped (bar), and Volcano tables with a style inspector, per-table
-persisted graph settings, and PNG/SVG/PDF export with saved defaults. Further analyses
-and polish arrive next — see `docs/playbook/roadmap.md` and `docs/PROGRESS.md`.
+(scatter, line, nonlinear), Grouped (bar), and Volcano tables with a style inspector,
+per-table persisted graph settings, and PNG/SVG/PDF export with saved defaults.
+Further analyses and polish arrive next — see `docs/playbook/roadmap.md` and
+`docs/PROGRESS.md`.
 
 ## Quick start (Docker)
 
@@ -96,7 +99,7 @@ jobs and receive progress and results over Server-Sent Events. Defaults are
 ## Project layout
 
 - `backend/app/` — FastAPI app (`api`, `core`, `db`, `models`, `services`, `stats`,
-  `graphs`, `io`; `fitting` and `jobs` are reserved packages for later phases).
+  `graphs`, `io`, `jobs`; `fitting` is reserved for later phases).
 - `backend/migrations/` — Alembic migrations.
 - `backend/tests/` — `unit`, `api`, and `golden` tests (with committed R generators).
 - `frontend/` — React + TypeScript + Vite + TanStack Query + React Router.

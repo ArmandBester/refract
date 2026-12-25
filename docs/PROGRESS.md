@@ -1362,15 +1362,17 @@ panel and trace counts. Result views update their residual plot caption.
   and saved analyses; the remaining API test modules still use SQLite in pytest.
 - Grid chosen (Glide Data Grid, ADR 0002). Table editing, Column descriptive
   statistics, one-sample t/Wilcoxon tests, two-group comparisons, multiple t tests with
-  FDR/Bonferroni adjustment, ordinary/Welch one-way ANOVA, Kruskal-Wallis, ROUT
-  outlier detection, and graphs for Column
-  (dot/bar/box/violin/QQ/histogram), XY (scatter/line), Grouped (bar), and Volcano
-  tables with a style inspector, persisted graph settings, and PNG/SVG/PDF
-  export work; other analyses do not exist yet. Graph core/style settings and export
-  defaults persist per table. Table write concurrency is last-write-wins (no version
-  token yet). Analysis results and graphs are not cached/persisted. Replicate entry
-  uses side-by-side subcolumns; a Mean/SD/N summary-entry table mode is a tracked
-  follow-up, as are process-pool jobs and SSE progress.
+  FDR/Bonferroni adjustment, one-way/repeated-measures/two-way/mixed ANOVA,
+  Kruskal-Wallis, Friedman, Nemenyi, post-hoc comparisons, simple and multiple linear
+  regression, nonlinear curve fitting and model comparison, and graphs for Column
+  (dot/bar/box/violin/QQ/histogram), XY (scatter/line/nonlinear), Grouped (bar), and
+  Volcano tables work. Saved analyses, async analysis jobs, process-pool execution,
+  and content-hash result caching are implemented. Graph core/style settings and
+  export defaults persist per table. Table write concurrency is last-write-wins (no
+  version token yet). Transient analysis results and unsaved graph output are not
+  persisted; saved analyses keep their inputs and results. Replicate entry uses
+  side-by-side subcolumns; a Mean/SD/N summary-entry table mode is a tracked
+  follow-up. Remaining analyses and graphs come from the roadmap.
 - Kolmogorov-Smirnov p-values use fitted mean/SD without Lilliefors correction (matches
   R/SciPy; documented in `docs/stats/descriptive.md`). Shapiro-Wilk p-values for
   `n > 5000` rely on SciPy's asymptotic approximation.
@@ -1443,7 +1445,7 @@ panel and trace counts. Result views update their residual plot caption.
   Cohen's d) are documented in `docs/stats/repeated-measures-posthoc.md`.
 - Column graph conventions and limitations (backend-computed violin KDE, fixed Scott
   bandwidth, no jitter, full Plotly.js bundle) are documented in `docs/graphs/column.md`.
-- `fitting`, `jobs`, and the remaining analyses/graphs are reserved or partial packages.
+- `fitting` is reserved for later phases; `jobs` holds the analysis process pool, executor, job manager, and saved-analysis recompute. Remaining analyses and graphs come from the roadmap.
 
 - Slice 37 (repeated-measures mixed model): Added random-intercept mixed model
   for missing repeated measures. Endpoint
