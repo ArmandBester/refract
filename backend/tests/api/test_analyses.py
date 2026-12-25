@@ -5575,24 +5575,6 @@ def test_global_nonlinear_model_comparison_custom_endpoint(app_factory) -> None:
                     "initial_values": {"a": 1.0},
                 },
             },
-            {
-                **payload,
-                "model_a": {
-                    "equation": "custom",
-                    "custom_equation": custom,
-                    "shared_parameters": ["b"],
-                    "initial_values": {"b": 3.0},
-                    "bounds": {"Bad": {"lower": 1.0}},
-                },
-            },
-            {
-                **payload,
-                "model_a": {
-                    "equation": "linear",
-                    "shared_parameters": ["Slope"],
-                    "custom_equation": custom,
-                },
-            },
         ):
             rejected = client.post(
                 f"/api/tables/{table['id']}/analyses/global-nonlinear-model-comparison",

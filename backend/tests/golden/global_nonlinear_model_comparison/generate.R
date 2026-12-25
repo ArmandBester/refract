@@ -28,6 +28,11 @@ equation_meta <- list(
   )
 )
 
+custom_line <- list(
+  expression = "a + b * X",
+  parameters = c("a", "b")
+)
+
 cases <- list(
   list(
     input = "input_main.csv",
@@ -137,10 +142,7 @@ cases <- list(
     input = "input_bounded.csv",
     model_a = list(
       equation = "custom",
-      custom = list(
-        expression = "a + b * X",
-        parameters = c("a", "b")
-      ),
+      custom = custom_line,
       shared_parameters = c("b"),
       start = c(b = 3),
       fixed_values = list(a = 2)
@@ -156,19 +158,13 @@ cases <- list(
     input = "input_weighted.csv",
     model_a = list(
       equation = "custom",
-      custom = list(
-        expression = "a + b * X",
-        parameters = c("a", "b")
-      ),
+      custom = custom_line,
       shared_parameters = c("b"),
       start = c(a = 3, b = 3.3)
     ),
     model_b = list(
       equation = "custom",
-      custom = list(
-        expression = "a + b * X",
-        parameters = c("a", "b")
-      ),
+      custom = custom_line,
       shared_parameters = c("b"),
       start = c(b = 3.3),
       fixed_values = list(a = 0)
@@ -180,10 +176,7 @@ cases <- list(
     input = "input_bounded.csv",
     model_a = list(
       equation = "custom",
-      custom = list(
-        expression = "a + b * X",
-        parameters = c("a", "b")
-      ),
+      custom = custom_line,
       shared_parameters = c("b"),
       start = c(a = 2, b = 3),
       bounds = list(b = list(lower = 2.5, upper = 3.5))

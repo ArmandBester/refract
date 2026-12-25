@@ -105,9 +105,9 @@ export default function GlobalNonlinearModelComparisonPanel({
     useState<GlobalNonlinearModelComparisonParams>(DEFAULT_PARAMS);
   const [formError, setFormError] = useState<string | null>(null);
   const customNamesA =
-    equationA === "custom" ? customParameterNamesFromDraft(customParametersDraftA) : [];
+    equationA === "custom" ? customParameterNamesFromDraft(customParametersDraftA) : null;
   const customNamesB =
-    equationB === "custom" ? customParameterNamesFromDraft(customParametersDraftB) : [];
+    equationB === "custom" ? customParameterNamesFromDraft(customParametersDraftB) : null;
 
   const resultQuery = useQuery({
     queryKey: ["global-nonlinear-model-comparison", tableId, revision, applied],
@@ -129,7 +129,7 @@ export default function GlobalNonlinearModelComparisonPanel({
     const constraintsA = parseNonlinearConstraintDrafts(
       equationA,
       draftsA,
-      equationA === "custom" ? customNamesA : undefined,
+      customNamesA ?? undefined,
     );
     if (constraintsA.error !== null) {
       setFormError(`Model A: ${constraintsA.error}`);
@@ -138,7 +138,7 @@ export default function GlobalNonlinearModelComparisonPanel({
     const constraintsB = parseNonlinearConstraintDrafts(
       equationB,
       draftsB,
-      equationB === "custom" ? customNamesB : undefined,
+      customNamesB ?? undefined,
     );
     if (constraintsB.error !== null) {
       setFormError(`Model B: ${constraintsB.error}`);
@@ -147,7 +147,7 @@ export default function GlobalNonlinearModelComparisonPanel({
     const startsA = resolveModelStarts(
       equationA,
       customExpressionA,
-      customNamesA,
+      customNamesA ?? [],
       initialA,
       constraintsA.fixed_values,
     );
@@ -158,7 +158,7 @@ export default function GlobalNonlinearModelComparisonPanel({
     const startsB = resolveModelStarts(
       equationB,
       customExpressionB,
-      customNamesB,
+      customNamesB ?? [],
       initialB,
       constraintsB.fixed_values,
     );
@@ -170,24 +170,24 @@ export default function GlobalNonlinearModelComparisonPanel({
       equationA,
       sharedA,
       constraintsA.fixed_values,
-      equationA === "custom" ? customNamesA : undefined,
+      customNamesA ?? undefined,
     );
     const sharedListB = selectedNonlinearSharedParameters(
       equationB,
       sharedB,
       constraintsB.fixed_values,
-      equationB === "custom" ? customNamesB : undefined,
+      customNamesB ?? undefined,
     );
     const fittedA = fittedCount(
       equationA,
-      customNamesA,
+      customNamesA ?? [],
       sharedListA,
       constraintsA.fixed_values,
       yCount,
     );
     const fittedB = fittedCount(
       equationB,
-      customNamesB,
+      customNamesB ?? [],
       sharedListB,
       constraintsB.fixed_values,
       yCount,
@@ -346,7 +346,7 @@ export default function GlobalNonlinearModelComparisonPanel({
             onSharedChange={setSharedA}
             initialValues={initialA}
             onInitialChange={setInitialA}
-            parameterNames={equationA === "custom" ? customNamesA : undefined}
+            parameterNames={customNamesA ?? undefined}
           />
         </div>
 
@@ -391,7 +391,7 @@ export default function GlobalNonlinearModelComparisonPanel({
             onSharedChange={setSharedB}
             initialValues={initialB}
             onInitialChange={setInitialB}
-            parameterNames={equationB === "custom" ? customNamesB : undefined}
+            parameterNames={customNamesB ?? undefined}
           />
         </div>
 
