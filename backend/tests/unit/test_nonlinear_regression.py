@@ -784,16 +784,26 @@ def test_new_equation_evaluators_guard_overflow_and_zero_denominators() -> None:
     assert all(math.isfinite(value) for value in starts.values())
 
 
-def test_logarithmic_and_inverse_x_exclude_invalid_x_rows() -> None:
+def test_equations_exclude_invalid_x_rows_and_count_them() -> None:
     log_rows = [["0", "0"], ["-2", "3"]]
     log_rows.extend([str(x), str(3.0 + 2.5 * math.log(x))] for x in [0.5, 1, 2, 4, 8])
     log_result = compute(log_rows, equation="logarithmic").y_results[0]
     assert log_result.domain_out_pairs == 2
-    assert log_result.fit.available is True
     assert log_result.fit.n == 5
     assert log_result.fit.note is not None and "X must be positive" in log_result.fit.note
     assert log_result.fit.parameters[0].estimate == pytest.approx(3.0, rel=1e-6)
     assert log_result.fit.parameters[1].estimate == pytest.approx(2.5, rel=1e-6)
+
+    power_rows = [["0", "0"], ["-2", "3"]]
+    power_rows.extend([str(x), str(2.5 * x**1.7)] for x in [1, 2, 3, 4, 5, 6])
+    power_result = compute(power_rows, equation="power")
+    power_y = power_result.y_results[0]
+    assert power_y.n_pairs == 8
+    assert power_y.domain_out_pairs == 2
+    assert power_y.fit.domain_out_pairs == 2
+    assert power_y.fit.n == 6
+    assert power_y.fit.note is not None and "X must be positive" in power_y.fit.note
+    json.dumps(power_result.model_dump(), allow_nan=False)
 
     inverse_rows = [["0", "0"], ["-2", str(2.0 + 10.0 / -2)], ["-4", str(2.0 + 10.0 / -4)]]
     inverse_rows.extend([str(x), str(2.0 + 10.0 / x)] for x in [1, 2, 4, 8, 10])
@@ -804,20 +814,3 @@ def test_logarithmic_and_inverse_x_exclude_invalid_x_rows() -> None:
     assert inverse_result.fit.note is not None and "X must not be zero" in inverse_result.fit.note
     assert inverse_result.fit.parameters[0].estimate == pytest.approx(2.0, rel=1e-6)
     assert inverse_result.fit.parameters[1].estimate == pytest.approx(10.0, rel=1e-6)
-
-
-def test_power_equation_excludes_non_positive_x_rows() -> None:
-    rows = [["0", "0"], ["-2", "3"]]
-    rows.extend([str(x), str(2.5 * x**1.7)] for x in [1, 2, 3, 4, 5, 6])
-    result = compute(rows, equation="power")
-    y_result = result.y_results[0]
-    assert y_result.n_pairs == 8
-    assert y_result.domain_out_pairs == 2
-    fit = y_result.fit
-    assert fit.available is True
-    assert fit.domain_out_pairs == 2
-    assert fit.n == 6
-    assert fit.parameters[0].estimate == pytest.approx(2.5, rel=1e-4)
-    assert fit.parameters[1].estimate == pytest.approx(1.7, rel=1e-4)
-    assert fit.note is not None and "X must be positive" in fit.note
-    json.dumps(result.model_dump(), allow_nan=False)

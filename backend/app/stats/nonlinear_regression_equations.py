@@ -5,11 +5,10 @@ from __future__ import annotations
 from app.stats.nonlinear_regression_equation_definitions import (
     EQUATION_KEYS,
     EQUATIONS,
-    NONZERO_X_EQUATIONS,
-    POSITIVE_X_EQUATIONS,
     EquationDefinition,
     NonlinearEquation,
     equation_x_excluded,
+    equation_x_rule,
 )
 from app.stats.nonlinear_regression_equation_eval import evaluate_equation
 from app.stats.nonlinear_regression_equation_starts import default_initial_values
@@ -17,11 +16,10 @@ from app.stats.nonlinear_regression_equation_starts import default_initial_value
 __all__ = [
     "EQUATION_KEYS",
     "EQUATIONS",
-    "NONZERO_X_EQUATIONS",
-    "POSITIVE_X_EQUATIONS",
     "EquationDefinition",
     "NonlinearEquation",
     "default_initial_values",
     "equation_x_excluded",
+    "equation_x_rule",
     "evaluate_equation",
 ]

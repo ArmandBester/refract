@@ -9,9 +9,9 @@ import numpy as np
 
 from app.stats.nonlinear_regression_equation_definitions import (
     EQUATIONS,
-    NONZERO_X_EQUATIONS,
     NonlinearEquation,
     equation_x_excluded,
+    equation_x_rule,
 )
 
 WeightChoice = Literal[
@@ -42,7 +42,9 @@ def weighted_out_note(count: int) -> str:
 def domain_out_note(count: int, equation: NonlinearEquation) -> str:
     """Describe rows excluded because the equation cannot use their X value."""
     label = EQUATIONS[equation].label
-    reason = "X must not be zero" if equation in NONZERO_X_EQUATIONS else "X must be positive"
+    reason = (
+        "X must not be zero" if equation_x_rule(equation) == "nonzero" else "X must be positive"
+    )
     return f"{count} row(s) were excluded because {reason} for the {label} equation."
 
 

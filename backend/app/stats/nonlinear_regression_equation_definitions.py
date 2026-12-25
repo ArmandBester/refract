@@ -164,16 +164,23 @@ EQUATIONS: dict[NonlinearEquation, EquationDefinition] = {
 
 EQUATION_KEYS: tuple[NonlinearEquation, ...] = tuple(EQUATIONS)
 
-POSITIVE_X_EQUATIONS: frozenset[NonlinearEquation] = frozenset({"power", "logarithmic"})
-NONZERO_X_EQUATIONS: frozenset[NonlinearEquation] = frozenset({"inverse_x"})
+
+def equation_x_rule(equation: NonlinearEquation) -> str | None:
+    """Return the X restriction for an equation: positive, nonzero, or none."""
+    if equation in {"power", "logarithmic"}:
+        return "positive"
+    if equation == "inverse_x":
+        return "nonzero"
+    return None
 
 
 def equation_x_excluded(equation: NonlinearEquation, xs: np.ndarray) -> np.ndarray:
     """Return a mask of X values that the equation cannot evaluate."""
     x_array = np.asarray(xs, dtype=float)
-    if equation in POSITIVE_X_EQUATIONS:
+    rule = equation_x_rule(equation)
+    if rule == "positive":
         return np.asarray(x_array <= 0.0, dtype=bool)
-    if equation in NONZERO_X_EQUATIONS:
+    if rule == "nonzero":
         return np.asarray(x_array == 0.0, dtype=bool)
     return np.asarray(np.zeros_like(x_array, dtype=bool), dtype=bool)
 
@@ -183,7 +190,6 @@ __all__ = [
     "EQUATIONS",
     "EquationDefinition",
     "NonlinearEquation",
-    "NONZERO_X_EQUATIONS",
-    "POSITIVE_X_EQUATIONS",
     "equation_x_excluded",
+    "equation_x_rule",
 ]

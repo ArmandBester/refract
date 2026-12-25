@@ -12,9 +12,7 @@ def _clipped_exp(values: np.ndarray) -> np.ndarray:
 
 
 def _safe_denominator(values: np.ndarray) -> np.ndarray:
-    magnitude = np.abs(values)
-    safe = np.where(magnitude < 1e-300, np.where(values < 0.0, -1e-300, 1e-300), values)
-    return np.asarray(safe, dtype=float)
+    return np.asarray(np.where(np.abs(values) < 1e-300, 1e-300, values), dtype=float)
 
 
 def _positive_power(values: np.ndarray, exponent: float) -> np.ndarray:
@@ -23,10 +21,6 @@ def _positive_power(values: np.ndarray, exponent: float) -> np.ndarray:
     logs = np.log(np.where(positive, x_array, 1.0))
     powers = np.exp(np.clip(exponent * logs, -700.0, 700.0))
     return np.asarray(np.where(positive, powers, 0.0), dtype=float)
-
-
-def _sigmoid(values: np.ndarray) -> np.ndarray:
-    return np.asarray(1.0 / (1.0 + np.exp(-np.clip(values, -700.0, 700.0))), dtype=float)
 
 
 def evaluate_equation(
@@ -66,7 +60,9 @@ def evaluate_equation(
             exponent = np.clip((values["LogEC50"] - x) * values["HillSlope"], -300.0, 300.0)
             return np.asarray(values["Top"] / (1.0 + np.power(10.0, exponent)), dtype=float)
         if equation == "logistic_growth":
-            sigmoid = _sigmoid(values["k"] * (x - values["X0"]))
+            sigmoid = 1.0 / (
+                1.0 + np.exp(-np.clip(values["k"] * (x - values["X0"]), -700.0, 700.0))
+            )
             return values["Bottom"] + (values["Top"] - values["Bottom"]) * sigmoid
         if equation == "gompertz":
             inner = _clipped_exp(-values["k"] * (x - values["X0"]))

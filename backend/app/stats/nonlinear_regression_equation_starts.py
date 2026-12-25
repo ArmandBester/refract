@@ -106,15 +106,7 @@ def default_initial_values(
             "LogEC50": float(np.median(xs)),
             "HillSlope": 1.0,
         }
-    if equation == "logistic_growth":
-        top = y_max if y_max != y_min else y_min + 1.0
-        return {
-            "Bottom": y_min,
-            "Top": top,
-            "k": 4.0 / x_span if x_span > 0 else 1.0,
-            "X0": (x_min + x_max) / 2.0,
-        }
-    if equation == "gompertz":
+    if equation in {"logistic_growth", "gompertz"}:
         top = y_max if y_max != y_min else y_min + 1.0
         return {
             "Bottom": y_min,
