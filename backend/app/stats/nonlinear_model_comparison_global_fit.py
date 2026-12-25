@@ -21,11 +21,8 @@ from app.stats.nonlinear_model_comparison_global_models import (
     GlobalNonlinearModelSpec,
 )
 from app.stats.nonlinear_model_comparison_stats import information_criteria
-from app.stats.nonlinear_regression_equations import (
-    EQUATIONS,
-    default_initial_values,
-    evaluate_equation,
-)
+from app.stats.nonlinear_regression_custom import resolve_equation
+from app.stats.nonlinear_regression_equations import default_initial_values
 from app.stats.nonlinear_regression_fit import CURVE_GRID_POINTS, near_bound
 from app.stats.nonlinear_regression_global_helpers import (
     GlobalCurveEvaluator,
@@ -66,8 +63,8 @@ def fit_global_comparison_model(
     weight_by: WeightChoice,
 ) -> GlobalComparisonComputation:
     """Fit one equation with explicit shared and per-Y parameter groups."""
-    definition = EQUATIONS[spec.equation]
-    all_names = definition.parameters
+    resolved = resolve_equation(spec.equation, spec.custom_equation)
+    all_names = resolved.parameters
     fixed = dict(spec.fixed_values or {})
     shared_set = set(spec.shared_parameters)
     shared_names = [name for name in all_names if name in shared_set]
@@ -107,9 +104,9 @@ def fit_global_comparison_model(
         ]
         fit = GlobalComparisonFitResult(
             available=False,
-            equation=definition.key,
-            equation_label=definition.label,
-            formula=definition.formula,
+            equation=resolved.equation,
+            equation_label=resolved.label,
+            formula=resolved.formula,
             n=total_n,
             y_count=len(series),
             parameter_count=len(all_names),
@@ -189,7 +186,7 @@ def fit_global_comparison_model(
         if y_index is not None
     }
     evaluator = GlobalCurveEvaluator(
-        lambda xs, values: evaluate_equation(spec.equation, xs, values),
+        resolved.evaluate,
         all_names,
         fixed,
         shared_set,
@@ -430,9 +427,9 @@ def fit_global_comparison_model(
     pooled_normality = shapiro_wilk(residuals_all)
     fit = GlobalComparisonFitResult(
         available=True,
-        equation=definition.key,
-        equation_label=definition.label,
-        formula=definition.formula,
+        equation=resolved.equation,
+        equation_label=resolved.label,
+        formula=resolved.formula,
         n=total_n,
         y_count=len(series),
         parameter_count=len(all_names),

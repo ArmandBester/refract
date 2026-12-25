@@ -13,16 +13,17 @@ import GlobalNonlinearModelComparisonResultView from "./GlobalNonlinearModelComp
 import SaveAnalysisControl from "./SaveAnalysisControl";
 import NonlinearConstraintControls from "./NonlinearConstraintControls";
 import {
-  NONLINEAR_EQUATION_OPTIONS,
   NONLINEAR_NESTED_OPTIONS,
+  NONLINEAR_REGRESSION_EQUATION_OPTIONS,
   NONLINEAR_WEIGHT_OPTIONS,
   emptyNonlinearConstraintDrafts,
   nonlinearParameterNames,
   parseNonlinearConstraintDrafts,
-  parseNonlinearInitialValues,
   selectedNonlinearSharedParameters,
   type NonlinearConstraintDrafts,
 } from "./nonlinearEquations";
+import { customParameterNamesFromDraft, resolveModelStarts } from "./xyCustomEquation";
+import XyCustomEquationFields from "./XyCustomEquationFields";
 
 const DEFAULT_PARAMS: GlobalNonlinearModelComparisonParams = {
   model_a: {
@@ -46,11 +47,13 @@ function errorMessage(error: unknown): string {
 
 function fittedCount(
   equation: NonlinearEquation,
+  customNames: string[],
   shared: string[],
   fixedValues: Record<string, number> | null,
   yCount: number,
 ): number {
-  const total = nonlinearParameterNames(equation).length;
+  const total =
+    equation === "custom" ? customNames.length : nonlinearParameterNames(equation).length;
   const fixed = Object.keys(fixedValues ?? {}).length;
   const free = total - fixed;
   const sharedCount = shared.length;
@@ -80,6 +83,10 @@ export default function GlobalNonlinearModelComparisonPanel({
   );
   const [initialA, setInitialA] = useState<Record<string, string>>({});
   const [initialB, setInitialB] = useState<Record<string, string>>({});
+  const [customExpressionA, setCustomExpressionA] = useState("");
+  const [customParametersDraftA, setCustomParametersDraftA] = useState("a, b");
+  const [customExpressionB, setCustomExpressionB] = useState("");
+  const [customParametersDraftB, setCustomParametersDraftB] = useState("a, b");
   const [sharedA, setSharedA] = useState<string[]>(
     DEFAULT_PARAMS.model_a.shared_parameters,
   );
@@ -97,6 +104,10 @@ export default function GlobalNonlinearModelComparisonPanel({
   const [applied, setApplied] =
     useState<GlobalNonlinearModelComparisonParams>(DEFAULT_PARAMS);
   const [formError, setFormError] = useState<string | null>(null);
+  const customNamesA =
+    equationA === "custom" ? customParameterNamesFromDraft(customParametersDraftA) : [];
+  const customNamesB =
+    equationB === "custom" ? customParameterNamesFromDraft(customParametersDraftB) : [];
 
   const resultQuery = useQuery({
     queryKey: ["global-nonlinear-model-comparison", tableId, revision, applied],
@@ -115,18 +126,28 @@ export default function GlobalNonlinearModelComparisonPanel({
       setFormError("Alpha must be between 0 and 1 (exclusive).");
       return;
     }
-    const constraintsA = parseNonlinearConstraintDrafts(equationA, draftsA);
+    const constraintsA = parseNonlinearConstraintDrafts(
+      equationA,
+      draftsA,
+      equationA === "custom" ? customNamesA : undefined,
+    );
     if (constraintsA.error !== null) {
       setFormError(`Model A: ${constraintsA.error}`);
       return;
     }
-    const constraintsB = parseNonlinearConstraintDrafts(equationB, draftsB);
+    const constraintsB = parseNonlinearConstraintDrafts(
+      equationB,
+      draftsB,
+      equationB === "custom" ? customNamesB : undefined,
+    );
     if (constraintsB.error !== null) {
       setFormError(`Model B: ${constraintsB.error}`);
       return;
     }
-    const startsA = parseNonlinearInitialValues(
+    const startsA = resolveModelStarts(
       equationA,
+      customExpressionA,
+      customNamesA,
       initialA,
       constraintsA.fixed_values,
     );
@@ -134,8 +155,10 @@ export default function GlobalNonlinearModelComparisonPanel({
       setFormError(`Model A: ${startsA.error}`);
       return;
     }
-    const startsB = parseNonlinearInitialValues(
+    const startsB = resolveModelStarts(
       equationB,
+      customExpressionB,
+      customNamesB,
       initialB,
       constraintsB.fixed_values,
     );
@@ -147,20 +170,24 @@ export default function GlobalNonlinearModelComparisonPanel({
       equationA,
       sharedA,
       constraintsA.fixed_values,
+      equationA === "custom" ? customNamesA : undefined,
     );
     const sharedListB = selectedNonlinearSharedParameters(
       equationB,
       sharedB,
       constraintsB.fixed_values,
+      equationB === "custom" ? customNamesB : undefined,
     );
     const fittedA = fittedCount(
       equationA,
+      customNamesA,
       sharedListA,
       constraintsA.fixed_values,
       yCount,
     );
     const fittedB = fittedCount(
       equationB,
+      customNamesB,
       sharedListB,
       constraintsB.fixed_values,
       yCount,
@@ -185,6 +212,7 @@ export default function GlobalNonlinearModelComparisonPanel({
         initial_values: startsA.initial_values,
         fixed_values: constraintsA.fixed_values,
         bounds: constraintsA.bounds,
+        custom_equation: startsA.custom_equation,
       },
       model_b: {
         equation: equationB,
@@ -192,6 +220,7 @@ export default function GlobalNonlinearModelComparisonPanel({
         initial_values: startsB.initial_values,
         fixed_values: constraintsB.fixed_values,
         bounds: constraintsB.bounds,
+        custom_equation: startsB.custom_equation,
       },
       nested,
       weight_by: weightBy,
@@ -207,10 +236,12 @@ export default function GlobalNonlinearModelComparisonPanel({
           <h2>Global nonlinear model comparison</h2>
           <p className="muted">
             Fits two explicit nonlinear models with shared parameters across all
-            Y columns and compares them with AICc. Each model selects the
-            parameters shared across columns; the other free parameters are
-            fitted per column. Both models use the same rows, weights,
-            confidence level, and alpha. Results update after each save.
+            Y columns and compares them with AICc. Each model can be built in or
+            user-defined; user-defined equations need initial values for every
+            free parameter. Each model selects the parameters shared across
+            columns; the other free parameters are fitted per column. Both
+            models use the same rows, weights, confidence level, and alpha.
+            Results update after each save.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Recalculating…</span>}
@@ -286,15 +317,26 @@ export default function GlobalNonlinearModelComparisonPanel({
                 setDraftsA(emptyNonlinearConstraintDrafts(next));
                 setInitialA({});
                 setSharedA([]);
+                setCustomExpressionA("");
+                setCustomParametersDraftA("a, b");
               }}
             >
-              {NONLINEAR_EQUATION_OPTIONS.map((option) => (
+              {NONLINEAR_REGRESSION_EQUATION_OPTIONS.map((option) => (
                 <option key={option.key} value={option.key}>
                   {option.label}
                 </option>
               ))}
             </select>
           </div>
+          {equationA === "custom" && (
+            <XyCustomEquationFields
+              idPrefix="gnmc-a"
+              expression={customExpressionA}
+              onExpressionChange={setCustomExpressionA}
+              parametersDraft={customParametersDraftA}
+              onParametersChange={setCustomParametersDraftA}
+            />
+          )}
           <NonlinearConstraintControls
             idPrefix="gnmc-a"
             equation={equationA}
@@ -304,6 +346,7 @@ export default function GlobalNonlinearModelComparisonPanel({
             onSharedChange={setSharedA}
             initialValues={initialA}
             onInitialChange={setInitialA}
+            parameterNames={equationA === "custom" ? customNamesA : undefined}
           />
         </div>
 
@@ -319,15 +362,26 @@ export default function GlobalNonlinearModelComparisonPanel({
                 setDraftsB(emptyNonlinearConstraintDrafts(next));
                 setInitialB({});
                 setSharedB([]);
+                setCustomExpressionB("");
+                setCustomParametersDraftB("a, b");
               }}
             >
-              {NONLINEAR_EQUATION_OPTIONS.map((option) => (
+              {NONLINEAR_REGRESSION_EQUATION_OPTIONS.map((option) => (
                 <option key={option.key} value={option.key}>
                   {option.label}
                 </option>
               ))}
             </select>
           </div>
+          {equationB === "custom" && (
+            <XyCustomEquationFields
+              idPrefix="gnmc-b"
+              expression={customExpressionB}
+              onExpressionChange={setCustomExpressionB}
+              parametersDraft={customParametersDraftB}
+              onParametersChange={setCustomParametersDraftB}
+            />
+          )}
           <NonlinearConstraintControls
             idPrefix="gnmc-b"
             equation={equationB}
@@ -337,6 +391,7 @@ export default function GlobalNonlinearModelComparisonPanel({
             onSharedChange={setSharedB}
             initialValues={initialB}
             onInitialChange={setInitialB}
+            parameterNames={equationB === "custom" ? customNamesB : undefined}
           />
         </div>
 

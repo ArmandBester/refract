@@ -25,8 +25,11 @@ import {
 function modelOptions(
   spec: GlobalNonlinearModelComparisonResult["params"]["model_a"],
 ): string {
+  const equation = spec.custom_equation
+    ? `User-defined equation Y = ${spec.custom_equation.expression}`
+    : nonlinearEquationLabel(spec.equation);
   return [
-    nonlinearEquationLabel(spec.equation),
+    equation,
     nonlinearSharedSummary(spec.shared_parameters),
     nonlinearConstraintSummary(spec.fixed_values, spec.bounds),
   ]

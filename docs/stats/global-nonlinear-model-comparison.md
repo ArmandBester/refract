@@ -3,25 +3,29 @@
 ## Scope
 
 This analysis compares two explicit nonlinear models where each model selects
-which parameters are shared across all Y columns. It is available for XY tables
-with exactly one X column and at least two Y columns. Missing or non-numeric
-X/Y pairs are excluded per Y column and counted in `n_pairs`, `missing_pairs`,
-and `non_numeric_pairs`. Rows with an undefined weight under the shared
-`weight_by` choice are excluded and counted in `weighted_out_pairs`.
+which parameters are shared across all Y columns. Each model can use a built-in
+or user-defined equation; mixed and custom/custom comparisons are supported.
+It is available for XY tables with exactly one X column and at least two Y
+columns. Missing or non-numeric X/Y pairs are excluded per Y column and counted
+in `n_pairs`, `missing_pairs`, and `non_numeric_pairs`. Rows with an undefined
+weight under the shared `weight_by` choice are excluded and counted in
+`weighted_out_pairs`.
 
 Confidence bands and interpolation are not part of this analysis. Each fitted model reports its observed points, fitted curve, and residual points for the result plots.
 
 ## Parameters
 
-- `model_a` (required): `{equation, shared_parameters, initial_values, fixed_values, bounds}`.
-- `model_b` (required): `{equation, shared_parameters, initial_values, fixed_values, bounds}`.
+- `model_a` (required): `{equation, shared_parameters, initial_values, fixed_values, bounds, custom_equation}`.
+- `model_b` (required): `{equation, shared_parameters, initial_values, fixed_values, bounds, custom_equation}`.
+  - `custom_equation` is required when `equation` is `"custom"`, with `{expression, parameters}` following the safe expression rules in `docs/stats/safe-equations.md`. It must be `null` when `equation` is built in.
 - `shared_parameters` (required list): names of equation parameters shared
   across all Y columns. The list may be empty, which fits every free parameter
   per Y column separately.
-- `initial_values` (optional): one value per free parameter name. The same
-  value is used for the shared parameter or for every per-Y copy of an unshared
-  parameter. When omitted, automatic starts are used: pooled data for shared
-  parameters and each Y column for per-Y parameters.
+- `initial_values` (optional for built-in equations, required for custom
+  equations): one value per free parameter name. The same value is used for the
+  shared parameter or for every per-Y copy of an unshared parameter. When
+  omitted for a built-in equation, automatic starts are used: pooled data for
+  shared parameters and each Y column for per-Y parameters.
 - `fixed_values` (optional): parameters fixed to one explicit value on every Y
   column. Fixed parameters cannot be shared.
 - `bounds` (optional): bound by parameter name and applied to every copy of the
@@ -33,10 +37,12 @@ Confidence bands and interpolation are not part of this analysis. Each fitted mo
 - `alpha` (default `0.05`): significance level for assumption checks.
 
 Model specifications reuse the nonlinear regression validators: equations must
-be known; custom equations are rejected with HTTP 422 in this analysis; fixed, shared, and bound names must be equation parameters; fixed
-values cannot be shared or bounded; initial values must name every free
-parameter once and lie inside explicit bounds. Unknown names and invalid bounds
-return HTTP 422.
+be known; custom equations require `custom_equation` with a valid safe
+expression and parameters, and require initial values for every free parameter;
+fixed, shared, and bound names must be equation parameters (custom parameter
+names for custom equations); fixed values cannot be shared or bounded; initial
+values must name every free parameter once and lie inside explicit bounds.
+Unknown names and invalid bounds return HTTP 422.
 
 The pooled fitted parameter count is:
 
@@ -135,10 +141,12 @@ base R `generate.R`, committed `expected.json`, and
 `test_global_nonlinear_model_comparison_golden.py`. R stacks Y columns into a
 long data frame with a group indicator for per-Y parameters, fits with base R
 `nls()` (bounds via `algorithm = "port"`), computes `AIC(fit)`, and computes the
-pooled F p-value with `pf`. Seven cases cover nested shared-slope versus
+pooled F p-value with `pf`. Ten cases cover nested shared-slope versus
 separate-slope models in both directions, non-nested different equations,
 bounded and fixed specifications, weighted comparison with excluded rows,
-missing pairs, and AICc unavailable for small `N`. R computes per-Y observations,
+missing pairs, AICc unavailable for small `N`, custom versus built-in with
+shared and fixed parameters, custom versus custom weighted comparison, and
+custom bounds. R computes per-Y observations,
 fitted curves with `predict`, and residual points from the fitted values, raw
 residuals, weights, and pooled residual standard error. Golden tests compare the
 result fields, the result plot traces, and the residual plot traces against
@@ -154,6 +162,8 @@ Known differences and conventions:
   the formula.
 - The F test assumes the declared nesting is true and that both models use the
   same rows and weights.
+- Nonlinear parameter comparison is a separate analysis and still rejects
+  custom equations with HTTP 422.
 
 ## API
 

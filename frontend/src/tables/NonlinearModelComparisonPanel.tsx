@@ -4,7 +4,6 @@ import { useState, type FormEvent } from "react";
 import {
   ApiError,
   computeNonlinearModelComparison,
-  type CustomEquation,
   type NonlinearEquation,
   type NonlinearModelComparisonParams,
   type NonlinearNestedRelation,
@@ -18,12 +17,11 @@ import {
   emptyNonlinearConstraintDrafts,
   nonlinearParameterNames,
   parseNonlinearConstraintDrafts,
-  parseNonlinearInitialValues,
   type NonlinearConstraintDrafts,
 } from "./nonlinearEquations";
 import NonlinearModelComparisonResultView from "./NonlinearModelComparisonResultView";
 import SaveAnalysisControl from "./SaveAnalysisControl";
-import { buildCustomEquation, customParameterNamesFromDraft } from "./xyCustomEquation";
+import { customParameterNamesFromDraft, resolveModelStarts } from "./xyCustomEquation";
 import XyCustomEquationFields from "./XyCustomEquationFields";
 
 const DEFAULT_PARAMS: NonlinearModelComparisonParams = {
@@ -38,45 +36,6 @@ const DEFAULT_PARAMS: NonlinearModelComparisonParams = {
 function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   return "Nonlinear model comparison could not be computed.";
-}
-
-function resolveModelStarts(
-  equation: NonlinearEquation,
-  customExpression: string,
-  customNames: string[],
-  initialDraft: Record<string, string>,
-  fixedValues: Record<string, number> | null,
-): {
-  custom_equation: CustomEquation | null;
-  initial_values: Record<string, number> | null;
-  error: string | null;
-} {
-  if (equation === "custom") {
-    const custom = buildCustomEquation(
-      customExpression,
-      customNames,
-      initialDraft,
-      fixedValues,
-    );
-    if (custom.error !== null) {
-      return { custom_equation: null, initial_values: null, error: custom.error };
-    }
-    return {
-      custom_equation: custom.custom_equation,
-      initial_values: custom.initial_values,
-      error: null,
-    };
-  }
-  const starts = parseNonlinearInitialValues(
-    equation,
-    initialDraft,
-    fixedValues,
-  );
-  return {
-    custom_equation: null,
-    initial_values: starts.initial_values,
-    error: starts.error,
-  };
 }
 
 export default function NonlinearModelComparisonPanel({

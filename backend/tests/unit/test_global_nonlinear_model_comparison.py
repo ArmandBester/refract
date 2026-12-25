@@ -63,6 +63,20 @@ def linear_rows(count: int = 8) -> list[list[str | None]]:
     return rows
 
 
+CUSTOM_LINE = {"expression": "a + b * X", "parameters": ["a", "b"]}
+
+
+def custom_global_spec(**overrides: object) -> GlobalNonlinearModelSpec:
+    values: dict[str, object] = {
+        "equation": "custom",
+        "custom_equation": CUSTOM_LINE,
+        "shared_parameters": ["b"],
+        "initial_values": {"a": 2.0, "b": 3.0},
+    }
+    values.update(overrides)
+    return GlobalNonlinearModelSpec(**values)  # type: ignore[arg-type]
+
+
 def test_global_spec_and_params_validation() -> None:
     with pytest.raises(ValidationError):
         GlobalNonlinearModelSpec(equation="linear")  # type: ignore[call-arg]
@@ -92,6 +106,110 @@ def test_global_spec_and_params_validation() -> None:
     assert global_fitted_parameter_count(all_shared, 2) == 2
     separate = global_spec(shared_parameters=[])
     assert global_fitted_parameter_count(separate, 2) == 4
+
+
+def test_custom_global_spec_validation_and_parameter_counts() -> None:
+    reduced = custom_global_spec(
+        fixed_values={"a": 2.0},
+        initial_values={"b": 3.0},
+    )
+    full = custom_global_spec()
+    assert global_fitted_parameter_count(reduced, 2) == 1
+    assert global_fitted_parameter_count(full, 2) == 3
+    params = global_params(model_a=reduced, model_b=full, nested="a_in_b")
+    dumped = params.model_dump(mode="json")
+    assert dumped["model_a"]["custom_equation"] == CUSTOM_LINE
+    assert dumped["model_b"]["custom_equation"] == CUSTOM_LINE
+
+    with pytest.raises(ValidationError, match="custom_equation is required"):
+        custom_global_spec(custom_equation=None)
+    with pytest.raises(ValidationError, match="initial values"):
+        custom_global_spec(initial_values=None)
+    with pytest.raises(ValidationError, match="Unknown fixed"):
+        custom_global_spec(fixed_values={"Bad": 1.0})
+    with pytest.raises(ValidationError, match="Unknown bound"):
+        custom_global_spec(bounds={"Bad": {"lower": 1.0}})
+    with pytest.raises(ValidationError, match="Unknown shared"):
+        custom_global_spec(shared_parameters=["Bad"])
+    with pytest.raises(ValidationError, match="Fixed parameters cannot be shared"):
+        custom_global_spec(
+            shared_parameters=["b"], fixed_values={"b": 2.0}, initial_values={"a": 2.0}
+        )
+    with pytest.raises(ValidationError):
+        custom_global_spec(custom_equation={"expression": "a + gamma(X)", "parameters": ["a"]})
+    with pytest.raises(ValidationError):
+        global_spec(custom_equation=CUSTOM_LINE)
+
+
+def test_custom_vs_builtin_global_comparison_with_shared_and_fixed() -> None:
+    result = compute_global_nonlinear_model_comparison(
+        make_input(linear_rows()),
+        global_params(
+            model_a=custom_global_spec(
+                fixed_values={"a": 2.0},
+                initial_values={"b": 3.0},
+            ),
+            model_b=global_spec(shared_parameters=["Slope"]),
+            nested="a_in_b",
+        ),
+    )
+    assert result.model_a.available is True and result.model_b.available is True
+    assert result.model_a.equation == "custom"
+    assert result.model_a.equation_label == "user-defined equation"
+    assert result.model_a.formula == "Y = a + b * X"
+    assert result.model_a.fitted_parameter_count == 1
+    assert result.model_a.parameters[0].fixed is True
+    assert result.extra_sum_of_squares_f.available is True
+    assert result.params.model_a.custom_equation is not None
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_custom_vs_custom_global_weighted_bounds_and_fixed_values() -> None:
+    rows = linear_rows() + [["9", "0", "20"]]
+    result = compute_global_nonlinear_model_comparison(
+        make_input(rows),
+        global_params(
+            model_a=custom_global_spec(
+                initial_values={"a": 2.0, "b": 3.0},
+                bounds={"b": {"lower": 2.5, "upper": 3.5}},
+            ),
+            model_b=custom_global_spec(
+                fixed_values={"a": 2.0},
+                initial_values={"b": 3.0},
+            ),
+            nested="b_in_a",
+            weight_by="inverse_y_squared",
+        ),
+    )
+    assert result.model_a.n == 17
+    assert result.model_a.y_results[0].weighted_out_pairs == 1
+    assert result.model_a.equation == "custom" and result.model_b.equation == "custom"
+    assert result.model_a.fitted_parameter_count == 3
+    assert result.model_b.fitted_parameter_count == 1
+    assert result.extra_sum_of_squares_f.available is True
+    assert result.model_a.aicc is not None and result.model_b.aicc is not None
+
+
+def test_custom_non_finite_global_curve_marks_model_unavailable() -> None:
+    result = compute_global_nonlinear_model_comparison(
+        make_input(linear_rows()),
+        global_params(
+            model_a=custom_global_spec(
+                custom_equation={"expression": "sqrt(-X) + a * X", "parameters": ["a"]},
+                shared_parameters=[],
+                initial_values={"a": 1.0},
+            ),
+            model_b=global_spec(shared_parameters=["Slope"]),
+            nested="none",
+        ),
+    )
+    assert result.model_a.available is False
+    assert result.model_a.note is not None
+    assert "could not be evaluated" in result.model_a.note
+    assert result.model_b.available is True
+    assert result.aicc_comparison.available is False
+    assert result.aicc_comparison.note is not None
+    assert "not available" in result.summary
 
 
 def test_compute_shared_global_comparison_reports_models_and_tests() -> None:

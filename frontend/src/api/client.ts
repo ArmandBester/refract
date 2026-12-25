@@ -3572,6 +3572,7 @@ export interface GlobalNonlinearModelSpec {
   initial_values?: Record<string, number> | null;
   fixed_values?: Record<string, number> | null;
   bounds?: Record<string, NonlinearParameterBounds> | null;
+  custom_equation?: CustomEquation | null;
 }
 
 export interface GlobalNonlinearModelComparisonParams {

@@ -1678,3 +1678,19 @@ panel and trace counts. Result views update their residual plot caption.
   user-defined equations for either model and results show the custom
   expression. Updated the nonlinear model comparison, safe equation, and
   nonlinear regression docs.
+
+### Phase 4 — Custom equations in global nonlinear model comparison (slice 72)
+
+- Added `custom_equation` to global nonlinear model comparison model
+  specifications. Either or both global models can use custom equations with
+  fixed values, bounds, shared parameters, weighting, and required initial
+  values (one value per free parameter name for all Y columns). Global fits now
+  resolve custom labels, formulas, parameter names, and the safe evaluator.
+  Nonlinear parameter comparison still rejects custom equations with HTTP 422.
+- Extended the R `nls()` global model comparison golden fixture with three
+  custom cases (custom versus built-in with shared and fixed parameters,
+  weighted custom versus custom, and bounded custom) and added unit and API
+  tests. Frontend global comparison controls now offer user-defined equations
+  for either model, share the start-parsing helper, and results show the custom
+  expression. Updated the global comparison, safe equation, nonlinear
+  regression, and model comparison docs.

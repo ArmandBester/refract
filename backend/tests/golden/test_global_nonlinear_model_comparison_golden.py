@@ -159,7 +159,7 @@ def _assert_model(got, want) -> None:
 
 def test_global_nonlinear_model_comparison_golden_against_r_nls() -> None:
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
-    assert len(expected["cases"]) == 7
+    assert len(expected["cases"]) == 10
     inputs: dict[str, NonlinearRegressionInput] = {}
     for case in expected["cases"]:
         params = GlobalNonlinearModelComparisonParams(**case["params"])

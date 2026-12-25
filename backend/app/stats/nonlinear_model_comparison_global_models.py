@@ -12,6 +12,7 @@ from app.stats.nonlinear_model_comparison_models import (
     NonlinearAiccComparison,
     NonlinearNestedFResult,
 )
+from app.stats.nonlinear_regression_custom import CustomEquation, validate_custom_options
 from app.stats.nonlinear_regression_equations import EQUATIONS, NonlinearEquation
 from app.stats.nonlinear_regression_models import (
     NonlinearCurvePoint,
@@ -36,18 +37,37 @@ class GlobalNonlinearModelSpec(BaseModel):
     initial_values: dict[str, float] | None = None
     fixed_values: dict[str, float] | None = None
     bounds: dict[str, NonlinearParameterBounds] | None = None
+    custom_equation: CustomEquation | None = None
 
     @model_validator(mode="after")
     def _validate_model(self) -> GlobalNonlinearModelSpec:
-        validate_nonlinear_constraints(self.equation, self.fixed_values, self.bounds)
-        validate_shared_parameters(self.equation, self.shared_parameters, self.fixed_values)
-        validate_initial_values(self.equation, self.initial_values, self.fixed_values, self.bounds)
+        parameters = validate_custom_options(
+            self.equation,
+            self.custom_equation,
+            self.initial_values,
+            self.fixed_values,
+        )
+        validate_nonlinear_constraints(self.equation, self.fixed_values, self.bounds, parameters)
+        validate_shared_parameters(
+            self.equation, self.shared_parameters, self.fixed_values, parameters
+        )
+        validate_initial_values(
+            self.equation,
+            self.initial_values,
+            self.fixed_values,
+            self.bounds,
+            parameters,
+        )
         return self
 
 
 def global_fitted_parameter_count(spec: GlobalNonlinearModelSpec, y_count: int) -> int:
     """Return pooled fitted parameter count across all Y columns."""
-    parameters = EQUATIONS[spec.equation].parameters
+    parameters = (
+        spec.custom_equation.parameters
+        if spec.custom_equation is not None
+        else EQUATIONS[spec.equation].parameters
+    )
     fixed = set(spec.fixed_values or {})
     shared = set(spec.shared_parameters)
     free = [name for name in parameters if name not in fixed]

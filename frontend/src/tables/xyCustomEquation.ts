@@ -1,4 +1,4 @@
-import type { CustomEquation } from "../api/client";
+import type { CustomEquation, NonlinearEquation } from "../api/client";
 import { parseNonlinearInitialValues } from "./nonlinearEquations";
 
 export function customParameterNamesFromDraft(draft: string): string[] {
@@ -67,5 +67,44 @@ export function buildCustomEquation(
     },
     initial_values: initial.initial_values ?? {},
     error: null,
+  };
+}
+
+export function resolveModelStarts(
+  equation: NonlinearEquation,
+  customExpression: string,
+  customNames: string[],
+  initialDraft: Record<string, string>,
+  fixedValues: Record<string, number> | null,
+): {
+  custom_equation: CustomEquation | null;
+  initial_values: Record<string, number> | null;
+  error: string | null;
+} {
+  if (equation === "custom") {
+    const custom = buildCustomEquation(
+      customExpression,
+      customNames,
+      initialDraft,
+      fixedValues,
+    );
+    if (custom.error !== null) {
+      return { custom_equation: null, initial_values: null, error: custom.error };
+    }
+    return {
+      custom_equation: custom.custom_equation,
+      initial_values: custom.initial_values,
+      error: null,
+    };
+  }
+  const starts = parseNonlinearInitialValues(
+    equation,
+    initialDraft,
+    fixedValues,
+  );
+  return {
+    custom_equation: null,
+    initial_values: starts.initial_values,
+    error: starts.error,
   };
 }

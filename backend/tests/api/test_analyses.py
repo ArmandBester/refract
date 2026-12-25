@@ -5365,6 +5365,7 @@ def test_global_nonlinear_model_comparison_endpoint(app_factory) -> None:
                 "initial_values": {"Slope": 3.0},
                 "fixed_values": {"Intercept": 0.0},
                 "bounds": None,
+                "custom_equation": None,
             },
             "model_b": {
                 "equation": "linear",
@@ -5372,6 +5373,7 @@ def test_global_nonlinear_model_comparison_endpoint(app_factory) -> None:
                 "initial_values": {"Intercept": 0.5, "Slope": 3.0},
                 "fixed_values": None,
                 "bounds": None,
+                "custom_equation": None,
             },
             "nested": "a_in_b",
             "weight_by": "none",
@@ -5484,6 +5486,119 @@ def test_global_nonlinear_model_comparison_endpoint(app_factory) -> None:
             json=payload,
         )
         assert missing.status_code == 404
+
+
+def test_global_nonlinear_model_comparison_custom_endpoint(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            kind="xy",
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Y1", "role": "y", "group": None},
+                {"title": "Y2", "role": "y", "group": None},
+            ],
+            rows=[
+                [str(x), str(2 + 3 * x + (0.2 if x % 2 else -0.2)), str(4 + 2 * x)]
+                for x in range(1, 9)
+            ],
+        )
+        custom = {"expression": "a + b * X", "parameters": ["a", "b"]}
+        payload = {
+            "model_a": {
+                "equation": "custom",
+                "custom_equation": custom,
+                "shared_parameters": ["b"],
+                "initial_values": {"b": 3.0},
+                "fixed_values": {"a": 2.0},
+            },
+            "model_b": {
+                "equation": "linear",
+                "shared_parameters": ["Slope"],
+                "initial_values": {"Intercept": 0.5, "Slope": 3.0},
+            },
+            "nested": "a_in_b",
+            "weight_by": "none",
+            "confidence_level": 0.95,
+            "alpha": 0.05,
+        }
+        response = client.post(
+            f"/api/tables/{table['id']}/analyses/global-nonlinear-model-comparison",
+            json=payload,
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["params"]["model_a"]["custom_equation"] == custom
+        assert data["params"]["model_a"]["equation"] == "custom"
+        model_a = data["model_a"]
+        assert model_a["available"] is True
+        assert model_a["equation"] == "custom"
+        assert model_a["equation_label"] == "user-defined equation"
+        assert model_a["formula"] == "Y = a + b * X"
+        assert model_a["fitted_parameter_count"] == 1
+        assert model_a["parameters"][0]["fixed"] is True
+        assert len(model_a["y_results"][0]["curve"]) == 100
+        assert data["extra_sum_of_squares_f"]["available"] is True
+        assert data["plot"] is not None
+        assert data["residual_plot"] is not None
+        curve_names = [trace["name"] for trace in data["plot"]["data"]]
+        assert "Model A: user-defined equation" in curve_names
+
+        for invalid in (
+            {
+                **payload,
+                "model_a": {
+                    "equation": "custom",
+                    "shared_parameters": ["b"],
+                    "initial_values": {"b": 3.0},
+                },
+            },
+            {
+                **payload,
+                "model_a": {
+                    "equation": "custom",
+                    "custom_equation": custom,
+                    "shared_parameters": ["b"],
+                },
+            },
+            {
+                **payload,
+                "model_a": {
+                    "equation": "custom",
+                    "custom_equation": {
+                        "expression": "a + gamma(X)",
+                        "parameters": ["a"],
+                    },
+                    "shared_parameters": [],
+                    "initial_values": {"a": 1.0},
+                },
+            },
+            {
+                **payload,
+                "model_a": {
+                    "equation": "custom",
+                    "custom_equation": custom,
+                    "shared_parameters": ["b"],
+                    "initial_values": {"b": 3.0},
+                    "bounds": {"Bad": {"lower": 1.0}},
+                },
+            },
+            {
+                **payload,
+                "model_a": {
+                    "equation": "linear",
+                    "shared_parameters": ["Slope"],
+                    "custom_equation": custom,
+                },
+            },
+        ):
+            rejected = client.post(
+                f"/api/tables/{table['id']}/analyses/global-nonlinear-model-comparison",
+                json=invalid,
+            )
+            assert rejected.status_code == 422, invalid
 
 
 def test_global_nonlinear_model_comparison_owner_scoping(app_factory) -> None:

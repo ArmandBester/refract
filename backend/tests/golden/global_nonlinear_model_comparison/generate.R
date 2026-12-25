@@ -132,6 +132,69 @@ cases <- list(
       start = c(Y0 = 3, k = 0.5)
     ),
     nested = "none"
+  ),
+  list(
+    input = "input_bounded.csv",
+    model_a = list(
+      equation = "custom",
+      custom = list(
+        expression = "a + b * X",
+        parameters = c("a", "b")
+      ),
+      shared_parameters = c("b"),
+      start = c(b = 3),
+      fixed_values = list(a = 2)
+    ),
+    model_b = list(
+      equation = "linear",
+      shared_parameters = c("Slope"),
+      start = c(Intercept = 2, Slope = 3)
+    ),
+    nested = "a_in_b"
+  ),
+  list(
+    input = "input_weighted.csv",
+    model_a = list(
+      equation = "custom",
+      custom = list(
+        expression = "a + b * X",
+        parameters = c("a", "b")
+      ),
+      shared_parameters = c("b"),
+      start = c(a = 3, b = 3.3)
+    ),
+    model_b = list(
+      equation = "custom",
+      custom = list(
+        expression = "a + b * X",
+        parameters = c("a", "b")
+      ),
+      shared_parameters = c("b"),
+      start = c(b = 3.3),
+      fixed_values = list(a = 0)
+    ),
+    nested = "b_in_a",
+    weight_by = "inverse_y_squared"
+  ),
+  list(
+    input = "input_bounded.csv",
+    model_a = list(
+      equation = "custom",
+      custom = list(
+        expression = "a + b * X",
+        parameters = c("a", "b")
+      ),
+      shared_parameters = c("b"),
+      start = c(a = 2, b = 3),
+      bounds = list(b = list(lower = 2.5, upper = 3.5))
+    ),
+    model_b = list(
+      equation = "linear",
+      shared_parameters = c("Slope"),
+      start = c(Intercept = 2, Slope = 3),
+      bounds = list(Slope = list(lower = 2.5, upper = 3.5))
+    ),
+    nested = "none"
   )
 )
 
@@ -263,7 +326,16 @@ weight_vector <- function(weight_by, x, y) {
 }
 
 fit_global_model <- function(spec, long, case, group_titles) {
-  meta <- equation_meta[[spec$equation]]
+  meta <- if (spec$equation == "custom") {
+    list(
+      label = "user-defined equation",
+      formula = paste("Y =", spec$custom$expression),
+      rhs = spec$custom$expression,
+      parameters = spec$custom$parameters
+    )
+  } else {
+    equation_meta[[spec$equation]]
+  }
   parameter_names <- meta$parameters
   fixed <- if (is.null(spec$fixed_values)) list() else spec$fixed_values
   bounds <- if (is.null(spec$bounds)) list() else spec$bounds
@@ -284,7 +356,7 @@ fit_global_model <- function(spec, long, case, group_titles) {
     }
   }
 
-  rhs <- meta$rhs
+  rhs <- gsub("X", "x", meta$rhs, fixed = TRUE)
   for (name in parameter_names) {
     if (name %in% fixed_names) {
       replacement <- sprintf("(%.17g)", fixed[[name]])
@@ -514,6 +586,15 @@ fit_global_model <- function(spec, long, case, group_titles) {
 }
 
 spec_params_json <- function(spec) {
+  custom_json <- if (spec$equation == "custom") {
+    sprintf(
+      '{"expression": "%s", "parameters": [%s]}',
+      spec$custom$expression,
+      paste(sprintf('"%s"', spec$custom$parameters), collapse = ", ")
+    )
+  } else {
+    "null"
+  }
   paste0(
     "{\n",
     sprintf('        "equation": "%s",\n', spec$equation),
@@ -529,7 +610,8 @@ spec_params_json <- function(spec) {
       '        "fixed_values": %s,\n',
       json_fixed_map(spec$fixed_values)
     ),
-    sprintf('        "bounds": %s\n', json_bounds(spec$bounds)),
+    sprintf('        "bounds": %s,\n', json_bounds(spec$bounds)),
+    sprintf('        "custom_equation": %s\n', custom_json),
     "      }"
   )
 }
