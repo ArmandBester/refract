@@ -35,7 +35,7 @@ from app.stats.nonlinear_regression_models import (
     NonlinearParameterResult,
     NonlinearResidualPoint,
 )
-from app.stats.nonlinear_regression_profile import profile_intervals
+from app.stats.nonlinear_regression_profile import failed_profile_note, profile_intervals
 from app.stats.nonlinear_regression_uncertainty import band_points_for_function
 from app.stats.nonlinear_regression_uncertainty import residual_points as build_residual_points
 from app.stats.nonlinear_regression_weights import (
@@ -344,12 +344,8 @@ def fit_global_nonlinear(
             for (y_index, name), interval in zip(entries, profile_cis, strict=True)
             if interval == (None, None)
         ]
-        if failed_labels:
-            profile_note = (
-                "Profile confidence intervals are not available for: "
-                + ", ".join(failed_labels)
-                + "."
-            )
+        profile_note = failed_profile_note(failed_labels)
+        if profile_note is not None:
             note = f"{note} {profile_note}" if note else profile_note
 
     def error_for(index: int) -> float | None:

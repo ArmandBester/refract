@@ -103,20 +103,9 @@ def _endpoint(
 
     previous = estimate
     while offset <= PROFILE_MAX_SPAN * standard_error:
-        candidate = estimate + direction * offset
-        hit_bound = False
-        if direction > 0 and candidate >= bound:
-            if not math.isfinite(bound):
-                candidate = estimate + direction * offset
-            else:
-                candidate = bound
-                hit_bound = True
-        elif direction < 0 and candidate <= bound:
-            if not math.isfinite(bound):
-                candidate = estimate + direction * offset
-            else:
-                candidate = bound
-                hit_bound = True
+        raw = estimate + direction * offset
+        candidate = min(raw, bound) if direction > 0 else max(raw, bound)
+        hit_bound = candidate != raw
         if candidate == previous:
             return None
         rss = _rss_with_fixed(residual, theta_hat, lower, upper, index, candidate)
@@ -204,4 +193,11 @@ def profile_intervals(
     return intervals
 
 
-__all__ = ["profile_intervals"]
+def failed_profile_note(labels: Sequence[str]) -> str | None:
+    """Return the note for parameters without profile intervals, if any."""
+    if not labels:
+        return None
+    return "Profile confidence intervals are not available for: " + ", ".join(labels) + "."
+
+
+__all__ = ["failed_profile_note", "profile_intervals"]

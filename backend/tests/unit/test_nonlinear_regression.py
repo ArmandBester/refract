@@ -815,10 +815,10 @@ def test_profile_intervals_are_wider_than_wald_for_nonlinear_fit() -> None:
     changed = False
     for wald_param, profile_param in zip(wald_fit.parameters, profile_fit.parameters, strict=True):
         assert profile_param.ci_lower < profile_param.estimate < profile_param.ci_upper
-        if (
-            abs(profile_param.ci_lower - wald_param.ci_lower) > 1e-4
-            or abs(profile_param.ci_upper - wald_param.ci_upper) > 1e-4
-        ):
+        wald_width = wald_param.ci_upper - wald_param.ci_lower
+        profile_width = profile_param.ci_upper - profile_param.ci_lower
+        assert profile_width >= wald_width
+        if profile_width - wald_width > 1e-4:
             changed = True
     assert changed
     json.dumps(profile_fit.model_dump(), allow_nan=False)

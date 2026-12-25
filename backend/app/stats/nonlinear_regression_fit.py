@@ -20,7 +20,7 @@ from app.stats.nonlinear_regression_interpolation import (
     interpolate_curve,
 )
 from app.stats.nonlinear_regression_models import CiMethod, NonlinearParameterBounds
-from app.stats.nonlinear_regression_profile import profile_intervals
+from app.stats.nonlinear_regression_profile import failed_profile_note, profile_intervals
 from app.stats.nonlinear_regression_uncertainty import (
     BandPoint,
     ResidualPoint,
@@ -380,12 +380,8 @@ def fit_nonlinear(
             profile_cis[name] = interval
             if interval == (None, None):
                 failed_names.append(name)
-        if failed_names:
-            profile_note = (
-                "Profile confidence intervals are not available for: "
-                + ", ".join(failed_names)
-                + "."
-            )
+        profile_note = failed_profile_note(failed_names)
+        if profile_note is not None:
             note = f"{note} {profile_note}" if note else profile_note
     free_index = {name: index for index, name in enumerate(free_names)}
     fitted_parameters: list[FittedNonlinearParameter] = []
