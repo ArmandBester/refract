@@ -2396,6 +2396,7 @@ export interface XyGraphParams {
   graph_type: XyGraphType;
   confidence_level: number;
   equation?: NonlinearEquation | null;
+  custom_equation?: CustomEquation | null;
   initial_values?: Record<string, number> | null;
   fixed_values?: Record<string, number> | null;
   bounds?: Record<string, NonlinearParameterBounds> | null;

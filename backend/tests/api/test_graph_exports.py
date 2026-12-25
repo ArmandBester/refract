@@ -119,6 +119,25 @@ def test_exports_return_files_and_echo_explicit_params(app_factory) -> None:
         assert response.content.startswith(b"<svg")
         assert b'width="576" height="384"' in response.content
 
+        custom = client.post(
+            f"/api/tables/{xy['id']}/graphs/xy/export",
+            json={
+                "graph": {
+                    "graph_type": "nonlinear",
+                    "equation": "custom",
+                    "custom_equation": {
+                        "expression": "a + b * X",
+                        "parameters": ["a", "b"],
+                    },
+                    "initial_values": {"a": 0.0, "b": 1.0},
+                },
+                "export": {"format": "svg", "width_inches": 6, "height_inches": 4},
+            },
+        )
+        assert custom.status_code == 200
+        assert custom.headers["content-type"] == "image/svg+xml"
+        assert custom.content.startswith(b"<svg")
+
         grouped = _grouped_table(client, project_id)
         response = client.post(
             f"/api/tables/{grouped['id']}/graphs/grouped/export",

@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.graphs.bracket_models import PosthocBracketSource
 from app.stats.multiple_t_models import MultipleTGroupOption, MultipleTParams
+from app.stats.nonlinear_regression_custom import CustomEquation, validate_custom_options
 from app.stats.nonlinear_regression_equations import NonlinearEquation
 from app.stats.nonlinear_regression_models import (
     NonlinearParameterBounds,
@@ -144,6 +145,7 @@ class XyGraphParams(BaseModel):
     graph_type: XyGraphType = "scatter"
     confidence_level: float = Field(default=0.95, gt=0.0, lt=1.0)
     equation: NonlinearEquation | None = None
+    custom_equation: CustomEquation | None = None
     initial_values: dict[str, float] | None = None
     fixed_values: dict[str, float] | None = None
     bounds: dict[str, NonlinearParameterBounds] | None = None
@@ -158,6 +160,8 @@ class XyGraphParams(BaseModel):
         if self.graph_type == "nonlinear" and self.equation is None:
             raise ValueError("Nonlinear graphs require an equation.")
         if self.graph_type != "nonlinear":
+            if self.equation == "custom" or self.custom_equation is not None:
+                raise ValueError("Custom equations are only available for nonlinear graphs.")
             if (
                 self.initial_values is not None
                 or self.fixed_values is not None
@@ -173,13 +177,26 @@ class XyGraphParams(BaseModel):
                 )
             return self
         if self.equation is not None:
-            validate_nonlinear_constraints(self.equation, self.fixed_values, self.bounds)
-            validate_shared_parameters(self.equation, self.shared_parameters, self.fixed_values)
+            parameters = validate_custom_options(
+                self.equation,
+                self.custom_equation,
+                self.initial_values,
+                self.fixed_values,
+                shared_parameters=self.shared_parameters,
+                interpolation_y=self.interpolation_y,
+            )
+            validate_nonlinear_constraints(
+                self.equation, self.fixed_values, self.bounds, parameters
+            )
+            validate_shared_parameters(
+                self.equation, self.shared_parameters, self.fixed_values, parameters
+            )
             validate_initial_values(
                 self.equation,
                 self.initial_values,
                 self.fixed_values,
                 self.bounds,
+                parameters,
             )
         return self
 

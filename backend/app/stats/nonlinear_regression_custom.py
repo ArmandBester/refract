@@ -39,6 +39,34 @@ class ResolvedNonlinearEquation:
     evaluate: Evaluator
 
 
+def validate_custom_options(
+    equation: NonlinearEquation,
+    custom_equation: CustomEquation | None,
+    initial_values: dict[str, float] | None,
+    fixed_values: dict[str, float] | None,
+    *,
+    shared_parameters: list[str] | None = None,
+    interpolation_y: list[float] | None = None,
+) -> tuple[str, ...] | None:
+    """Validate custom equation presence and unsupported options; return its parameters."""
+    if equation != "custom":
+        if custom_equation is not None:
+            raise ValueError('custom_equation can only be used when equation is "custom".')
+        return None
+    if custom_equation is None:
+        raise ValueError("custom_equation is required when equation is custom.")
+    parameters = tuple(custom_equation.parameters)
+    if interpolation_y:
+        raise ValueError("Interpolation is not supported for custom equations.")
+    if shared_parameters:
+        raise ValueError("Shared parameters are not supported for custom equations.")
+    fixed = fixed_values or {}
+    free_count = sum(name not in fixed for name in parameters)
+    if free_count > 0 and initial_values is None:
+        raise ValueError("Custom equations require initial values for every free parameter.")
+    return parameters
+
+
 def resolve_equation(
     equation: NonlinearEquation,
     custom_equation: CustomEquation | None,
@@ -64,4 +92,9 @@ def resolve_equation(
     )
 
 
-__all__ = ["CustomEquation", "ResolvedNonlinearEquation", "resolve_equation"]
+__all__ = [
+    "CustomEquation",
+    "ResolvedNonlinearEquation",
+    "resolve_equation",
+    "validate_custom_options",
+]

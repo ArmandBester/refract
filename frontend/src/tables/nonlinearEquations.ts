@@ -164,8 +164,9 @@ export function nonlinearConstraintDraftsFromParams(
     fixed_values?: Record<string, number> | null;
     bounds?: Record<string, NonlinearParameterBounds> | null;
   },
+  parameterNames?: string[],
 ): NonlinearConstraintDrafts {
-  const drafts = emptyNonlinearConstraintDrafts(equation);
+  const drafts = emptyNonlinearConstraintDrafts(equation, parameterNames);
   for (const [name, value] of Object.entries(params.fixed_values ?? {})) {
     if (drafts[name]) {
       drafts[name] = {

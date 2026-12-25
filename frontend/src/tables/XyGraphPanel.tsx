@@ -17,8 +17,6 @@ import {
   DEFAULT_XY_STYLE,
   errorMessage,
   formatPercent,
-  isValidHexColor,
-  POINT_SHAPES,
   type GraphStyleDraft,
   type XySeriesStyleDraft,
   parseXyGraphStyleDraft,
@@ -29,7 +27,7 @@ import GraphExportControls from "./GraphExportControls";
 import GraphStyleControls from "./GraphStyleControls";
 import NonlinearConstraintControls from "./NonlinearConstraintControls";
 import {
-  NONLINEAR_EQUATION_OPTIONS,
+  NONLINEAR_REGRESSION_EQUATION_OPTIONS,
   NONLINEAR_WEIGHT_OPTIONS,
   emptyNonlinearConstraintDrafts,
   interpolationTargetsDraft,
@@ -45,11 +43,19 @@ import {
   type NonlinearConstraintDrafts,
 } from "./nonlinearEquations";
 import PlotlyChart from "./PlotlyChart";
+import {
+  buildCustomEquation,
+  customParameterNamesFromDraft,
+  initialValueDrafts,
+} from "./xyCustomEquation";
+import XyCustomEquationFields from "./XyCustomEquationFields";
+import XySeriesStyleControls from "./XySeriesStyleControls";
 
 const DEFAULT_PARAMS: XyGraphParams = {
   graph_type: "scatter",
   confidence_level: 0.95,
   equation: null,
+  custom_equation: null,
   initial_values: null,
   fixed_values: null,
   bounds: null,
@@ -126,11 +132,21 @@ function XyGraphPanelContent({
   const [initialValues, setInitialValues] = useState<Record<string, number> | null>(
     initialParams.initial_values ?? null,
   );
+  const [customExpression, setCustomExpression] = useState(
+    initialParams.custom_equation?.expression ?? "",
+  );
+  const [customParametersDraft, setCustomParametersDraft] = useState(
+    initialParams.custom_equation?.parameters.join(", ") ?? "a, b",
+  );
+  const [initialDraft, setInitialDraft] = useState<Record<string, string>>(() =>
+    initialValueDrafts(initialParams.initial_values),
+  );
   const [constraintDrafts, setConstraintDrafts] =
     useState<NonlinearConstraintDrafts>(() =>
       nonlinearConstraintDraftsFromParams(
         initialParams.equation ?? "one_phase_decay",
         initialParams,
+        initialParams.custom_equation?.parameters,
       ),
     );
   const [sharedParameters, setSharedParameters] = useState<string[]>(
@@ -160,6 +176,10 @@ function XyGraphPanelContent({
   const [formError, setFormError] = useState<string | null>(null);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
+  const isCustom = equation === "custom";
+  const customParameterNames = customParameterNamesFromDraft(
+    customParametersDraft,
+  );
 
   const resultQuery = useQuery({
     queryKey: ["xy-graph", tableId, revision, applied],
@@ -195,32 +215,60 @@ function XyGraphPanelContent({
     let bounds: XyGraphParams["bounds"] = null;
     let shared: string[] | null = null;
     let interpolation: number[] | null = null;
+    let customEquation: XyGraphParams["custom_equation"] = null;
+    let customInitialValues: Record<string, number> | null = null;
+    const customGraph = graphType === "nonlinear" && isCustom;
     if (graphType === "nonlinear") {
-      const constraints = parseNonlinearConstraintDrafts(equation, constraintDrafts);
+      const constraints = parseNonlinearConstraintDrafts(
+        equation,
+        constraintDrafts,
+        isCustom ? customParameterNames : undefined,
+      );
       if (constraints.error !== null) {
         setFormError(constraints.error);
         return;
       }
       fixedValues = constraints.fixed_values;
       bounds = constraints.bounds;
-      const selectedShared = selectedNonlinearSharedParameters(
-        equation,
-        sharedParameters,
-        constraints.fixed_values,
-      );
-      shared = selectedShared.length > 0 ? selectedShared : null;
-      const parsedInterpolation = parseInterpolationTargets(interpolationDraft);
-      if (parsedInterpolation.error !== null) {
-        setFormError(parsedInterpolation.error);
-        return;
+      if (customGraph) {
+        const custom = buildCustomEquation(
+          customExpression,
+          customParameterNames,
+          initialDraft,
+          constraints.fixed_values,
+        );
+        if (custom.error !== null) {
+          setFormError(custom.error);
+          return;
+        }
+        customEquation = custom.custom_equation;
+        customInitialValues = custom.initial_values;
+      } else {
+        const selectedShared = selectedNonlinearSharedParameters(
+          equation,
+          sharedParameters,
+          constraints.fixed_values,
+        );
+        shared = selectedShared.length > 0 ? selectedShared : null;
+        const parsedInterpolation = parseInterpolationTargets(interpolationDraft);
+        if (parsedInterpolation.error !== null) {
+          setFormError(parsedInterpolation.error);
+          return;
+        }
+        interpolation = parsedInterpolation.values;
       }
-      interpolation = parsedInterpolation.values;
     }
     const nextParams: XyGraphParams = {
       graph_type: graphType,
       confidence_level: confidenceLevel,
       equation: graphType === "nonlinear" ? equation : null,
-      initial_values: graphType === "nonlinear" ? initialValues : null,
+      custom_equation: customEquation,
+      initial_values:
+        graphType === "nonlinear"
+          ? customGraph
+            ? customInitialValues
+            : initialValues
+          : null,
       fixed_values: fixedValues,
       bounds,
       shared_parameters: shared,
@@ -259,26 +307,10 @@ function XyGraphPanelContent({
     data?.params.interpolation_y,
   );
   const weightSummary = nonlinearWeightSummary(data?.params.weight_by);
+  const customEquationSummary = data?.params.custom_equation
+    ? `Y = ${data.params.custom_equation.expression}`
+    : "";
   const seriesItems = data?.series ?? [];
-  const seriesDraftAt = (
-    drafts: XySeriesStyleDraft[],
-    index: number,
-  ): XySeriesStyleDraft =>
-    drafts.length === 0
-      ? { color: styleDraft.color, point_shape: styleDraft.point_shape }
-      : drafts[index % drafts.length];
-  const updateSeriesDraft = (
-    index: number,
-    changes: Partial<XySeriesStyleDraft>,
-  ) => {
-    setSeriesStyleDrafts((current) => {
-      const next = seriesItems.map((_, itemIndex) => ({
-        ...seriesDraftAt(current, itemIndex),
-      }));
-      next[index] = { ...next[index], ...changes };
-      return next;
-    });
-  };
 
   return (
     <section className="card graph-panel">
@@ -292,12 +324,14 @@ function XyGraphPanelContent({
             show the fitted line, confidence and prediction bands, a standardized
             residual plot, and a Cook's distance plot with threshold lines.
             Nonlinear curves use one selected equation and draw observed points,
-            the fitted curve, confidence and prediction bands, and a residual plot below. Shared
-            parameters fit all Y columns together and draw one band and residual
-            panel per Y column. Multi-Y graphs accept optional per-series colors
-            and point shapes in Y-column order. Optional target Y values mark
-            interpolated X values with horizontal confidence interval bars. Fixed
-            values and bounds are optional.
+            the fitted curve, confidence and prediction bands, and a residual plot below.
+            A user-defined equation uses X, declared parameters, safe arithmetic, and a
+            small function list, with required initial values; it fits one Y column and
+            does not support shared parameters or interpolation. Shared parameters fit all
+            Y columns together and draw one band and residual panel per Y column. Multi-Y
+            graphs accept optional per-series colors and point shapes in Y-column order.
+            Optional target Y values mark interpolated X values with horizontal confidence
+            interval bars. Fixed values and bounds are optional.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Updating graph…</span>}
@@ -338,7 +372,7 @@ function XyGraphPanelContent({
               </select>
             </div>
           )}
-          {graphType === "nonlinear" && (
+          {graphType === "nonlinear" && !isCustom && (
             <div>
               <label htmlFor="xy-interpolation">Interpolation Y values</label>
               <input
@@ -360,17 +394,31 @@ function XyGraphPanelContent({
                   const next = event.target.value as NonlinearEquation;
                   setEquation(next);
                   setInitialValues(null);
-                  setConstraintDrafts(emptyNonlinearConstraintDrafts(next));
+                  setInitialDraft({});
+                  setConstraintDrafts(
+                    next === "custom"
+                      ? {}
+                      : emptyNonlinearConstraintDrafts(next),
+                  );
                   setSharedParameters([]);
+                  if (next === "custom") setInterpolationDraft("");
                 }}
               >
-                {NONLINEAR_EQUATION_OPTIONS.map((option) => (
+                {NONLINEAR_REGRESSION_EQUATION_OPTIONS.map((option) => (
                   <option key={option.key} value={option.key}>
                     {option.label}
                   </option>
                 ))}
               </select>
             </div>
+          )}
+          {graphType === "nonlinear" && isCustom && (
+            <XyCustomEquationFields
+              expression={customExpression}
+              onExpressionChange={setCustomExpression}
+              parametersDraft={customParametersDraft}
+              onParametersChange={setCustomParametersDraft}
+            />
           )}
           {(graphType === "regression" || graphType === "nonlinear") && (
             <div>
@@ -393,8 +441,11 @@ function XyGraphPanelContent({
             equation={equation}
             drafts={constraintDrafts}
             onChange={setConstraintDrafts}
-            sharedParameters={sharedParameters}
-            onSharedChange={setSharedParameters}
+            parameterNames={isCustom ? customParameterNames : undefined}
+            sharedParameters={isCustom ? undefined : sharedParameters}
+            onSharedChange={isCustom ? undefined : setSharedParameters}
+            initialValues={isCustom ? initialDraft : undefined}
+            onInitialChange={isCustom ? setInitialDraft : undefined}
           />
         )}
         <GraphStyleControls
@@ -408,77 +459,12 @@ function XyGraphPanelContent({
           showPointControls
           showLineWidth
         />
-        {seriesItems.length > 1 && (
-          <fieldset className="graph-style-controls">
-            <legend>Per-series style</legend>
-            <p className="muted">
-              Colors and point shapes apply in Y-column order. An empty list
-              uses the shared style.
-            </p>
-            <div className="series-style-list">
-              {seriesItems.map((series, index) => {
-                const draft = seriesDraftAt(seriesStyleDrafts, index);
-                const pickerValue = isValidHexColor(draft.color)
-                  ? draft.color
-                  : "#000000";
-                return (
-                  <div className="series-style-row" key={series.column_index}>
-                    <span className="series-style-title">{series.title}</span>
-                    <div className="color-input-row">
-                      <input
-                        type="color"
-                        aria-label={`${series.title} color`}
-                        value={pickerValue}
-                        onChange={(event) =>
-                          updateSeriesDraft(index, {
-                            color: event.target.value,
-                          })
-                        }
-                      />
-                      <input
-                        type="text"
-                        aria-label={`${series.title} color hex value`}
-                        value={draft.color}
-                        maxLength={7}
-                        spellCheck={false}
-                        onChange={(event) =>
-                          updateSeriesDraft(index, {
-                            color: event.target.value,
-                          })
-                        }
-                      />
-                    </div>
-                    <select
-                      aria-label={`${series.title} point shape`}
-                      value={draft.point_shape}
-                      onChange={(event) =>
-                        updateSeriesDraft(index, {
-                          point_shape: event.target
-                            .value as XySeriesStyleDraft["point_shape"],
-                        })
-                      }
-                    >
-                      {POINT_SHAPES.map((shape) => (
-                        <option key={shape.value} value={shape.value}>
-                          {shape.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="graph-style-actions">
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => setSeriesStyleDrafts([])}
-              >
-                Reset to shared style
-              </button>
-            </div>
-          </fieldset>
-        )}
+        <XySeriesStyleControls
+          seriesItems={seriesItems}
+          styleDraft={styleDraft}
+          drafts={seriesStyleDrafts}
+          onChange={setSeriesStyleDrafts}
+        />
         <div className="graph-form-actions">
           <button type="submit" disabled={savingSettings}>
             {savingSettings ? "Saving settings…" : "Update graph"}
@@ -501,7 +487,9 @@ function XyGraphPanelContent({
             {data.params.graph_type === "nonlinear" &&
               ` Equation: ${nonlinearEquationLabel(
                 data.params.equation ?? "linear",
-              )}; confidence level ${formatPercent(
+              )}${
+                customEquationSummary ? ` (${customEquationSummary})` : ""
+              }; confidence level ${formatPercent(
                 data.params.confidence_level,
               )} for bands; residual plots with threshold lines below.${
                 sharedSummary ? ` ${sharedSummary}.` : ""

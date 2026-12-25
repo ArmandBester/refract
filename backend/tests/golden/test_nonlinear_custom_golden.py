@@ -5,6 +5,8 @@ import json
 import math
 from pathlib import Path
 
+from app.graphs.models import GraphColumnSpec, XyGraphInput, XyGraphParams
+from app.graphs.xy import compute_xy_graph
 from app.stats.nonlinear_regression import compute_nonlinear_regression
 from app.stats.nonlinear_regression_models import (
     NonlinearRegressionColumn,
@@ -126,3 +128,66 @@ def test_nonlinear_custom_golden() -> None:
                 rtol=2e-4,
                 atol=2e-4,
             )
+
+
+def test_nonlinear_custom_xy_graph_golden() -> None:
+    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    case = next(item for item in expected["cases"] if item["id"] == "custom-line")
+    fit_params = case["params"]
+    params = XyGraphParams(
+        graph_type="nonlinear",
+        confidence_level=fit_params["confidence_level"],
+        equation="custom",
+        custom_equation=fit_params["custom_equation"],
+        initial_values=fit_params["initial_values"],
+        fixed_values=fit_params["fixed_values"],
+        bounds=fit_params["bounds"],
+        weight_by=fit_params["weight_by"],
+    )
+    result = compute_xy_graph(
+        XyGraphInput(
+            table_id=1,
+            table_name="golden",
+            kind="xy",
+            columns=[
+                GraphColumnSpec(title="X", role="x"),
+                GraphColumnSpec(title="Y", role="y"),
+            ],
+            rows=_load_input(case["input"]),
+        ),
+        params,
+    )
+    assert result.params.custom_equation is not None
+    assert result.params.custom_equation.expression == fit_params["custom_equation"]["expression"]
+    assert result.series[0].available is True
+    trace = next(
+        item for item in result.figure.data if item.get("name") == "Fitted user-defined equation"
+    )
+    want_curve = case["fit"]["curve"]
+    assert len(trace["x"]) == len(want_curve)
+    for got_x, got_y, expected_point in zip(trace["x"], trace["y"], want_curve, strict=True):
+        _close(
+            got_x,
+            expected_point["x"],
+            label="custom-graph.curve.x",
+            rtol=1e-9,
+            atol=1e-10,
+        )
+        _close(
+            got_y,
+            expected_point["y"],
+            label="custom-graph.curve.y",
+            rtol=2e-4,
+            atol=2e-4,
+        )
+    assert len(trace["y"]) == 100
+    names = [item.get("name") for item in result.figure.data]
+    assert names == [
+        None,
+        "95% prediction band",
+        None,
+        "95% confidence band",
+        "Fitted user-defined equation",
+        "Y",
+        "Standardized residuals",
+    ]

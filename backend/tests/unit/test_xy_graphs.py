@@ -421,6 +421,157 @@ def test_nonlinear_graph_applies_weighting_and_reports_excluded_rows() -> None:
     json.dumps(result.model_dump(), allow_nan=False)
 
 
+def test_nonlinear_custom_graph_draws_curve_and_echoes_equation() -> None:
+    rows = [[str(x), f"{2.0 + 1.5 * x + (0.08 if x % 2 else -0.08):.5f}"] for x in range(1, 8)]
+    custom = {"expression": "a + b * X", "parameters": ["a", "b"]}
+    result = run_xy(
+        [("X", "x"), ("Y", "y")],
+        rows,
+        graph_type="nonlinear",
+        equation="custom",
+        custom_equation=custom,
+        initial_values={"a": 0.0, "b": 1.0},
+        confidence_level=0.9,
+    )
+    assert result.params.equation == "custom"
+    assert result.params.custom_equation is not None
+    assert result.params.custom_equation.expression == "a + b * X"
+    assert result.params.custom_equation.parameters == ["a", "b"]
+    assert result.series[0].available is True
+    traces = result.figure.data
+    assert [trace.get("name") for trace in traces] == [
+        None,
+        "90% prediction band",
+        None,
+        "90% confidence band",
+        "Fitted user-defined equation",
+        "Y",
+        "Standardized residuals",
+    ]
+    curve = traces[4]
+    assert curve["mode"] == "lines"
+    assert len(curve["x"]) == 100
+    assert curve["x"][0] == 1.0
+    assert curve["x"][-1] == 7.0
+    assert curve["y"][0] == pytest.approx(3.5, abs=0.1)
+    assert traces[6]["x"] == [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_nonlinear_custom_graph_supports_fixed_bounds_and_weighting() -> None:
+    rows = [[str(x), f"{2.0 + 1.5 * x + (0.08 if x % 2 else -0.08):.5f}"] for x in range(1, 8)]
+    custom = {"expression": "a + b * X", "parameters": ["a", "b"]}
+    fixed = run_xy(
+        [("X", "x"), ("Y", "y")],
+        rows,
+        graph_type="nonlinear",
+        equation="custom",
+        custom_equation=custom,
+        initial_values={"a": 0.0},
+        fixed_values={"b": 1.5},
+    )
+    assert fixed.series[0].available is True
+    assert fixed.params.fixed_values == {"b": 1.5}
+    assert fixed.figure.data[4]["name"] == "Fitted user-defined equation"
+
+    bounded = run_xy(
+        [("X", "x"), ("Y", "y")],
+        rows,
+        graph_type="nonlinear",
+        equation="custom",
+        custom_equation=custom,
+        initial_values={"a": 0.0, "b": 1.0},
+        bounds={"b": {"lower": 1.0, "upper": 1.6}},
+    )
+    assert bounded.series[0].available is True
+    assert bounded.params.bounds is not None
+    assert bounded.params.bounds["b"].lower == 1.0
+    assert bounded.params.bounds["b"].upper == 1.6
+
+    weighted = run_xy(
+        [("X", "x"), ("Y", "y")],
+        rows,
+        graph_type="nonlinear",
+        equation="custom",
+        custom_equation=custom,
+        initial_values={"a": 0.0, "b": 1.0},
+        weight_by="inverse_y_squared",
+    )
+    assert weighted.series[0].available is True
+    assert weighted.params.weight_by == "inverse_y_squared"
+    assert "95% prediction band" not in [trace.get("name") for trace in weighted.figure.data]
+    assert weighted.figure.data[2]["name"] == "Fitted user-defined equation"
+
+
+def test_nonlinear_custom_graph_reports_evaluation_failure() -> None:
+    result = run_xy(
+        [("X", "x"), ("Y", "y")],
+        [["1", "2"], ["2", "4"], ["3", "6"]],
+        graph_type="nonlinear",
+        equation="custom",
+        custom_equation={"expression": "sqrt(-X) + a", "parameters": ["a"]},
+        initial_values={"a": 1.0},
+    )
+    assert result.series[0].available is False
+    assert result.series[0].note is not None
+    assert "could not be evaluated" in result.series[0].note
+    assert result.figure.data == []
+    assert result.notes == ["No series could be plotted for this graph."]
+
+
+def test_nonlinear_custom_graph_validates_options() -> None:
+    custom = {"expression": "a + b * X", "parameters": ["a", "b"]}
+    valid = XyGraphParams(
+        graph_type="nonlinear",
+        equation="custom",
+        custom_equation=custom,
+        initial_values={"b": 1.0},
+        fixed_values={"a": 2.0},
+    )
+    assert valid.custom_equation is not None
+    for params in (
+        {"graph_type": "nonlinear", "equation": "custom", "initial_values": {"a": 0.0, "b": 1.0}},
+        {
+            "graph_type": "nonlinear",
+            "equation": "custom",
+            "custom_equation": custom,
+        },
+        {
+            "graph_type": "nonlinear",
+            "equation": "custom",
+            "custom_equation": custom,
+            "initial_values": {"a": 0.0, "b": 1.0},
+            "shared_parameters": ["b"],
+        },
+        {
+            "graph_type": "nonlinear",
+            "equation": "custom",
+            "custom_equation": custom,
+            "initial_values": {"a": 0.0, "b": 1.0},
+            "interpolation_y": [2.0],
+        },
+        {
+            "graph_type": "nonlinear",
+            "equation": "linear",
+            "custom_equation": custom,
+        },
+        {
+            "graph_type": "line",
+            "equation": "custom",
+            "custom_equation": custom,
+            "initial_values": {"a": 0.0, "b": 1.0},
+        },
+        {
+            "graph_type": "nonlinear",
+            "equation": "custom",
+            "custom_equation": {"expression": "a + gamma(X)", "parameters": ["a"]},
+            "initial_values": {"a": 1.0},
+        },
+    ):
+        with pytest.raises(ValidationError):
+            XyGraphParams(**params)  # type: ignore[arg-type]
+
+
 def test_global_nonlinear_graph_draws_interpolations_with_series_style() -> None:
     style = XyGraphStyle(
         series_styles=[

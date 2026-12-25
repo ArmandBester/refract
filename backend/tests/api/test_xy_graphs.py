@@ -63,6 +63,7 @@ def test_xy_graph_defaults_echo_and_preserve_row_order(app_factory) -> None:
             "graph_type": "scatter",
             "confidence_level": 0.95,
             "equation": None,
+            "custom_equation": None,
             "initial_values": None,
             "fixed_values": None,
             "bounds": None,
@@ -365,6 +366,52 @@ def test_xy_nonlinear_graph_endpoint(app_factory) -> None:
         )
         assert multi_response.status_code == 422
         assert "exactly one Y column" in multi_response.json()["detail"]
+
+
+def test_xy_nonlinear_custom_graph_endpoint(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Custom curve",
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Y", "role": "y", "group": None},
+            ],
+            rows=[
+                [str(x), f"{2.0 + 1.5 * x + (0.08 if x % 2 else -0.08):.5f}"] for x in range(1, 8)
+            ],
+        )
+        payload = {
+            "graph_type": "nonlinear",
+            "equation": "custom",
+            "custom_equation": {"expression": "a + b * X", "parameters": ["a", "b"]},
+            "initial_values": {"b": 1.0},
+            "fixed_values": {"a": 2.0},
+        }
+        response = client.post(f"/api/tables/{table['id']}/graphs/xy", json=payload)
+        assert response.status_code == 200
+        result = response.json()
+        assert result["params"]["equation"] == "custom"
+        assert result["params"]["custom_equation"] == {
+            "expression": "a + b * X",
+            "parameters": ["a", "b"],
+        }
+        assert result["params"]["initial_values"] == {"b": 1.0}
+        assert result["series"][0]["available"] is True
+        traces = result["figure"]["data"]
+        assert traces[4]["name"] == "Fitted user-defined equation"
+        assert len(traces[4]["x"]) == 100
+        assert "NaN" not in response.text
+
+        for invalid in (
+            {**payload, "shared_parameters": ["b"]},
+            {**payload, "interpolation_y": [7.0]},
+            {**payload, "initial_values": None},
+        ):
+            rejected = client.post(f"/api/tables/{table['id']}/graphs/xy", json=invalid)
+            assert rejected.status_code == 422
 
 
 def test_xy_global_nonlinear_graph_endpoint(app_factory) -> None:

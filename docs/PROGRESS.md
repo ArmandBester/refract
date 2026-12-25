@@ -1635,3 +1635,18 @@ panel and trace counts. Result views update their residual plot caption.
   and registry entries, the R golden fixture with four cases, unit and API tests,
   frontend types/panel/result view, and
   `docs/stats/nonlinear-parameter-comparison.md`.
+
+### Phase 4 — User-defined equations in XY nonlinear graphs (slice 69)
+
+- Added `custom_equation` to `XyGraphParams` for single-Y nonlinear XY graphs.
+  Custom graph curves use the shared safe evaluator and nonlinear fit, with fixed
+  values, bounds, weighting, required initial values, and Wald bands. The graph
+  rejects `shared_parameters` and `interpolation_y` with HTTP 422.
+- Moved shared custom option validation into
+  `app/stats/nonlinear_regression_custom.py` so regression and graph params use
+  the same rules. Passed custom equations through the XY figure builder, updated
+  the graph panel with custom expression, parameter, and initial-value controls,
+  and extended graph settings and exports.
+- Added an XY graph check to the R `nls()` custom golden test plus unit, API,
+  settings, and export tests. Updated `docs/graphs/xy.md`,
+  `docs/stats/safe-equations.md`, and `docs/stats/nonlinear-regression.md`.

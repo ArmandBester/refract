@@ -1,0 +1,63 @@
+import type { CustomEquation } from "../api/client";
+import { parseNonlinearInitialValues } from "./nonlinearEquations";
+
+export function customParameterNamesFromDraft(draft: string): string[] {
+  return draft
+    .split(",")
+    .map((name) => name.trim())
+    .filter((name) => name !== "");
+}
+
+export function initialValueDrafts(
+  values?: Record<string, number> | null,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(values ?? {}).map(([name, value]) => [name, String(value)]),
+  );
+}
+
+export function buildCustomEquation(
+  expression: string,
+  parameterNames: string[],
+  initialDraft: Record<string, string>,
+  fixedValues: Record<string, number> | null,
+): {
+  custom_equation: CustomEquation | null;
+  initial_values: Record<string, number> | null;
+  error: string | null;
+} {
+  const failure = (error: string) => ({
+    custom_equation: null,
+    initial_values: null,
+    error,
+  });
+  if (expression.trim() === "") {
+    return failure("Enter an expression for the custom equation.");
+  }
+  if (parameterNames.length === 0) {
+    return failure("Enter at least one parameter name for the custom equation.");
+  }
+  const initial = parseNonlinearInitialValues(
+    "custom",
+    initialDraft,
+    fixedValues,
+    parameterNames,
+  );
+  if (initial.error !== null) return failure(initial.error);
+  const freeCount = parameterNames.filter(
+    (name) => !(fixedValues && name in fixedValues),
+  ).length;
+  if (freeCount > 0 && initial.initial_values === null) {
+    return failure(
+      "Initial values are required for every free parameter of a custom equation.",
+    );
+  }
+  return {
+    custom_equation: {
+      expression: expression.trim(),
+      parameters: parameterNames,
+    },
+    initial_values: initial.initial_values ?? {},
+    error: null,
+  };
+}

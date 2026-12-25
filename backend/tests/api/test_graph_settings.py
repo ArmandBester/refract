@@ -106,6 +106,7 @@ def _custom_payloads() -> dict[str, dict]:
             "graph_type": "line",
             "confidence_level": 0.9,
             "equation": None,
+            "custom_equation": None,
             "initial_values": None,
             "fixed_values": None,
             "bounds": None,
@@ -351,6 +352,39 @@ def test_xy_nonlinear_constraint_settings_roundtrip(app_factory) -> None:
         assert saved.json()["params"]["shared_parameters"] == ["Slope"]
         assert saved.json()["params"]["interpolation_y"] == [7.0]
         assert saved.json()["params"]["weight_by"] == "inverse_y_squared"
+        loaded = client.get(f"/api/tables/{table['id']}/graphs/xy/settings")
+        assert loaded.status_code == 200
+        assert loaded.json() == saved.json()
+
+
+def test_xy_custom_equation_settings_roundtrip(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _xy_table(client, project_id)
+        payload = {
+            "graph_type": "nonlinear",
+            "confidence_level": 0.9,
+            "equation": "custom",
+            "custom_equation": {
+                "expression": "a + b * X",
+                "parameters": ["a", "b"],
+            },
+            "initial_values": {"b": 1.0},
+            "fixed_values": {"a": 2.0},
+            "bounds": {"b": {"lower": 1.0, "upper": 2.0}},
+            "weight_by": "inverse_y_squared",
+        }
+        saved = client.put(
+            f"/api/tables/{table['id']}/graphs/xy/settings",
+            json=payload,
+        )
+        assert saved.status_code == 200
+        params = saved.json()["params"]
+        assert params["equation"] == "custom"
+        assert params["custom_equation"] == payload["custom_equation"]
+        assert params["initial_values"] == {"b": 1.0}
+        assert params["fixed_values"] == {"a": 2.0}
+        assert params["bounds"] == {"b": {"lower": 1.0, "upper": 2.0}}
         loaded = client.get(f"/api/tables/{table['id']}/graphs/xy/settings")
         assert loaded.status_code == 200
         assert loaded.json() == saved.json()

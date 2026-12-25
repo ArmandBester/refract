@@ -246,6 +246,7 @@ def _build_nonlinear_figure(scene: XySeriesScene, params: XyGraphParams) -> Buil
         params.bounds,
         params.interpolation_y,
         params.weight_by,
+        custom_equation=params.custom_equation,
     )
     if not fit.available:
         return unavailable_figure([scene], params, fit.note or "Curve fit is not available.")

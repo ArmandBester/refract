@@ -40,15 +40,16 @@ return HTTP 422 before fitting.
 
 ## Current use
 
-Custom equations are supported only for ordinary separate nonlinear
-regression, with fixed values, bounds, weighting, and Wald confidence
-intervals. Explicit initial values are required for every free parameter; the
-backend does not compute automatic starts for custom equations. Profile
-confidence intervals, ROUT, interpolation, shared parameters, global fits,
-nonlinear model comparison, parameter comparison, and XY nonlinear graphs
-reject custom equations with HTTP 422.
+Custom equations are supported for ordinary separate nonlinear regression
+and single-Y XY nonlinear graphs, with fixed values, bounds, weighting, and
+Wald confidence intervals. Explicit initial values are required for every free
+parameter; the backend does not compute automatic starts for custom equations.
+Profile confidence intervals, ROUT, interpolation, shared parameters, global
+fits, nonlinear model comparison, and parameter comparison reject custom
+equations with HTTP 422.
 
 The unit tests live in `backend/tests/unit/test_safe_expr.py` and
-`backend/tests/unit/test_nonlinear_regression_custom.py`. Golden fits live in
-`backend/tests/golden/nonlinear_custom/` and compare against base R `nls()` with
-Wald confidence intervals.
+`backend/tests/unit/test_nonlinear_regression_custom.py`.
+`backend/tests/unit/test_xy_graphs.py` covers custom XY graphs. Golden fits and
+the custom XY graph curve live in `backend/tests/golden/nonlinear_custom/` and
+compare against base R `nls()` with Wald confidence intervals.

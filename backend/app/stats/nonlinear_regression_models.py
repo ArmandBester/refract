@@ -8,7 +8,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, model_validator
 
 from app.stats.common import AssumptionCheck, ResidualDiagnostics, ResidualPoint
-from app.stats.nonlinear_regression_custom import CustomEquation
+from app.stats.nonlinear_regression_custom import CustomEquation, validate_custom_options
 from app.stats.nonlinear_regression_equations import EQUATIONS, NonlinearEquation
 from app.stats.nonlinear_regression_interpolation import MAX_INTERPOLATION_TARGETS
 from app.stats.nonlinear_regression_weights import WeightChoice
@@ -177,29 +177,21 @@ class NonlinearRegressionParams(BaseModel):
 
     @model_validator(mode="after")
     def _validate_constraints(self) -> NonlinearRegressionParams:
-        parameters: tuple[str, ...] | None = None
+        parameters = validate_custom_options(
+            self.equation,
+            self.custom_equation,
+            self.initial_values,
+            self.fixed_values,
+            shared_parameters=self.shared_parameters,
+            interpolation_y=self.interpolation_y,
+        )
         if self.equation == "custom":
-            if self.custom_equation is None:
-                raise ValueError("custom_equation is required when equation is custom.")
-            parameters = tuple(self.custom_equation.parameters)
             if self.ci_method == "profile":
                 raise ValueError(
                     "Profile confidence intervals are not supported for custom equations."
                 )
             if self.robust_method == "rout":
                 raise ValueError("ROUT robust fitting is not supported for custom equations.")
-            if self.interpolation_y:
-                raise ValueError("Interpolation is not supported for custom equations.")
-            if self.shared_parameters:
-                raise ValueError("Shared parameters are not supported for custom equations.")
-            fixed = self.fixed_values or {}
-            free_count = sum(name not in fixed for name in parameters)
-            if free_count > 0 and self.initial_values is None:
-                raise ValueError(
-                    "Custom equations require initial values for every free parameter."
-                )
-        elif self.custom_equation is not None:
-            raise ValueError('custom_equation can only be used when equation is "custom".')
         validate_interpolation_targets(self.interpolation_y)
         validate_nonlinear_constraints(self.equation, self.fixed_values, self.bounds, parameters)
         validate_shared_parameters(

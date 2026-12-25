@@ -37,7 +37,7 @@ The four-parameter logistic and three-parameter logistic equations expect `X` in
 
 Set `equation = "custom"` and send `custom_equation = {expression, parameters}` to fit a user-defined equation. The expression is the right-hand side only, so the result formula is `Y = <expression>` with label `user-defined equation`. The expression is evaluated through the safe AST evaluator described in `docs/stats/safe-equations.md`; it is not general Python.
 
-Custom equations are limited to ordinary separate nonlinear regression with fixed values, bounds, weighting, and Wald confidence intervals. They require non-empty `initial_values` for every free parameter; automatic starting values are not used. Profile confidence intervals, ROUT, interpolation, and shared parameters return HTTP 422 for custom equations, as do custom equations in model comparison, global comparisons, parameter comparison, and the XY nonlinear graph. A runtime evaluation failure or non-finite curve makes the fit unavailable with the usual plain-language note.
+Custom equations are limited to ordinary separate nonlinear regression and single-Y XY nonlinear graphs, with fixed values, bounds, weighting, and Wald confidence intervals. They require non-empty `initial_values` for every free parameter; automatic starting values are not used. Profile confidence intervals, ROUT, interpolation, and shared parameters return HTTP 422 for custom equations, as do custom equations in model comparison, global comparisons, and parameter comparison. A runtime evaluation failure or non-finite curve makes the fit unavailable with the usual plain-language note.
 
 ## Parameters
 
