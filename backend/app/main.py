@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api import (
     analyses,
+    analysis_jobs,
     auth,
     exports,
     graphs,
@@ -23,6 +24,7 @@ from app.api import (
 from app.core.config import Settings
 from app.db.session import create_engine_from_url, make_session_factory
 from app.jobs.analysis_executor import AnalysisExecutor
+from app.jobs.analysis_jobs import AnalysisJobManager
 from app.jobs.analysis_pool import AnalysisPool
 from app.services.auth import ensure_single_user
 from app.services.saved_analyses import interrupt_running_recompute_jobs
@@ -52,13 +54,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         analysis_executor = AnalysisExecutor(
             analysis_pool, cache_max_entries=resolved.analysis_cache_max_entries
         )
+        analysis_job_manager = AnalysisJobManager(
+            analysis_executor,
+            app.state.session_factory,
+            max_workers=resolved.analysis_pool_workers,
+            max_jobs=resolved.analysis_job_max_jobs,
+            ttl_seconds=resolved.analysis_job_ttl_seconds,
+        )
         app.state.recompute_executor = recompute_executor
         app.state.analysis_pool = analysis_pool
         app.state.analysis_executor = analysis_executor
+        app.state.analysis_job_manager = analysis_job_manager
         try:
             yield
         finally:
             recompute_executor.shutdown(wait=True)
+            analysis_job_manager.close()
             analysis_executor.close()
             engine.dispose()
 
@@ -86,6 +97,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(projects.router)
     app.include_router(tables.router)
     app.include_router(analyses.router)
+    app.include_router(analysis_jobs.router)
     app.include_router(graphs.router)
     app.include_router(exports.router)
     app.include_router(saved_analyses.router)

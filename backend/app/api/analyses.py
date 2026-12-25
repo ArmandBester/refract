@@ -18,148 +18,119 @@ from app.jobs.analysis_executor import (
 from app.models import DataTable, User
 from app.services import tables as table_service
 from app.stats.descriptive import (
-    DescriptiveInputError,
     DescriptiveParams,
     DescriptiveResult,
 )
 from app.stats.dunn import (
-    DunnPosthocInputError,
     DunnPosthocParams,
     DunnPosthocResult,
 )
 from app.stats.dunnett import (
-    DunnettInputError,
     DunnettParams,
     DunnettResult,
 )
 from app.stats.dunnett_t3 import (
-    DunnettT3InputError,
     DunnettT3Params,
     DunnettT3Result,
 )
 from app.stats.fisher_lsd import (
-    FisherLSDInputError,
     FisherLSDParams,
     FisherLSDResult,
 )
 from app.stats.friedman import (
-    FriedmanInputError,
     FriedmanParams,
     FriedmanResult,
 )
 from app.stats.games_howell import (
-    GamesHowellInputError,
     GamesHowellParams,
     GamesHowellResult,
 )
 from app.stats.holm_sidak import (
-    HolmSidakInputError,
     HolmSidakParams,
     HolmSidakResult,
 )
 from app.stats.kruskal_wallis import (
-    KruskalWallisInputError,
     KruskalWallisParams,
     KruskalWallisResult,
 )
-from app.stats.multiple_linear_regression import MultipleLinearRegressionInputError
 from app.stats.multiple_linear_regression_models import (
     MultipleLinearRegressionParams,
     MultipleLinearRegressionResult,
 )
 from app.stats.multiple_t import (
-    MultipleTInputError,
     MultipleTParams,
     MultipleTResult,
 )
 from app.stats.nemenyi import (
-    NemenyiInputError,
     NemenyiParams,
     NemenyiResult,
 )
 from app.stats.newman_keuls import (
-    NewmanKeulsInputError,
     NewmanKeulsParams,
     NewmanKeulsResult,
 )
 from app.stats.nonlinear_model_comparison_global_models import (
-    GlobalNonlinearModelComparisonInputError,
     GlobalNonlinearModelComparisonParams,
     GlobalNonlinearModelComparisonResult,
 )
 from app.stats.nonlinear_model_comparison_models import (
-    NonlinearModelComparisonInputError,
     NonlinearModelComparisonParams,
     NonlinearModelComparisonResult,
 )
 from app.stats.nonlinear_regression_models import (
-    NonlinearRegressionInputError,
     NonlinearRegressionParams,
     NonlinearRegressionResult,
 )
 from app.stats.one_sample import (
-    OneSampleInputError,
     OneSampleParams,
     OneSampleResult,
 )
 from app.stats.one_way_anova import (
-    OneWayAnovaInputError,
     OneWayAnovaParams,
     OneWayAnovaResult,
 )
 from app.stats.repeated_measures_anova import (
-    RepeatedMeasuresAnovaInputError,
     RepeatedMeasuresAnovaParams,
     RepeatedMeasuresAnovaResult,
 )
 from app.stats.repeated_measures_mixed_model import (
-    RepeatedMeasuresMixedModelInputError,
     RepeatedMeasuresMixedModelParams,
     RepeatedMeasuresMixedModelResult,
 )
 from app.stats.repeated_measures_posthoc import (
-    RepeatedMeasuresPosthocInputError,
     RepeatedMeasuresPosthocParams,
     RepeatedMeasuresPosthocResult,
 )
 from app.stats.repeated_measures_simple_effects import (
-    RepeatedMeasuresSimpleEffectsInputError,
     RepeatedMeasuresSimpleEffectsParams,
     RepeatedMeasuresSimpleEffectsResult,
 )
 from app.stats.repeated_measures_two_way_anova import (
-    RepeatedMeasuresTwoWayAnovaInputError,
     RepeatedMeasuresTwoWayAnovaParams,
     RepeatedMeasuresTwoWayAnovaResult,
 )
-from app.stats.rout import RoutInputError, RoutParams, RoutResult
-from app.stats.simple_linear_regression import SimpleLinearRegressionInputError
+from app.stats.rout import RoutParams, RoutResult
 from app.stats.simple_linear_regression_models import (
     SimpleLinearRegressionParams,
     SimpleLinearRegressionResult,
 )
 from app.stats.tamhane_t2 import (
-    TamhaneT2InputError,
     TamhaneT2Params,
     TamhaneT2Result,
 )
 from app.stats.trend_test import (
-    TrendTestInputError,
     TrendTestParams,
     TrendTestResult,
 )
 from app.stats.tukey_hsd import (
-    TukeyHsdInputError,
     TukeyHsdParams,
     TukeyHsdResult,
 )
 from app.stats.two_group import (
-    TwoGroupInputError,
     TwoGroupParams,
     TwoGroupResult,
 )
 from app.stats.two_way_anova import (
-    TwoWayAnovaInputError,
     TwoWayAnovaParams,
     TwoWayAnovaResult,
 )
@@ -210,12 +181,7 @@ def descriptive_statistics(
 ) -> DescriptiveResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else DescriptiveParams()
-    try:
-        return _run_analysis(db, executor, table, "descriptive", resolved, DescriptiveResult)
-    except DescriptiveInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(db, executor, table, "descriptive", resolved, DescriptiveResult)
 
 
 @router.post(
@@ -231,12 +197,7 @@ def one_sample_analysis(
 ) -> OneSampleResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else OneSampleParams()
-    try:
-        return _run_analysis(db, executor, table, "one-sample", resolved, OneSampleResult)
-    except OneSampleInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(db, executor, table, "one-sample", resolved, OneSampleResult)
 
 
 @router.post(
@@ -252,14 +213,9 @@ def simple_linear_regression_analysis(
 ) -> SimpleLinearRegressionResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else SimpleLinearRegressionParams()
-    try:
-        return _run_analysis(
-            db, executor, table, "simple-linear-regression", resolved, SimpleLinearRegressionResult
-        )
-    except SimpleLinearRegressionInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(
+        db, executor, table, "simple-linear-regression", resolved, SimpleLinearRegressionResult
+    )
 
 
 @router.post(
@@ -275,19 +231,14 @@ def multiple_linear_regression_analysis(
 ) -> MultipleLinearRegressionResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else MultipleLinearRegressionParams()
-    try:
-        return _run_analysis(
-            db,
-            executor,
-            table,
-            "multiple-linear-regression",
-            resolved,
-            MultipleLinearRegressionResult,
-        )
-    except MultipleLinearRegressionInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(
+        db,
+        executor,
+        table,
+        "multiple-linear-regression",
+        resolved,
+        MultipleLinearRegressionResult,
+    )
 
 
 @router.post(
@@ -303,14 +254,9 @@ def nonlinear_regression_analysis(
 ) -> NonlinearRegressionResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else NonlinearRegressionParams()
-    try:
-        return _run_analysis(
-            db, executor, table, "nonlinear-regression", resolved, NonlinearRegressionResult
-        )
-    except NonlinearRegressionInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(
+        db, executor, table, "nonlinear-regression", resolved, NonlinearRegressionResult
+    )
 
 
 @router.post(
@@ -325,19 +271,14 @@ def nonlinear_model_comparison_analysis(
     params: NonlinearModelComparisonParams,
 ) -> NonlinearModelComparisonResult:
     table = _get_owned_table(current_user, db, table_id)
-    try:
-        return _run_analysis(
-            db,
-            executor,
-            table,
-            "nonlinear-model-comparison",
-            params,
-            NonlinearModelComparisonResult,
-        )
-    except NonlinearModelComparisonInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(
+        db,
+        executor,
+        table,
+        "nonlinear-model-comparison",
+        params,
+        NonlinearModelComparisonResult,
+    )
 
 
 @router.post(
@@ -352,19 +293,14 @@ def global_nonlinear_model_comparison_analysis(
     params: GlobalNonlinearModelComparisonParams,
 ) -> GlobalNonlinearModelComparisonResult:
     table = _get_owned_table(current_user, db, table_id)
-    try:
-        return _run_analysis(
-            db,
-            executor,
-            table,
-            "global-nonlinear-model-comparison",
-            params,
-            GlobalNonlinearModelComparisonResult,
-        )
-    except GlobalNonlinearModelComparisonInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(
+        db,
+        executor,
+        table,
+        "global-nonlinear-model-comparison",
+        params,
+        GlobalNonlinearModelComparisonResult,
+    )
 
 
 @router.post(
@@ -380,12 +316,7 @@ def rout_analysis(
 ) -> RoutResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else RoutParams()
-    try:
-        return _run_analysis(db, executor, table, "rout", resolved, RoutResult)
-    except RoutInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(db, executor, table, "rout", resolved, RoutResult)
 
 
 @router.post(
@@ -401,12 +332,7 @@ def multiple_t_analysis(
 ) -> MultipleTResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else MultipleTParams()
-    try:
-        return _run_analysis(db, executor, table, "multiple-t-tests", resolved, MultipleTResult)
-    except MultipleTInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(db, executor, table, "multiple-t-tests", resolved, MultipleTResult)
 
 
 @router.post(
@@ -422,12 +348,7 @@ def one_way_anova_analysis(
 ) -> OneWayAnovaResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else OneWayAnovaParams()
-    try:
-        return _run_analysis(db, executor, table, "one-way-anova", resolved, OneWayAnovaResult)
-    except OneWayAnovaInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(db, executor, table, "one-way-anova", resolved, OneWayAnovaResult)
 
 
 @router.post(
@@ -443,12 +364,7 @@ def kruskal_wallis_analysis(
 ) -> KruskalWallisResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else KruskalWallisParams()
-    try:
-        return _run_analysis(db, executor, table, "kruskal-wallis", resolved, KruskalWallisResult)
-    except KruskalWallisInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(db, executor, table, "kruskal-wallis", resolved, KruskalWallisResult)
 
 
 @router.post(
@@ -464,12 +380,7 @@ def dunn_posthoc_analysis(
 ) -> DunnPosthocResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else DunnPosthocParams()
-    try:
-        return _run_analysis(db, executor, table, "dunn-posthoc", resolved, DunnPosthocResult)
-    except DunnPosthocInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(db, executor, table, "dunn-posthoc", resolved, DunnPosthocResult)
 
 
 @router.post(
@@ -489,12 +400,7 @@ def tukey_hsd_analysis(
 ) -> TukeyHsdResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else TukeyHsdParams()
-    try:
-        return _run_analysis(db, executor, table, "tukey-hsd", resolved, TukeyHsdResult)
-    except TukeyHsdInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(db, executor, table, "tukey-hsd", resolved, TukeyHsdResult)
 
 
 @router.post(
@@ -510,12 +416,7 @@ def trend_test_analysis(
 ) -> TrendTestResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else TrendTestParams()
-    try:
-        return _run_analysis(db, executor, table, "trend-test", resolved, TrendTestResult)
-    except TrendTestInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(db, executor, table, "trend-test", resolved, TrendTestResult)
 
 
 @router.post(
@@ -531,12 +432,7 @@ def newman_keuls_analysis(
 ) -> NewmanKeulsResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else NewmanKeulsParams()
-    try:
-        return _run_analysis(db, executor, table, "newman-keuls", resolved, NewmanKeulsResult)
-    except NewmanKeulsInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(db, executor, table, "newman-keuls", resolved, NewmanKeulsResult)
 
 
 @router.post(
@@ -552,12 +448,7 @@ def two_way_anova_analysis(
 ) -> TwoWayAnovaResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else TwoWayAnovaParams()
-    try:
-        return _run_analysis(db, executor, table, "two-way-anova", resolved, TwoWayAnovaResult)
-    except TwoWayAnovaInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(db, executor, table, "two-way-anova", resolved, TwoWayAnovaResult)
 
 
 @router.post(
@@ -573,19 +464,14 @@ def repeated_measures_anova_analysis(
 ) -> RepeatedMeasuresAnovaResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else RepeatedMeasuresAnovaParams()
-    try:
-        return _run_analysis(
-            db,
-            executor,
-            table,
-            "repeated-measures-anova",
-            resolved,
-            RepeatedMeasuresAnovaResult,
-        )
-    except RepeatedMeasuresAnovaInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(
+        db,
+        executor,
+        table,
+        "repeated-measures-anova",
+        resolved,
+        RepeatedMeasuresAnovaResult,
+    )
 
 
 @router.post(
@@ -601,19 +487,14 @@ def repeated_measures_posthoc_analysis(
 ) -> RepeatedMeasuresPosthocResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else RepeatedMeasuresPosthocParams()
-    try:
-        return _run_analysis(
-            db,
-            executor,
-            table,
-            "repeated-measures-posthoc",
-            resolved,
-            RepeatedMeasuresPosthocResult,
-        )
-    except RepeatedMeasuresPosthocInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(
+        db,
+        executor,
+        table,
+        "repeated-measures-posthoc",
+        resolved,
+        RepeatedMeasuresPosthocResult,
+    )
 
 
 @router.post(
@@ -629,19 +510,14 @@ def repeated_measures_mixed_model_analysis(
 ) -> RepeatedMeasuresMixedModelResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else RepeatedMeasuresMixedModelParams()
-    try:
-        return _run_analysis(
-            db,
-            executor,
-            table,
-            "repeated-measures-mixed-model",
-            resolved,
-            RepeatedMeasuresMixedModelResult,
-        )
-    except RepeatedMeasuresMixedModelInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(
+        db,
+        executor,
+        table,
+        "repeated-measures-mixed-model",
+        resolved,
+        RepeatedMeasuresMixedModelResult,
+    )
 
 
 @router.post(
@@ -657,19 +533,14 @@ def repeated_measures_two_way_anova_analysis(
 ) -> RepeatedMeasuresTwoWayAnovaResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else RepeatedMeasuresTwoWayAnovaParams()
-    try:
-        return _run_analysis(
-            db,
-            executor,
-            table,
-            "repeated-measures-two-way-anova",
-            resolved,
-            RepeatedMeasuresTwoWayAnovaResult,
-        )
-    except RepeatedMeasuresTwoWayAnovaInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(
+        db,
+        executor,
+        table,
+        "repeated-measures-two-way-anova",
+        resolved,
+        RepeatedMeasuresTwoWayAnovaResult,
+    )
 
 
 @router.post(
@@ -685,19 +556,14 @@ def repeated_measures_simple_effects_analysis(
 ) -> RepeatedMeasuresSimpleEffectsResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else RepeatedMeasuresSimpleEffectsParams()
-    try:
-        return _run_analysis(
-            db,
-            executor,
-            table,
-            "repeated-measures-simple-effects",
-            resolved,
-            RepeatedMeasuresSimpleEffectsResult,
-        )
-    except RepeatedMeasuresSimpleEffectsInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(
+        db,
+        executor,
+        table,
+        "repeated-measures-simple-effects",
+        resolved,
+        RepeatedMeasuresSimpleEffectsResult,
+    )
 
 
 @router.post(
@@ -713,12 +579,7 @@ def dunnett_analysis(
 ) -> DunnettResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else DunnettParams()
-    try:
-        return _run_analysis(db, executor, table, "dunnett", resolved, DunnettResult)
-    except DunnettInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(db, executor, table, "dunnett", resolved, DunnettResult)
 
 
 @router.post(
@@ -734,12 +595,7 @@ def dunnett_t3_analysis(
 ) -> DunnettT3Result:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else DunnettT3Params()
-    try:
-        return _run_analysis(db, executor, table, "dunnett-t3", resolved, DunnettT3Result)
-    except DunnettT3InputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(db, executor, table, "dunnett-t3", resolved, DunnettT3Result)
 
 
 @router.post(
@@ -755,12 +611,7 @@ def friedman_analysis(
 ) -> FriedmanResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else FriedmanParams()
-    try:
-        return _run_analysis(db, executor, table, "friedman", resolved, FriedmanResult)
-    except FriedmanInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(db, executor, table, "friedman", resolved, FriedmanResult)
 
 
 @router.post(
@@ -776,12 +627,7 @@ def nemenyi_analysis(
 ) -> NemenyiResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else NemenyiParams()
-    try:
-        return _run_analysis(db, executor, table, "nemenyi", resolved, NemenyiResult)
-    except NemenyiInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(db, executor, table, "nemenyi", resolved, NemenyiResult)
 
 
 @router.post(
@@ -797,12 +643,7 @@ def games_howell_analysis(
 ) -> GamesHowellResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else GamesHowellParams()
-    try:
-        return _run_analysis(db, executor, table, "games-howell", resolved, GamesHowellResult)
-    except GamesHowellInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(db, executor, table, "games-howell", resolved, GamesHowellResult)
 
 
 @router.post(
@@ -818,12 +659,7 @@ def tamhane_t2_analysis(
 ) -> TamhaneT2Result:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else TamhaneT2Params()
-    try:
-        return _run_analysis(db, executor, table, "tamhane-t2", resolved, TamhaneT2Result)
-    except TamhaneT2InputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(db, executor, table, "tamhane-t2", resolved, TamhaneT2Result)
 
 
 @router.post(
@@ -839,12 +675,7 @@ def fisher_lsd_analysis(
 ) -> FisherLSDResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else FisherLSDParams()
-    try:
-        return _run_analysis(db, executor, table, "fisher-lsd", resolved, FisherLSDResult)
-    except FisherLSDInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(db, executor, table, "fisher-lsd", resolved, FisherLSDResult)
 
 
 @router.post(
@@ -860,12 +691,7 @@ def holm_sidak_analysis(
 ) -> HolmSidakResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else HolmSidakParams()
-    try:
-        return _run_analysis(db, executor, table, "holm-sidak", resolved, HolmSidakResult)
-    except HolmSidakInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(db, executor, table, "holm-sidak", resolved, HolmSidakResult)
 
 
 @router.post(
@@ -881,9 +707,4 @@ def two_group_analysis(
 ) -> TwoGroupResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else TwoGroupParams()
-    try:
-        return _run_analysis(db, executor, table, "two-group", resolved, TwoGroupResult)
-    except TwoGroupInputError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
+    return _run_analysis(db, executor, table, "two-group", resolved, TwoGroupResult)

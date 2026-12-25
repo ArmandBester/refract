@@ -1,5 +1,10 @@
 import type { Data, Layout } from "plotly.js-dist-min";
 
+import { runAnalysisJob } from "./analysisJobs";
+import { ApiError, apiFetch } from "./http";
+
+export { ApiError } from "./http";
+
 export interface User {
   id: number;
   username: string;
@@ -55,41 +60,6 @@ export interface CellUpdate {
   row: number;
   col: number;
   value: string | null;
-}
-
-export class ApiError extends Error {
-  status: number;
-
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
-
-async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const headers = new Headers(options.headers);
-  if (options.body !== undefined) {
-    headers.set("Content-Type", "application/json");
-  }
-  const response = await fetch(path, {
-    ...options,
-    headers,
-    credentials: "same-origin",
-  });
-  if (!response.ok) {
-    let detail = `Request failed (${response.status})`;
-    try {
-      const body = (await response.json()) as { detail?: string };
-      if (body.detail) detail = body.detail;
-    } catch {
-      // Keep the default message.
-    }
-    throw new ApiError(response.status, detail);
-  }
-  if (response.status === 204) {
-    return undefined as T;
-  }
-  return (await response.json()) as T;
 }
 
 export function getMe(): Promise<AuthMe> {
@@ -302,10 +272,7 @@ export function computeDescriptive(
   tableId: number | string,
   params: DescriptiveParams,
 ): Promise<DescriptiveResult> {
-  return apiFetch<DescriptiveResult>(`/api/tables/${tableId}/analyses/descriptive`, {
-    method: "POST",
-    body: JSON.stringify(params),
-  });
+  return runAnalysisJob<DescriptiveResult>(tableId, "descriptive", params);
 }
 
 export type OneSampleTest = "t" | "wilcoxon";
@@ -380,10 +347,7 @@ export function computeOneSample(
   tableId: number | string,
   params: OneSampleParams,
 ): Promise<OneSampleResult> {
-  return apiFetch<OneSampleResult>(`/api/tables/${tableId}/analyses/one-sample`, {
-    method: "POST",
-    body: JSON.stringify(params),
-  });
+  return runAnalysisJob<OneSampleResult>(tableId, "one-sample", params);
 }
 
 export type TwoGroupTest =
@@ -474,10 +438,7 @@ export function computeTwoGroup(
   tableId: number | string,
   params: TwoGroupParams,
 ): Promise<TwoGroupResult> {
-  return apiFetch<TwoGroupResult>(`/api/tables/${tableId}/analyses/two-group`, {
-    method: "POST",
-    body: JSON.stringify(params),
-  });
+  return runAnalysisJob<TwoGroupResult>(tableId, "two-group", params);
 }
 
 
@@ -563,13 +524,7 @@ export function computeMultipleT(
   tableId: number | string,
   params: MultipleTParams,
 ): Promise<MultipleTResult> {
-  return apiFetch<MultipleTResult>(
-    `/api/tables/${tableId}/analyses/multiple-t-tests`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<MultipleTResult>(tableId, "multiple-t-tests", params);
 }
 
 export type OneWayAnovaTest = "ordinary" | "welch" | "brown_forsythe";
@@ -641,13 +596,7 @@ export function computeOneWayAnova(
   tableId: number | string,
   params: OneWayAnovaParams,
 ): Promise<OneWayAnovaResult> {
-  return apiFetch<OneWayAnovaResult>(
-    `/api/tables/${tableId}/analyses/one-way-anova`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<OneWayAnovaResult>(tableId, "one-way-anova", params);
 }
 
 export interface KruskalWallisParams {
@@ -708,13 +657,7 @@ export function computeKruskalWallis(
   tableId: number | string,
   params: KruskalWallisParams,
 ): Promise<KruskalWallisResult> {
-  return apiFetch<KruskalWallisResult>(
-    `/api/tables/${tableId}/analyses/kruskal-wallis`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<KruskalWallisResult>(tableId, "kruskal-wallis", params);
 }
 
 export interface FriedmanParams {
@@ -791,13 +734,7 @@ export function computeFriedman(
   tableId: number | string,
   params: FriedmanParams,
 ): Promise<FriedmanResult> {
-  return apiFetch<FriedmanResult>(
-    `/api/tables/${tableId}/analyses/friedman`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<FriedmanResult>(tableId, "friedman", params);
 }
 
 export interface RepeatedMeasuresAnovaParams {
@@ -894,13 +831,7 @@ export function computeRepeatedMeasuresAnova(
   tableId: number | string,
   params: RepeatedMeasuresAnovaParams,
 ): Promise<RepeatedMeasuresAnovaResult> {
-  return apiFetch<RepeatedMeasuresAnovaResult>(
-    `/api/tables/${tableId}/analyses/repeated-measures-anova`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<RepeatedMeasuresAnovaResult>(tableId, "repeated-measures-anova", params);
 }
 
 export type RepeatedMeasuresPosthocAdjustment =
@@ -982,13 +913,7 @@ export function computeRepeatedMeasuresPosthoc(
   tableId: number | string,
   params: RepeatedMeasuresPosthocParams,
 ): Promise<RepeatedMeasuresPosthocResult> {
-  return apiFetch<RepeatedMeasuresPosthocResult>(
-    `/api/tables/${tableId}/analyses/repeated-measures-posthoc`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<RepeatedMeasuresPosthocResult>(tableId, "repeated-measures-posthoc", params);
 }
 
 export interface RepeatedMeasuresMixedModelParams {
@@ -1085,13 +1010,7 @@ export function computeRepeatedMeasuresMixedModel(
   tableId: number | string,
   params: RepeatedMeasuresMixedModelParams,
 ): Promise<RepeatedMeasuresMixedModelResult> {
-  return apiFetch<RepeatedMeasuresMixedModelResult>(
-    `/api/tables/${tableId}/analyses/repeated-measures-mixed-model`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<RepeatedMeasuresMixedModelResult>(tableId, "repeated-measures-mixed-model", params);
 }
 
 export interface RepeatedMeasuresTwoWayAnovaParams {
@@ -1191,13 +1110,7 @@ export function computeRepeatedMeasuresTwoWayAnova(
   tableId: number | string,
   params: RepeatedMeasuresTwoWayAnovaParams,
 ): Promise<RepeatedMeasuresTwoWayAnovaResult> {
-  return apiFetch<RepeatedMeasuresTwoWayAnovaResult>(
-    `/api/tables/${tableId}/analyses/repeated-measures-two-way-anova`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<RepeatedMeasuresTwoWayAnovaResult>(tableId, "repeated-measures-two-way-anova", params);
 }
 
 export type SimpleEffectAdjustment =
@@ -1339,13 +1252,7 @@ export function computeRepeatedMeasuresSimpleEffects(
   tableId: number | string,
   params: RepeatedMeasuresSimpleEffectsParams,
 ): Promise<RepeatedMeasuresSimpleEffectsResult> {
-  return apiFetch<RepeatedMeasuresSimpleEffectsResult>(
-    `/api/tables/${tableId}/analyses/repeated-measures-simple-effects`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<RepeatedMeasuresSimpleEffectsResult>(tableId, "repeated-measures-simple-effects", params);
 }
 
 export interface NemenyiParams {
@@ -1418,10 +1325,7 @@ export function computeNemenyi(
   tableId: number | string,
   params: NemenyiParams,
 ): Promise<NemenyiResult> {
-  return apiFetch<NemenyiResult>(`/api/tables/${tableId}/analyses/nemenyi`, {
-    method: "POST",
-    body: JSON.stringify(params),
-  });
+  return runAnalysisJob<NemenyiResult>(tableId, "nemenyi", params);
 }
 
 export interface TwoWayAnovaParams {
@@ -1472,10 +1376,7 @@ export function computeTwoWayAnova(
   tableId: number | string,
   params: TwoWayAnovaParams,
 ): Promise<TwoWayAnovaResult> {
-  return apiFetch<TwoWayAnovaResult>(`/api/tables/${tableId}/analyses/two-way-anova`, {
-    method: "POST",
-    body: JSON.stringify(params),
-  });
+  return runAnalysisJob<TwoWayAnovaResult>(tableId, "two-way-anova", params);
 }
 
 export interface NewmanKeulsParams {
@@ -1559,13 +1460,7 @@ export function computeNewmanKeuls(
   tableId: number | string,
   params: NewmanKeulsParams,
 ): Promise<NewmanKeulsResult> {
-  return apiFetch<NewmanKeulsResult>(
-    `/api/tables/${tableId}/analyses/newman-keuls`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<NewmanKeulsResult>(tableId, "newman-keuls", params);
 }
 
 export interface TrendTestParams {
@@ -1654,13 +1549,7 @@ export function computeTrendTest(
   tableId: number | string,
   params: TrendTestParams,
 ): Promise<TrendTestResult> {
-  return apiFetch<TrendTestResult>(
-    `/api/tables/${tableId}/analyses/trend-test`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<TrendTestResult>(tableId, "trend-test", params);
 }
 
 export interface TukeyHsdParams {
@@ -1744,13 +1633,7 @@ export function computeTukeyHsd(
   tableId: number | string,
   params: TukeyHsdParams,
 ): Promise<TukeyHsdResult> {
-  return apiFetch<TukeyHsdResult>(
-    `/api/tables/${tableId}/analyses/tukey-hsd`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<TukeyHsdResult>(tableId, "tukey-hsd", params);
 }
 
 export interface GamesHowellParams {
@@ -1826,13 +1709,7 @@ export function computeGamesHowell(
   tableId: number | string,
   params: GamesHowellParams,
 ): Promise<GamesHowellResult> {
-  return apiFetch<GamesHowellResult>(
-    `/api/tables/${tableId}/analyses/games-howell`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<GamesHowellResult>(tableId, "games-howell", params);
 }
 
 export interface TamhaneT2Params {
@@ -1908,13 +1785,7 @@ export function computeTamhaneT2(
   tableId: number | string,
   params: TamhaneT2Params,
 ): Promise<TamhaneT2Result> {
-  return apiFetch<TamhaneT2Result>(
-    `/api/tables/${tableId}/analyses/tamhane-t2`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<TamhaneT2Result>(tableId, "tamhane-t2", params);
 }
 
 export interface HolmSidakParams {
@@ -1990,13 +1861,7 @@ export function computeHolmSidak(
   tableId: number | string,
   params: HolmSidakParams,
 ): Promise<HolmSidakResult> {
-  return apiFetch<HolmSidakResult>(
-    `/api/tables/${tableId}/analyses/holm-sidak`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<HolmSidakResult>(tableId, "holm-sidak", params);
 }
 
 export interface FisherLSDParams {
@@ -2072,13 +1937,7 @@ export function computeFisherLSD(
   tableId: number | string,
   params: FisherLSDParams,
 ): Promise<FisherLSDResult> {
-  return apiFetch<FisherLSDResult>(
-    `/api/tables/${tableId}/analyses/fisher-lsd`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<FisherLSDResult>(tableId, "fisher-lsd", params);
 }
 
 export interface DunnettT3Params {
@@ -2154,13 +2013,7 @@ export function computeDunnettT3(
   tableId: number | string,
   params: DunnettT3Params,
 ): Promise<DunnettT3Result> {
-  return apiFetch<DunnettT3Result>(
-    `/api/tables/${tableId}/analyses/dunnett-t3`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<DunnettT3Result>(tableId, "dunnett-t3", params);
 }
 
 export interface DunnettParams {
@@ -2245,13 +2098,7 @@ export function computeDunnett(
   tableId: number | string,
   params: DunnettParams,
 ): Promise<DunnettResult> {
-  return apiFetch<DunnettResult>(
-    `/api/tables/${tableId}/analyses/dunnett`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<DunnettResult>(tableId, "dunnett", params);
 }
 
 export type DunnPosthocAdjustment =
@@ -2334,13 +2181,7 @@ export function computeDunnPosthoc(
   tableId: number | string,
   params: DunnPosthocParams,
 ): Promise<DunnPosthocResult> {
-  return apiFetch<DunnPosthocResult>(
-    `/api/tables/${tableId}/analyses/dunn-posthoc`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<DunnPosthocResult>(tableId, "dunn-posthoc", params);
 }
 
 export interface RoutParams {
@@ -2393,10 +2234,7 @@ export function computeRout(
   tableId: number | string,
   params: RoutParams,
 ): Promise<RoutResult> {
-  return apiFetch<RoutResult>(`/api/tables/${tableId}/analyses/rout`, {
-    method: "POST",
-    body: JSON.stringify(params),
-  });
+  return runAnalysisJob<RoutResult>(tableId, "rout", params);
 }
 
 export type ColumnGraphType =
@@ -3133,13 +2971,7 @@ export function computeSimpleLinearRegression(
   tableId: number | string,
   params: SimpleLinearRegressionParams,
 ): Promise<SimpleLinearRegressionResult> {
-  return apiFetch<SimpleLinearRegressionResult>(
-    `/api/tables/${tableId}/analyses/simple-linear-regression`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<SimpleLinearRegressionResult>(tableId, "simple-linear-regression", params);
 }
 
 export interface MultipleLinearRegressionParams {
@@ -3219,13 +3051,7 @@ export function computeMultipleLinearRegression(
   tableId: number | string,
   params: MultipleLinearRegressionParams,
 ): Promise<MultipleLinearRegressionResult> {
-  return apiFetch<MultipleLinearRegressionResult>(
-    `/api/tables/${tableId}/analyses/multiple-linear-regression`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<MultipleLinearRegressionResult>(tableId, "multiple-linear-regression", params);
 }
 
 export interface NonlinearRegressionParams {
@@ -3367,13 +3193,7 @@ export function computeNonlinearRegression(
   tableId: number | string,
   params: NonlinearRegressionParams,
 ): Promise<NonlinearRegressionResult> {
-  return apiFetch<NonlinearRegressionResult>(
-    `/api/tables/${tableId}/analyses/nonlinear-regression`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<NonlinearRegressionResult>(tableId, "nonlinear-regression", params);
 }
 
 export type NonlinearNestedRelation = "none" | "a_in_b" | "b_in_a";
@@ -3469,13 +3289,7 @@ export function computeNonlinearModelComparison(
   tableId: number | string,
   params: NonlinearModelComparisonParams,
 ): Promise<NonlinearModelComparisonResult> {
-  return apiFetch<NonlinearModelComparisonResult>(
-    `/api/tables/${tableId}/analyses/nonlinear-model-comparison`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<NonlinearModelComparisonResult>(tableId, "nonlinear-model-comparison", params);
 }
 
 export interface GlobalNonlinearModelSpec {
@@ -3561,13 +3375,7 @@ export function computeGlobalNonlinearModelComparison(
   tableId: number | string,
   params: GlobalNonlinearModelComparisonParams,
 ): Promise<GlobalNonlinearModelComparisonResult> {
-  return apiFetch<GlobalNonlinearModelComparisonResult>(
-    `/api/tables/${tableId}/analyses/global-nonlinear-model-comparison`,
-    {
-      method: "POST",
-      body: JSON.stringify(params),
-    },
-  );
+  return runAnalysisJob<GlobalNonlinearModelComparisonResult>(tableId, "global-nonlinear-model-comparison", params);
 }
 
 export interface SavedAnalysisSummary {

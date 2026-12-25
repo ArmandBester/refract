@@ -22,3 +22,5 @@ class Settings(BaseSettings):
     analysis_timeout_seconds: float = Field(default=60.0, gt=0)
     analysis_memory_limit_mb: int = Field(default=1024, ge=1)
     analysis_cache_max_entries: int = Field(default=500, ge=0)
+    analysis_job_ttl_seconds: float = Field(default=600.0, gt=0)
+    analysis_job_max_jobs: int = Field(default=500, ge=1)

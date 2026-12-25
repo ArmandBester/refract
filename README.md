@@ -86,9 +86,11 @@ Graph export tests and local exports require Chrome or Chromium on the machine; 
 Docker image includes it. See `docs/graphs/export.md`.
 
 Analyses run in a small process pool with a hard timeout and per-worker memory
-limit. Successful results are cached by content hash. Defaults are
+limit. Successful results are cached by content hash. Analysis panels submit async
+jobs and receive progress and results over Server-Sent Events. Defaults are
 `ANALYSIS_POOL_WORKERS=2`, `ANALYSIS_TIMEOUT_SECONDS=60`,
-`ANALYSIS_MEMORY_LIMIT_MB=1024`, and `ANALYSIS_CACHE_MAX_ENTRIES=500`; see
+`ANALYSIS_MEMORY_LIMIT_MB=1024`, `ANALYSIS_CACHE_MAX_ENTRIES=500`,
+`ANALYSIS_JOB_TTL_SECONDS=600`, and `ANALYSIS_JOB_MAX_JOBS=500`; see
 `docs/adr/0010-analysis-jobs.md`.
 
 ## Project layout

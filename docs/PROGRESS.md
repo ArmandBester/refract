@@ -1460,3 +1460,24 @@ panel and trace counts. Result views update their residual plot caption.
   EMMs, contrasts, conditional residuals, BLUPs, normality, and homogeneity against
   R `nlme`; frontend panel and result view show the results, residual plot, and
   influence table. Golden, unit, Hypothesis, API tests pass; ruff and mypy pass.
+
+### Phase 3 — Async analysis jobs and SSE (slice 59)
+
+- Added an in-memory `AnalysisJobManager` with queued, running, completed, and failed
+  states. Finished jobs expire after `ANALYSIS_JOB_TTL_SECONDS=600`; the store keeps
+  at most `ANALYSIS_JOB_MAX_JOBS=500` jobs, evicts the oldest finished job, and
+  rejects a new job with 503 when all jobs are running. Jobs are owner-scoped and
+  lost on restart. Each job freezes its table snapshot at creation.
+- Added async routes: `POST /api/tables/{table_id}/analysis-jobs` (202),
+  `GET /api/analysis-jobs/{job_id}`, `GET /api/analysis-jobs/{job_id}/result`, and
+  `GET /api/analysis-jobs/{job_id}/events` (SSE `status` events, then one `result`
+  or `error` event). Validation errors return 422 at creation; data errors, timeout,
+  and memory or worker failures map to 422, 504, and 503 in the job result and SSE
+  error event. Sync analysis routes and saved-analysis paths are unchanged.
+- Added `frontend/src/api/http.ts` for shared fetch helpers and
+  `frontend/src/api/analysisJobs.ts` for job creation, SSE listening, and status
+  polling fallback. All 30 analysis `compute*` helpers in `client.ts` now use it
+  with the same signatures. Cancellation is deferred; a client disconnect does not
+  cancel a running job.
+- Updated ADR 0010, README, and `.env.example`. Unit and API tests cover the manager
+  and routes; frontend lint and build pass.

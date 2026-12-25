@@ -43,6 +43,16 @@ def _worker_error(kind: str, message: str) -> dict[str, Any]:
     return {"ok": False, "kind": kind, "message": message}
 
 
+def _is_low_memory_system_error(exc: SystemError) -> bool:
+    message = str(exc).lower()
+    return (
+        "without setting an exception" in message
+        or "without exception set" in message
+        or "cannot allocate memory" in message
+        or "out of memory" in message
+    )
+
+
 def _set_memory_limit(memory_limit_mb: int) -> tuple[int, int]:
     import resource
 
@@ -112,6 +122,13 @@ def _execute_worker_task(task: dict[str, Any], memory_limit_mb: int) -> dict[str
     except MemoryError:
         error_kind = "memory"
         error_message = f"Analysis exceeded the memory limit of {memory_limit_mb} MB."
+    except SystemError as exc:
+        if _is_low_memory_system_error(exc):
+            error_kind = "memory"
+            error_message = f"Analysis exceeded the memory limit of {memory_limit_mb} MB."
+        else:
+            error_kind = "error"
+            error_message = str(exc) or type(exc).__name__
     except ValueError as exc:
         error_kind = "input"
         error_message = str(exc)

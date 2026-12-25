@@ -4,6 +4,7 @@ import os
 
 import pytest
 
+from app.jobs import analysis_pool
 from app.jobs.analysis_pool import AnalysisPool, AnalysisTimeoutError
 
 
@@ -49,3 +50,23 @@ def test_pool_memory_limit_returns_clear_failure() -> None:
         assert "memory limit" in response["message"]
     finally:
         pool.close()
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "error return without exception set",
+        "<function _JoinCondition.__init__> returned NULL without setting an exception",
+    ],
+)
+def test_low_memory_system_error_maps_to_memory_limit(monkeypatch, message: str) -> None:
+    def fail(task: dict) -> dict:
+        raise SystemError(message)
+
+    monkeypatch.setattr(analysis_pool, "_run_registered_analysis", fail)
+    monkeypatch.setattr(analysis_pool, "_set_memory_limit", lambda limit: (0, 0))
+    monkeypatch.setattr(analysis_pool, "_restore_memory_limit", lambda previous: None)
+    response = analysis_pool._execute_worker_task(_descriptive_task(), 1)
+    assert response["ok"] is False
+    assert response["kind"] == "memory"
+    assert "memory limit" in response["message"]

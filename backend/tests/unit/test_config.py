@@ -41,6 +41,8 @@ def test_default_settings() -> None:
     assert settings.analysis_timeout_seconds == 60.0
     assert settings.analysis_memory_limit_mb == 1024
     assert settings.analysis_cache_max_entries == 500
+    assert settings.analysis_job_ttl_seconds == 600.0
+    assert settings.analysis_job_max_jobs == 500
 
 
 def test_invalid_auth_mode_rejected() -> None:
@@ -62,3 +64,7 @@ def test_invalid_analysis_limits_rejected() -> None:
         Settings(analysis_memory_limit_mb=0)
     with pytest.raises(ValidationError):
         Settings(analysis_cache_max_entries=-1)
+    with pytest.raises(ValidationError):
+        Settings(analysis_job_ttl_seconds=0)
+    with pytest.raises(ValidationError):
+        Settings(analysis_job_max_jobs=0)

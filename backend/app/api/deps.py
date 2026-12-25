@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.jobs.analysis_executor import AnalysisExecutor
+from app.jobs.analysis_jobs import AnalysisJobManager
 from app.models import User
 from app.services.auth import get_user_by_session_token
 
@@ -39,6 +40,14 @@ def get_analysis_executor(request: Request) -> AnalysisExecutor:
 AnalysisExecutorDep = Annotated[AnalysisExecutor, Depends(get_analysis_executor)]
 
 
+def get_analysis_job_manager(request: Request) -> AnalysisJobManager:
+    manager: AnalysisJobManager = request.app.state.analysis_job_manager
+    return manager
+
+
+AnalysisJobManagerDep = Annotated[AnalysisJobManager, Depends(get_analysis_job_manager)]
+
+
 def get_current_user(request: Request, db: DbDep, settings: SettingsDep) -> User:
     if settings.auth_mode == "single_user":
         user = db.scalar(select(User).where(User.username == settings.single_user_username))
@@ -62,9 +71,11 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 
 __all__ = [
     "AnalysisExecutorDep",
+    "AnalysisJobManagerDep",
     "CurrentUser",
     "DbDep",
     "SettingsDep",
     "get_analysis_executor",
+    "get_analysis_job_manager",
     "get_current_user",
 ]
