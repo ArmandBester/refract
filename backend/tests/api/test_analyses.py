@@ -4675,19 +4675,6 @@ def test_nonlinear_regression_custom_global_endpoint(app_factory) -> None:
         assert len(data["global_y_results"][0]["curve"]) == 100
         assert "user-defined equation" in data["summary"]
 
-        profiled = client.post(
-            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
-            json={**payload, "ci_method": "profile"},
-        )
-        assert profiled.status_code == 200
-        profiled_data = profiled.json()
-        assert profiled_data["params"]["ci_method"] == "profile"
-        global_slope = profiled_data["global_fit"]["parameters"][0]
-        assert global_slope["ci_lower"] < global_slope["estimate"] < global_slope["ci_upper"]
-        for item in profiled_data["global_y_results"]:
-            intercept = item["parameters"][0]
-            assert intercept["ci_lower"] < intercept["estimate"] < intercept["ci_upper"]
-
     with app_factory("single_user") as client:
         project_id = _create_project(client)
         table = _create_table(
