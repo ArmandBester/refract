@@ -65,8 +65,6 @@ def fit_global_nonlinear(
     custom_equation: CustomEquation | None = None,
 ) -> GlobalFitComputation:
     """Fit shared and per-Y parameter groups across multiple Y columns."""
-    if equation == "custom" and initial_values is None:
-        raise ValueError("Custom equations require initial values for every free parameter.")
     resolved = resolve_equation(equation, custom_equation)
     all_names = resolved.parameters
     fixed = dict(fixed_values or {})

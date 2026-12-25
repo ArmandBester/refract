@@ -107,8 +107,8 @@ for (i in seq_along(cases)) {
   fixed <- if (is.null(case$fixed)) list() else case$fixed
   bounds <- if (is.null(case$bounds)) list() else case$bounds
   weight_by <- if (is.null(case$weight_by)) "none" else case$weight_by
-  confidence_level <- if (is.null(case$confidence_level)) 0.95 else case$confidence_level
-  alpha <- if (is.null(case$alpha)) 0.05 else case$alpha
+  confidence_level <- 0.95
+  alpha <- 0.05
   fixed_names <- names(fixed)
   free_names <- parameter_names[!(parameter_names %in% fixed_names)]
   shared_names <- parameter_names[parameter_names %in% shared]
@@ -116,21 +116,12 @@ for (i in seq_along(cases)) {
   global_names <- parameter_names[parameter_names %in% c(fixed_names, shared)]
 
   raw <- read.csv(file.path(dir, case$input), colClasses = "character")
-  original_n_by_group <- c(nrow(raw), nrow(raw))
   long <- rbind(
     data.frame(x = as.numeric(raw[[1]]), y = as.numeric(raw[[2]]), g = 1),
     data.frame(x = as.numeric(raw[[1]]), y = as.numeric(raw[[3]]), g = 2)
   )
   long <- long[is.finite(long$x) & is.finite(long$y), ]
-  if (weight_by == "inverse_y_squared") {
-    weights <- 1 / long$y^2
-  } else if (weight_by == "inverse_y") {
-    weights <- 1 / long$y
-  } else if (weight_by == "inverse_x_squared") {
-    weights <- 1 / long$x^2
-  } else {
-    weights <- rep(1, nrow(long))
-  }
+  weights <- if (weight_by == "inverse_y_squared") 1 / long$y^2 else rep(1, nrow(long))
   valid <- is.finite(weights) & weights > 0
   weighted_out_by_group <- c(
     sum(!valid & long$g == 1),
@@ -203,10 +194,6 @@ for (i in seq_along(cases)) {
   r_squared <- 1 - rss / tss
   adjusted_r_squared <- 1 - (1 - r_squared) * (n - 1) / df
 
-  global_values <- list()
-  for (name in global_names) {
-    global_values[[name]] <- if (name %in% fixed_names) fixed[[name]] else fit_coef[[name]]
-  }
   global_param_entries <- vapply(
     global_names,
     function(name) {
@@ -296,8 +283,6 @@ for (i in seq_along(cases)) {
       '    "id": "%s",\n',
       '    "input": "%s",\n',
       '    "params": %s,\n',
-      '    "n": %d,\n',
-      '    "y_count": 2,\n',
       '    "global_fit": {\n',
       '      "available": true,\n',
       '      "equation": "custom",\n',
@@ -317,7 +302,7 @@ for (i in seq_along(cases)) {
       '    "global_y_results": [\n      %s\n    ]\n',
       '  }'
     ),
-    case$id, case$input, params_json, n,
+    case$id, case$input, params_json,
     str_json(paste("Y =", expression)),
     n, length(parameter_names), fitted_count, df,
     json_map(global_initial),

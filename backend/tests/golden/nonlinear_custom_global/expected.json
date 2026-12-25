@@ -4,8 +4,6 @@
     "id": "custom-global-line",
     "input": "input_line_global.csv",
     "params": {"equation": "custom", "confidence_level": 0.94999999999999996, "alpha": 0.050000000000000003, "initial_values": {"a": 0, "b": 1}, "fixed_values": null, "bounds": null, "shared_parameters": ["b"], "interpolation_y": null, "weight_by": "none", "ci_method": "wald", "robust_method": "none", "rout_q": 0.01, "custom_equation": {"expression": "a + b * X", "parameters": ["a", "b"]}},
-    "n": 16,
-    "y_count": 2,
     "global_fit": {
       "available": true,
       "equation": "custom",
@@ -57,8 +55,6 @@
     "id": "custom-global-decay",
     "input": "input_decay_global.csv",
     "params": {"equation": "custom", "confidence_level": 0.94999999999999996, "alpha": 0.050000000000000003, "initial_values": {"Span": 5, "k": 0.5}, "fixed_values": {"Plateau": 1}, "bounds": {"k": {"lower": 0.20000000000000001, "upper": 0.80000000000000004}}, "shared_parameters": ["Span"], "interpolation_y": null, "weight_by": "none", "ci_method": "wald", "robust_method": "none", "rout_q": 0.01, "custom_equation": {"expression": "Plateau + Span * exp(-k * X)", "parameters": ["Plateau", "Span", "k"]}},
-    "n": 18,
-    "y_count": 2,
     "global_fit": {
       "available": true,
       "equation": "custom",
@@ -110,8 +106,6 @@
     "id": "custom-global-weighted",
     "input": "input_line_global.csv",
     "params": {"equation": "custom", "confidence_level": 0.94999999999999996, "alpha": 0.050000000000000003, "initial_values": {"a": 0, "b": 1}, "fixed_values": null, "bounds": {"b": {"lower": 0.5, "upper": 2}}, "shared_parameters": ["b"], "interpolation_y": null, "weight_by": "inverse_y_squared", "ci_method": "wald", "robust_method": "none", "rout_q": 0.01, "custom_equation": {"expression": "a + b * X", "parameters": ["a", "b"]}},
-    "n": 16,
-    "y_count": 2,
     "global_fit": {
       "available": true,
       "equation": "custom",
