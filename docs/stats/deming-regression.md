@@ -13,8 +13,8 @@ At least three valid pairs are required.
 - `error_variance_ratio` (default `1.0`): lambda, the Y error variance divided by the X error
   variance. It must be positive and finite.
 
-All parameters are explicit and echoed in `result.params`. The result also echoes
-`confidence_interval_method = "jackknife"`.
+All parameters are explicit and echoed in `result.params`. Confidence intervals always
+use the jackknife method.
 
 ## Computed values
 

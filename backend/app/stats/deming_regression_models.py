@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Literal
-
 from pydantic import BaseModel, Field
 
 from app.stats.common import AssumptionCheck, ResidualDiagnostics
@@ -45,7 +43,6 @@ class DemingRegressionResult(BaseModel):
     missing_pairs: int
     non_numeric_pairs: int
     available: bool
-    confidence_interval_method: Literal["jackknife"] = "jackknife"
     slope: float | None = None
     intercept: float | None = None
     slope_standard_error: float | None = None

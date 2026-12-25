@@ -1510,8 +1510,8 @@ panel and trace counts. Result views update their residual plot caption.
 - Added unweighted Deming regression for XY tables with exactly one X and one Y
   column. The explicit `error_variance_ratio` is Y error variance divided by X
   error variance and defaults to 1.0. Results echo the confidence level, alpha,
-  ratio, and jackknife interval method. Standard errors and confidence intervals
-  use leave-one-out jackknife estimates. Results include assumption checks on
+  and ratio. Standard errors and confidence intervals use leave-one-out jackknife
+  estimates. Results include assumption checks on
   vertical residuals and a plain-language summary.
 - Added `POST /api/tables/{table_id}/analyses/deming-regression`, registered the
   analysis for saved analyses and async jobs, and added the Deming regression

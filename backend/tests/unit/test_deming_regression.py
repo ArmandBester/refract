@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import math
 
 import pytest
@@ -51,7 +52,6 @@ def test_known_reference_values() -> None:
     assert r.y_column_index == 1
     assert r.x_column_title == "X"
     assert r.y_column_title == "Y"
-    assert r.confidence_interval_method == "jackknife"
     assert r.slope == pytest.approx(1.9994755936575928, rel=1e-10)
     assert r.intercept == pytest.approx(0.027359828540832964, rel=1e-10)
     assert r.slope_standard_error == pytest.approx(0.02617848, rel=1e-5)
@@ -201,8 +201,6 @@ def test_invalid_parameters_are_rejected() -> None:
 
 
 def test_result_is_json_safe() -> None:
-    import json
-
     pairs = list(zip(REFERENCE_X, REFERENCE_Y, strict=True))
     payload = result(pairs, error_variance_ratio=2.0).model_dump()
     text = json.dumps(payload, allow_nan=False)

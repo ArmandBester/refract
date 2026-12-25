@@ -66,7 +66,6 @@ def test_deming_regression_endpoint(app_factory) -> None:
         assert data["available"] is True
         assert data["x_column_title"] == "X"
         assert data["y_column_title"] == "Y"
-        assert data["confidence_interval_method"] == "jackknife"
         assert data["slope"] == pytest.approx(1.99267677, rel=1e-6)
         assert data["intercept"] == pytest.approx(0.04196968, rel=1e-6)
         assert data["slope_ci_lower"] < data["slope"] < data["slope_ci_upper"]
@@ -167,4 +166,3 @@ def test_deming_regression_saved_analysis(app_factory) -> None:
         assert body["params"]["error_variance_ratio"] == 2.0
         assert body["result"]["available"] is True
         assert body["result"]["slope"] is not None
-        assert body["result"]["confidence_interval_method"] == "jackknife"

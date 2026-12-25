@@ -78,7 +78,6 @@ export default function DemingRegressionResultView({
           <Stat label="n pairs" value={result.n_pairs} />
           <Stat label="Missing pairs" value={result.missing_pairs} />
           <Stat label="Non-numeric pairs" value={result.non_numeric_pairs} />
-          <Stat label="CI method" value={result.confidence_interval_method} />
           <Stat label="Residual df" value={formatNumber(result.residual_degrees_of_freedom)} />
         </dl>
 

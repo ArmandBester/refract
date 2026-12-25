@@ -2993,7 +2993,6 @@ export interface DemingRegressionResult {
   missing_pairs: number;
   non_numeric_pairs: number;
   available: boolean;
-  confidence_interval_method: "jackknife";
   slope: number | null;
   intercept: number | null;
   slope_standard_error: number | null;
