@@ -70,11 +70,29 @@ def test_custom_equation_validates_expression_and_options() -> None:
         NonlinearRegressionParams(equation="custom", initial_values={"a": 0.0, "b": 1.0})
     with pytest.raises(ValidationError):
         NonlinearRegressionParams(equation="custom", custom_equation=CUSTOM_LINE)
+    robust = NonlinearRegressionParams(
+        equation="custom",
+        custom_equation=CUSTOM_LINE,
+        initial_values={"a": 0.0, "b": 1.0},
+        robust_method="rout",
+        rout_q=0.05,
+    )
+    assert robust.robust_method == "rout"
+    assert robust.rout_q == 0.05
     with pytest.raises(ValidationError):
         NonlinearRegressionParams(
             equation="custom",
             custom_equation=CUSTOM_LINE,
             initial_values={"a": 0.0, "b": 1.0},
+            robust_method="rout",
+            weight_by="inverse_y_squared",
+        )
+    with pytest.raises(ValidationError):
+        NonlinearRegressionParams(
+            equation="custom",
+            custom_equation=CUSTOM_LINE,
+            initial_values={"a": 0.0, "b": 1.0},
+            shared_parameters=["b"],
             robust_method="rout",
         )
     interpolated = NonlinearRegressionParams(
@@ -239,6 +257,107 @@ def test_custom_interpolation_target_outside_curve_returns_no_points() -> None:
     fit = _compute(interpolation_y=[50.0]).y_results[0].fit
     assert fit.available is True
     assert fit.interpolations == []
+
+
+def _rout_rows() -> list[list[str | None]]:
+    return [
+        ["1", "2.18"],
+        ["2", "2.52"],
+        ["3", "3.18"],
+        ["4", "3.52"],
+        ["5", "4.18"],
+        ["6", "4.52"],
+        ["7", "5.18"],
+        ["8", "9.02"],
+        ["9", "6.18"],
+        ["10", "6.52"],
+    ]
+
+
+def _compute_rows(rows: list[list[str | None]], *, equation: str = "custom", **kwargs):
+    data = NonlinearRegressionInput(
+        table_id=1,
+        table_name="test",
+        kind="xy",
+        columns=[
+            NonlinearRegressionColumn(title="X", role="x"),
+            NonlinearRegressionColumn(title="Y", role="y"),
+        ],
+        rows=rows,
+    )
+    if equation == "custom":
+        kwargs.setdefault("custom_equation", CUSTOM_LINE)
+        kwargs.setdefault("initial_values", {"a": 0.0, "b": 1.0})
+    params = NonlinearRegressionParams(equation=equation, **kwargs)
+    return compute_nonlinear_regression(data, params)
+
+
+def test_custom_rout_matches_builtin_line() -> None:
+    rows = _rout_rows()
+    custom = _compute_rows(rows, robust_method="rout").y_results[0].fit
+    builtin = _compute_rows(rows, equation="linear", robust_method="rout").y_results[0].fit
+    assert custom.available is True
+    assert custom.rout is not None and builtin.rout is not None
+    assert custom.rout.outlier_count == 1
+    assert custom.rout.tested_count == builtin.rout.tested_count
+    assert custom.rout.kept_n == builtin.rout.kept_n
+    assert custom.rout.rsdr == pytest.approx(builtin.rout.rsdr, rel=1e-6, abs=1e-8)
+    for got_param, want_param in zip(custom.parameters, builtin.parameters, strict=True):
+        assert got_param.estimate == pytest.approx(want_param.estimate, rel=1e-6, abs=1e-8)
+        assert got_param.standard_error == pytest.approx(
+            want_param.standard_error, rel=1e-5, abs=1e-7
+        )
+    for got_point, want_point in zip(custom.rout.points, builtin.rout.points, strict=True):
+        assert got_point.row_index == want_point.row_index
+        assert got_point.is_outlier is want_point.is_outlier
+        assert got_point.robust_residual == pytest.approx(
+            want_point.robust_residual, rel=1e-5, abs=1e-7
+        )
+    json.dumps(custom.model_dump(), allow_nan=False)
+
+
+def test_custom_rout_refits_kept_rows() -> None:
+    rows = _rout_rows()
+    result = _compute_rows(rows, robust_method="rout")
+    fit = result.y_results[0].fit
+    assert fit.available is True
+    assert fit.rout is not None
+    flagged = [point for point in fit.rout.points if point.is_outlier]
+    assert len(flagged) == 1
+    assert flagged[0].row_index == 7
+    assert fit.n == len(rows) - 1
+    kept_rows = [row for index, row in enumerate(rows) if index != 7]
+    ols = _compute_rows(kept_rows).y_results[0].fit
+    for got_param, ols_param in zip(fit.parameters, ols.parameters, strict=True):
+        assert got_param.estimate == pytest.approx(ols_param.estimate, rel=1e-6, abs=1e-8)
+    checks = {check.name: check for check in result.checks}
+    assert checks["Y: ROUT outliers"].status == "warning"
+    assert "ROUT" in result.summary
+    assert fit.note is not None and "ROUT" in fit.note
+
+
+def test_custom_rout_supports_fixed_values_and_bounds() -> None:
+    rows = _rout_rows()
+    options = {
+        "fixed_values": {"a": 2.0},
+        "bounds": {"b": {"lower": 0.4, "upper": 0.6}},
+    }
+    result = _compute_rows(
+        rows,
+        initial_values={"b": 0.5},
+        robust_method="rout",
+        **options,
+    )
+    fit = result.y_results[0].fit
+    assert fit.available is True
+    assert fit.rout is not None
+    assert fit.rout.outlier_count == 1
+    kept_rows = [row for index, row in enumerate(rows) if index != 7]
+    kept = _compute_rows(kept_rows, initial_values={"b": 0.5}, **options).y_results[0].fit
+    intercept, slope = fit.parameters
+    assert intercept.fixed is True and intercept.estimate == pytest.approx(2.0)
+    assert slope.estimate == pytest.approx(kept.parameters[1].estimate, rel=1e-6, abs=1e-8)
+    json.dumps(fit.model_dump(), allow_nan=False)
 
 
 def test_custom_equation_non_finite_curve_is_unavailable() -> None:

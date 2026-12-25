@@ -162,8 +162,8 @@ Known differences and conventions:
   the formula.
 - The F test assumes the declared nesting is true and that both models use the
   same rows and weights.
-- Nonlinear parameter comparison is a separate analysis and still rejects
-  custom equations with HTTP 422.
+- Nonlinear parameter comparison is a separate analysis and also supports
+  custom equations.
 
 ## API
 

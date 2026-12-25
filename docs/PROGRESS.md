@@ -1741,3 +1741,18 @@ panel and trace counts. Result views update their residual plot caption.
   targets for custom equations and keep the interpolation draft when switching
   equations. Fixed stale XY custom-equation docs. Updated the nonlinear
   regression, safe equation, and progress docs.
+
+### Phase 4 — ROUT robust fitting for custom equations (slice 76)
+
+- Enabled `robust_method = "rout"` for custom equations in separate,
+  unweighted nonlinear regression. ROUT still rejects weighting and shared
+  parameters for every equation. ROUT apply now uses resolved custom evaluators
+  and parameter names from the fit, and passes the custom equation to the
+  outlier refit.
+- Added a custom line ROUT case to the R `nls()` custom golden fixture (seven
+  cases), comparing the IRLS fit, Benjamini-Hochberg flags, robust residuals,
+  and kept-row refit against base R. Added unit and API tests for custom ROUT,
+  fixed parameters, bounds, option validation, and JSON safety.
+- Fixed stale nonlinear parameter comparison custom-support notes in the global
+  model comparison doc. Updated the nonlinear regression, safe equation, and
+  progress docs, and the nonlinear regression panel copy.

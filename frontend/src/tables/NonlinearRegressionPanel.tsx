@@ -185,7 +185,8 @@ export default function NonlinearRegressionPanel({
             user-defined equation uses X, declared parameters, safe arithmetic and
             a small function list, with required initial values. Custom equations
             support fixed values, bounds, weighting, shared parameters, Wald or
-            profile intervals, and interpolation. Shared parameters use one value
+            profile intervals, interpolation, and ROUT for separate unweighted
+            fits. Shared parameters use one value
             across all Y columns. Optional target Y values solve the fitted
             curve for X inside the observed X range, with delta-method confidence
             intervals. Starting values come from the data unless the request gives

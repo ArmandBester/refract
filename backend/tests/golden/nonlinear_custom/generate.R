@@ -115,6 +115,68 @@ json_interpolations <- function(
   paste0("[", paste(entries, collapse = ", "), "]")
 }
 
+p68_value <- function(residuals) {
+  as.numeric(quantile(abs(residuals), 0.6827, type = 7))
+}
+
+rsdr_value <- function(residuals, n, k) {
+  p68_value(residuals) * n / (n - k)
+}
+
+rout_test <- function(residuals, spread, q, df) {
+  n <- length(residuals)
+  absolute <- abs(residuals)
+  order_abs <- order(absolute)
+  tested_count <- max(1L, (3L * n) %/% 10L)
+  start_rank <- n - tested_count + 1L
+  flags <- rep(FALSE, n)
+  tested <- rep(FALSE, n)
+  t_ratio <- rep(NA_real_, n)
+  p_values <- rep(NA_real_, n)
+  thresholds <- rep(NA_real_, n)
+  boundary <- NA_real_
+  for (rank in start_rank:n) {
+    pos <- order_abs[rank]
+    threshold <- q * (n - (rank - 1)) / n
+    ratio <- absolute[pos] / spread
+    p_value <- 2 * pt(ratio, df = df, lower.tail = FALSE)
+    tested[pos] <- TRUE
+    t_ratio[pos] <- ratio
+    p_values[pos] <- p_value
+    thresholds[pos] <- threshold
+    if (p_value <= threshold) {
+      boundary <- absolute[pos]
+      break
+    }
+  }
+  if (!is.na(boundary)) flags <- absolute >= boundary
+  list(
+    flags = flags,
+    tested = tested,
+    t_ratio = t_ratio,
+    p_values = p_values,
+    thresholds = thresholds,
+    tested_count = tested_count
+  )
+}
+
+json_rout_points <- function(rows, x, y, residuals, flags, test) {
+  entries <- character(length(x))
+  for (pos in seq_along(x)) {
+    optional <- function(value) if (is.na(value)) "null" else num(value)
+    entries[pos] <- sprintf(
+      '{"row_index": %d, "x": %s, "y": %s, "robust_residual": %s, "tested": %s, "t_ratio": %s, "p_value": %s, "threshold": %s, "is_outlier": %s}',
+      rows[pos], num(x[pos]), num(y[pos]), num(residuals[pos]),
+      tolower(as.character(test$tested[pos])),
+      optional(test$t_ratio[pos]),
+      optional(test$p_values[pos]),
+      optional(test$thresholds[pos]),
+      tolower(as.character(flags[pos]))
+    )
+  }
+  paste(entries, collapse = ", ")
+}
+
 substitute_fixed <- function(expression, fixed_values) {
   result <- expression
   for (name in names(fixed_values)) {
@@ -131,7 +193,7 @@ substitute_fixed <- function(expression, fixed_values) {
 run_case <- function(id, input_name, expression, parameters, initial_values,
                      fixed_values = list(), bounds = list(), weight_by = "none",
                      confidence_level = 0.95, alpha = 0.05, ci_method = "wald",
-                     interpolation_y = NULL) {
+                     interpolation_y = NULL, robust_method = "none", rout_q = 0.01) {
   raw <- read.csv(file.path(dir, input_name), colClasses = "character")
   x <- as.numeric(raw[[1]])
   y <- as.numeric(raw[[2]])
@@ -202,6 +264,87 @@ run_case <- function(id, input_name, expression, parameters, initial_values,
       control = nls.control(maxiter = 500, minFactor = 1e-12, tol = 1e-6)
     )
     weights <- rep(1, nrow(data))
+  }
+  rout_json <- "null"
+  if (robust_method == "rout") {
+    robust_control <- nls.control(maxiter = 500, minFactor = 1e-12, tol = 1e-6)
+    robust_fit <- fit
+    current_theta <- stats::coef(fit)[free_names]
+    converged <- FALSE
+    for (iteration in seq_len(200)) {
+      robust_residuals <- as.numeric(stats::residuals(robust_fit))
+      spread <- rsdr_value(robust_residuals, nrow(data), length(free_names))
+      if (!is.finite(spread) || spread <= 0) {
+        stop("zero robust spread in golden case")
+      }
+      robust_weights <- 1 / (1 + (robust_residuals / spread)^2)
+      step_args <- list(
+        formula = formula,
+        data = data,
+        start = current_theta,
+        weights = robust_weights,
+        control = robust_control
+      )
+      if (length(bounds) > 0) {
+        step_args$algorithm <- "port"
+        step_args$lower <- lower
+        step_args$upper <- upper
+      }
+      next_fit <- do.call(nls, step_args)
+      next_theta <- stats::coef(next_fit)[free_names]
+      if (max(abs(next_theta - current_theta)) <= 1e-9 * max(1, max(abs(next_theta)))) {
+        robust_fit <- next_fit
+        converged <- TRUE
+        break
+      }
+      robust_fit <- next_fit
+      current_theta <- next_theta
+    }
+    if (!converged) stop("robust fit did not converge in golden case")
+    robust_residuals <- as.numeric(stats::residuals(robust_fit))
+    robust_spread <- rsdr_value(robust_residuals, nrow(data), length(free_names))
+    rout_df <- nrow(data) - length(free_names)
+    test <- rout_test(robust_residuals, robust_spread, rout_q, rout_df)
+    flags <- test$flags
+    outlier_count <- sum(flags)
+    kept <- !flags
+    kept_n <- sum(kept)
+    points_json <- json_rout_points(
+      seq_along(x) - 1L, x, y, robust_residuals, flags, test
+    )
+    robust_param_json <- paste(
+      vapply(
+        free_names,
+        function(name) sprintf(
+          '{"name": %s, "estimate": %s}',
+          str_json(name), num(stats::coef(robust_fit)[[name]])
+        ),
+        character(1)
+      ),
+      collapse = ", "
+    )
+    rout_json <- sprintf(
+      '{"q": %s, "df": %d, "rsdr": %s, "tested_count": %d, "outlier_count": %d, "kept_n": %d, "robust_parameters": [%s], "points": [%s]}',
+      num(rout_q), as.integer(rout_df), num(robust_spread),
+      as.integer(test$tested_count), as.integer(outlier_count), as.integer(kept_n),
+      robust_param_json, points_json
+    )
+    if (outlier_count > 0) {
+      data <- data[kept, , drop = FALSE]
+      weights <- weights[kept]
+      refit_args <- list(
+        formula = formula,
+        data = data,
+        start = start,
+        control = robust_control
+      )
+      if (length(bounds) > 0) {
+        refit_args$algorithm <- "port"
+        refit_args$lower <- lower
+        refit_args$upper <- upper
+      }
+      fit <- do.call(nls, refit_args)
+    }
   }
   coef_matrix <- summary(fit)$coefficients
   residuals <- as.numeric(residuals(fit))
@@ -341,13 +484,19 @@ run_case <- function(id, input_name, expression, parameters, initial_values,
       '{"equation": "custom", "confidence_level": %s, "alpha": %s, ',
       '"initial_values": {%s}, "fixed_values": %s, "bounds": %s, ',
       '"shared_parameters": null, "interpolation_y": %s, "weight_by": %s, ',
-      '"ci_method": %s, "robust_method": "none", "rout_q": 0.01, ',
+      '"ci_method": %s, "robust_method": %s, "rout_q": %s, ',
       '"custom_equation": {"expression": %s, "parameters": [%s]}}'
     ),
     num(confidence_level), num(alpha), initial_json, fixed_json, bounds_json,
-    json_targets(interpolation_y), str_json(weight_by), str_json(ci_method), str_json(expression),
+    json_targets(interpolation_y), str_json(weight_by), str_json(ci_method),
+    str_json(robust_method), num(rout_q), str_json(expression),
     paste(vapply(parameters, str_json, character(1)), collapse = ", ")
   )
+  rout_field <- if (robust_method == "rout") {
+    sprintf(',\n      "rout": %s', rout_json)
+  } else {
+    ""
+  }
   sprintf(
     paste0(
       '  {\n',
@@ -369,7 +518,7 @@ run_case <- function(id, input_name, expression, parameters, initial_values,
       '      "r_squared": %s,\n',
       '      "residual_standard_error": %s,\n',
       '      "curve": [%s],\n',
-      '      "interpolations": %s\n',
+      '      "interpolations": %s%s\n',
       '    }\n',
       '  }'
     ),
@@ -378,7 +527,7 @@ run_case <- function(id, input_name, expression, parameters, initial_values,
     str_json(paste("Y =", expression)),
     nrow(data), length(parameters), length(free_names), df,
     paste(param_entries, collapse = ", "),
-    num(r2), num(rse), curve_json, interpolations_json
+    num(r2), num(rse), curve_json, interpolations_json, rout_field
   )
 }
 
@@ -406,6 +555,10 @@ cases <- c(
   run_case(
     "custom-line-interpolation", "input_line.csv", "a + b * X", c("a", "b"),
     list(a = 0, b = 1), interpolation_y = c(5.5)
+  ),
+  run_case(
+    "custom-line-rout", "input_rout_line.csv", "a + b * X", c("a", "b"),
+    list(a = 0, b = 1), robust_method = "rout"
   )
 )
 

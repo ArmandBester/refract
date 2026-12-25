@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from app.stats.nonlinear_regression_equations import EQUATIONS, evaluate_equation
+from app.stats.nonlinear_regression_custom import CustomEquation, Evaluator
 from app.stats.nonlinear_regression_fit import NonlinearFit, fit_nonlinear
 from app.stats.nonlinear_regression_fit_types import unavailable_fit
 from app.stats.nonlinear_regression_models import (
@@ -32,6 +32,8 @@ class RoutFitInput:
     lower: np.ndarray
     upper: np.ndarray
     residual: ResidualFunction
+    evaluate: Evaluator
+    custom_equation: CustomEquation | None
     row_ids: np.ndarray | None
     confidence_level: float
     initial_values: dict[str, float] | None
@@ -49,11 +51,25 @@ def apply_rout(data: RoutFitInput) -> NonlinearFit:
     """Run ROUT, report flagged rows, and refit on kept rows when needed."""
     fit = data.fit
     xs, ys, q = data.xs, data.ys, data.rout_q
-    definition = EQUATIONS[fit.equation]
-    parameter_names = definition.parameters
+    parameter_names = tuple(parameter.name for parameter in fit.parameters)
     n, fitted_count = fit.n, fit.fitted_parameter_count
     start_echo = fit.initial_values or {}
     fixed = {parameter.name: parameter.estimate for parameter in fit.parameters if parameter.fixed}
+
+    def fail(note: str) -> NonlinearFit:
+        return unavailable_fit(
+            fit.equation,
+            n,
+            fit.parameter_count,
+            fitted_count,
+            note,
+            start_echo,
+            fit.weighted_out_pairs,
+            fit.domain_out_pairs,
+            label=fit.equation_label,
+            formula=fit.formula,
+        )
+
     if fitted_count == 0:
         return replace(
             fit,
@@ -66,33 +82,15 @@ def apply_rout(data: RoutFitInput) -> NonlinearFit:
     theta0 = np.asarray([parameter.estimate for parameter in free_parameters], dtype=float)
     robust = robust_nonlinear_fit(data.residual, theta0, data.lower, data.upper, n, fitted_count)
     if not robust.available or robust.rsdr is None:
-        return unavailable_fit(
-            fit.equation,
-            n,
-            fit.parameter_count,
-            fitted_count,
-            robust.note or "ROUT robust fitting is not available.",
-            start_echo,
-            fit.weighted_out_pairs,
-            fit.domain_out_pairs,
-        )
+        return fail(robust.note or "ROUT robust fitting is not available.")
     robust_theta = np.asarray(robust.theta, dtype=float)
     robust_free = {name: float(value) for name, value in zip(free_names, robust_theta, strict=True)}
     robust_values = {
         name: fixed[name] if name in fixed else robust_free[name] for name in parameter_names
     }
-    predicted = evaluate_equation(fit.equation, xs, robust_values)
+    predicted = data.evaluate(xs, robust_values)
     if not bool(np.all(np.isfinite(predicted))):
-        return unavailable_fit(
-            fit.equation,
-            n,
-            fit.parameter_count,
-            fitted_count,
-            "The robust fit did not produce finite results.",
-            start_echo,
-            fit.weighted_out_pairs,
-            fit.domain_out_pairs,
-        )
+        return fail("The robust fit did not produce finite results.")
     residuals = ys - predicted
     rout_df = n - fitted_count
     flags, details = outlier_positions(residuals, robust.rsdr, q, rout_df)
@@ -139,16 +137,9 @@ def apply_rout(data: RoutFitInput) -> NonlinearFit:
         )
     kept_mask = np.asarray([not flag for flag in flags], dtype=bool)
     if int(np.count_nonzero(kept_mask)) < fitted_count + 1:
-        return unavailable_fit(
-            fit.equation,
-            n,
-            fit.parameter_count,
-            fitted_count,
+        return fail(
             f"ROUT flagged {outlier_count} outlier(s); fewer than "
-            f"{fitted_count + 1} observations remain after removal.",
-            start_echo,
-            fit.weighted_out_pairs,
-            fit.domain_out_pairs,
+            f"{fitted_count + 1} observations remain after removal."
         )
     refit = fit_nonlinear(
         xs[kept_mask],
@@ -164,6 +155,7 @@ def apply_rout(data: RoutFitInput) -> NonlinearFit:
         "none",
         q,
         None if data.row_ids is None else data.row_ids[kept_mask],
+        custom_equation=data.custom_equation,
     )
     if not refit.available:
         return refit
@@ -172,7 +164,7 @@ def apply_rout(data: RoutFitInput) -> NonlinearFit:
     ]
     if refit.note:
         notes.append(refit.note)
-    if fit.domain_out_pairs > 0:
+    if fit.domain_out_pairs > 0 and fit.equation != "custom":
         notes.append(domain_out_note(fit.domain_out_pairs, fit.equation))
     return replace(
         refit,

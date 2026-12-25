@@ -4614,11 +4614,20 @@ def test_nonlinear_regression_custom_equation_endpoint(app_factory) -> None:
         assert points[0]["ci_lower"] is not None
         assert points[0]["ci_upper"] is not None
         assert points[0]["ci_lower"] < points[0]["x"] < points[0]["ci_upper"]
-        unsupported = client.post(
+        robust = client.post(
             f"/api/tables/{table['id']}/analyses/nonlinear-regression",
-            json={**base, "robust_method": "rout"},
+            json={**base, "robust_method": "rout", "rout_q": 0.05},
         )
-        assert unsupported.status_code == 422
+        assert robust.status_code == 200
+        robust_data = robust.json()
+        assert robust_data["params"]["robust_method"] == "rout"
+        assert robust_data["params"]["rout_q"] == 0.05
+        robust_fit = robust_data["y_results"][0]["fit"]
+        assert robust_fit["available"] is True
+        assert robust_fit["rout"] is not None
+        assert robust_fit["rout"]["q"] == 0.05
+        assert robust_fit["rout"]["outlier_count"] == 0
+        assert len(robust_fit["rout"]["points"]) == 7
         single_shared = client.post(
             f"/api/tables/{table['id']}/analyses/nonlinear-regression",
             json={**base, "shared_parameters": ["b"]},

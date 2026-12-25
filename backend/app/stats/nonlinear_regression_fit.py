@@ -506,6 +506,8 @@ def fit_nonlinear(
             lower=lower_bounds,
             upper=upper_bounds,
             residual=safe_residual,
+            evaluate=resolved.evaluate,
+            custom_equation=custom_equation,
             row_ids=row_ids,
             confidence_level=confidence_level,
             initial_values=initial_values,

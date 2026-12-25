@@ -183,9 +183,6 @@ class NonlinearRegressionParams(BaseModel):
             self.initial_values,
             self.fixed_values,
         )
-        if self.equation == "custom":
-            if self.robust_method == "rout":
-                raise ValueError("ROUT robust fitting is not supported for custom equations.")
         validate_interpolation_targets(self.interpolation_y)
         validate_nonlinear_constraints(self.equation, self.fixed_values, self.bounds, parameters)
         validate_shared_parameters(
