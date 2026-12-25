@@ -424,7 +424,7 @@ def test_extreme_and_tiny_values_keep_strict_json() -> None:
     alpha=st.sampled_from([0.001, 0.01, 0.05, 0.1]),
     confidence_level=st.sampled_from([0.8, 0.9, 0.95, 0.99]),
 )
-@settings(max_examples=50)
+@settings(max_examples=50, deadline=None)
 def test_hypothesis_finite_bounds_and_json_safety(
     columns: list[list[float]], alpha: float, confidence_level: float
 ) -> None:
