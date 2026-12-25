@@ -39,6 +39,8 @@ Set `equation = "custom"` and send `custom_equation = {expression, parameters}` 
 
 Custom equations are supported for ordinary separate fits, shared-parameter global fits, separate and global nonlinear model comparison, and XY nonlinear graphs, with fixed values, bounds, weighting, interpolation, Wald or profile confidence intervals, and ROUT for separate unweighted fits. They require non-empty `initial_values` for every free parameter; automatic starting values are not used. In a global fit, one initial value is used for each free parameter name across all Y columns. Model comparison allows either or both models to use a custom equation. Nonlinear parameter comparison also supports custom equations. A runtime evaluation failure or non-finite curve makes the fit unavailable with the usual plain-language note.
 
+Each project can store up to 50 named saved custom equations. Saved entries keep only `name`, `expression`, and ordered `parameters`; names are unique per project (case-insensitive) and at most 120 characters. Expression and parameter validation uses the same safe rules as `custom_equation`. Manage entries on the project page or with `GET`/`POST /api/projects/{project_id}/custom-equations` and `GET`/`PATCH`/`DELETE /api/custom-equations/{id}`. Forms can copy a saved entry into a request, but `initial_values`, `fixed_values`, `bounds`, and `shared_parameters` stay explicit request options. Saved analyses and XY graph settings keep their own copy of `custom_equation`, so editing or deleting a library entry does not change them.
+
 ## Parameters
 
 - `equation` (default `"one_phase_decay"`): one of the equation keys above, or `"custom"` for a user-defined equation.

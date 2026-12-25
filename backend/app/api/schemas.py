@@ -127,6 +127,30 @@ class TableOut(BaseModel):
     updated_at: datetime
 
 
+class SavedCustomEquationCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    expression: str
+    parameters: list[str] = Field(min_length=1, max_length=8)
+
+
+class SavedCustomEquationUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    expression: str | None = None
+    parameters: list[str] | None = Field(default=None, min_length=1, max_length=8)
+
+
+class SavedCustomEquationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    project_id: int
+    name: str
+    expression: str
+    parameters: list[str]
+    created_at: datetime
+    updated_at: datetime
+
+
 class SavedAnalysisCreate(BaseModel):
     analysis_key: str = Field(min_length=1, max_length=64)
     title: str | None = Field(default=None, min_length=1, max_length=200)

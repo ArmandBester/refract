@@ -17,6 +17,7 @@ import {
 } from "./nonlinearEquations";
 import NonlinearParameterComparisonResultView from "./NonlinearParameterComparisonResultView";
 import SaveAnalysisControl from "./SaveAnalysisControl";
+import SavedCustomEquationSelect from "./SavedCustomEquationSelect";
 import { customParameterNamesFromDraft, resolveModelStarts } from "./xyCustomEquation";
 import XyCustomEquationFields from "./XyCustomEquationFields";
 
@@ -34,9 +35,11 @@ function errorMessage(error: unknown): string {
 
 export default function NonlinearParameterComparisonPanel({
   tableId,
+  projectId,
   revision,
 }: {
   tableId: number;
+  projectId: number;
   revision: number;
 }) {
   const [equation, setEquation] = useState<NonlinearEquation>("linear");
@@ -128,7 +131,8 @@ export default function NonlinearParameterComparisonPanel({
             Fits the same equation separately to two Y columns of an XY table and
             compares one free parameter with the Prism FAQ 1765 t test. The
             equation can be built in or user-defined; user-defined equations
-            need initial values for every free parameter. Difference is column A
+            need initial values for every free parameter. Saved project equations
+            can fill the expression and parameters. Difference is column A
             minus column B. The test assumes similar residual variance and sample
             sizes. Results update after each save.
           </p>
@@ -203,17 +207,36 @@ export default function NonlinearParameterComparisonPanel({
       </form>
 
       {equation === "custom" && (
-        <XyCustomEquationFields
-          idPrefix="np-compare"
-          expression={customExpression}
-          onExpressionChange={setCustomExpression}
-          parametersDraft={customParametersDraft}
-          onParametersChange={(next) => {
-            setCustomParametersDraft(next);
-            const names = customParameterNamesFromDraft(next);
-            setParameter((current) => (names.includes(current) ? current : names[0] ?? ""));
-          }}
-        />
+        <>
+          <SavedCustomEquationSelect
+            projectId={projectId}
+            idPrefix="np-compare"
+            onSelect={(saved) => {
+              setCustomExpression(saved.expression);
+              setCustomParametersDraft(saved.parameters.join(", "));
+              setConstraintDrafts({});
+              setInitialValues({});
+              setParameter((current) =>
+                saved.parameters.includes(current)
+                  ? current
+                  : saved.parameters[0] ?? "",
+              );
+            }}
+          />
+          <XyCustomEquationFields
+            idPrefix="np-compare"
+            expression={customExpression}
+            onExpressionChange={setCustomExpression}
+            parametersDraft={customParametersDraft}
+            onParametersChange={(next) => {
+              setCustomParametersDraft(next);
+              const names = customParameterNamesFromDraft(next);
+              setParameter((current) =>
+                names.includes(current) ? current : names[0] ?? "",
+              );
+            }}
+          />
+        </>
       )}
 
       <NonlinearConstraintControls

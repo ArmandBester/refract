@@ -35,6 +35,9 @@ def test_migrations_upgrade_fresh_database(
     job_columns = {
         column["name"] for column in inspector.get_columns("saved_analysis_recompute_jobs")
     }
+    custom_equation_columns = {
+        column["name"] for column in inspector.get_columns("saved_custom_equations")
+    }
     engine.dispose()
     assert {
         "alembic_version",
@@ -43,6 +46,7 @@ def test_migrations_upgrade_fresh_database(
         "projects",
         "tables",
         "saved_analysis_recompute_jobs",
+        "saved_custom_equations",
         "analysis_cache",
     } <= tables
     assert "graph_export_defaults" in table_columns
@@ -50,6 +54,7 @@ def test_migrations_upgrade_fresh_database(
     assert "volcano_graph_settings" in table_columns
     assert "version" in saved_columns
     assert {"claimed", "skipped", "cancel_requested"} <= job_columns
+    assert {"project_id", "name", "expression", "parameters"} <= custom_equation_columns
 
     settings = Settings(
         auth_mode="single_user", database_url=url, static_dir=str(tmp_path / "static")

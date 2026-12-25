@@ -21,6 +21,7 @@ import {
 } from "./nonlinearEquations";
 import NonlinearModelComparisonResultView from "./NonlinearModelComparisonResultView";
 import SaveAnalysisControl from "./SaveAnalysisControl";
+import SavedCustomEquationSelect from "./SavedCustomEquationSelect";
 import { customParameterNamesFromDraft, resolveModelStarts } from "./xyCustomEquation";
 import XyCustomEquationFields from "./XyCustomEquationFields";
 
@@ -40,9 +41,11 @@ function errorMessage(error: unknown): string {
 
 export default function NonlinearModelComparisonPanel({
   tableId,
+  projectId,
   revision,
 }: {
   tableId: number;
+  projectId: number;
   revision: number;
 }) {
   const [equationA, setEquationA] = useState<NonlinearEquation>(
@@ -186,7 +189,8 @@ export default function NonlinearModelComparisonPanel({
             Fits two explicit nonlinear models to each Y column and compares
             them with AICc. Each model can be a built-in or user-defined
             equation; user-defined equations need initial values for every free
-            parameter. An extra sum-of-squares F test is reported only when a
+            parameter. Saved project equations can fill either model. An extra
+            sum-of-squares F test is reported only when a
             nested relation is selected. Both models use the same rows, weights,
             confidence level, and alpha. Results update after each save.
           </p>
@@ -275,13 +279,25 @@ export default function NonlinearModelComparisonPanel({
             </select>
           </div>
           {equationA === "custom" && (
-            <XyCustomEquationFields
-              idPrefix="nmc-a"
-              expression={customExpressionA}
-              onExpressionChange={setCustomExpressionA}
-              parametersDraft={customParametersDraftA}
-              onParametersChange={setCustomParametersDraftA}
-            />
+            <>
+              <SavedCustomEquationSelect
+                projectId={projectId}
+                idPrefix="nmc-a"
+                onSelect={(saved) => {
+                  setCustomExpressionA(saved.expression);
+                  setCustomParametersDraftA(saved.parameters.join(", "));
+                  setDraftsA({});
+                  setInitialA({});
+                }}
+              />
+              <XyCustomEquationFields
+                idPrefix="nmc-a"
+                expression={customExpressionA}
+                onExpressionChange={setCustomExpressionA}
+                parametersDraft={customParametersDraftA}
+                onParametersChange={setCustomParametersDraftA}
+              />
+            </>
           )}
           <NonlinearConstraintControls
             idPrefix="nmc-a"
@@ -317,13 +333,25 @@ export default function NonlinearModelComparisonPanel({
             </select>
           </div>
           {equationB === "custom" && (
-            <XyCustomEquationFields
-              idPrefix="nmc-b"
-              expression={customExpressionB}
-              onExpressionChange={setCustomExpressionB}
-              parametersDraft={customParametersDraftB}
-              onParametersChange={setCustomParametersDraftB}
-            />
+            <>
+              <SavedCustomEquationSelect
+                projectId={projectId}
+                idPrefix="nmc-b"
+                onSelect={(saved) => {
+                  setCustomExpressionB(saved.expression);
+                  setCustomParametersDraftB(saved.parameters.join(", "));
+                  setDraftsB({});
+                  setInitialB({});
+                }}
+              />
+              <XyCustomEquationFields
+                idPrefix="nmc-b"
+                expression={customExpressionB}
+                onExpressionChange={setCustomExpressionB}
+                parametersDraft={customParametersDraftB}
+                onParametersChange={setCustomParametersDraftB}
+              />
+            </>
           )}
           <NonlinearConstraintControls
             idPrefix="nmc-b"

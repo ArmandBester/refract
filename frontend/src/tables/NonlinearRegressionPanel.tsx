@@ -23,6 +23,7 @@ import {
 } from "./nonlinearEquations";
 import NonlinearRegressionResultView from "./NonlinearRegressionResultView";
 import SaveAnalysisControl from "./SaveAnalysisControl";
+import SavedCustomEquationSelect from "./SavedCustomEquationSelect";
 
 const DEFAULT_PARAMS: NonlinearRegressionParams = {
   equation: "one_phase_decay",
@@ -37,9 +38,11 @@ function errorMessage(error: unknown): string {
 
 export default function NonlinearRegressionPanel({
   tableId,
+  projectId,
   revision,
 }: {
   tableId: number;
+  projectId: number;
   revision: number;
 }) {
   const [equation, setEquation] = useState<NonlinearEquation>(
@@ -187,9 +190,10 @@ export default function NonlinearRegressionPanel({
             support fixed values, bounds, weighting, shared parameters, Wald or
             profile intervals, interpolation, and ROUT for separate unweighted
             fits. Shared parameters use one value
-            across all Y columns. Optional target Y values solve the fitted
-            curve for X inside the observed X range, with delta-method confidence
-            intervals. Starting values come from the data unless the request gives
+            across all Y columns. Saved project equations can fill the expression
+            and parameters; initial values stay required. Optional target Y values
+            solve the fitted curve for X inside the observed X range, with
+            delta-method confidence intervals. Starting values come from the data unless the request gives
             them explicitly. Rows with missing or non-numeric X or Y are excluded and
             counted. Results update after each save.
           </p>
@@ -227,6 +231,17 @@ export default function NonlinearRegressionPanel({
         </div>
         {isCustom && (
           <>
+            <SavedCustomEquationSelect
+              projectId={projectId}
+              idPrefix="nlr"
+              onSelect={(saved) => {
+                setCustomExpression(saved.expression);
+                setCustomParametersDraft(saved.parameters.join(", "));
+                setConstraintDrafts({});
+                setInitialDraft({});
+                setSharedParameters([]);
+              }}
+            />
             <div>
               <label htmlFor="nlr-custom-expression">Custom expression (Y =)</label>
               <input

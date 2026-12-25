@@ -9,6 +9,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 if TYPE_CHECKING:
+    from app.models.custom_equation import SavedCustomEquation
     from app.models.table import DataTable
     from app.models.user import User
 
@@ -27,5 +28,8 @@ class Project(Base):
 
     owner: Mapped[User] = relationship(back_populates="projects")
     tables: Mapped[list[DataTable]] = relationship(
+        back_populates="project", cascade="all, delete-orphan", passive_deletes=True
+    )
+    saved_custom_equations: Mapped[list[SavedCustomEquation]] = relationship(
         back_populates="project", cascade="all, delete-orphan", passive_deletes=True
     )

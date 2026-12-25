@@ -113,6 +113,57 @@ export function deleteProject(id: number): Promise<void> {
   return apiFetch<void>(`/api/projects/${id}`, { method: "DELETE" });
 }
 
+export interface SavedCustomEquation {
+  id: number;
+  project_id: number;
+  name: string;
+  expression: string;
+  parameters: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SavedCustomEquationPayload {
+  name: string;
+  expression: string;
+  parameters: string[];
+}
+
+export function listSavedCustomEquations(
+  projectId: number | string,
+): Promise<SavedCustomEquation[]> {
+  return apiFetch<SavedCustomEquation[]>(
+    `/api/projects/${projectId}/custom-equations`,
+  );
+}
+
+export function createSavedCustomEquation(
+  projectId: number,
+  payload: SavedCustomEquationPayload,
+): Promise<SavedCustomEquation> {
+  return apiFetch<SavedCustomEquation>(
+    `/api/projects/${projectId}/custom-equations`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function updateSavedCustomEquation(
+  id: number,
+  payload: Partial<SavedCustomEquationPayload>,
+): Promise<SavedCustomEquation> {
+  return apiFetch<SavedCustomEquation>(`/api/custom-equations/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteSavedCustomEquation(id: number): Promise<void> {
+  return apiFetch<void>(`/api/custom-equations/${id}`, { method: "DELETE" });
+}
+
 export function listTables(projectId: number | string): Promise<TableSummary[]> {
   return apiFetch<TableSummary[]>(`/api/projects/${projectId}/tables`);
 }

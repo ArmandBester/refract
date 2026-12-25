@@ -20,6 +20,7 @@ Project -> Data tables (8 kinds) -> Analyses -> Results -> Graphs -> Layouts.
 - Analyses are pure functions: (table snapshot, parameters) -> Result JSON. Cache by content hash.
 - Graphs are pure functions: (table, results, style spec) -> Plotly figure JSON.
 - Changing data or parameters invalidates dependents, which recompute in the background and push updates to the browser.
+- Projects can store up to 50 named saved custom equations (unique names per project, case-insensitive). Entries keep only the safe expression and parameter names. Forms copy them; analyses and graph settings keep their own copies.
 
 ## Conventions
 - Layout: backend/app/{api,core,db,models,services,stats,fitting,graphs,io,jobs}, backend/tests/{unit,golden,api}, frontend/, docker/, docs/{adr,stats}.

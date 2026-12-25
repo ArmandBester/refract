@@ -1756,3 +1756,23 @@ panel and trace counts. Result views update their residual plot caption.
 - Fixed stale nonlinear parameter comparison custom-support notes in the global
   model comparison doc. Updated the nonlinear regression, safe equation, and
   progress docs, and the nonlinear regression panel copy.
+
+### Phase 4 — Saved reusable custom equations per project (slice 77)
+
+- Added project-level saved custom equations with migration
+  `0015_saved_custom_equations`. Entries store a name, safe expression, and
+  ordered parameter names. Names are unique per project (case-insensitive), and
+  a project can store up to 50 entries. Added owner-scoped CRUD endpoints and a
+  project model relationship with cascade delete.
+- Added `ProjectCustomEquationsPanel` on the project page for create, edit, and
+  delete. Added a shared saved-equation selector to nonlinear regression, XY
+  nonlinear graphs, separate and global nonlinear model comparison, and
+  nonlinear parameter comparison. Selection copies the expression and
+  parameters and clears old constraint, shared, and initial drafts. Initial
+  values and fit options stay manual.
+- Saved analyses and XY graph settings keep their own copy of
+  `custom_equation`; editing or deleting a saved entry does not change them.
+- Added API tests for CRUD, validation, duplicate names, owner checks, cascade
+  delete, copy isolation, and the project limit, plus migration assertions.
+  Updated AGENTS, safe equation, nonlinear regression, and progress docs, and
+  the custom-equation form copy.

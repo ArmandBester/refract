@@ -127,21 +127,28 @@ export default function TablePage() {
           {xColumnCount === 1 && yColumnCount === 2 && (
             <NonlinearParameterComparisonPanel
               tableId={table.id}
+              projectId={table.project_id}
               revision={revision}
             />
           )}
           {xColumnCount === 1 && (
-            <NonlinearRegressionPanel tableId={table.id} revision={revision} />
+            <NonlinearRegressionPanel
+              tableId={table.id}
+              projectId={table.project_id}
+              revision={revision}
+            />
           )}
           {xColumnCount === 1 && (
             <NonlinearModelComparisonPanel
               tableId={table.id}
+              projectId={table.project_id}
               revision={revision}
             />
           )}
           {xColumnCount === 1 && yColumnCount >= 2 && (
             <GlobalNonlinearModelComparisonPanel
               tableId={table.id}
+              projectId={table.project_id}
               revision={revision}
               yCount={yColumnCount}
             />
@@ -150,7 +157,11 @@ export default function TablePage() {
             <MultipleLinearRegressionPanel tableId={table.id} revision={revision} />
           )}
           {xColumnCount === 1 && (
-            <XyGraphPanel tableId={table.id} revision={revision} />
+            <XyGraphPanel
+              tableId={table.id}
+              projectId={table.project_id}
+              revision={revision}
+            />
           )}
         </>
       ) : (

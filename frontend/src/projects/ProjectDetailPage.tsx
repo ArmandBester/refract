@@ -8,6 +8,7 @@ import {
   getProject,
   updateProject,
 } from "../api/client";
+import ProjectCustomEquationsPanel from "../tables/ProjectCustomEquationsPanel";
 import ProjectTablesPanel from "../tables/ProjectTablesPanel";
 
 function errorMessage(error: unknown): string {
@@ -118,6 +119,7 @@ export default function ProjectDetailPage() {
         </form>
       </div>
       <ProjectTablesPanel projectId={project.id} />
+      <ProjectCustomEquationsPanel projectId={project.id} />
       <p className="muted">Analyses and graphs arrive in later phases.</p>
     </div>
   );

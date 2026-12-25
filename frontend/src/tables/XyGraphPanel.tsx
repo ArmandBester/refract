@@ -43,6 +43,7 @@ import {
   type NonlinearConstraintDrafts,
 } from "./nonlinearEquations";
 import PlotlyChart from "./PlotlyChart";
+import SavedCustomEquationSelect from "./SavedCustomEquationSelect";
 import {
   buildCustomEquation,
   customParameterNamesFromDraft,
@@ -77,9 +78,11 @@ function graphTypeLabel(graphType: XyGraphType): string {
 
 export default function XyGraphPanel({
   tableId,
+  projectId,
   revision,
 }: {
   tableId: number;
+  projectId: number;
   revision: number;
 }) {
   const settingsQuery = useQuery({
@@ -100,6 +103,7 @@ export default function XyGraphPanel({
     <XyGraphPanelContent
       key={tableId}
       tableId={tableId}
+      projectId={projectId}
       revision={revision}
       initialParams={settingsQuery.data?.params ?? DEFAULT_PARAMS}
       settingsLoadError={
@@ -113,11 +117,13 @@ export default function XyGraphPanel({
 
 function XyGraphPanelContent({
   tableId,
+  projectId,
   revision,
   initialParams,
   settingsLoadError,
 }: {
   tableId: number;
+  projectId: number;
   revision: number;
   initialParams: XyGraphParams;
   settingsLoadError: string | null;
@@ -321,7 +327,8 @@ function XyGraphPanelContent({
             Nonlinear curves use one selected equation and draw observed points,
             the fitted curve, confidence and prediction bands, and a residual plot below.
             A user-defined equation uses X, declared parameters, safe arithmetic, and a
-            small function list, with required initial values. It fits one Y column, or
+            small function list, with required initial values. A saved project equation
+            can fill the expression and parameters; initial values stay required. It fits one Y column, or
             multiple Y columns when shared parameters are selected, and supports
             interpolation. Shared parameters fit all Y columns together and draw one band
             and residual panel per Y column. Multi-Y graphs accept optional per-series colors
@@ -408,12 +415,26 @@ function XyGraphPanelContent({
             </div>
           )}
           {graphType === "nonlinear" && isCustom && (
-            <XyCustomEquationFields
-              expression={customExpression}
-              onExpressionChange={setCustomExpression}
-              parametersDraft={customParametersDraft}
-              onParametersChange={setCustomParametersDraft}
-            />
+            <>
+              <SavedCustomEquationSelect
+                projectId={projectId}
+                idPrefix="xy-graph"
+                onSelect={(saved) => {
+                  setCustomExpression(saved.expression);
+                  setCustomParametersDraft(saved.parameters.join(", "));
+                  setInitialValues(null);
+                  setInitialDraft({});
+                  setConstraintDrafts({});
+                  setSharedParameters([]);
+                }}
+              />
+              <XyCustomEquationFields
+                expression={customExpression}
+                onExpressionChange={setCustomExpression}
+                parametersDraft={customParametersDraft}
+                onParametersChange={setCustomParametersDraft}
+              />
+            </>
           )}
           {(graphType === "regression" || graphType === "nonlinear") && (
             <div>

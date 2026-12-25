@@ -11,6 +11,7 @@ import {
 } from "../api/client";
 import GlobalNonlinearModelComparisonResultView from "./GlobalNonlinearModelComparisonResultView";
 import SaveAnalysisControl from "./SaveAnalysisControl";
+import SavedCustomEquationSelect from "./SavedCustomEquationSelect";
 import NonlinearConstraintControls from "./NonlinearConstraintControls";
 import {
   NONLINEAR_NESTED_OPTIONS,
@@ -62,10 +63,12 @@ function fittedCount(
 
 export default function GlobalNonlinearModelComparisonPanel({
   tableId,
+  projectId,
   revision,
   yCount,
 }: {
   tableId: number;
+  projectId: number;
   revision: number;
   yCount: number;
 }) {
@@ -238,7 +241,8 @@ export default function GlobalNonlinearModelComparisonPanel({
             Fits two explicit nonlinear models with shared parameters across all
             Y columns and compares them with AICc. Each model can be built in or
             user-defined; user-defined equations need initial values for every
-            free parameter. Each model selects the parameters shared across
+            free parameter. Saved project equations can fill either model. Each
+            model selects the parameters shared across
             columns; the other free parameters are fitted per column. Both
             models use the same rows, weights, confidence level, and alpha.
             Results update after each save.
@@ -329,13 +333,26 @@ export default function GlobalNonlinearModelComparisonPanel({
             </select>
           </div>
           {equationA === "custom" && (
-            <XyCustomEquationFields
-              idPrefix="gnmc-a"
-              expression={customExpressionA}
-              onExpressionChange={setCustomExpressionA}
-              parametersDraft={customParametersDraftA}
-              onParametersChange={setCustomParametersDraftA}
-            />
+            <>
+              <SavedCustomEquationSelect
+                projectId={projectId}
+                idPrefix="gnmc-a"
+                onSelect={(saved) => {
+                  setCustomExpressionA(saved.expression);
+                  setCustomParametersDraftA(saved.parameters.join(", "));
+                  setDraftsA({});
+                  setInitialA({});
+                  setSharedA([]);
+                }}
+              />
+              <XyCustomEquationFields
+                idPrefix="gnmc-a"
+                expression={customExpressionA}
+                onExpressionChange={setCustomExpressionA}
+                parametersDraft={customParametersDraftA}
+                onParametersChange={setCustomParametersDraftA}
+              />
+            </>
           )}
           <NonlinearConstraintControls
             idPrefix="gnmc-a"
@@ -374,13 +391,26 @@ export default function GlobalNonlinearModelComparisonPanel({
             </select>
           </div>
           {equationB === "custom" && (
-            <XyCustomEquationFields
-              idPrefix="gnmc-b"
-              expression={customExpressionB}
-              onExpressionChange={setCustomExpressionB}
-              parametersDraft={customParametersDraftB}
-              onParametersChange={setCustomParametersDraftB}
-            />
+            <>
+              <SavedCustomEquationSelect
+                projectId={projectId}
+                idPrefix="gnmc-b"
+                onSelect={(saved) => {
+                  setCustomExpressionB(saved.expression);
+                  setCustomParametersDraftB(saved.parameters.join(", "));
+                  setDraftsB({});
+                  setInitialB({});
+                  setSharedB([]);
+                }}
+              />
+              <XyCustomEquationFields
+                idPrefix="gnmc-b"
+                expression={customExpressionB}
+                onExpressionChange={setCustomExpressionB}
+                parametersDraft={customParametersDraftB}
+                onParametersChange={setCustomParametersDraftB}
+              />
+            </>
           )}
           <NonlinearConstraintControls
             idPrefix="gnmc-b"

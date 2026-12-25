@@ -52,6 +52,16 @@ columns with shared parameters. Explicit initial values are required for every
 free parameter; the backend does not compute automatic starts for custom
 equations. ROUT is available only for separate unweighted fits.
 
+Projects can also store up to 50 named saved custom equations. Each entry keeps
+only the name, expression, and ordered parameter names; names are unique per
+project (case-insensitive) and at most 120 characters. Forms copy an entry, but
+initial values and fit options stay explicit. Saved analyses and graph settings
+keep their own copies, so editing or deleting a saved entry does not change
+existing requests or results. CRUD lives in
+`backend/app/services/custom_equations.py` and
+`backend/app/api/custom_equations.py`; API tests live in
+`backend/tests/api/test_custom_equations.py`.
+
 The unit tests live in `backend/tests/unit/test_safe_expr.py` and
 `backend/tests/unit/test_nonlinear_regression_custom.py`.
 `backend/tests/unit/test_xy_graphs.py` covers custom XY graphs. Golden separate
