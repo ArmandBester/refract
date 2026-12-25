@@ -2352,7 +2352,14 @@ export type NonlinearEquation =
   | "one_phase_decay"
   | "michaelis_menten"
   | "four_parameter_logistic"
-  | "gaussian";
+  | "gaussian"
+  | "two_phase_decay"
+  | "three_parameter_logistic"
+  | "logistic_growth"
+  | "gompertz"
+  | "hill"
+  | "one_site_binding"
+  | "power";
 
 export type XyGraphType = "scatter" | "line" | "regression" | "nonlinear";
 
@@ -3250,6 +3257,7 @@ export interface NonlinearRegressionYResult {
   missing_pairs: number;
   non_numeric_pairs: number;
   weighted_out_pairs: number;
+  domain_out_pairs: number;
   x_title: string;
   fit: NonlinearFitResult;
   diagnostics: NonlinearDiagnostics;
@@ -3280,6 +3288,7 @@ export interface NonlinearGlobalYResult {
   missing_pairs: number;
   non_numeric_pairs: number;
   weighted_out_pairs: number;
+  domain_out_pairs: number;
   x_title: string;
   initial_values: Record<string, number>;
   parameters: NonlinearParameterResult[];
@@ -3380,6 +3389,7 @@ export interface NonlinearModelComparisonYResult {
   missing_pairs: number;
   non_numeric_pairs: number;
   weighted_out_pairs: number;
+  domain_out_pairs: number;
   x_title: string;
   observations: NonlinearCurvePoint[];
   model_a: NonlinearModelComparisonFit;
@@ -3433,6 +3443,7 @@ export interface GlobalComparisonYResult {
   missing_pairs: number;
   non_numeric_pairs: number;
   weighted_out_pairs: number;
+  domain_out_pairs: number;
   x_title: string;
   initial_values: Record<string, number>;
   parameters: NonlinearParameterResult[];

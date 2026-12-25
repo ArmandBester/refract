@@ -80,6 +80,7 @@ def _fit_result(fit: NonlinearFit) -> NonlinearFitResult:
             )
             for point in fit.interpolations
         ],
+        domain_out_pairs=fit.domain_out_pairs,
         note=fit.note,
     )
 
@@ -205,6 +206,7 @@ def compute_nonlinear_regression(
                 missing_pairs=item.missing_pairs,
                 non_numeric_pairs=item.non_numeric_pairs,
                 weighted_out_pairs=fit.weighted_out_pairs,
+                domain_out_pairs=fit.domain_out_pairs,
                 x_title=x_title,
                 fit=_fit_result(fit),
                 diagnostics=ResidualDiagnostics(

@@ -10,7 +10,12 @@ from hypothesis import strategies as st
 from pydantic import ValidationError
 
 from app.stats.nonlinear_regression import compute_nonlinear_regression
-from app.stats.nonlinear_regression_equations import EQUATION_KEYS, EQUATIONS
+from app.stats.nonlinear_regression_equations import (
+    EQUATION_KEYS,
+    EQUATIONS,
+    default_initial_values,
+    evaluate_equation,
+)
 from app.stats.nonlinear_regression_models import (
     NonlinearRegressionInput,
     NonlinearRegressionInputError,
@@ -75,6 +80,58 @@ def test_all_equations_recover_clean_parameters_with_auto_starts() -> None:
                 for x in range(-4, 7)
             ],
             {"Baseline": 2.0, "Amplitude": 8.0, "Mean": 1.0, "SD": 2.0},
+        ),
+        "two_phase_decay": (
+            [
+                [
+                    str(x / 2),
+                    str(1.5 + 5.0 * math.exp(-1.0 * (x / 2)) + 3.0 * math.exp(-0.2 * (x / 2))),
+                ]
+                for x in range(0, 13)
+            ],
+            {"Plateau": 1.5, "Span1": 5.0, "k1": 1.0, "Span2": 3.0, "k2": 0.2},
+        ),
+        "three_parameter_logistic": (
+            [
+                [str(x / 2), str(100.0 / (1.0 + 10.0 ** ((0.0 - x / 2) * 1.2)))]
+                for x in range(-4, 5)
+            ],
+            {"Top": 100.0, "LogEC50": 0.0, "HillSlope": 1.2},
+        ),
+        "logistic_growth": (
+            [
+                [
+                    str(x / 2),
+                    str(2.0 + 8.0 / (1.0 + math.exp(-0.8 * (x / 2 - 3.0)))),
+                ]
+                for x in range(0, 13)
+            ],
+            {"Bottom": 2.0, "Top": 10.0, "k": 0.8, "X0": 3.0},
+        ),
+        "gompertz": (
+            [
+                [
+                    str(x / 2),
+                    str(1.0 + 9.0 * math.exp(-math.exp(-0.6 * (x / 2 - 4.0)))),
+                ]
+                for x in range(0, 17)
+            ],
+            {"Bottom": 1.0, "Top": 10.0, "k": 0.6, "X0": 4.0},
+        ),
+        "hill": (
+            [
+                [str(x), str(50.0 * x**1.5 / (4.0**1.5 + x**1.5))]
+                for x in [0.5, 1, 2, 4, 8, 16, 32, 64]
+            ],
+            {"Vmax": 50.0, "Kh": 4.0, "h": 1.5},
+        ),
+        "one_site_binding": (
+            [[str(x), str(80.0 * x / (6.0 + x))] for x in [1, 2, 4, 8, 16, 32, 64]],
+            {"Bmax": 80.0, "Kd": 6.0},
+        ),
+        "power": (
+            [[str(x), str(2.5 * x**1.7)] for x in [1, 2, 3, 4, 5, 6, 8, 10]],
+            {"a": 2.5, "b": 1.7},
         ),
     }
     assert set(cases) == set(EQUATION_KEYS)
@@ -669,3 +726,38 @@ def test_fixed_slope_stays_exact_and_json_safe(values: list[float], slope: float
     assert fit.parameters[1].standard_error is None
     expected = sum(value - slope * (i + 1) for i, value in enumerate(values)) / len(values)
     assert fit.parameters[0].estimate == pytest.approx(expected, rel=1e-6, abs=1e-8)
+
+
+def test_new_equation_evaluators_guard_overflow_and_zero_denominators() -> None:
+    x = np.array([-1e6, 1e6])
+    cases: dict[str, dict[str, float]] = {
+        "two_phase_decay": {"Plateau": 1.0, "Span1": 2.0, "k1": 1.0, "Span2": 3.0, "k2": 0.5},
+        "three_parameter_logistic": {"Top": 10.0, "LogEC50": 0.0, "HillSlope": 2.0},
+        "logistic_growth": {"Bottom": 1.0, "Top": 9.0, "k": 3.0, "X0": 0.0},
+        "gompertz": {"Bottom": 1.0, "Top": 9.0, "k": 3.0, "X0": 0.0},
+        "hill": {"Vmax": 10.0, "Kh": 0.0, "h": 2.0},
+        "one_site_binding": {"Bmax": 10.0, "Kd": 0.0},
+        "power": {"a": 2.0, "b": 1.5},
+    }
+    for equation, values in cases.items():
+        result = evaluate_equation(equation, x, values)  # type: ignore[arg-type]
+        assert np.all(np.isfinite(result)), equation
+    starts = default_initial_values("power", np.array([1.0, 2.0, 3.0]), np.array([2.0, 4.0, 6.0]))
+    assert all(math.isfinite(value) for value in starts.values())
+
+
+def test_power_equation_excludes_non_positive_x_rows() -> None:
+    rows = [["0", "0"], ["-2", "3"]]
+    rows.extend([str(x), str(2.5 * x**1.7)] for x in [1, 2, 3, 4, 5, 6])
+    result = compute(rows, equation="power")
+    y_result = result.y_results[0]
+    assert y_result.n_pairs == 8
+    assert y_result.domain_out_pairs == 2
+    fit = y_result.fit
+    assert fit.available is True
+    assert fit.domain_out_pairs == 2
+    assert fit.n == 6
+    assert fit.parameters[0].estimate == pytest.approx(2.5, rel=1e-4)
+    assert fit.parameters[1].estimate == pytest.approx(1.7, rel=1e-4)
+    assert fit.note is not None and "X must be positive" in fit.note
+    json.dumps(result.model_dump(), allow_nan=False)

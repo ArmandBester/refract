@@ -204,12 +204,14 @@ def compute_nonlinear_model_comparison(
             missing_pairs=missing_pairs,
             non_numeric_pairs=non_numeric_pairs,
         )
-        weighted_rows = apply_weights(params.weight_by, item.xs, item.ys)
-        sum_log_weights = float(np.sum(np.log(weighted_rows.weights)))
+        weighted_rows_a = apply_weights(params.weight_by, item.xs, item.ys, params.model_a.equation)
+        weighted_rows_b = apply_weights(params.weight_by, item.xs, item.ys, params.model_b.equation)
+        sum_log_weights_a = float(np.sum(np.log(weighted_rows_a.weights)))
+        sum_log_weights_b = float(np.sum(np.log(weighted_rows_b.weights)))
         fit_a = _fit_model(item, params.model_a, params)
         fit_b = _fit_model(item, params.model_b, params)
-        model_a = _fit_result(fit_a, sum_log_weights)
-        model_b = _fit_result(fit_b, sum_log_weights)
+        model_a = _fit_result(fit_a, sum_log_weights_a)
+        model_b = _fit_result(fit_b, sum_log_weights_b)
         raw_fit = fit_a if fit_a.residual_points else fit_b
         observations = [
             NonlinearCurvePoint(x=point.x, y=point.fitted + point.residual)
@@ -251,6 +253,7 @@ def compute_nonlinear_model_comparison(
                 missing_pairs=missing_pairs,
                 non_numeric_pairs=non_numeric_pairs,
                 weighted_out_pairs=fit_a.weighted_out_pairs,
+                domain_out_pairs=fit_a.domain_out_pairs,
                 x_title=x_title,
                 observations=observations,
                 model_a=model_a,

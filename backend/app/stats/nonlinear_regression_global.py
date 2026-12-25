@@ -39,6 +39,7 @@ from app.stats.nonlinear_regression_uncertainty import residual_points as build_
 from app.stats.nonlinear_regression_weights import (
     WeightChoice,
     apply_weights,
+    domain_out_note,
     weighted_fit_stats,
     weighted_out_note,
 )
@@ -72,9 +73,11 @@ def fit_global_nonlinear(
         (y_index, name) for y_index in range(len(series)) for name in per_y_names
     ]
     fitted_count = len(entries)
-    prepared = [(item, apply_weights(weight_by, item.xs, item.ys)) for item in series]
+    prepared = [(item, apply_weights(weight_by, item.xs, item.ys, equation)) for item in series]
     weighted_counts = [weighted.weighted_out_pairs for _, weighted in prepared]
+    domain_counts = [weighted.domain_out_pairs for _, weighted in prepared]
     excluded_total = sum(weighted_counts)
+    domain_total = sum(domain_counts)
     total_n = sum(weighted.xs.size for _, weighted in prepared)
 
     def fail(
@@ -83,6 +86,8 @@ def fit_global_nonlinear(
     ) -> GlobalFitComputation:
         if excluded_total > 0:
             note = f"{note} {weighted_out_note(excluded_total)}"
+        if domain_total > 0:
+            note = f"{note} {domain_out_note(domain_total, equation)}"
         y_results = [
             NonlinearGlobalYResult(
                 column_index=item.column_index,
@@ -91,6 +96,7 @@ def fit_global_nonlinear(
                 missing_pairs=item.missing_pairs,
                 non_numeric_pairs=item.non_numeric_pairs,
                 weighted_out_pairs=weighted_counts[index],
+                domain_out_pairs=domain_counts[index],
                 x_title=x_title,
                 diagnostics=ResidualDiagnostics(),
             )
@@ -303,6 +309,9 @@ def fit_global_nonlinear(
     if excluded_total > 0:
         weight_note = weighted_out_note(excluded_total)
         note = f"{note} {weight_note}" if note else weight_note
+    if domain_total > 0:
+        domain_note = domain_out_note(domain_total, equation)
+        note = f"{note} {domain_note}" if note else domain_note
 
     t_critical = (
         float(stats.t.ppf((1.0 + confidence_level) / 2.0, df))
@@ -389,6 +398,7 @@ def fit_global_nonlinear(
                 missing_pairs=item.missing_pairs,
                 non_numeric_pairs=item.non_numeric_pairs,
                 weighted_out_pairs=weighted_counts[y_index],
+                domain_out_pairs=domain_counts[y_index],
                 x_title=x_title,
                 initial_values=per_y_start[y_index],
                 parameters=[

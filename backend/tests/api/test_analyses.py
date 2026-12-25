@@ -5158,3 +5158,67 @@ def test_global_nonlinear_model_comparison_owner_scoping(app_factory) -> None:
             json=payload,
         )
         assert denied.status_code == 404
+
+
+def test_nonlinear_regression_new_equations_endpoint(app_factory) -> None:
+    import math
+
+    cases: dict[str, list[list[str]]] = {
+        "two_phase_decay": [
+            [
+                str(x / 2),
+                str(1.5 + 5.0 * math.exp(-1.0 * (x / 2)) + 3.0 * math.exp(-0.2 * (x / 2))),
+            ]
+            for x in range(0, 13)
+        ],
+        "three_parameter_logistic": [
+            [str(x / 2), str(100.0 / (1.0 + 10.0 ** ((0.0 - x / 2) * 1.2)))] for x in range(-4, 5)
+        ],
+        "logistic_growth": [
+            [str(x / 2), str(2.0 + 8.0 / (1.0 + math.exp(-0.8 * (x / 2 - 3.0))))]
+            for x in range(0, 13)
+        ],
+        "gompertz": [
+            [str(x / 2), str(1.0 + 9.0 * math.exp(-math.exp(-0.6 * (x / 2 - 4.0))))]
+            for x in range(0, 17)
+        ],
+        "hill": [
+            [str(x), str(50.0 * x**1.5 / (4.0**1.5 + x**1.5))]
+            for x in [0.5, 1, 2, 4, 8, 16, 32, 64]
+        ],
+        "one_site_binding": [[str(x), str(80.0 * x / (6.0 + x))] for x in [1, 2, 4, 8, 16, 32, 64]],
+        "power": [
+            ["0", "0"],
+            *[[str(x), str(2.5 * x**1.7)] for x in [1, 2, 3, 4, 5, 6, 8, 10]],
+        ],
+    }
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        for equation, rows in cases.items():
+            table = _create_table(
+                client,
+                project_id,
+                kind="xy",
+                columns=[
+                    {"title": "X", "role": "x", "group": None},
+                    {"title": "Y", "role": "y", "group": None},
+                ],
+                rows=rows,
+            )
+            response = client.post(
+                f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+                json={"equation": equation},
+            )
+            assert response.status_code == 200, equation
+            data = response.json()
+            assert data["params"]["equation"] == equation
+            y_result = data["y_results"][0]
+            fit = y_result["fit"]
+            assert fit["available"] is True, equation
+            assert fit["equation"] == equation
+            assert fit["r_squared"] == pytest.approx(1.0, abs=1e-8)
+            if equation == "power":
+                assert y_result["domain_out_pairs"] == 1
+                assert fit["domain_out_pairs"] == 1
+            else:
+                assert y_result["domain_out_pairs"] == 0

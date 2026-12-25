@@ -30,6 +30,7 @@ from app.stats.nonlinear_regression_uncertainty import residual_points as build_
 from app.stats.nonlinear_regression_weights import (
     WeightChoice,
     apply_weights,
+    domain_out_note,
     weighted_fit_stats,
     weighted_out_note,
 )
@@ -71,6 +72,7 @@ class NonlinearFit:
     residual_points: tuple[ResidualPoint, ...] = ()
     interpolations: tuple[InterpolationPoint, ...] = ()
     weighted_out_pairs: int = 0
+    domain_out_pairs: int = 0
     note: str | None = None
 
 
@@ -86,10 +88,13 @@ def _unavailable(
     note: str,
     initial_values: dict[str, float],
     weighted_out_pairs: int = 0,
+    domain_out_pairs: int = 0,
 ) -> NonlinearFit:
     definition = EQUATIONS[equation]
     if weighted_out_pairs > 0:
         note = f"{note} {weighted_out_note(weighted_out_pairs)}"
+    if domain_out_pairs > 0:
+        note = f"{note} {domain_out_note(domain_out_pairs, equation)}"
     return NonlinearFit(
         available=False,
         equation=equation,
@@ -100,6 +105,7 @@ def _unavailable(
         fitted_parameter_count=fitted_parameter_count,
         initial_values=initial_values,
         weighted_out_pairs=weighted_out_pairs,
+        domain_out_pairs=domain_out_pairs,
         note=note,
     )
 
@@ -120,12 +126,13 @@ def fit_nonlinear(
     weight_by: WeightChoice = "none",
 ) -> NonlinearFit:
     """Fit one equation by nonlinear least squares, with plain-language failures."""
-    weighted = apply_weights(weight_by, xs, ys)
+    weighted = apply_weights(weight_by, xs, ys, equation)
     xs = weighted.xs
     ys = weighted.ys
     weights = weighted.weights
     sqrt_weights = np.sqrt(weights)
     weighted_out = weighted.weighted_out_pairs
+    domain_out = weighted.domain_out_pairs
     definition = EQUATIONS[equation]
     parameter_names = definition.parameters
     parameter_count = len(parameter_names)
@@ -145,6 +152,7 @@ def fit_nonlinear(
             f"{definition.label} equation ({fitted_count} fitted parameters).",
             {**fixed, **resolved_start},
             weighted_out_pairs=weighted_out,
+            domain_out_pairs=domain_out,
         )
     if float(xs.min()) == float(xs.max()):
         return _unavailable(
@@ -155,6 +163,7 @@ def fit_nonlinear(
             "X has zero variance; curve fitting is undefined.",
             {**fixed, **resolved_start},
             weighted_out_pairs=weighted_out,
+            domain_out_pairs=domain_out,
         )
     if initial_values is None:
         automatic = default_initial_values(equation, xs, ys, fixed)
@@ -197,6 +206,7 @@ def fit_nonlinear(
             f"{prefix} for: {', '.join(outside)}. Provide starting values within the bounds.",
             {**fixed, **resolved_start},
             weighted_out_pairs=weighted_out,
+            domain_out_pairs=domain_out,
         )
 
     start_echo = {
@@ -237,6 +247,7 @@ def fit_nonlinear(
                 "The curve could not be evaluated with these data and starting values.",
                 start_echo,
                 weighted_out_pairs=weighted_out,
+                domain_out_pairs=domain_out,
             )
         except (ValueError, FloatingPointError, np.linalg.LinAlgError):
             return _unavailable(
@@ -247,6 +258,7 @@ def fit_nonlinear(
                 "The fit could not be computed with these data.",
                 start_echo,
                 weighted_out_pairs=weighted_out,
+                domain_out_pairs=domain_out,
             )
         if not bool(result.success):
             return _unavailable(
@@ -258,6 +270,7 @@ def fit_nonlinear(
                 "or try other starting values.",
                 start_echo,
                 weighted_out_pairs=weighted_out,
+                domain_out_pairs=domain_out,
             )
         free_values = {name: float(value) for name, value in zip(free_names, result.x, strict=True)}
     else:
@@ -274,6 +287,7 @@ def fit_nonlinear(
             "The fit did not produce finite parameter values.",
             start_echo,
             weighted_out_pairs=weighted_out,
+            domain_out_pairs=domain_out,
         )
     predicted = evaluate_equation(equation, xs, values)
     residuals_array = ys - predicted
@@ -325,6 +339,9 @@ def fit_nonlinear(
     if weighted_out > 0:
         weight_note = weighted_out_note(weighted_out)
         note = f"{note} {weight_note}" if note else weight_note
+    if domain_out > 0:
+        domain_note = domain_out_note(domain_out, equation)
+        note = f"{note} {domain_note}" if note else domain_note
 
     t_critical = (
         float(stats.t.ppf((1.0 + confidence_level) / 2.0, df))
@@ -436,6 +453,7 @@ def fit_nonlinear(
             "The fit did not produce finite results.",
             start_echo,
             weighted_out_pairs=weighted_out,
+            domain_out_pairs=domain_out,
         )
 
     return NonlinearFit(
@@ -458,6 +476,7 @@ def fit_nonlinear(
         residual_points=residual_point_list,
         interpolations=interpolation_points,
         weighted_out_pairs=weighted_out,
+        domain_out_pairs=domain_out,
         note=note,
     )
 

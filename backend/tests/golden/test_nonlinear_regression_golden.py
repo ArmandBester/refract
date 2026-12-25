@@ -51,7 +51,7 @@ def _assert_close(
 
 def test_nonlinear_regression_golden_against_r_nls() -> None:
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
-    assert len(expected["cases"]) == 14
+    assert len(expected["cases"]) == 21
     for case in expected["cases"]:
         params = NonlinearRegressionParams(**case["params"])
         assert params.weight_by == case["params"]["weight_by"]

@@ -134,6 +134,64 @@ cases <- list(
     start = c(Plateau = 1.5, Span = 8.5, k = 0.4),
     weight_by = "inverse_x_squared",
     interpolation_y = c(4)
+  ),
+  list(
+    input = "input_two_phase_decay.csv",
+    equation = "two_phase_decay",
+    label = "two-phase decay",
+    formula = "Y = Plateau + Span1*exp(-k1*X) + Span2*exp(-k2*X)",
+    formula_rhs = "Plateau + Span1 * exp(-k1 * x) + Span2 * exp(-k2 * x)",
+    start = c(Plateau = 2, Span1 = 4, k1 = 1.5, Span2 = 6, k2 = 0.2)
+  ),
+  list(
+    input = "input_three_parameter_logistic.csv",
+    equation = "three_parameter_logistic",
+    label = "three-parameter logistic",
+    formula = "Y = Top / (1 + 10^((LogEC50 - X) * HillSlope))",
+    formula_rhs = "Top / (1 + 10^((LogEC50 - x) * HillSlope))",
+    start = c(Top = 100, LogEC50 = 0.5, HillSlope = 1.3),
+    interpolation_y = c(50)
+  ),
+  list(
+    input = "input_logistic_growth.csv",
+    equation = "logistic_growth",
+    label = "logistic growth",
+    formula = "Y = Bottom + (Top - Bottom) / (1 + exp(-k * (X - X0)))",
+    formula_rhs = "Bottom + (Top - Bottom) / (1 + exp(-k * (x - X0)))",
+    start = c(Bottom = 2, Top = 10, k = 0.8, X0 = 3),
+    interpolation_y = c(6)
+  ),
+  list(
+    input = "input_gompertz.csv",
+    equation = "gompertz",
+    label = "Gompertz",
+    formula = "Y = Bottom + (Top - Bottom) * exp(-exp(-k * (X - X0)))",
+    formula_rhs = "Bottom + (Top - Bottom) * exp(-exp(-k * (x - X0)))",
+    start = c(Bottom = 1, Top = 10, k = 0.6, X0 = 4)
+  ),
+  list(
+    input = "input_hill.csv",
+    equation = "hill",
+    label = "Hill",
+    formula = "Y = Vmax * X^h / (Kh^h + X^h)",
+    formula_rhs = "Vmax * x^h / (Kh^h + x^h)",
+    start = c(Vmax = 50, Kh = 4, h = 1.5)
+  ),
+  list(
+    input = "input_one_site_binding.csv",
+    equation = "one_site_binding",
+    label = "one-site binding",
+    formula = "Y = Bmax * X / (Kd + X)",
+    formula_rhs = "Bmax * x / (Kd + x)",
+    start = c(Bmax = 80, Kd = 6)
+  ),
+  list(
+    input = "input_power.csv",
+    equation = "power",
+    label = "power",
+    formula = "Y = a * X^b",
+    formula_rhs = "a * x^b",
+    start = c(a = 2.5, b = 1.7)
   )
 )
 

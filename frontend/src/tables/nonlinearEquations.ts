@@ -38,6 +38,41 @@ export const NONLINEAR_EQUATION_OPTIONS: NonlinearEquationOption[] = [
     label: "Gaussian",
     parameters: ["Baseline", "Amplitude", "Mean", "SD"],
   },
+  {
+    key: "two_phase_decay",
+    label: "Two-phase decay",
+    parameters: ["Plateau", "Span1", "k1", "Span2", "k2"],
+  },
+  {
+    key: "three_parameter_logistic",
+    label: "Three-parameter logistic",
+    parameters: ["Top", "LogEC50", "HillSlope"],
+  },
+  {
+    key: "logistic_growth",
+    label: "Logistic growth",
+    parameters: ["Bottom", "Top", "k", "X0"],
+  },
+  {
+    key: "gompertz",
+    label: "Gompertz",
+    parameters: ["Bottom", "Top", "k", "X0"],
+  },
+  {
+    key: "hill",
+    label: "Hill",
+    parameters: ["Vmax", "Kh", "h"],
+  },
+  {
+    key: "one_site_binding",
+    label: "One-site binding",
+    parameters: ["Bmax", "Kd"],
+  },
+  {
+    key: "power",
+    label: "Power",
+    parameters: ["a", "b"],
+  },
 ];
 
 export function nonlinearEquationLabel(equation: NonlinearEquation): string {

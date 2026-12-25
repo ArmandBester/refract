@@ -71,6 +71,7 @@ class GlobalComparisonYResult(BaseModel):
     missing_pairs: int
     non_numeric_pairs: int
     weighted_out_pairs: int = 0
+    domain_out_pairs: int = 0
     x_title: str
     initial_values: dict[str, float] = Field(default_factory=dict)
     parameters: list[NonlinearParameterResult] = Field(default_factory=list)

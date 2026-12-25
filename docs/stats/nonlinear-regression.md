@@ -2,11 +2,11 @@
 
 ## Scope
 
-This analysis is available for XY tables with exactly one X column and at least one Y column. Without shared parameters, each Y column is fitted separately. With `shared_parameters`, one joint fit is made across all Y columns. Rows with a missing or non-numeric X or Y value are excluded for that Y column and counted in the result. With a weighting choice other than `none`, rows whose weight is undefined are excluded and counted in `weighted_out_pairs`.
+This analysis is available for XY tables with exactly one X column and at least one Y column. Without shared parameters, each Y column is fitted separately. With `shared_parameters`, one joint fit is made across all Y columns. Rows with a missing or non-numeric X or Y value are excluded for that Y column and counted in the result. With a weighting choice other than `none`, rows whose weight is undefined are excluded and counted in `weighted_out_pairs`. For the `power` equation, rows with `X <= 0` are excluded for that Y column, counted in `domain_out_pairs`, and described in a note.
 
 ## Equations
 
-The first slice supports six one-click equations. The equation key, label, formula, and parameter names are echoed in each result.
+The backend supports 13 one-click equations. The equation key, label, formula, and parameter names are echoed in each result.
 
 | Key | Equation | Parameters |
 | --- | --- | --- |
@@ -16,8 +16,15 @@ The first slice supports six one-click equations. The equation key, label, formu
 | `michaelis_menten` | `Y = Vmax * X / (Km + X)` | `Vmax`, `Km` |
 | `four_parameter_logistic` | `Y = Bottom + (Top - Bottom) / (1 + 10^((LogEC50 - X) * HillSlope))` | `Bottom`, `Top`, `LogEC50`, `HillSlope` |
 | `gaussian` | `Y = Baseline + Amplitude * exp(-0.5 * ((X - Mean) / SD)^2)` | `Baseline`, `Amplitude`, `Mean`, `SD` |
+| `two_phase_decay` | `Y = Plateau + Span1*exp(-k1*X) + Span2*exp(-k2*X)` | `Plateau`, `Span1`, `k1`, `Span2`, `k2` |
+| `three_parameter_logistic` | `Y = Top / (1 + 10^((LogEC50 - X) * HillSlope))` | `Top`, `LogEC50`, `HillSlope` |
+| `logistic_growth` | `Y = Bottom + (Top - Bottom) / (1 + exp(-k * (X - X0)))` | `Bottom`, `Top`, `k`, `X0` |
+| `gompertz` | `Y = Bottom + (Top - Bottom) * exp(-exp(-k * (X - X0)))` | `Bottom`, `Top`, `k`, `X0` |
+| `hill` | `Y = Vmax * X^h / (Kh^h + X^h)` | `Vmax`, `Kh`, `h` |
+| `one_site_binding` | `Y = Bmax * X / (Kd + X)` | `Bmax`, `Kd` |
+| `power` | `Y = a * X^b` | `a`, `b` |
 
-The four-parameter logistic equation expects `X` in log units, as written in the formula (`LogEC50`).
+The four-parameter logistic and three-parameter logistic equations expect `X` in log units, as written in the formula (`LogEC50`). The `power` equation needs `X > 0`.
 
 ## Parameters
 

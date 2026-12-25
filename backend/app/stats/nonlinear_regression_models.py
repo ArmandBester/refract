@@ -224,6 +224,7 @@ class NonlinearFitResult(BaseModel):
     confidence_band: list[NonlinearBandPoint] = Field(default_factory=list)
     residual_points: list[NonlinearResidualPoint] = Field(default_factory=list)
     interpolations: list[NonlinearInterpolationResult] = Field(default_factory=list)
+    domain_out_pairs: int = 0
     note: str | None = None
 
 
@@ -234,6 +235,7 @@ class NonlinearRegressionYResult(BaseModel):
     missing_pairs: int
     non_numeric_pairs: int
     weighted_out_pairs: int = 0
+    domain_out_pairs: int = 0
     x_title: str
     fit: NonlinearFitResult
     diagnostics: ResidualDiagnostics
@@ -264,6 +266,7 @@ class NonlinearGlobalYResult(BaseModel):
     missing_pairs: int
     non_numeric_pairs: int
     weighted_out_pairs: int = 0
+    domain_out_pairs: int = 0
     x_title: str
     initial_values: dict[str, float] = Field(default_factory=dict)
     parameters: list[NonlinearParameterResult] = Field(default_factory=list)

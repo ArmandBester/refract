@@ -7,6 +7,13 @@ from typing import Literal
 
 import numpy as np
 
+from app.stats.nonlinear_regression_equation_definitions import (
+    EQUATIONS,
+    NONZERO_X_EQUATIONS,
+    NonlinearEquation,
+    equation_x_excluded,
+)
+
 WeightChoice = Literal[
     "none",
     "inverse_y",
@@ -21,6 +28,7 @@ class WeightedRows:
     ys: np.ndarray
     weights: np.ndarray
     weighted_out_pairs: int
+    domain_out_pairs: int = 0
 
 
 def weighted_out_note(count: int) -> str:
@@ -31,16 +39,36 @@ def weighted_out_note(count: int) -> str:
     )
 
 
-def apply_weights(choice: WeightChoice, xs: np.ndarray, ys: np.ndarray) -> WeightedRows:
-    """Return rows with positive finite weights for the selected choice."""
+def domain_out_note(count: int, equation: NonlinearEquation) -> str:
+    """Describe rows excluded because the equation cannot use their X value."""
+    label = EQUATIONS[equation].label
+    reason = "X must not be zero" if equation in NONZERO_X_EQUATIONS else "X must be positive"
+    return f"{count} row(s) were excluded because {reason} for the {label} equation."
+
+
+def apply_weights(
+    choice: WeightChoice,
+    xs: np.ndarray,
+    ys: np.ndarray,
+    equation: NonlinearEquation | None = None,
+) -> WeightedRows:
+    """Return rows valid for the equation domain with positive finite weights."""
     xs_array = np.asarray(xs, dtype=float)
     ys_array = np.asarray(ys, dtype=float)
+    domain_out = 0
+    if equation is not None:
+        excluded = equation_x_excluded(equation, xs_array)
+        domain_out = int(np.count_nonzero(excluded))
+        if domain_out > 0:
+            xs_array = xs_array[~excluded]
+            ys_array = ys_array[~excluded]
     if choice == "none":
         return WeightedRows(
             xs=xs_array,
             ys=ys_array,
             weights=np.ones(xs_array.size, dtype=float),
             weighted_out_pairs=0,
+            domain_out_pairs=domain_out,
         )
     weights = np.ones(xs_array.size, dtype=float)
     if choice == "inverse_x_squared":
@@ -61,6 +89,7 @@ def apply_weights(choice: WeightChoice, xs: np.ndarray, ys: np.ndarray) -> Weigh
         ys=ys_array[valid],
         weights=weights[valid],
         weighted_out_pairs=count,
+        domain_out_pairs=domain_out,
     )
 
 
@@ -78,6 +107,7 @@ __all__ = [
     "WeightChoice",
     "WeightedRows",
     "apply_weights",
+    "domain_out_note",
     "weighted_fit_stats",
     "weighted_out_note",
 ]
