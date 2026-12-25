@@ -1305,8 +1305,8 @@ panel and trace counts. Result views update their residual plot caption.
   failed recompute, background bulk recompute progress, undo, pinned order, validation,
   limits, cascade delete, authentication, and multi-user ownership. With
   `REFRACT_TEST_DATABASE_URL` set, the analyses, project, table, auth, graph-settings, graph,
-  graph-export, health, analysis-export, acceptance, and saved-analysis API modules run on both
-  SQLite and Postgres, plus Postgres-specific simultaneous-request tests. Docs: ADR 0008, ADR 0009, and ADR 0004 update.
+  graph-export, health, analysis-export, acceptance, migration, SPA, and saved-analysis API
+  modules run on both SQLite and Postgres, plus Postgres-specific simultaneous-request tests. Docs: ADR 0008, ADR 0009, and ADR 0004 update.
 
 ## Next
 

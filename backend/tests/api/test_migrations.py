@@ -14,8 +14,13 @@ from app.main import create_app
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 
-def test_migrations_upgrade_fresh_database(tmp_path: Path, monkeypatch) -> None:
-    url = f"sqlite:///{tmp_path / 'migrated.db'}"
+def test_migrations_upgrade_fresh_database(
+    tmp_path: Path, monkeypatch, database_backend: str, request
+) -> None:
+    if database_backend == "postgres":
+        url = request.getfixturevalue("postgres_database_url")
+    else:
+        url = f"sqlite:///{tmp_path / 'migrated.db'}"
     monkeypatch.setenv("DATABASE_URL", url)
 
     config = Config(str(BACKEND_DIR / "alembic.ini"))
