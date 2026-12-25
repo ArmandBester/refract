@@ -1481,3 +1481,20 @@ panel and trace counts. Result views update their residual plot caption.
   cancel a running job.
 - Updated ADR 0010, README, and `.env.example`. Unit and API tests cover the manager
   and routes; frontend lint and build pass.
+
+
+### Phase 3 — Graph analyses through the executor (slice 60)
+
+- Moved Column, Grouped, and Volcano graph analyses and their exports through
+  `AnalysisExecutor`. Column graphs run one descriptive analysis and an optional
+  post-hoc source analysis. Grouped graphs run one pooled-group descriptive
+  analysis per group and an optional post-hoc source analysis. Volcano graphs run
+  one multiple-t-tests analysis. Results use the existing analysis cache.
+- Changed the pure graph builders to take precomputed analysis results. XY
+  regression and nonlinear fitting stay in the graph builder.
+- Graph and export routes now map analysis input errors to 422, timeouts to 504,
+  and memory or worker failures to 503.
+- Added graph API tests for worker execution, cache reuse, per-group grouped
+  calls, bracket sources, exports, timeout, and memory failure. Updated unit and
+  golden graph tests for the precomputed-result builders. Updated ADR 0005,
+  ADR 0010, and the Column, Grouped, Volcano, and export docs.

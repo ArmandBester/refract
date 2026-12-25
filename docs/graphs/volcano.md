@@ -13,7 +13,9 @@ Graph key: `volcano`
   plain-language detail. Results are computed on demand from the saved table.
 - Scope: Column and Grouped tables. XY and other kinds return 422. The volcano plot is
   a graph built from the multiple-t-test result (see `docs/stats/multiple-t-tests.md`);
-  it is not a separate statistical procedure.
+  it is not a separate statistical procedure. The service runs the multiple-t-test
+  analysis through the analysis process pool and cache, then passes the validated
+  result to the pure graph builder.
 - Export: `POST /api/tables/{table_id}/graphs/volcano/export` with
   `{ "graph": VolcanoGraphParams, "export": GraphExportParams }`; filename stem is
   `<sanitized table name>-volcano`. Uses the same backend-built figure and PNG/SVG/PDF
@@ -127,10 +129,10 @@ plus:
   all-unavailable graphs, p = 0 flooring, strict JSON, and params validation.
 - **API tests:** `backend/tests/api/test_volcano_graphs.py` covers defaults/echo,
   figure/point contract, Grouped tables, explicit params/style, recomputation after
-  cell edits, 422 validation and wrong-kind rejection, 404s, export contract and
-  filename, settings roundtrip/isolation from Column settings, validation, clearing,
-  migration column presence, owner scoping in multi-user mode, and unauthorized
-  access.
+  cell edits, worker execution and cache reuse, 422 validation and wrong-kind
+  rejection, 404s, export contract and filename, settings roundtrip/isolation from
+  Column settings, validation, clearing, migration column presence, owner scoping in
+  multi-user mode, and unauthorized access.
 - **Statistics validation:** plotted effects and p-values come directly from the
   multiple-t-test result validated against base R in
   `backend/tests/golden/test_multiple_t_golden.py`.

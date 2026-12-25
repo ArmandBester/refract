@@ -79,10 +79,11 @@ draft and persists them on the next **Update graph**.
 
 ## Bar statistics and errors
 
-Bar heights, error bars, and labels reuse the validated descriptive-statistics
-implementation (`compute_descriptive` on the pooled values with the graph's
-`confidence_level`, `frequency_bins = 1`, `alpha = 0.05`). Thus the formulas are the
-same as documented in `docs/stats/descriptive.md`:
+Bar heights, error bars, and labels reuse the validated descriptive analysis. The
+graph service makes one executor call per pooled group on the pooled values with the
+graph's `confidence_level`, `frequency_bins = 1`, and `alpha = 0.05`, using the
+analysis process pool and cache. Thus the formulas are the same as documented in
+`docs/stats/descriptive.md`:
 
 - **Bar height:** group mean (`bar_statistic = "mean"`) or group median
   (`bar_statistic = "median"`).
@@ -134,8 +135,9 @@ list is empty. Nemenyi still requires each group to be one column.
 There are two alternative bracket inputs. Use only one: sending both
 `bracket_source` and a non-empty `significance_brackets` list returns HTTP 422.
 
-`bracket_source` computes the selected post-hoc analysis on the saved table in
-Python and turns its available comparisons into brackets. Supported `analysis` keys:
+`bracket_source` runs the selected post-hoc analysis on the saved table through the
+analysis process pool and cache and turns its available comparisons into brackets.
+Supported `analysis` keys:
 `tukey-hsd`, `games-howell`, `tamhane-t2`, `fisher-lsd`, `holm-sidak`,
 `dunnett-t3`, `newman-keuls`, `dunnett`, `dunn-posthoc`, and `nemenyi`. Nemenyi
 requires each group to be one column; pooled groups return HTTP 422. Each source
@@ -204,7 +206,9 @@ each save revision and form submit and renders the figure with `PlotlyChart.tsx`
   checks.
 - **API tests:** `backend/tests/api/test_grouped_graphs.py` covers defaults and explicit
   param echo, pooled group metadata, recomputation after cell edits, 422 validation,
-  non-Grouped table rejection, 404 for missing tables, and multi-user owner scoping.
+  non-Grouped table rejection, 404 for missing tables, worker execution with one
+  descriptive call per pooled group, post-hoc source worker execution, cache reuse,
+  and multi-user owner scoping.
 - **Not validated:** visual Plotly.js rendering/layout is not screenshot-tested here.
 
 ### Known limitations and conventions

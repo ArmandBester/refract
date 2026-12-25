@@ -7,8 +7,6 @@ from typing import Any
 
 import pytest
 
-from app.graphs.column import compute_column_graph
-from app.graphs.grouped import compute_grouped_graph
 from app.graphs.models import (
     ColumnGraphInput,
     ColumnGraphParams,
@@ -30,6 +28,8 @@ from app.stats.tukey_hsd import (
     TukeyHsdParams,
     compute_tukey_hsd,
 )
+from tests.unit.graph_analysis_support import build_column_graph as compute_column_graph
+from tests.unit.graph_analysis_support import build_grouped_graph as compute_grouped_graph
 
 GOLDEN_DIR = Path(__file__).parent / "effect_sizes"
 

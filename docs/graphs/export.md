@@ -78,14 +78,18 @@ Responses:
   `X-Refract-Export-Params: {...}`; and `Cache-Control: no-store`;
 - missing or unowned table: `404`;
 - invalid graph/export params or a table kind that does not match the route: `422`;
+- analysis timeout for Column, Grouped, or Volcano graphs: `504`;
+- analysis memory or worker failure for Column, Grouped, or Volcano graphs: `503`;
 - renderer failure (for example Chromium unavailable): `503` with
   `"The graph could not be rendered for export."`.
 
-The service recomputes the figure with the existing pure graph function and passes the
-returned `FigurePayload` directly to the renderer, so export styling, statistics, row
-ordering, notes, and availability rules match on-screen graphs. Graph edits are applied
-on submit (**Update graph**); the frontend exports the currently displayed graph params,
-so unsaved form edits must be applied first.
+The service rebuilds the figure and passes the returned `FigurePayload` directly to
+the renderer, so export styling, statistics, row ordering, notes, and availability
+rules match on-screen graphs. Column, Grouped, and Volcano exports run their analyses
+through the same executor and cache as the graph endpoints; XY exports keep the direct
+XY fitting path. Graph edits are applied on submit (**Update graph**); the frontend
+exports the currently displayed graph params, so unsaved form edits must be applied
+first.
 
 ### Filenames
 

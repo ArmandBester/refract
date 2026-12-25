@@ -8,7 +8,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-from app.graphs.column import compute_column_graph
+from app.graphs.column import compute_column_graph as pure_compute_column_graph
 from app.graphs.models import (
     ColumnGraphInput,
     ColumnGraphParams,
@@ -18,6 +18,8 @@ from app.graphs.models import (
 )
 from app.stats.descriptive import DescriptiveInput, DescriptiveParams, compute_descriptive
 from app.stats.descriptive_models import ColumnStats
+from tests.unit.graph_analysis_support import build_column_graph as compute_column_graph
+from tests.unit.graph_analysis_support import sample_descriptive
 
 
 def run_graph(
@@ -387,7 +389,7 @@ def test_invalid_params_and_non_column_input() -> None:
             ColumnGraphParams(**params)  # type: ignore[arg-type]
 
     with pytest.raises(GraphInputError, match="Column tables"):
-        compute_column_graph(
+        pure_compute_column_graph(
             ColumnGraphInput(
                 table_id=1,
                 table_name="XY",
@@ -396,9 +398,10 @@ def test_invalid_params_and_non_column_input() -> None:
                 rows=[["1"]],
             ),
             ColumnGraphParams(),
+            descriptive=sample_descriptive(),
         )
     with pytest.raises(GraphInputError, match="no columns"):
-        compute_column_graph(
+        pure_compute_column_graph(
             ColumnGraphInput(
                 table_id=1,
                 table_name="Empty",
@@ -407,6 +410,7 @@ def test_invalid_params_and_non_column_input() -> None:
                 rows=[],
             ),
             ColumnGraphParams(),
+            descriptive=sample_descriptive(),
         )
 
 

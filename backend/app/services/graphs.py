@@ -3,9 +3,10 @@ from __future__ import annotations
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
-from app.graphs.column import compute_column_graph
+from app.graphs.brackets import posthoc_result_model
+from app.graphs.column import compute_column_graph, validate_column_graph_input
 from app.graphs.export import RenderedGraphExport, render_graph_export
-from app.graphs.grouped import compute_grouped_graph
+from app.graphs.grouped import compute_grouped_graph, validate_grouped_graph_input
 from app.graphs.models import (
     ColumnGraphInput,
     ColumnGraphParams,
@@ -29,10 +30,13 @@ from app.graphs.models import (
 )
 from app.graphs.volcano import compute_volcano_graph
 from app.graphs.xy import compute_xy_graph
+from app.jobs.analysis_executor import AnalysisExecutor, validate_analysis_result
 from app.models import DataTable
-from app.services.analyses import table_to_multiple_t_input
 from app.stats.column_data import column_title
-from app.stats.multiple_t import MultipleTInputError, compute_multiple_t
+from app.stats.descriptive import DescriptiveParams
+from app.stats.descriptive_models import DescriptiveResult
+from app.stats.grouping import parse_pooled_group, resolve_grouped_columns
+from app.stats.multiple_t_models import MultipleTResult
 
 
 def _column_titles(table: DataTable) -> list[str]:
@@ -84,9 +88,48 @@ def table_to_grouped_graph_input(table: DataTable) -> GroupedGraphInput:
     )
 
 
-def column_graph_table(table: DataTable, params: ColumnGraphParams) -> ColumnGraphResult:
+def _graph_posthoc(
+    db: Session,
+    executor: AnalysisExecutor,
+    table: DataTable,
+    params: ColumnGraphParams | GroupedGraphParams,
+) -> object | None:
+    source = params.bracket_source
+    if source is None:
+        return None
+    execution = executor.run(db, table, source.analysis, source.params)
+    result_type = posthoc_result_model(source)
+    return validate_analysis_result(result_type, execution.result)
+
+
+def _grouped_descriptive_table(group_title: str, values: list[float]) -> DataTable:
+    return DataTable(
+        id=0,
+        name="Grouped graph",
+        kind="column",
+        columns=[{"title": group_title, "role": "value", "group": None}],
+        rows=[[str(value)] for value in values],
+    )
+
+
+def column_graph_table(
+    db: Session,
+    executor: AnalysisExecutor,
+    table: DataTable,
+    params: ColumnGraphParams,
+) -> ColumnGraphResult:
     """Build a column graph figure from a table snapshot."""
-    return compute_column_graph(table_to_column_graph_input(table), params)
+    data = table_to_column_graph_input(table)
+    validate_column_graph_input(data)
+    descriptive_params = DescriptiveParams(
+        confidence_level=params.confidence_level,
+        frequency_bins=params.frequency_bins,
+        alpha=0.05,
+    )
+    execution = executor.run(db, table, "descriptive", descriptive_params)
+    descriptive = validate_analysis_result(DescriptiveResult, execution.result)
+    posthoc = _graph_posthoc(db, executor, table, params)
+    return compute_column_graph(data, params, descriptive=descriptive, posthoc=posthoc)
 
 
 def xy_graph_table(table: DataTable, params: XyGraphParams) -> XyGraphResult:
@@ -94,24 +137,52 @@ def xy_graph_table(table: DataTable, params: XyGraphParams) -> XyGraphResult:
     return compute_xy_graph(table_to_xy_graph_input(table), params)
 
 
-def grouped_graph_table(table: DataTable, params: GroupedGraphParams) -> GroupedGraphResult:
+def grouped_graph_table(
+    db: Session,
+    executor: AnalysisExecutor,
+    table: DataTable,
+    params: GroupedGraphParams,
+) -> GroupedGraphResult:
     """Build a grouped bar figure from a table snapshot."""
-    return compute_grouped_graph(table_to_grouped_graph_input(table), params)
+    data = table_to_grouped_graph_input(table)
+    validate_grouped_graph_input(data)
+    descriptive_params = DescriptiveParams(
+        confidence_level=params.confidence_level,
+        frequency_bins=1,
+        alpha=0.05,
+    )
+    group_stats = []
+    for group in resolve_grouped_columns(data.columns):
+        parsed = parse_pooled_group(data.rows, group.column_indices)
+        group_table = _grouped_descriptive_table(group.title, parsed.values)
+        execution = executor.run(db, group_table, "descriptive", descriptive_params)
+        result = validate_analysis_result(DescriptiveResult, execution.result)
+        group_stats.append(result.columns[0])
+    posthoc = _graph_posthoc(db, executor, table, params)
+    return compute_grouped_graph(data, params, group_stats=group_stats, posthoc=posthoc)
 
 
-def volcano_graph_table(table: DataTable, params: VolcanoGraphParams) -> VolcanoGraphResult:
+def volcano_graph_table(
+    db: Session,
+    executor: AnalysisExecutor,
+    table: DataTable,
+    params: VolcanoGraphParams,
+) -> VolcanoGraphResult:
     """Build a volcano plot from multiple t tests on a table snapshot."""
-    try:
-        analysis = compute_multiple_t(table_to_multiple_t_input(table), params.analysis)
-    except MultipleTInputError as exc:
-        raise GraphInputError(str(exc)) from exc
+    _require_volcano_table_kind(table)
+    execution = executor.run(db, table, "multiple-t-tests", params.analysis)
+    analysis = validate_analysis_result(MultipleTResult, execution.result)
     return compute_volcano_graph(analysis, params)
 
 
 def export_column_graph_table(
-    table: DataTable, params: ColumnGraphParams, export_params: GraphExportParams
+    db: Session,
+    executor: AnalysisExecutor,
+    table: DataTable,
+    params: ColumnGraphParams,
+    export_params: GraphExportParams,
 ) -> RenderedGraphExport:
-    result = column_graph_table(table, params)
+    result = column_graph_table(db, executor, table, params)
     return render_graph_export(
         result.figure,
         export_params,
@@ -120,9 +191,13 @@ def export_column_graph_table(
 
 
 def export_volcano_graph_table(
-    table: DataTable, params: VolcanoGraphParams, export_params: GraphExportParams
+    db: Session,
+    executor: AnalysisExecutor,
+    table: DataTable,
+    params: VolcanoGraphParams,
+    export_params: GraphExportParams,
 ) -> RenderedGraphExport:
-    result = volcano_graph_table(table, params)
+    result = volcano_graph_table(db, executor, table, params)
     return render_graph_export(
         result.figure,
         export_params,
@@ -142,9 +217,13 @@ def export_xy_graph_table(
 
 
 def export_grouped_graph_table(
-    table: DataTable, params: GroupedGraphParams, export_params: GraphExportParams
+    db: Session,
+    executor: AnalysisExecutor,
+    table: DataTable,
+    params: GroupedGraphParams,
+    export_params: GraphExportParams,
 ) -> RenderedGraphExport:
-    result = grouped_graph_table(table, params)
+    result = grouped_graph_table(db, executor, table, params)
     return render_graph_export(
         result.figure,
         export_params,

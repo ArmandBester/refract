@@ -17,7 +17,10 @@ and to cache results by content hash.
 ## Decision
 
 - All analysis endpoints and saved-analysis recompute paths run through
-  `AnalysisExecutor`.
+  `AnalysisExecutor`. Column, Grouped, and Volcano graph endpoints and exports
+  run their descriptive, post-hoc, and multiple-t-test analyses through the same
+  executor and cache. XY graph regression and nonlinear fitting stay in the graph
+  builder.
 - `AnalysisPool` starts lazy child processes with the Python `spawn` method. Each
   worker runs one task at a time. A worker is replaced when it times out, stops
   unexpectedly, or hits its memory limit.
@@ -72,5 +75,7 @@ failure, cache keys, cache hits, cache eviction, typed errors, job status change
 error mapping, ownership, snapshot freezing, expiry, capacity limits, and update
 signals. API tests cover worker execution, cache reuse, 504 timeout, 503 memory
 failure, async job creation, SSE events, result fetch, validation errors, timeout,
-memory failure, and owner scoping on SQLite and Postgres. Migration tests cover table
-creation and downgrade. Frontend lint and build cover the shared job helper.
+memory failure, and owner scoping on SQLite and Postgres. Graph API tests cover
+worker execution, cache reuse, per-group grouped descriptive calls, post-hoc
+sources, graph exports, 504 timeout, and 503 memory failure. Migration tests cover
+table creation and downgrade. Frontend lint and build cover the shared job helper.

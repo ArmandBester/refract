@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from pydantic import BaseModel
+
 from app.graphs.bracket_models import (
     DunnBracketSource,
     DunnettBracketSource,
@@ -19,31 +21,22 @@ from app.graphs.bracket_models import (
     TukeyHsdBracketSource,
 )
 from app.graphs.models import GraphInputError, SignificanceBracket
-from app.stats.dunn import compute_dunn_posthoc
-from app.stats.dunn_models import DunnPosthocInput
-from app.stats.dunnett import compute_dunnett
-from app.stats.dunnett_models import DunnettInput
-from app.stats.dunnett_t3 import compute_dunnett_t3
-from app.stats.dunnett_t3_models import DunnettT3Input
-from app.stats.fisher_lsd import compute_fisher_lsd
-from app.stats.fisher_lsd_models import FisherLSDInput
-from app.stats.games_howell import compute_games_howell
-from app.stats.games_howell_models import GamesHowellInput
-from app.stats.holm_sidak import compute_holm_sidak
-from app.stats.holm_sidak_models import HolmSidakInput
-from app.stats.nemenyi import compute_nemenyi
-from app.stats.nemenyi_models import NemenyiInput
-from app.stats.newman_keuls import compute_newman_keuls
-from app.stats.newman_keuls_models import NewmanKeulsInput
-from app.stats.tamhane_t2 import compute_tamhane_t2
-from app.stats.tamhane_t2_models import TamhaneT2Input
-from app.stats.tukey_hsd import compute_tukey_hsd
-from app.stats.tukey_hsd_models import TukeyHsdInput
+from app.stats.dunn_models import DunnPosthocResult
+from app.stats.dunnett_models import DunnettResult
+from app.stats.dunnett_t3_models import DunnettT3Result
+from app.stats.fisher_lsd_models import FisherLSDResult
+from app.stats.games_howell_models import GamesHowellResult
+from app.stats.holm_sidak_models import HolmSidakResult
+from app.stats.nemenyi_models import NemenyiResult
+from app.stats.newman_keuls_models import NewmanKeulsResult
+from app.stats.tamhane_t2_models import TamhaneT2Result
+from app.stats.tukey_hsd_models import TukeyHsdResult
 
 __all__ = [
     "EffectSizeInterval",
     "RankDifferenceInterval",
     "ResolvedBrackets",
+    "posthoc_result_model",
     "resolve_posthoc_brackets",
     "stars_for_p_value",
 ]
@@ -94,43 +87,30 @@ def stars_for_p_value(p_value: float, alpha: float) -> str:
     return "*"
 
 
-def _compute_analysis(
-    source: PosthocBracketSource,
-    *,
-    table_id: int,
-    table_name: str,
-    kind: str,
-    columns: list[dict[str, Any]],
-    rows: list[list[str | None]],
-) -> Any:
-    payload = {
-        "table_id": table_id,
-        "table_name": table_name,
-        "kind": kind,
-        "columns": columns,
-        "rows": rows,
-    }
+def posthoc_result_model(source: PosthocBracketSource) -> type[BaseModel]:
+    """Return the validated result model for a bracket source analysis."""
     match source:
         case TukeyHsdBracketSource():
-            return compute_tukey_hsd(TukeyHsdInput.model_validate(payload), source.params)
+            return TukeyHsdResult
         case GamesHowellBracketSource():
-            return compute_games_howell(GamesHowellInput.model_validate(payload), source.params)
+            return GamesHowellResult
         case TamhaneT2BracketSource():
-            return compute_tamhane_t2(TamhaneT2Input.model_validate(payload), source.params)
+            return TamhaneT2Result
         case FisherLsdBracketSource():
-            return compute_fisher_lsd(FisherLSDInput.model_validate(payload), source.params)
+            return FisherLSDResult
         case HolmSidakBracketSource():
-            return compute_holm_sidak(HolmSidakInput.model_validate(payload), source.params)
+            return HolmSidakResult
         case DunnettT3BracketSource():
-            return compute_dunnett_t3(DunnettT3Input.model_validate(payload), source.params)
+            return DunnettT3Result
         case NewmanKeulsBracketSource():
-            return compute_newman_keuls(NewmanKeulsInput.model_validate(payload), source.params)
+            return NewmanKeulsResult
         case DunnettBracketSource():
-            return compute_dunnett(DunnettInput.model_validate(payload), source.params)
+            return DunnettResult
         case DunnBracketSource():
-            return compute_dunn_posthoc(DunnPosthocInput.model_validate(payload), source.params)
+            return DunnPosthocResult
         case NemenyiBracketSource():
-            return compute_nemenyi(NemenyiInput.model_validate(payload), source.params)
+            return NemenyiResult
+    raise GraphInputError("Unsupported post-hoc analysis for graph brackets.")
 
 
 def _comparison_indices(comparison: Any) -> tuple[int, int]:
@@ -155,28 +135,12 @@ def _comparison_titles(comparison: Any) -> tuple[str, str]:
 
 def resolve_posthoc_brackets(
     source: PosthocBracketSource,
+    result: Any,
     *,
-    table_id: int,
-    table_name: str,
-    kind: str,
-    columns: list[dict[str, Any]],
-    rows: list[list[str | None]],
     include_effect_sizes: bool = False,
     include_rank_intervals: bool = False,
 ) -> ResolvedBrackets:
-    """Compute a post-hoc analysis and build brackets and stars from its comparisons."""
-    try:
-        result = _compute_analysis(
-            source,
-            table_id=table_id,
-            table_name=table_name,
-            kind=kind,
-            columns=columns,
-            rows=rows,
-        )
-    except ValueError as exc:
-        raise GraphInputError(str(exc)) from exc
-
+    """Build brackets and stars from a precomputed post-hoc analysis result."""
     alpha = float(source.params.alpha)
     brackets: list[SignificanceBracket] = []
     effect_sizes: list[EffectSizeInterval] = []

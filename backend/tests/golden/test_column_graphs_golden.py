@@ -7,8 +7,8 @@ from typing import Any
 
 import pytest
 
-from app.graphs.column import compute_column_graph
 from app.graphs.models import ColumnGraphInput, ColumnGraphParams
+from tests.unit.graph_analysis_support import build_column_graph as compute_column_graph
 
 GOLDEN_DIR = Path(__file__).parent / "descriptive"
 

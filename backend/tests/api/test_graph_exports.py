@@ -4,8 +4,11 @@ import json
 import struct
 
 import pytest
+from sqlalchemy import func, select
 
 import app.graphs.export as export_module
+from app.models import AnalysisCache
+from app.services.analysis_registry import ANALYSIS_SPECS, AnalysisSpec
 
 
 @pytest.fixture
@@ -294,3 +297,50 @@ def test_export_uses_new_saved_defaults_only_when_requested(app_factory) -> None
         assert response.status_code == 200
         assert response.headers["content-type"] == "image/svg+xml"
         assert b'width="576" height="384"' in response.content
+
+
+def _disable_analysis_run(monkeypatch, *keys: str) -> list[str]:
+    parent_calls: list[str] = []
+
+    def fail_in_parent(table, params):
+        parent_calls.append("called")
+        raise AssertionError("analysis ran in the parent process")
+
+    for key in keys:
+        original = ANALYSIS_SPECS[key]
+        monkeypatch.setitem(
+            ANALYSIS_SPECS,
+            key,
+            AnalysisSpec(original.key, original.label, original.params_model, fail_in_parent),
+        )
+    return parent_calls
+
+
+def test_graph_exports_use_analysis_worker_and_cache(app_factory, monkeypatch) -> None:
+    parent_calls = _disable_analysis_run(monkeypatch, "descriptive", "multiple-t-tests")
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        column = _column_table(client, project_id)
+        grouped = _grouped_table(client, project_id)
+        paths = [
+            f"/api/tables/{column['id']}/graphs/column/export",
+            f"/api/tables/{column['id']}/graphs/volcano/export",
+            f"/api/tables/{grouped['id']}/graphs/grouped/export",
+        ]
+        for path in paths:
+            first = client.post(path, json={"export": {"format": "svg"}})
+            assert first.status_code == 200, path
+            second = client.post(path, json={"export": {"format": "svg"}})
+            assert second.status_code == 200, path
+        assert parent_calls == []
+        with client.app.state.session_factory() as db:
+            count = db.scalar(select(func.count()).select_from(AnalysisCache))
+        assert count == 4
+
+
+def test_export_analysis_timeout_returns_504(app_factory) -> None:
+    with app_factory("single_user", analysis_timeout_seconds=0.001) as client:
+        project_id = _create_project(client)
+        table = _column_table(client, project_id)
+        response = client.post(f"/api/tables/{table['id']}/graphs/column/export")
+        assert response.status_code == 504

@@ -7,7 +7,6 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-from app.graphs.grouped import compute_grouped_graph
 from app.graphs.models import (
     GraphColumnSpec,
     GraphInputError,
@@ -22,6 +21,7 @@ from app.stats.descriptive import (
     DescriptiveParams,
     compute_descriptive,
 )
+from tests.unit.graph_analysis_support import build_grouped_graph as compute_grouped_graph
 
 
 def run_grouped(

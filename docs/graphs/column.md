@@ -64,11 +64,13 @@ draft and persists them on the next **Update graph**.
 Each column is parsed with the shared column parser in `backend/app/stats/column_data.py`:
 trimmed cells that are `null` or whitespace count as `missing`; non-numeric or
 non-finite cells (`NaN`, `inf`, `-Inf`, text) count as `non_numeric`, are ignored, and
-produce a note. Graph results use the same validated descriptive-statistics
-implementation (`compute_descriptive` with `confidence_level` from the graph params)
-for mean, median, SD, SEM, mean confidence interval, and quartiles. Thus bar heights,
-error bars, and box quartiles are exactly the values documented and validated in
-`docs/stats/descriptive.md`.
+produce a note. The graph service runs the validated descriptive analysis through the
+analysis process pool and result cache with `confidence_level` and `frequency_bins`
+from the graph params and `alpha = 0.05`, then passes the result to the pure graph
+builder. Thus bar heights, error bars, and box quartiles are exactly the values
+documented and validated in `docs/stats/descriptive.md`. `bracket_source` also runs
+its post-hoc analysis through the executor and cache; timeout maps to 504 and memory
+or worker failure maps to 503.
 
 ## Graph types
 
@@ -265,8 +267,9 @@ are computed in TypeScript or by Plotly.js.
   JSON safety for every graph type, and Hypothesis property checks for bar/violin
   bounds and strict JSON.
 - **API tests:** `backend/tests/api/test_graphs.py` covers defaults and explicit param
-  echo, invalid params 422, non-Column tables 422, recomputation after cell edits, and
-  owner scoping (404 for other users/missing tables).
+  echo, invalid params 422, non-Column tables 422, recomputation after cell edits,
+  worker execution and cache reuse for descriptive and bracket-source analyses, 504
+  timeout, 503 memory failure, and owner scoping (404 for other users/missing tables).
 - **Not numerically validated:** violin density curves (display only, deterministic
   SciPy KDE behavior covered by unit tests); style/layout rendering in a real browser
   has not been screenshot-tested in this environment.

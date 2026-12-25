@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from app.graphs.brackets import (
     EffectSizeInterval,
     RankDifferenceInterval,
@@ -15,39 +17,13 @@ from app.graphs.models import (
     GroupedGraphResult,
 )
 from app.graphs.scene import GroupedGroupScene
-from app.stats.descriptive import (
-    ColumnStats,
-    DescriptiveInput,
-    DescriptiveParams,
-    compute_descriptive,
-)
+from app.stats.descriptive import ColumnStats
 from app.stats.grouping import parse_pooled_group, resolve_grouped_columns
 
-__all__ = ["compute_grouped_graph"]
+__all__ = ["compute_grouped_graph", "validate_grouped_graph_input"]
 
 
-def _stats_for_values(values: list[float], title: str, confidence_level: float) -> ColumnStats:
-    result = compute_descriptive(
-        DescriptiveInput(
-            table_id=0,
-            table_name="Grouped graph",
-            kind="column",
-            column_titles=[title],
-            rows=[[str(value)] for value in values],
-        ),
-        DescriptiveParams(
-            confidence_level=confidence_level,
-            frequency_bins=1,
-            alpha=0.05,
-        ),
-    )
-    return result.columns[0]
-
-
-def compute_grouped_graph(
-    data: GroupedGraphInput, params: GroupedGraphParams
-) -> GroupedGraphResult:
-    """Pool replicate columns by group header and build a grouped bar figure."""
+def validate_grouped_graph_input(data: GroupedGraphInput) -> None:
     if data.kind != "grouped":
         raise GraphInputError("Grouped graphs are supported for Grouped tables.")
     if not data.columns:
@@ -55,8 +31,22 @@ def compute_grouped_graph(
     if any(column.role != "value" for column in data.columns):
         raise GraphInputError("Grouped tables only allow value columns.")
 
+
+def compute_grouped_graph(
+    data: GroupedGraphInput,
+    params: GroupedGraphParams,
+    *,
+    group_stats: list[ColumnStats],
+    posthoc: Any = None,
+) -> GroupedGraphResult:
+    """Pool replicate columns by group header and build a grouped bar figure."""
+    validate_grouped_graph_input(data)
+    groups = resolve_grouped_columns(data.columns)
+    if len(group_stats) != len(groups):
+        raise GraphInputError("Grouped graphs require one descriptive result per group.")
+
     scenes: list[GroupedGroupScene] = []
-    for group_index, group in enumerate(resolve_grouped_columns(data.columns)):
+    for group_index, group in enumerate(groups):
         parsed = parse_pooled_group(data.rows, group.column_indices)
         scenes.append(
             GroupedGroupScene(
@@ -66,7 +56,7 @@ def compute_grouped_graph(
                 values=parsed.values,
                 missing=parsed.missing,
                 non_numeric=parsed.non_numeric,
-                stats=_stats_for_values(parsed.values, group.title, params.confidence_level),
+                stats=group_stats[group_index],
             )
         )
 
@@ -75,13 +65,11 @@ def compute_grouped_graph(
     rank_intervals: list[RankDifferenceInterval] = []
     interval_graph = params.graph_type in {"effect-size", "rank-interval"}
     if params.bracket_source is not None:
+        if posthoc is None:
+            raise GraphInputError("Bracket source requires a precomputed post-hoc result.")
         resolved_brackets = resolve_posthoc_brackets(
             params.bracket_source,
-            table_id=data.table_id,
-            table_name=data.table_name,
-            kind=data.kind,
-            columns=[column.model_dump() for column in data.columns],
-            rows=data.rows,
+            posthoc,
             include_effect_sizes=params.graph_type == "effect-size",
             include_rank_intervals=params.graph_type == "rank-interval",
         )

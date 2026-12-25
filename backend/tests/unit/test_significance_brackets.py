@@ -6,8 +6,6 @@ import pytest
 from pydantic import ValidationError
 
 from app.graphs.brackets import stars_for_p_value
-from app.graphs.column import compute_column_graph
-from app.graphs.grouped import compute_grouped_graph
 from app.graphs.models import (
     ColumnGraphInput,
     ColumnGraphParams,
@@ -17,6 +15,8 @@ from app.graphs.models import (
     GroupedGraphParams,
     SignificanceBracket,
 )
+from tests.unit.graph_analysis_support import build_column_graph as compute_column_graph
+from tests.unit.graph_analysis_support import build_grouped_graph as compute_grouped_graph
 
 
 def _column_graph(
@@ -273,7 +273,7 @@ def test_bracket_source_validation_and_incompatible_cases() -> None:
     with pytest.raises(ValidationError):
         ColumnGraphParams(bracket_source={"analysis": "not-a-method"})
 
-    with pytest.raises(GraphInputError, match="Grouped tables only"):
+    with pytest.raises(ValueError, match="Grouped tables only"):
         compute_column_graph(
             ColumnGraphInput(
                 table_id=1,
@@ -284,7 +284,7 @@ def test_bracket_source_validation_and_incompatible_cases() -> None:
             ),
             ColumnGraphParams(bracket_source={"analysis": "nemenyi"}),
         )
-    with pytest.raises(GraphInputError, match="out of range"):
+    with pytest.raises(ValueError, match="out of range"):
         compute_column_graph(
             ColumnGraphInput(
                 table_id=1,
@@ -414,7 +414,7 @@ def test_rank_interval_graph_requires_rank_posthoc_source() -> None:
                 significance_brackets=[{"group_a_index": 0, "group_b_index": 1, "label": "*"}],
             ),
         )
-    with pytest.raises(GraphInputError, match="Grouped tables only"):
+    with pytest.raises(ValueError, match="Grouped tables only"):
         compute_column_graph(
             input_data,
             ColumnGraphParams(

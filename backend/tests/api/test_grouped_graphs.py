@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 import pytest
+from sqlalchemy import func, select
+
+from app.models import AnalysisCache
+from app.services.analysis_registry import ANALYSIS_SPECS, AnalysisSpec
 
 
 @pytest.fixture
@@ -269,3 +273,89 @@ def test_grouped_graph_is_owner_scoped(app_factory) -> None:
         client.post("/api/auth/register", json={"username": "bob", "password": "password456"})
         client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
         assert client.post(f"/api/tables/{table['id']}/graphs/grouped").status_code == 404
+
+
+def _disable_analysis_run(monkeypatch, *keys: str) -> list[str]:
+    parent_calls: list[str] = []
+
+    def fail_in_parent(table, params):
+        parent_calls.append("called")
+        raise AssertionError("analysis ran in the parent process")
+
+    for key in keys:
+        original = ANALYSIS_SPECS[key]
+        monkeypatch.setitem(
+            ANALYSIS_SPECS,
+            key,
+            AnalysisSpec(original.key, original.label, original.params_model, fail_in_parent),
+        )
+    return parent_calls
+
+
+def test_grouped_graph_runs_one_worker_descriptive_call_per_group_and_uses_cache(
+    app_factory, monkeypatch
+) -> None:
+    parent_calls = _disable_analysis_run(monkeypatch, "descriptive")
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            columns=[
+                {"title": "Control", "role": "value", "group": "Set A"},
+                {"title": "Control 2", "role": "value", "group": "Set A"},
+                {"title": "Treated", "role": "value", "group": "Set B"},
+                {"title": "Solo", "role": "value", "group": None},
+            ],
+            rows=[
+                ["1", "2", "5", "7"],
+                ["3", "4", "6", "8"],
+                ["5", None, "9", None],
+            ],
+        )
+        first = client.post(f"/api/tables/{table['id']}/graphs/grouped")
+        assert first.status_code == 200, first.text
+        second = client.post(f"/api/tables/{table['id']}/graphs/grouped")
+        assert second.status_code == 200
+        assert second.json() == first.json()
+        assert [trace["y"][0] for trace in first.json()["figure"]["data"]] == [3.0, 20.0 / 3.0, 7.5]
+        assert parent_calls == []
+        with client.app.state.session_factory() as db:
+            count = db.scalar(select(func.count()).select_from(AnalysisCache))
+        assert count == 3
+
+
+def test_grouped_bracket_source_runs_posthoc_in_worker_and_uses_cache(
+    app_factory, monkeypatch
+) -> None:
+    parent_calls = _disable_analysis_run(monkeypatch, "descriptive", "nemenyi")
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            columns=[
+                {"title": "A", "role": "value", "group": None},
+                {"title": "B", "role": "value", "group": None},
+                {"title": "C", "role": "value", "group": None},
+            ],
+            rows=[["1", "5", "9"], ["2", "6", "10"], ["3", "7", "11"], ["4", "8", "12"]],
+        )
+        payload = {
+            "graph_type": "rank-interval",
+            "bracket_source": {
+                "analysis": "nemenyi",
+                "params": {"alpha": 0.05, "confidence_level": 0.9},
+                "only_significant": False,
+            },
+        }
+        first = client.post(f"/api/tables/{table['id']}/graphs/grouped", json=payload)
+        assert first.status_code == 200, first.text
+        second = client.post(f"/api/tables/{table['id']}/graphs/grouped", json=payload)
+        assert second.status_code == 200
+        assert second.json() == first.json()
+        assert first.json()["figure"]["data"][0]["customdata"][0][3] == "Simultaneous 90% CI"
+        assert parent_calls == []
+        with client.app.state.session_factory() as db:
+            count = db.scalar(select(func.count()).select_from(AnalysisCache))
+        assert count == 4

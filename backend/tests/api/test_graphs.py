@@ -1,6 +1,10 @@
 from __future__ import annotations
 
 import pytest
+from sqlalchemy import func, select
+
+from app.models import AnalysisCache
+from app.services.analysis_registry import ANALYSIS_SPECS, AnalysisSpec
 
 
 @pytest.fixture
@@ -322,3 +326,87 @@ def test_column_graph_recomputes_after_edits_and_is_owner_scoped(app_factory) ->
         client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
         assert client.post(f"/api/tables/{table['id']}/graphs/column").status_code == 404
         assert client.post("/api/tables/999/graphs/column").status_code == 404
+
+
+def _disable_analysis_run(monkeypatch, *keys: str) -> list[str]:
+    parent_calls: list[str] = []
+
+    def fail_in_parent(table, params):
+        parent_calls.append("called")
+        raise AssertionError("analysis ran in the parent process")
+
+    for key in keys:
+        original = ANALYSIS_SPECS[key]
+        monkeypatch.setitem(
+            ANALYSIS_SPECS,
+            key,
+            AnalysisSpec(original.key, original.label, original.params_model, fail_in_parent),
+        )
+    return parent_calls
+
+
+def test_column_graph_runs_descriptive_in_worker_and_uses_cache(app_factory, monkeypatch) -> None:
+    parent_calls = _disable_analysis_run(monkeypatch, "descriptive")
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id, rows=[["1"], ["2"], ["4"]])
+        first = client.post(f"/api/tables/{table['id']}/graphs/column", json={"graph_type": "bar"})
+        assert first.status_code == 200, first.text
+        second = client.post(f"/api/tables/{table['id']}/graphs/column", json={"graph_type": "bar"})
+        assert second.status_code == 200
+        assert second.json() == first.json()
+        assert parent_calls == []
+        with client.app.state.session_factory() as db:
+            count = db.scalar(select(func.count()).select_from(AnalysisCache))
+        assert count == 1
+
+
+def test_column_graph_bracket_source_runs_posthoc_in_worker_and_uses_cache(
+    app_factory, monkeypatch
+) -> None:
+    parent_calls = _disable_analysis_run(monkeypatch, "descriptive", "tukey-hsd")
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            rows=[["1", "5"], ["2", "6"], ["3", "7"], ["4", "8"]],
+            columns=[
+                {"title": "A", "role": "value", "group": None},
+                {"title": "B", "role": "value", "group": None},
+            ],
+        )
+        payload = {
+            "graph_type": "bar",
+            "bracket_source": {
+                "analysis": "tukey-hsd",
+                "params": {"alpha": 0.05, "confidence_level": 0.95},
+                "only_significant": False,
+            },
+        }
+        first = client.post(f"/api/tables/{table['id']}/graphs/column", json=payload)
+        assert first.status_code == 200, first.text
+        second = client.post(f"/api/tables/{table['id']}/graphs/column", json=payload)
+        assert second.status_code == 200
+        assert second.json() == first.json()
+        assert len(first.json()["brackets"]) == 1
+        assert parent_calls == []
+        with client.app.state.session_factory() as db:
+            count = db.scalar(select(func.count()).select_from(AnalysisCache))
+        assert count == 2
+
+
+def test_column_graph_maps_analysis_timeout_and_memory_failure(app_factory) -> None:
+    with app_factory("single_user", analysis_timeout_seconds=0.001) as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id, rows=[["1"], ["2"], ["4"]])
+        response = client.post(f"/api/tables/{table['id']}/graphs/column")
+        assert response.status_code == 504
+        assert "timed out" in response.json()["detail"]
+
+    with app_factory("single_user", analysis_memory_limit_mb=1) as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id, rows=[["1"], ["2"], ["4"]])
+        response = client.post(f"/api/tables/{table['id']}/graphs/column")
+        assert response.status_code == 503
+        assert "memory limit" in response.json()["detail"]

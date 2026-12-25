@@ -7,12 +7,12 @@ from typing import Any
 
 import pytest
 
-from app.graphs.grouped import compute_grouped_graph
 from app.graphs.models import (
     GraphColumnSpec,
     GroupedGraphInput,
     GroupedGraphParams,
 )
+from tests.unit.graph_analysis_support import build_grouped_graph as compute_grouped_graph
 
 GOLDEN_DIR = Path(__file__).parent / "descriptive"
 

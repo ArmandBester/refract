@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from app.graphs.brackets import (
     EffectSizeInterval,
     RankDifferenceInterval,
@@ -16,41 +18,29 @@ from app.graphs.models import (
 )
 from app.graphs.scene import ColumnScene
 from app.stats.column_data import parse_numeric_column
-from app.stats.descriptive import (
-    DescriptiveInput,
-    DescriptiveParams,
-    compute_descriptive,
-)
-from app.stats.descriptive_models import DescriptiveInputError
+from app.stats.descriptive_models import DescriptiveResult
 
-__all__ = ["compute_column_graph"]
+__all__ = ["compute_column_graph", "validate_column_graph_input"]
 
 
-def compute_column_graph(data: ColumnGraphInput, params: ColumnGraphParams) -> ColumnGraphResult:
-    """Build a Plotly figure and column availability notes from a table snapshot."""
+def validate_column_graph_input(data: ColumnGraphInput) -> None:
     if data.kind != "column":
         raise GraphInputError("Column graphs are supported for Column tables.")
     if not data.column_titles:
         raise GraphInputError("The table has no columns.")
 
-    descriptive_params = DescriptiveParams(
-        confidence_level=params.confidence_level,
-        frequency_bins=params.frequency_bins,
-        alpha=0.05,
-    )
-    try:
-        descriptive = compute_descriptive(
-            DescriptiveInput(
-                table_id=data.table_id,
-                table_name=data.table_name,
-                kind=data.kind,
-                column_titles=data.column_titles,
-                rows=data.rows,
-            ),
-            descriptive_params,
-        )
-    except DescriptiveInputError as exc:
-        raise GraphInputError(str(exc)) from exc
+
+def compute_column_graph(
+    data: ColumnGraphInput,
+    params: ColumnGraphParams,
+    *,
+    descriptive: DescriptiveResult,
+    posthoc: Any = None,
+) -> ColumnGraphResult:
+    """Build a Plotly figure and column availability notes from precomputed analyses."""
+    validate_column_graph_input(data)
+    if len(descriptive.columns) != len(data.column_titles):
+        raise GraphInputError("Column graphs require one descriptive result per column.")
 
     scenes = [
         ColumnScene(
@@ -66,15 +56,11 @@ def compute_column_graph(data: ColumnGraphInput, params: ColumnGraphParams) -> C
     rank_intervals: list[RankDifferenceInterval] = []
     interval_graph = params.graph_type in {"effect-size", "rank-interval"}
     if params.bracket_source is not None:
+        if posthoc is None:
+            raise GraphInputError("Bracket source requires a precomputed post-hoc result.")
         resolved_brackets = resolve_posthoc_brackets(
             params.bracket_source,
-            table_id=data.table_id,
-            table_name=data.table_name,
-            kind=data.kind,
-            columns=[
-                {"title": title, "role": "value", "group": None} for title in data.column_titles
-            ],
-            rows=data.rows,
+            posthoc,
             include_effect_sizes=params.graph_type == "effect-size",
             include_rank_intervals=params.graph_type == "rank-interval",
         )
