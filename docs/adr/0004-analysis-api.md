@@ -78,9 +78,9 @@ to request computed results without moving any statistical logic into TypeScript
   Dunnett, Kruskal-Wallis, Friedman, Nemenyi, repeated-measures ANOVA,
   repeated-measures two-way ANOVA, repeated-measures simple effects,
   repeated-measures post-hoc, Dunn post-hoc,
-  and volcano graph panels. XY tables render simple linear regression, nonlinear
-  regression, nonlinear model comparison, global nonlinear model comparison, and
-  XY graph panels. Each panel calls its
+  and volcano graph panels. XY tables render simple linear regression, Deming
+  regression, nonlinear regression, nonlinear model comparison, global nonlinear
+  model comparison, and XY graph panels. Each panel calls its
   endpoint through TanStack Query after
   each successful save revision and when the user submits explicit analysis options.
   The frontend only renders returned values; it never computes statistics.

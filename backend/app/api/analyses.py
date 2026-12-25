@@ -17,6 +17,10 @@ from app.jobs.analysis_executor import (
 )
 from app.models import DataTable, User
 from app.services import tables as table_service
+from app.stats.deming_regression_models import (
+    DemingRegressionParams,
+    DemingRegressionResult,
+)
 from app.stats.descriptive import (
     DescriptiveParams,
     DescriptiveResult,
@@ -216,6 +220,22 @@ def simple_linear_regression_analysis(
     return _run_analysis(
         db, executor, table, "simple-linear-regression", resolved, SimpleLinearRegressionResult
     )
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/deming-regression",
+    response_model=DemingRegressionResult,
+)
+def deming_regression_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    executor: AnalysisExecutorDep,
+    params: DemingRegressionParams | None = Body(default=None),
+) -> DemingRegressionResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else DemingRegressionParams()
+    return _run_analysis(db, executor, table, "deming-regression", resolved, DemingRegressionResult)
 
 
 @router.post(

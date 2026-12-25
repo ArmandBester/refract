@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { ApiError, getTable } from "../api/client";
+import DemingRegressionPanel from "./DemingRegressionPanel";
 import DescriptivePanel from "./DescriptivePanel";
 import DunnPosthocPanel from "./DunnPosthocPanel";
 import FriedmanPanel from "./FriedmanPanel";
@@ -114,6 +115,9 @@ export default function TablePage() {
         <>
           {xColumnCount === 1 && (
             <SimpleLinearRegressionPanel tableId={table.id} revision={revision} />
+          )}
+          {xColumnCount === 1 && yColumnCount === 1 && (
+            <DemingRegressionPanel tableId={table.id} revision={revision} />
           )}
           {xColumnCount === 1 && (
             <NonlinearRegressionPanel tableId={table.id} revision={revision} />

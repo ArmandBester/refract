@@ -1,0 +1,61 @@
+{
+  "cases": [
+{
+  "params": {"confidence_level": 0.94999999999999996, "alpha": 0.050000000000000003, "error_variance_ratio": 1},
+  "n_pairs": 8,
+  "available": true,
+  "slope": 1.9994755936575928,
+  "intercept": 0.027359828540831188,
+  "slope_standard_error": 0.026178479455126961,
+  "intercept_standard_error": 0.12363935332692808,
+  "slope_ci_lower": 1.9354191620338874,
+  "slope_ci_upper": 2.0635320252812979,
+  "intercept_ci_lower": -0.27517477038272925,
+  "intercept_ci_upper": 0.32989442746439163,
+  "residual_degrees_of_freedom": 6
+},
+{
+  "params": {"confidence_level": 0.94999999999999996, "alpha": 0.050000000000000003, "error_variance_ratio": 4},
+  "n_pairs": 8,
+  "available": true,
+  "slope": 1.9987786806420402,
+  "intercept": 0.03049593711081755,
+  "slope_standard_error": 0.026263997521463321,
+  "intercept_standard_error": 0.12331736295309359,
+  "slope_ci_lower": 1.9345129938483296,
+  "slope_ci_upper": 2.0630443674357508,
+  "intercept_ci_lower": -0.27125077975105266,
+  "intercept_ci_upper": 0.33224265397268776,
+  "residual_degrees_of_freedom": 6
+},
+{
+  "params": {"confidence_level": 0.94999999999999996, "alpha": 0.050000000000000003, "error_variance_ratio": 0.25},
+  "n_pairs": 8,
+  "available": true,
+  "slope": 1.9998036889972859,
+  "intercept": 0.02588339951221208,
+  "slope_standard_error": 0.026137271294408879,
+  "intercept_standard_error": 0.12379029210750078,
+  "slope_ci_lower": 1.9358480901104056,
+  "slope_ci_upper": 2.063759287884166,
+  "intercept_ci_lower": -0.27702053330232906,
+  "intercept_ci_upper": 0.32878733232675322,
+  "residual_degrees_of_freedom": 6
+},
+{
+  "params": {"confidence_level": 0.90000000000000002, "alpha": 0.10000000000000001, "error_variance_ratio": 1.5},
+  "n_pairs": 8,
+  "available": true,
+  "slope": 1.9993065993392887,
+  "intercept": 0.028120302973199784,
+  "slope_standard_error": 0.026199471772998136,
+  "intercept_standard_error": 0.12356144048318736,
+  "slope_ci_lower": 1.9483963024300814,
+  "slope_ci_upper": 2.0502168962484961,
+  "intercept_ci_lower": -0.21198185160579508,
+  "intercept_ci_upper": 0.26822245755219465,
+  "residual_degrees_of_freedom": 6
+}
+  ]
+}
+

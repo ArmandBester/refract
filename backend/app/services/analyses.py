@@ -18,6 +18,13 @@ from app.graphs.residual_plots import (
 )
 from app.models import DataTable
 from app.stats.column_data import column_title
+from app.stats.deming_regression import compute_deming_regression
+from app.stats.deming_regression_models import (
+    DemingRegressionColumn,
+    DemingRegressionInput,
+    DemingRegressionParams,
+    DemingRegressionResult,
+)
 from app.stats.descriptive import (
     ColumnStats,
     DescriptiveInput,
@@ -902,6 +909,34 @@ def simple_linear_regression_table(
         table_to_simple_linear_regression_input(table), params
     )
     return _with_plots(result, {"residual_plot": build_simple_linear_residual_plot(result)})
+
+
+def table_to_deming_regression_input(
+    table: DataTable,
+) -> DemingRegressionInput:
+    columns: list[DemingRegressionColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        columns.append(
+            DemingRegressionColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+            )
+        )
+    return DemingRegressionInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def deming_regression_table(
+    table: DataTable, params: DemingRegressionParams
+) -> DemingRegressionResult:
+    """Run unweighted Deming regression on a table snapshot."""
+    return compute_deming_regression(table_to_deming_regression_input(table), params)
 
 
 def table_to_multiple_linear_regression_input(

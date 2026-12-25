@@ -1337,18 +1337,19 @@ panel and trace counts. Result views update their residual plot caption.
    and bounds, shared-parameter global fits, XY graph support for global fits,
    confidence bands and residual plots, per-series XY styles, interpolation,
    weighting, model comparison, and result plots. Residual plots and regression
-   diagnostics are complete through slice 55.
+   diagnostics are complete through slice 55, and Deming regression is complete in
+   slice 61.
 2. Cross-cutting work is complete through slice 60: figure and diagnostic table
    exports (slice 56), saved analyses with pinned result cards (slice 57),
    process-pool analysis execution with a result cache (slice 58), async
    analysis jobs with SSE progress (slice 59), and graph analyses and exports
    through the executor (slice 60).
-3. Remaining Phase 3 roadmap items from `docs/playbook/roadmap.md`: Deming
-   regression and comparing slopes/intercepts; more nonlinear equations
-   (currently 6, with a roadmap target of 20+); robust fitting and outlier
-   identification; parameter comparison between datasets and profile-likelihood
-   or asymmetric confidence intervals; user-defined equations through the safe
-   evaluator; and prediction bands for nonlinear fits.
+3. Phase 3 Deming regression is complete (slice 61). Remaining Phase 3 roadmap
+   items from `docs/playbook/roadmap.md`: comparing slopes/intercepts; more
+   nonlinear equations (currently 6, with a roadmap target of 20+); robust
+   fitting and outlier identification; parameter comparison between datasets and
+   profile-likelihood or asymmetric confidence intervals; user-defined equations
+   through the safe evaluator; and prediction bands for nonlinear fits.
 4. After Phase 3 comes Phase 4: contingency tables, survival analyses,
    parts-of-whole graphs, ROC curves, and Bland-Altman plots.
 5. Track Mean/SD/N summary-statistic entry as a later product slice.
@@ -1364,7 +1365,8 @@ panel and trace counts. Result views update their residual plot caption.
   statistics, one-sample t/Wilcoxon tests, two-group comparisons, multiple t tests with
   FDR/Bonferroni adjustment, one-way/repeated-measures/two-way/mixed ANOVA,
   Kruskal-Wallis, Friedman, Nemenyi, post-hoc comparisons, simple and multiple linear
-  regression, nonlinear curve fitting and model comparison, and graphs for Column
+  regression, Deming regression, nonlinear curve fitting and model comparison, and
+  graphs for Column
   (dot/bar/box/violin/QQ/histogram), XY (scatter/line/nonlinear), Grouped (bar), and
   Volcano tables work. Saved analyses, async analysis jobs, process-pool execution,
   and content-hash result caching are implemented. Graph core/style settings and
@@ -1485,6 +1487,7 @@ panel and trace counts. Result views update their residual plot caption.
   and routes; frontend lint and build pass.
 
 
+
 ### Phase 3 — Graph analyses through the executor (slice 60)
 
 - Moved Column, Grouped, and Volcano graph analyses and their exports through
@@ -1500,3 +1503,21 @@ panel and trace counts. Result views update their residual plot caption.
   calls, bracket sources, exports, timeout, and memory failure. Updated unit and
   golden graph tests for the precomputed-result builders. Updated ADR 0005,
   ADR 0010, and the Column, Grouped, Volcano, and export docs.
+
+
+### Phase 3 — Deming regression (slice 61)
+
+- Added unweighted Deming regression for XY tables with exactly one X and one Y
+  column. The explicit `error_variance_ratio` is Y error variance divided by X
+  error variance and defaults to 1.0. Results echo the confidence level, alpha,
+  ratio, and jackknife interval method. Standard errors and confidence intervals
+  use leave-one-out jackknife estimates. Results include assumption checks on
+  vertical residuals and a plain-language summary.
+- Added `POST /api/tables/{table_id}/analyses/deming-regression`, registered the
+  analysis for saved analyses and async jobs, and added the Deming regression
+  panel and result view on XY tables with one X and one Y column.
+- Added R golden fixture `backend/tests/golden/deming_regression/` checked against
+  `mcr` 1.3.3.1 `mcreg` with Deming regression and jackknife intervals. Added unit
+  and API tests for reference values, error variance ratios, negative slopes,
+  missing and non-numeric rows, unavailable cases, validation, worker execution,
+  and saved analyses. Updated ADR 0004, README, and `docs/stats/deming-regression.md`.

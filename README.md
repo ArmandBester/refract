@@ -14,7 +14,7 @@ adjustment, ordinary or Welch one-way ANOVA, Tukey HSD, Games-Howell, Tamhane T2
 Dunnett, and Dunn post-hoc comparisons, Kruskal-Wallis, Friedman, Nemenyi, one-way
 repeated-measures ANOVA, two-way ANOVA, repeated-measures two-way ANOVA (mixed
 design), repeated-measures simple-effects post-hoc tests, and repeated-measures
-post-hoc pairwise tests on Grouped tables, simple linear and multiple linear
+post-hoc pairwise tests on Grouped tables, simple linear, Deming, and multiple linear
 regression, nonlinear curve fitting (fixed values, bounds, shared-parameter global
 fits, weighting, interpolation, model comparison, confidence bands, and residual
 plots), saved analyses with pinned result cards, and async analysis jobs with SSE
@@ -182,6 +182,8 @@ jobs and receive progress and results over Server-Sent Events. Defaults are
 - [docs/stats/global-nonlinear-model-comparison.md](docs/stats/global-nonlinear-model-comparison.md) —
   global nonlinear model comparison with shared parameters across Y columns,
   AICc, nested extra sum-of-squares F tests, weighting, and R validation.
+- [docs/stats/deming-regression.md](docs/stats/deming-regression.md) — Deming regression,
+  jackknife confidence intervals, formulas, and R `mcr` validation.
 - [docs/graphs/column.md](docs/graphs/column.md) — Column graph types, options, and
   validation.
 - [docs/graphs/xy.md](docs/graphs/xy.md) — XY scatter/line graphs, row ordering, and

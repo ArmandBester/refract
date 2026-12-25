@@ -26,6 +26,7 @@ EXPECTED_KEYS = {
     "repeated-measures-posthoc",
     "repeated-measures-mixed-model",
     "simple-linear-regression",
+    "deming-regression",
     "multiple-linear-regression",
     "nonlinear-regression",
     "nonlinear-model-comparison",

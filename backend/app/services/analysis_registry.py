@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from app.models import DataTable
 from app.services import analyses as analysis_service
+from app.stats.deming_regression_models import DemingRegressionParams
 from app.stats.descriptive import DescriptiveParams
 from app.stats.dunn import DunnPosthocParams
 from app.stats.dunnett import DunnettParams
@@ -142,6 +143,12 @@ ANALYSIS_SPECS: dict[str, AnalysisSpec] = {
         "Simple linear regression and correlation",
         SimpleLinearRegressionParams,
         analysis_service.simple_linear_regression_table,
+    ),
+    "deming-regression": AnalysisSpec(
+        "deming-regression",
+        "Deming regression",
+        DemingRegressionParams,
+        analysis_service.deming_regression_table,
     ),
     "multiple-linear-regression": AnalysisSpec(
         "multiple-linear-regression",

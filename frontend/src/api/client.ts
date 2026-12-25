@@ -2974,6 +2974,56 @@ export function computeSimpleLinearRegression(
   return runAnalysisJob<SimpleLinearRegressionResult>(tableId, "simple-linear-regression", params);
 }
 
+export interface DemingRegressionParams {
+  confidence_level: number;
+  alpha: number;
+  error_variance_ratio: number;
+}
+
+export interface DemingRegressionResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: DemingRegressionParams;
+  x_column_index: number;
+  x_column_title: string;
+  y_column_index: number;
+  y_column_title: string;
+  n_pairs: number;
+  missing_pairs: number;
+  non_numeric_pairs: number;
+  available: boolean;
+  confidence_interval_method: "jackknife";
+  slope: number | null;
+  intercept: number | null;
+  slope_standard_error: number | null;
+  intercept_standard_error: number | null;
+  slope_ci_lower: number | null;
+  slope_ci_upper: number | null;
+  intercept_ci_lower: number | null;
+  intercept_ci_upper: number | null;
+  residual_degrees_of_freedom: number | null;
+  note?: string | null;
+  diagnostics: {
+    shapiro_wilk_statistic: number | null;
+    shapiro_wilk_p_value: number | null;
+    runs: number | null;
+    expected_runs: number | null;
+    runs_z: number | null;
+    runs_p_value: number | null;
+    residuals: number[];
+  };
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeDemingRegression(
+  tableId: number | string,
+  params: DemingRegressionParams,
+): Promise<DemingRegressionResult> {
+  return runAnalysisJob<DemingRegressionResult>(tableId, "deming-regression", params);
+}
+
 export interface MultipleLinearRegressionParams {
   confidence_level: number;
   alpha: number;

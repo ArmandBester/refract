@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import type {
+  DemingRegressionResult,
   DescriptiveResult,
   DunnPosthocResult,
   DunnettResult,
@@ -32,6 +33,7 @@ import type {
   TwoGroupResult,
   TwoWayAnovaResult,
 } from "../api/client";
+import DemingRegressionResultView from "./DemingRegressionResultView";
 import DescriptiveResultView from "./DescriptiveResultView";
 import DunnPosthocResultView from "./DunnPosthocResultView";
 import DunnettResultView from "./DunnettResultView";
@@ -110,6 +112,9 @@ const VIEWS: Record<string, (result: unknown) => ReactNode> = {
   ),
   "simple-linear-regression": (result) => (
     <SimpleLinearRegressionResultView result={result as SimpleLinearRegressionResult} />
+  ),
+  "deming-regression": (result) => (
+    <DemingRegressionResultView result={result as DemingRegressionResult} />
   ),
   "multiple-linear-regression": (result) => (
     <MultipleLinearRegressionResultView result={result as MultipleLinearRegressionResult} />
