@@ -57,21 +57,24 @@ def band_points_from_gradient(
     gradient: np.ndarray,
     covariance: np.ndarray | None,
     t_critical: float,
+    extra_variance: float = 0.0,
 ) -> list[BandPoint]:
-    """Return delta-method confidence limits from a curve gradient."""
+    """Return delta-method limits from a curve gradient, plus optional extra variance."""
     if covariance is None or gradient.shape[1] == 0:
         return []
     try:
         variance = np.einsum("ij,jk,ik->i", gradient, covariance, gradient)
     except (ValueError, FloatingPointError, np.linalg.LinAlgError):
         return []
+    total_variance = np.maximum(variance, 0.0) + extra_variance
     if not (
         bool(np.all(np.isfinite(gradient)))
         and bool(np.all(np.isfinite(variance)))
+        and bool(np.all(np.isfinite(total_variance)))
         and bool(np.all(np.isfinite(curve)))
     ):
         return []
-    half_width = t_critical * np.sqrt(np.maximum(variance, 0.0))
+    half_width = t_critical * np.sqrt(total_variance)
     if not bool(np.all(np.isfinite(half_width))):
         return []
     return [
@@ -91,15 +94,16 @@ def band_points_for_function(
     theta: np.ndarray,
     covariance: np.ndarray | None,
     t_critical: float,
+    extra_variance: float = 0.0,
 ) -> list[BandPoint]:
-    """Return delta-method confidence limits for a curve function of theta."""
+    """Return delta-method limits for a curve function of theta."""
     if covariance is None:
         return []
     try:
         gradient = numeric_jacobian(function, theta)
     except (ValueError, FloatingPointError, np.linalg.LinAlgError):
         return []
-    return band_points_from_gradient(grid, curve, gradient, covariance, t_critical)
+    return band_points_from_gradient(grid, curve, gradient, covariance, t_critical, extra_variance)
 
 
 def curve_function(
@@ -126,14 +130,15 @@ def confidence_band_points(
     free_names: list[str],
     covariance: np.ndarray | None,
     t_critical: float,
+    extra_variance: float = 0.0,
 ) -> list[BandPoint]:
-    """Return delta-method confidence limits for a separate fit curve."""
+    """Return delta-method limits for a separate fit curve."""
     if covariance is None or not free_names:
         return []
     theta = np.asarray([values[name] for name in free_names], dtype=float)
     evaluate = curve_function(equation, values, free_names)
     return band_points_for_function(
-        partial(evaluate, grid), grid, curve, theta, covariance, t_critical
+        partial(evaluate, grid), grid, curve, theta, covariance, t_critical, extra_variance
     )
 
 

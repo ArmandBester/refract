@@ -62,6 +62,10 @@ def _fit_result(fit: NonlinearFit) -> NonlinearFitResult:
             NonlinearBandPoint(x=point.x, lower=point.lower, upper=point.upper)
             for point in fit.confidence_band
         ],
+        prediction_band=[
+            NonlinearBandPoint(x=point.x, lower=point.lower, upper=point.upper)
+            for point in fit.prediction_band
+        ],
         residual_points=[
             NonlinearResidualPoint(
                 x=point.x,

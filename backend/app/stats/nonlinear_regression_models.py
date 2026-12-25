@@ -222,6 +222,7 @@ class NonlinearFitResult(BaseModel):
     residual_standard_error: float | None = None
     curve: list[NonlinearCurvePoint] = Field(default_factory=list)
     confidence_band: list[NonlinearBandPoint] = Field(default_factory=list)
+    prediction_band: list[NonlinearBandPoint] = Field(default_factory=list)
     residual_points: list[NonlinearResidualPoint] = Field(default_factory=list)
     interpolations: list[NonlinearInterpolationResult] = Field(default_factory=list)
     domain_out_pairs: int = 0
@@ -273,6 +274,7 @@ class NonlinearGlobalYResult(BaseModel):
     r_squared: float | None = None
     curve: list[NonlinearCurvePoint] = Field(default_factory=list)
     confidence_band: list[NonlinearBandPoint] = Field(default_factory=list)
+    prediction_band: list[NonlinearBandPoint] = Field(default_factory=list)
     residual_points: list[NonlinearResidualPoint] = Field(default_factory=list)
     interpolations: list[NonlinearInterpolationResult] = Field(default_factory=list)
     diagnostics: ResidualDiagnostics

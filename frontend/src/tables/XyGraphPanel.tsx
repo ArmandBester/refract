@@ -292,7 +292,7 @@ function XyGraphPanelContent({
             show the fitted line, confidence and prediction bands, a standardized
             residual plot, and a Cook's distance plot with threshold lines.
             Nonlinear curves use one selected equation and draw observed points,
-            the fitted curve, a confidence band, and a residual plot below. Shared
+            the fitted curve, confidence and prediction bands, and a residual plot below. Shared
             parameters fit all Y columns together and draw one band and residual
             panel per Y column. Multi-Y graphs accept optional per-series colors
             and point shapes in Y-column order. Optional target Y values mark

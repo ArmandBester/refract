@@ -424,7 +424,9 @@ def test_all_fixed_parameters_skip_optimization() -> None:
     assert all(parameter.ci_lower is None for parameter in fit.parameters)
     assert len(fit.curve) == 100
     assert fit.confidence_band == []
+    assert fit.prediction_band == []
     assert fit.note is not None and "Confidence bands are not available" in fit.note
+    assert "Prediction bands are not available" in fit.note
     assert len(fit.residual_points) == len(rows)
     assert all(point.standardized_residual == 0.0 for point in fit.residual_points)
 
@@ -442,13 +444,24 @@ def test_confidence_band_and_residual_points_for_separate_fit() -> None:
     wide = compute(rows, equation="linear", confidence_level=0.99).y_results[0].fit
     assert narrow.available and wide.available
     assert len(wide.confidence_band) == len(wide.curve) == 100
-    for point, curve_point in zip(wide.confidence_band, wide.curve, strict=True):
+    assert len(wide.prediction_band) == len(wide.curve) == 100
+    for point, prediction, curve_point in zip(
+        wide.confidence_band, wide.prediction_band, wide.curve, strict=True
+    ):
         assert point.x == pytest.approx(curve_point.x)
+        assert prediction.x == pytest.approx(curve_point.x)
         assert point.lower < curve_point.y < point.upper
+        assert prediction.lower < curve_point.y < prediction.upper
+        assert prediction.lower < point.lower and point.upper < prediction.upper
     mid = len(wide.confidence_band) // 2
     narrow_width = narrow.confidence_band[mid].upper - narrow.confidence_band[mid].lower
     wide_width = wide.confidence_band[mid].upper - wide.confidence_band[mid].lower
     assert wide_width > narrow_width > 0.0
+    narrow_prediction = narrow.prediction_band[mid]
+    wide_prediction = wide.prediction_band[mid]
+    assert wide_prediction.upper - wide_prediction.lower > (
+        narrow_prediction.upper - narrow_prediction.lower
+    )
 
     result = compute(rows, equation="linear")
     fit = result.y_results[0].fit
@@ -468,9 +481,11 @@ def test_poorly_determined_fit_omits_confidence_band_with_note() -> None:
     fit = result.y_results[0].fit
     assert fit.available is True
     assert fit.confidence_band == []
+    assert fit.prediction_band == []
     assert fit.note is not None
     assert "poorly determined" in fit.note
     assert "Confidence bands are not available" in fit.note
+    assert "Prediction bands are not available" in fit.note
     assert len(fit.residual_points) == len(rows)
     assert all(point.standardized_residual is not None for point in fit.residual_points)
 
@@ -562,6 +577,11 @@ def test_weighted_fit_uses_weights_and_echoes_choice() -> None:
     assert result.y_results[0].weighted_out_pairs == 0
     assert result.y_results[0].n_pairs == len(rows)
     assert fit.n == len(rows)
+    assert len(fit.confidence_band) == 100
+    assert fit.prediction_band == []
+    assert (
+        fit.note is not None and "Prediction bands are not available for weighted fits" in fit.note
+    )
 
     xs = np.arange(1.0, len(rows) + 1.0)
     values = np.asarray(ys, dtype=float)

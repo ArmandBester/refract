@@ -78,6 +78,12 @@ def test_shared_slope_with_separate_intercepts_recovers_truth() -> None:
         assert y_result.parameters[0].standard_error is not None
         assert y_result.r_squared == pytest.approx(1.0, abs=1e-8)
         assert len(y_result.curve) == 100
+        assert len(y_result.prediction_band) == 100
+        for point, prediction, curve_point in zip(
+            y_result.confidence_band, y_result.prediction_band, y_result.curve, strict=True
+        ):
+            assert prediction.x == pytest.approx(curve_point.x)
+            assert prediction.lower <= point.lower and point.upper <= prediction.upper
     assert {check.name for check in result.checks} == {
         "Y1: residual normality",
         "Y1: residual independence",
@@ -201,6 +207,9 @@ def test_weighted_global_fit_uses_joint_weights() -> None:
     assert fit is not None and fit.available is True
     assert fit.n == 12
     assert [yr.weighted_out_pairs for yr in result.global_y_results] == [0, 0]
+    assert all(yr.prediction_band == [] for yr in result.global_y_results)
+    assert fit.note is not None
+    assert "Prediction bands are not available for weighted fits" in fit.note
 
     xs = np.arange(1.0, 7.0)
     y1 = np.asarray([row[1] for row in rows], dtype=float)

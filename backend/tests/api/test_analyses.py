@@ -4333,6 +4333,10 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
         )
         assert len(fit["curve"]) == 100
         assert len(fit["confidence_band"]) == 100
+        assert len(fit["prediction_band"]) == 100
+        mid = len(fit["confidence_band"]) // 2
+        assert fit["prediction_band"][mid]["lower"] < fit["confidence_band"][mid]["lower"]
+        assert fit["prediction_band"][mid]["upper"] > fit["confidence_band"][mid]["upper"]
         assert len(fit["residual_points"]) == 9
         assert fit["interpolations"] == []
         assert len(result["diagnostics"]["residuals"]) == 9
@@ -4367,6 +4371,11 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
         assert weighted_data["params"]["weight_by"] == "inverse_y_squared"
         assert weighted_data["y_results"][0]["weighted_out_pairs"] == 0
         assert weighted_data["y_results"][0]["fit"]["available"] is True
+        assert weighted_data["y_results"][0]["fit"]["prediction_band"] == []
+        assert (
+            "Prediction bands are not available for weighted fits"
+            in (weighted_data["y_results"][0]["fit"]["note"])
+        )
 
         explicit = client.post(
             f"/api/tables/{table['id']}/analyses/nonlinear-regression",
@@ -4526,9 +4535,13 @@ def test_nonlinear_regression_global_endpoint(app_factory) -> None:
         assert y1["title"] == "Y1"
         assert y2["title"] == "Y2"
         assert len(y1["confidence_band"]) == 100
+        assert len(y1["prediction_band"]) == 100
         assert len(y1["residual_points"]) == 6
         assert len(y2["confidence_band"]) == 100
+        assert len(y2["prediction_band"]) == 100
         assert len(y2["residual_points"]) == 6
+        assert y1["prediction_band"][0]["lower"] <= y1["confidence_band"][0]["lower"]
+        assert y1["prediction_band"][0]["upper"] >= y1["confidence_band"][0]["upper"]
         assert y1["parameters"][0]["estimate"] == pytest.approx(2.0, rel=1e-5)
         assert y2["parameters"][0]["estimate"] == pytest.approx(5.0, rel=1e-5)
         checks = {check["name"] for check in data["checks"]}
@@ -4538,7 +4551,7 @@ def test_nonlinear_regression_global_endpoint(app_factory) -> None:
         assert data["global_plot"]["layout"]["title"]["text"] == (
             "Global nonlinear fit: straight line"
         )
-        assert len(data["global_plot"]["data"]) == 8
+        assert len(data["global_plot"]["data"]) == 12
         assert data["residual_plot"] is not None
         assert data["residual_plot"]["layout"]["title"]["text"] == "Residuals: straight line"
         assert len(data["residual_plot"]["data"]) == 8
@@ -4582,6 +4595,9 @@ def test_nonlinear_regression_global_endpoint(app_factory) -> None:
         assert weighted_data["params"]["weight_by"] == "inverse_y_squared"
         assert all(
             y_result["weighted_out_pairs"] == 0 for y_result in weighted_data["global_y_results"]
+        )
+        assert all(
+            y_result["prediction_band"] == [] for y_result in weighted_data["global_y_results"]
         )
 
         edited = client.patch(

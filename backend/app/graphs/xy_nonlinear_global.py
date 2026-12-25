@@ -80,6 +80,16 @@ def build_nonlinear_global_figure(
         resolved = resolve_series_style(style, series_index)
         grid_x = [point.x for point in y_result.curve]
         curve_y = [point.y for point in y_result.curve]
+        if y_result.prediction_band:
+            add_band(
+                figure,
+                [point.x for point in y_result.prediction_band],
+                [point.lower for point in y_result.prediction_band],
+                [point.upper for point in y_result.prediction_band],
+                name=f"{level} prediction band: {escape_text(scene.title)}",
+                color=resolved.color,
+                alpha=0.12,
+            )
         if y_result.confidence_band:
             add_band(
                 figure,

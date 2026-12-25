@@ -27,6 +27,7 @@ OBSERVED_COLOR = "#374151"
 OBSERVED_POINT_SIZE = 8.0
 CURVE_LINE_WIDTH = 2.2
 BAND_ALPHA = 0.22
+PREDICTION_BAND_ALPHA = 0.12
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,7 @@ class _Band:
     name: str
     points: Sequence[tuple[float, float, float]]
     color: str
+    alpha: float = BAND_ALPHA
 
 
 @dataclass(frozen=True)
@@ -48,7 +50,7 @@ class _Panel:
     title: str
     observations: Sequence[NonlinearCurvePoint]
     curves: Sequence[_Curve]
-    band: _Band | None = None
+    bands: Sequence[_Band] = ()
 
 
 def _build_figure(title: str, x_title: str, panels: Sequence[_Panel]) -> FigurePayload | None:
@@ -93,11 +95,11 @@ def _build_figure(title: str, x_title: str, panels: Sequence[_Panel]) -> FigureP
                 row=row,
                 col=1,
             )
-        if panel.band is not None:
+        for band in panel.bands:
             figure.add_trace(
                 go.Scatter(
-                    x=[point[0] for point in panel.band.points],
-                    y=[point[1] for point in panel.band.points],
+                    x=[point[0] for point in band.points],
+                    y=[point[1] for point in band.points],
                     mode="lines",
                     line={"width": 0},
                     showlegend=False,
@@ -108,14 +110,14 @@ def _build_figure(title: str, x_title: str, panels: Sequence[_Panel]) -> FigureP
             )
             figure.add_trace(
                 go.Scatter(
-                    x=[point[0] for point in panel.band.points],
-                    y=[point[2] for point in panel.band.points],
+                    x=[point[0] for point in band.points],
+                    y=[point[2] for point in band.points],
                     mode="lines",
                     line={"width": 0},
                     fill="tonexty",
-                    fillcolor=rgba(panel.band.color, BAND_ALPHA),
-                    name=panel.band.name,
-                    showlegend=show_legend(panel.band.name),
+                    fillcolor=rgba(band.color, band.alpha),
+                    name=band.name,
+                    showlegend=show_legend(band.name),
                     hoverinfo="skip",
                 ),
                 row=row,
@@ -180,19 +182,30 @@ def build_global_fit_plot(result: NonlinearRegressionResult) -> FigurePayload | 
                     color=MODEL_A_COLOR,
                 )
             )
-        band = None
+        bands: list[_Band] = []
+        if yr.prediction_band:
+            bands.append(
+                _Band(
+                    name=f"{level:g}% prediction band",
+                    points=[(point.x, point.lower, point.upper) for point in yr.prediction_band],
+                    color=MODEL_A_COLOR,
+                    alpha=PREDICTION_BAND_ALPHA,
+                )
+            )
         if yr.confidence_band:
-            band = _Band(
-                name=f"{level:g}% confidence band",
-                points=[(point.x, point.lower, point.upper) for point in yr.confidence_band],
-                color=MODEL_A_COLOR,
+            bands.append(
+                _Band(
+                    name=f"{level:g}% confidence band",
+                    points=[(point.x, point.lower, point.upper) for point in yr.confidence_band],
+                    color=MODEL_A_COLOR,
+                )
             )
         panels.append(
             _Panel(
                 title=yr.title,
                 observations=observations,
                 curves=curves,
-                band=band,
+                bands=bands,
             )
         )
     return _build_figure(

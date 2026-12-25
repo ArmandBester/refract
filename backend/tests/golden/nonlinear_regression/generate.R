@@ -614,11 +614,18 @@ for (i in seq_along(cases)) {
   theta <- if (!is.null(fit)) as.numeric(coef(fit)[free_names]) else numeric(0)
   covariance <- if (!is.null(fit) && length(free_names) > 0) vcov(fit) else NULL
   band_json <- ""
+  prediction_json <- ""
   if (!is.null(fit)) {
     gradient <- central_difference_gradient(single_fn, grid, theta)
     variance <- rowSums((gradient %*% covariance) * gradient)
     half_width <- t_critical * sqrt(pmax(0, variance))
     band_json <- json_band(grid, curve_y - half_width, curve_y + half_width)
+    if (weight_by == "none") {
+      prediction_half <- t_critical * sqrt(residual_se^2 + pmax(0, variance))
+      prediction_json <- json_band(
+        grid, curve_y - prediction_half, curve_y + prediction_half
+      )
+    }
   }
   interpolation_targets <- if (is.null(case$interpolation_y)) NULL else case$interpolation_y
   interpolations_json <- json_interpolations(
@@ -689,6 +696,7 @@ for (i in seq_along(cases)) {
           "residual_standard_error": %.17g,
           "curve": [%s],
           "confidence_band": [%s],
+          "prediction_band": [%s],
           "residual_points": [%s],
           "residual_order": %s,
           "normal_qq": %s,
@@ -731,6 +739,7 @@ for (i in seq_along(cases)) {
     residual_se,
     curve_json,
     band_json,
+    prediction_json,
     residual_points_json,
     residual_guides$order,
     residual_guides$qq,
@@ -999,6 +1008,13 @@ for (i in seq_along(global_cases)) {
     variance_g <- rowSums((grad_g %*% joint_covariance) * grad_g)
     half_g <- t_critical * sqrt(pmax(0, variance_g))
     band_json_g <- json_band(grid, curve_y - half_g, curve_y + half_g)
+    prediction_json_g <- ""
+    if (weight_by == "none") {
+      prediction_half_g <- t_critical * sqrt(residual_se^2 + pmax(0, variance_g))
+      prediction_json_g <- json_band(
+        grid, curve_y - prediction_half_g, curve_y + prediction_half_g
+      )
+    }
     residual_points_json_g <- json_residual_points(
       x_group, y_group, res_group, residual_se, weighted_res_group
     )
@@ -1070,6 +1086,7 @@ for (i in seq_along(global_cases)) {
         "r_squared": %.17g,
         "curve": [%s],
         "confidence_band": [%s],
+        "prediction_band": [%s],
         "residual_points": [%s],
         "residual_order": %s,
         "normal_qq": %s,
@@ -1094,6 +1111,7 @@ for (i in seq_along(global_cases)) {
       r2_group,
       curve_json,
       band_json_g,
+      prediction_json_g,
       residual_points_json_g,
       residual_guides_g$order,
       residual_guides_g$qq,

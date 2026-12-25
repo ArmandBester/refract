@@ -297,13 +297,16 @@ def test_nonlinear_graph_draws_fitted_curve_and_reports_safe_failures() -> None:
     assert result.params.equation == "linear"
     assert result.series[0].available is True
     traces = result.figure.data
-    assert len(traces) == 5
-    assert traces[1]["name"] == "90% confidence band"
+    assert len(traces) == 7
+    assert traces[1]["name"] == "90% prediction band"
     assert traces[1]["fill"] == "tonexty"
-    assert traces[2]["name"] == "Fitted straight line"
-    assert traces[3]["name"] == "Y"
-    assert traces[4]["name"] == "Standardized residuals"
-    curve = traces[2]
+    assert traces[1]["fillcolor"] == "rgba(47,111,159,0.12)"
+    assert traces[3]["name"] == "90% confidence band"
+    assert traces[3]["fill"] == "tonexty"
+    assert traces[4]["name"] == "Fitted straight line"
+    assert traces[5]["name"] == "Y"
+    assert traces[6]["name"] == "Standardized residuals"
+    curve = traces[4]
     assert curve["mode"] == "lines"
     assert len(curve["x"]) == 100
     assert curve["x"][0] == 1.0
@@ -313,7 +316,7 @@ def test_nonlinear_graph_draws_fitted_curve_and_reports_safe_failures() -> None:
     assert result.figure.layout["template"] == {}
     assert result.figure.layout["yaxis2"]["title"]["text"] == "Standardized residual"
     assert result.figure.layout["xaxis2"]["title"]["text"] == "X"
-    residual_trace = traces[4]
+    residual_trace = traces[6]
     assert residual_trace["mode"] == "markers"
     assert residual_trace["x"] == [1.0, 2.0, 3.0, 4.0, 5.0]
     assert len(residual_trace["y"]) == 5
@@ -331,6 +334,8 @@ def test_nonlinear_graph_draws_fitted_curve_and_reports_safe_failures() -> None:
     assert constrained.series[0].available is True
     assert constrained.params.fixed_values == {"Intercept": 2.5}
     assert [trace.get("name") for trace in constrained.figure.data] == [
+        None,
+        "95% prediction band",
         None,
         "95% confidence band",
         "Fitted straight line",
@@ -374,13 +379,15 @@ def test_nonlinear_graph_draws_interpolated_points_and_error_bars() -> None:
     names = [trace.get("name") for trace in result.figure.data]
     assert names == [
         None,
+        "95% prediction band",
+        None,
         "95% confidence band",
         "Fitted straight line",
         "Y",
         "Interpolated Y = 7",
         "Standardized residuals",
     ]
-    trace = result.figure.data[4]
+    trace = result.figure.data[6]
     assert trace["mode"] == "markers"
     assert trace["marker"] == {"color": "#2f6f9f", "size": 9.0, "symbol": "x"}
     assert trace["y"] == [7.0]
@@ -406,6 +413,7 @@ def test_nonlinear_graph_applies_weighting_and_reports_excluded_rows() -> None:
     assert result.params.weight_by == "inverse_x_squared"
     assert result.series[0].available is True
     assert any("excluded" in note for note in result.series[0].notes)
+    assert "95% prediction band" not in [trace.get("name") for trace in result.figure.data]
     curve = result.figure.data[2]
     assert curve["x"][0] == 1.0
     residual_trace = result.figure.data[4]
@@ -438,10 +446,14 @@ def test_global_nonlinear_graph_draws_interpolations_with_series_style() -> None
     assert result.params.interpolation_y == [10.0]
     assert [trace.get("name") for trace in result.figure.data] == [
         None,
+        "95% prediction band: Y1",
+        None,
         "95% confidence band: Y1",
         "Fitted Y1: straight line",
         "Y1",
         "Interpolated Y1: Y = 10",
+        None,
+        "95% prediction band: Y2",
         None,
         "95% confidence band: Y2",
         "Fitted Y2: straight line",
@@ -450,8 +462,8 @@ def test_global_nonlinear_graph_draws_interpolations_with_series_style() -> None
         "Y1: standardized residuals",
         "Y2: standardized residuals",
     ]
-    first = result.figure.data[4]
-    second = result.figure.data[9]
+    first = result.figure.data[6]
+    second = result.figure.data[13]
     assert first["marker"] == {"color": "#aa0000", "size": 9.0, "symbol": "x"}
     assert second["marker"] == {"color": "#00aa00", "size": 9.0, "symbol": "x"}
     assert first["error_x"]["color"] == "#aa0000"
@@ -485,9 +497,13 @@ def test_global_nonlinear_graph_draws_curve_and_points_for_each_y() -> None:
     assert [series.available for series in result.series] == [True, True]
     assert [trace.get("name") for trace in result.figure.data] == [
         None,
+        "95% prediction band: Y1",
+        None,
         "95% confidence band: Y1",
         "Fitted Y1: straight line",
         "Y1",
+        None,
+        "95% prediction band: Y2",
         None,
         "95% confidence band: Y2",
         "Fitted Y2: straight line",
@@ -496,10 +512,14 @@ def test_global_nonlinear_graph_draws_curve_and_points_for_each_y() -> None:
         "Y2: standardized residuals",
     ]
     (
+        y1_prediction_lower,
+        y1_prediction_upper,
         y1_lower,
         y1_upper,
         y1_curve,
         y1_points,
+        y2_prediction_lower,
+        y2_prediction_upper,
         y2_lower,
         y2_upper,
         y2_curve,
@@ -521,6 +541,28 @@ def test_global_nonlinear_graph_draws_curve_and_points_for_each_y() -> None:
     assert all(
         low <= fit <= high
         for low, fit, high in zip(y2_lower["y"], y2_curve["y"], y2_upper["y"], strict=True)
+    )
+    assert all(
+        pred_low <= low <= fit <= high <= pred_high
+        for pred_low, low, fit, high, pred_high in zip(
+            y1_prediction_lower["y"],
+            y1_lower["y"],
+            y1_curve["y"],
+            y1_upper["y"],
+            y1_prediction_upper["y"],
+            strict=True,
+        )
+    )
+    assert all(
+        pred_low <= low <= fit <= high <= pred_high
+        for pred_low, low, fit, high, pred_high in zip(
+            y2_prediction_lower["y"],
+            y2_lower["y"],
+            y2_curve["y"],
+            y2_upper["y"],
+            y2_prediction_upper["y"],
+            strict=True,
+        )
     )
     assert y1_points["x"] == [1.0, 2.0, 3.0, 4.0, 5.0]
     assert y1_points["y"] == [5.0, 8.0, 11.0, 14.0, 17.0]
@@ -598,23 +640,25 @@ def test_global_nonlinear_graph_uses_per_series_styles() -> None:
         style=style,
     )
     traces = result.figure.data
-    assert traces[1]["fillcolor"] == "rgba(170,0,0,0.28)"
-    assert traces[2]["line"] == {"color": "#aa0000", "width": 2.0}
-    assert traces[3]["marker"] == {
+    assert traces[1]["fillcolor"] == "rgba(170,0,0,0.12)"
+    assert traces[3]["fillcolor"] == "rgba(170,0,0,0.28)"
+    assert traces[4]["line"] == {"color": "#aa0000", "width": 2.0}
+    assert traces[5]["marker"] == {
         "color": "#aa0000",
         "size": 9.0,
         "symbol": "square",
     }
-    assert traces[8]["marker"] == {
+    assert traces[12]["marker"] == {
         "color": "#aa0000",
         "size": 9.0,
         "symbol": "square",
     }
-    assert traces[5]["fillcolor"] == "rgba(0,170,0,0.28)"
-    assert traces[6]["line"]["color"] == "#00aa00"
-    assert traces[7]["marker"]["symbol"] == "diamond"
-    assert traces[9]["marker"]["color"] == "#00aa00"
-    assert traces[9]["marker"]["symbol"] == "diamond"
+    assert traces[7]["fillcolor"] == "rgba(0,170,0,0.12)"
+    assert traces[9]["fillcolor"] == "rgba(0,170,0,0.28)"
+    assert traces[10]["line"]["color"] == "#00aa00"
+    assert traces[11]["marker"]["symbol"] == "diamond"
+    assert traces[13]["marker"]["color"] == "#00aa00"
+    assert traces[13]["marker"]["symbol"] == "diamond"
     json.dumps(result.model_dump(), allow_nan=False)
 
 

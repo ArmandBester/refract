@@ -69,6 +69,7 @@ class NonlinearFit:
     residuals: tuple[float, ...] = ()
     curve: tuple[tuple[float, float], ...] = ()
     confidence_band: tuple[BandPoint, ...] = ()
+    prediction_band: tuple[BandPoint, ...] = ()
     residual_points: tuple[ResidualPoint, ...] = ()
     interpolations: tuple[InterpolationPoint, ...] = ()
     weighted_out_pairs: int = 0
@@ -410,6 +411,26 @@ def fit_nonlinear(
     if not confidence_band:
         band_note = "Confidence bands are not available."
         note = f"{note} {band_note}" if note else band_note
+    prediction_band: tuple[BandPoint, ...] = ()
+    if weight_by != "none":
+        prediction_note = "Prediction bands are not available for weighted fits."
+        note = f"{note} {prediction_note}" if note else prediction_note
+    else:
+        prediction_band = tuple(
+            confidence_band_points(
+                equation,
+                grid,
+                curve_predicted,
+                values,
+                free_names,
+                covariance_matrix,
+                t_critical,
+                residual_se**2,
+            )
+        )
+        if not prediction_band:
+            prediction_note = "Prediction bands are not available."
+            note = f"{note} {prediction_note}" if note else prediction_note
     residual_point_list = tuple(
         build_residual_points(
             xs,
@@ -473,6 +494,7 @@ def fit_nonlinear(
         residuals=tuple(float(value) for value in weighted_residuals),
         curve=tuple(curve),
         confidence_band=confidence_band,
+        prediction_band=prediction_band,
         residual_points=residual_point_list,
         interpolations=interpolation_points,
         weighted_out_pairs=weighted_out,

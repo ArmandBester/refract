@@ -254,14 +254,15 @@ def test_xy_nonlinear_graph_endpoint(app_factory) -> None:
         assert result["params"]["equation"] == "linear"
         assert result["series"][0]["available"] is True
         traces = result["figure"]["data"]
-        assert len(traces) == 5
-        assert traces[1]["name"] == "95% confidence band"
-        assert traces[2]["name"] == "Fitted straight line"
-        assert traces[2]["mode"] == "lines"
-        assert len(traces[2]["x"]) == 100
-        assert traces[3]["name"] == "Y"
-        assert traces[3]["mode"] == "markers"
-        assert traces[4]["name"] == "Standardized residuals"
+        assert len(traces) == 7
+        assert traces[1]["name"] == "95% prediction band"
+        assert traces[3]["name"] == "95% confidence band"
+        assert traces[4]["name"] == "Fitted straight line"
+        assert traces[4]["mode"] == "lines"
+        assert len(traces[4]["x"]) == 100
+        assert traces[5]["name"] == "Y"
+        assert traces[5]["mode"] == "markers"
+        assert traces[6]["name"] == "Standardized residuals"
         assert result["figure"]["layout"]["yaxis2"]["title"]["text"] == ("Standardized residual")
         assert "NaN" not in response.text
 
@@ -279,13 +280,15 @@ def test_xy_nonlinear_graph_endpoint(app_factory) -> None:
         interpolated_traces = interpolated_data["figure"]["data"]
         assert [trace.get("name") for trace in interpolated_traces] == [
             None,
+            "95% prediction band",
+            None,
             "95% confidence band",
             "Fitted straight line",
             "Y",
             "Interpolated Y = 7",
             "Standardized residuals",
         ]
-        marker_trace = interpolated_traces[4]
+        marker_trace = interpolated_traces[6]
         assert marker_trace["marker"]["symbol"] == "x"
         assert marker_trace["y"] == [7.0]
         assert marker_trace["error_x"]["array"][0] > 0.0
@@ -318,7 +321,7 @@ def test_xy_nonlinear_graph_endpoint(app_factory) -> None:
         assert constrained_data["params"]["fixed_values"] == {"Intercept": 2.5}
         assert constrained_data["params"]["bounds"] == {"Slope": {"lower": 1.0, "upper": 2.0}}
         assert constrained_data["series"][0]["available"] is True
-        assert constrained_data["figure"]["data"][2]["name"] == "Fitted straight line"
+        assert constrained_data["figure"]["data"][4]["name"] == "Fitted straight line"
 
         missing_equation = client.post(
             f"/api/tables/{table['id']}/graphs/xy",
@@ -405,9 +408,13 @@ def test_xy_global_nonlinear_graph_endpoint(app_factory) -> None:
         traces = result["figure"]["data"]
         assert [trace.get("name") for trace in traces] == [
             None,
+            "95% prediction band: Y1",
+            None,
             "95% confidence band: Y1",
             "Fitted Y1: straight line",
             "Y1",
+            None,
+            "95% prediction band: Y2",
             None,
             "95% confidence band: Y2",
             "Fitted Y2: straight line",
@@ -415,10 +422,10 @@ def test_xy_global_nonlinear_graph_endpoint(app_factory) -> None:
             "Y1: standardized residuals",
             "Y2: standardized residuals",
         ]
-        assert traces[2]["mode"] == "lines"
-        assert len(traces[2]["x"]) == 100
-        assert traces[3]["x"] == [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
-        assert traces[3]["y"] == [5.0, 8.0, 11.0, 14.0, 17.0, 20.0]
+        assert traces[4]["mode"] == "lines"
+        assert len(traces[4]["x"]) == 100
+        assert traces[5]["x"] == [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+        assert traces[5]["y"] == [5.0, 8.0, 11.0, 14.0, 17.0, 20.0]
         assert result["figure"]["layout"]["yaxis2"]["title"]["text"] == (
             "Standardized residual: Y1"
         )
@@ -438,8 +445,8 @@ def test_xy_global_nonlinear_graph_endpoint(app_factory) -> None:
         )
         assert recomputed.status_code == 200
         new_traces = recomputed.json()["figure"]["data"]
-        assert new_traces[3]["y"][0] == 9.0
-        assert new_traces[3]["y"] != traces[3]["y"]
+        assert new_traces[5]["y"][0] == 9.0
+        assert new_traces[5]["y"] != traces[5]["y"]
 
         single_y = _create_table(
             client,

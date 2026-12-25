@@ -263,6 +263,16 @@ def _build_nonlinear_figure(scene: XySeriesScene, params: XyGraphParams) -> Buil
     )
     grid_x = [point[0] for point in fit.curve]
     curve_y = [point[1] for point in fit.curve]
+    if fit.prediction_band:
+        add_band(
+            figure,
+            [point.x for point in fit.prediction_band],
+            [point.lower for point in fit.prediction_band],
+            [point.upper for point in fit.prediction_band],
+            name=f"{band_label(params.confidence_level)} prediction band",
+            color=style.color,
+            alpha=0.12,
+        )
     if fit.confidence_band:
         add_band(
             figure,

@@ -347,6 +347,7 @@ def fit_global_nonlinear(
     global_y_results: list[NonlinearGlobalYResult] = []
     curves_missing = False
     bands_missing = False
+    prediction_bands_missing = False
     for y_index, (item, weighted) in enumerate(prepared):
         residuals_list = [float(value) for value in weighted_y_residuals[y_index]]
         normality = shapiro_wilk(np.asarray(residuals_list, dtype=float))
@@ -376,6 +377,21 @@ def fit_global_nonlinear(
         )
         if not confidence_band:
             bands_missing = True
+        prediction_band = (
+            band_points_for_function(
+                partial(evaluator.curve, y_index, grid),
+                grid,
+                curve_predicted,
+                theta,
+                covariance_matrix,
+                t_critical,
+                residual_se**2,
+            )
+            if weight_by == "none"
+            else []
+        )
+        if weight_by == "none" and not prediction_band:
+            prediction_bands_missing = True
         interpolations: list[NonlinearInterpolationResult] = []
         if interpolation_y:
             interpolations = [
@@ -417,6 +433,10 @@ def fit_global_nonlinear(
                     NonlinearBandPoint.model_validate(point, from_attributes=True)
                     for point in confidence_band
                 ],
+                prediction_band=[
+                    NonlinearBandPoint.model_validate(point, from_attributes=True)
+                    for point in prediction_band
+                ],
                 residual_points=[
                     NonlinearResidualPoint.model_validate(point, from_attributes=True)
                     for point in build_residual_points(
@@ -445,6 +465,12 @@ def fit_global_nonlinear(
     if bands_missing:
         band_note = "Confidence bands are not available."
         note = f"{note} {band_note}" if note else band_note
+    if weight_by != "none":
+        prediction_note = "Prediction bands are not available for weighted fits."
+        note = f"{note} {prediction_note}" if note else prediction_note
+    elif prediction_bands_missing:
+        prediction_note = "Prediction bands are not available."
+        note = f"{note} {prediction_note}" if note else prediction_note
 
     numeric_values: list[float | None] = [
         r_squared,

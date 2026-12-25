@@ -128,6 +128,7 @@ def test_nonlinear_regression_golden_against_r_nls() -> None:
                 _assert_close(actual_point.x, want_point["x"], label="curve.x")
                 _assert_close(actual_point.y, want_point["y"], label="curve.y")
             _assert_band(fit.confidence_band, want_fit["confidence_band"])
+            _assert_band(fit.prediction_band, want_fit["prediction_band"])
             _assert_residual_points(fit.residual_points, want_fit["residual_points"])
             _assert_interpolations(fit.interpolations, want_fit["interpolations"])
             diag = got.diagnostics
@@ -324,6 +325,7 @@ def test_nonlinear_regression_global_golden_against_r_nls() -> None:
             _assert_close(got.r_squared, want["r_squared"], label="y_r_squared")
             _assert_curve(got.curve, want["curve"])
             _assert_band(got.confidence_band, want["confidence_band"])
+            _assert_band(got.prediction_band, want["prediction_band"])
             _assert_residual_points(got.residual_points, want["residual_points"])
             _assert_interpolations(got.interpolations, want["interpolations"])
             _assert_diagnostics(got.diagnostics, want["diagnostics"])
@@ -335,8 +337,10 @@ def test_nonlinear_regression_global_golden_against_r_nls() -> None:
         expected_traces = 0
         for want in case["global_y_results"]:
             expected_traces += 4 if want["confidence_band"] else 2
+            expected_traces += 2 if want["prediction_band"] else 0
         assert len(plot.data) == expected_traces
         offset = 0
+        level = case["params"]["confidence_level"] * 100
         for want in case["global_y_results"]:
             observations = plot.data[offset]
             assert observations["name"] == "Observed points"
@@ -350,15 +354,18 @@ def test_nonlinear_regression_global_golden_against_r_nls() -> None:
                 _assert_close(observations["x"][index], point["x"], label="plot.obs.x")
                 _assert_close(observations["y"][index], point["y"], label="plot.obs.y")
             offset += 1
-            if want["confidence_band"]:
+            for key, label in (
+                ("prediction_band", "prediction"),
+                ("confidence_band", "confidence"),
+            ):
+                if not want[key]:
+                    continue
                 band_lower = plot.data[offset]
                 band_upper = plot.data[offset + 1]
                 assert band_upper["fill"] == "tonexty"
-                assert band_upper["name"] == (
-                    f"{case['params']['confidence_level'] * 100:g}% confidence band"
-                )
-                assert len(band_lower["y"]) == len(want["confidence_band"])
-                for index, band_point in enumerate(want["confidence_band"]):
+                assert band_upper["name"] == f"{level:g}% {label} band"
+                assert len(band_lower["y"]) == len(want[key])
+                for index, band_point in enumerate(want[key]):
                     _assert_close(
                         band_lower["y"][index],
                         band_point["lower"],
@@ -504,8 +511,10 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
         assert result.params.weight_by == params["weight_by"]
         assert len(result.series) == len(case["global_y_results"])
         y_count = len(case["global_y_results"])
-        assert len(result.figure.data) == y_count * 5
+        top_traces = sum(6 if want["prediction_band"] else 4 for want in case["global_y_results"])
+        assert len(result.figure.data) == top_traces + y_count
         level = params["confidence_level"] * 100
+        offset = 0
         for y_index, (got_series, want_y) in enumerate(
             zip(result.series, case["global_y_results"], strict=True), start=1
         ):
@@ -515,10 +524,41 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
             assert got_series.missing == want_y["missing_pairs"]
             assert got_series.non_numeric == want_y["non_numeric_pairs"]
             assert got_series.available is True
-            band_lower = result.figure.data[(y_index - 1) * 4]
-            band_upper = result.figure.data[(y_index - 1) * 4 + 1]
-            curve_trace = result.figure.data[(y_index - 1) * 4 + 2]
-            point_trace = result.figure.data[(y_index - 1) * 4 + 3]
+            prediction_lower = prediction_upper = None
+            if want_y["prediction_band"]:
+                prediction_lower = result.figure.data[offset]
+                prediction_upper = result.figure.data[offset + 1]
+                assert prediction_upper["name"] == (
+                    f"{level:g}% prediction band: {want_y['title']}"
+                )
+                assert prediction_upper["fill"] == "tonexty"
+                assert len(prediction_lower["y"]) == len(want_y["prediction_band"])
+                for lower_value, upper_value, want_point in zip(
+                    prediction_lower["y"],
+                    prediction_upper["y"],
+                    want_y["prediction_band"],
+                    strict=True,
+                ):
+                    _assert_close(
+                        lower_value,
+                        want_point["lower"],
+                        label="prediction.lower",
+                        atol=2e-4,
+                        rtol=2e-4,
+                    )
+                    _assert_close(
+                        upper_value,
+                        want_point["upper"],
+                        label="prediction.upper",
+                        atol=2e-4,
+                        rtol=2e-4,
+                    )
+                offset += 2
+            band_lower = result.figure.data[offset]
+            band_upper = result.figure.data[offset + 1]
+            curve_trace = result.figure.data[offset + 2]
+            point_trace = result.figure.data[offset + 3]
+            offset += 4
             assert band_upper["name"] == f"{level:g}% confidence band: {want_y['title']}"
             assert band_upper["fill"] == "tonexty"
             assert curve_trace["name"] == (
@@ -565,7 +605,7 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
             ):
                 _assert_close(got_x, want_point[0], label="point.x")
                 _assert_close(got_y, want_point[1], label="point.y")
-            residual_trace = result.figure.data[y_count * 4 + y_index - 1]
+            residual_trace = result.figure.data[top_traces + y_index - 1]
             assert residual_trace["name"] == f"{want_y['title']}: standardized residuals"
             assert residual_trace["marker"]["color"] == expected_style["color"]
             assert residual_trace["marker"]["symbol"] == expected_style["point_shape"]

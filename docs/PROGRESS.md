@@ -1345,11 +1345,11 @@ panel and trace counts. Result views update their residual plot caption.
    analysis jobs with SSE progress (slice 59), and graph analyses and exports
    through the executor (slice 60).
 3. Phase 3 Deming regression (slice 61), comparing slopes and intercepts (slice
-   62), and 20 nonlinear equations (slice 63) are complete. Remaining Phase 3
-   roadmap items from `docs/playbook/roadmap.md`: robust fitting and outlier
-   identification; parameter comparison between datasets and profile-likelihood
-   or asymmetric confidence intervals; user-defined equations through the safe
-   evaluator; and prediction bands for nonlinear fits.
+   62), 20 nonlinear equations (slice 63), and nonlinear prediction bands (slice
+   64) are complete. Remaining Phase 3 roadmap items from
+   `docs/playbook/roadmap.md`: robust fitting and outlier identification;
+   parameter comparison between datasets and profile-likelihood or asymmetric
+   confidence intervals; and user-defined equations through the safe evaluator.
 4. After Phase 3 comes Phase 4: contingency tables, survival analyses,
    parts-of-whole graphs, ROC curves, and Bland-Altman plots.
 5. Track Mean/SD/N summary-statistic entry as a later product slice.
@@ -1557,3 +1557,15 @@ panel and trace counts. Result views update their residual plot caption.
   guarded evaluation, domain exclusions, and API tests for every new equation.
   Updated the frontend equation options, result view, and
   `docs/stats/nonlinear-regression.md`.
+
+### Phase 3 — Nonlinear prediction bands (slice 64)
+
+- Added delta-method prediction bands for nonlinear fits: `yhat +/- t * sqrt(s^2 + g' C g)`
+  on the same 100-point curve grid as the confidence band. `prediction_band` is
+  returned for separate and global fits and Y results. It is empty with a note when
+  the fit is weighted or has no parameter covariance (all parameters fixed or
+  singular covariance).
+- The XY nonlinear graph draws prediction bands with alpha `0.12` (always when
+  available, no new option), and the global fit plot draws them per Y column. Updated
+  the frontend types, description text, R golden fixture, unit, API, graph, and plot
+  tests, and the nonlinear regression and XY graph docs.

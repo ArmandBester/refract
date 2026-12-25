@@ -298,7 +298,7 @@ export default function NonlinearRegressionResultView({
             <div>
               <h3>Fitted curves by Y column</h3>
               <p className="muted">
-                Observed points, fitted curve, and confidence band for each Y column.
+                Observed points, fitted curve, confidence band, and prediction band for each Y column.
               </p>
               <PlotlyChart figure={result.global_plot} />
               <AnalysisFigureExportControls

@@ -67,26 +67,31 @@ def test_global_fit_plot_draws_points_band_and_curve_per_y() -> None:
     assert plot.layout["yaxis2"]["title"]["text"] == "Y2"
     assert plot.layout["xaxis2"]["title"]["text"] == "X"
     assert plot.layout["showlegend"] is True
-    assert len(plot.data) == 8
+    assert len(plot.data) == 12
     names = [trace.get("name") for trace in plot.data]
     assert names == [
         "Observed points",
         None,
+        "90% prediction band",
+        None,
         "90% confidence band",
         "Fitted curve: straight line",
         "Observed points",
+        None,
+        "90% prediction band",
         None,
         "90% confidence band",
         "Fitted curve: straight line",
     ]
     assert plot.data[0]["showlegend"] is True
-    assert plot.data[4]["showlegend"] is False
+    assert plot.data[6]["showlegend"] is False
     assert plot.data[1]["showlegend"] is False
     assert plot.data[2]["fill"] == "tonexty"
-    assert plot.data[3]["line"]["color"] == "#2f6f9f"
+    assert plot.data[4]["fill"] == "tonexty"
+    assert plot.data[5]["line"]["color"] == "#2f6f9f"
     assert "&lt;1&gt;" in plot.data[0]["hovertemplate"]
     assert len(plot.data[0]["x"]) == 7
-    assert len(plot.data[3]["x"]) == 100
+    assert len(plot.data[5]["x"]) == 100
     json.dumps(plot.model_dump(), allow_nan=False)
 
     separate = compute_nonlinear_regression(

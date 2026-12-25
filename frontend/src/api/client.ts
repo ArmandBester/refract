@@ -3218,6 +3218,12 @@ export interface NonlinearDiagnostics {
   residuals: number[];
 }
 
+export interface NonlinearBandPoint {
+  x: number;
+  lower: number;
+  upper: number;
+}
+
 export interface NonlinearCurvePoint {
   x: number;
   y: number;
@@ -3252,6 +3258,8 @@ export interface NonlinearFitResult {
   adjusted_r_squared: number | null;
   residual_standard_error: number | null;
   curve: NonlinearCurvePoint[];
+  confidence_band: NonlinearBandPoint[];
+  prediction_band: NonlinearBandPoint[];
   residual_points: NonlinearResidualPoint[];
   interpolations: NonlinearInterpolationResult[];
   note?: string | null;
@@ -3301,6 +3309,8 @@ export interface NonlinearGlobalYResult {
   parameters: NonlinearParameterResult[];
   r_squared: number | null;
   curve: NonlinearCurvePoint[];
+  confidence_band: NonlinearBandPoint[];
+  prediction_band: NonlinearBandPoint[];
   residual_points: NonlinearResidualPoint[];
   interpolations: NonlinearInterpolationResult[];
   diagnostics: NonlinearDiagnostics;
