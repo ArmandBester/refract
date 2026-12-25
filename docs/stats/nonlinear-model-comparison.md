@@ -84,7 +84,7 @@ Known differences and conventions:
 - R `nls` lacks bounds natively, so bounded cases use `algorithm = "port"` as in the nonlinear regression fixture; fixed parameters substitute constants into the reduced formula.
 - The F test assumes the declared nesting is true and that both models use the same rows and weights. Only fitted-parameter counts, rows, and RSS ordering are checked mechanically.
 - Weighted AIC follows R's `logLik.nls` formula with weighted residuals and `sum(log(w))`.
-- Model comparison runs separate fits per Y column. Shared-parameter global comparison is deferred.
+- Model comparison runs separate fits per Y column. Shared-parameter global comparison is a separate analysis (`docs/stats/global-nonlinear-model-comparison.md`) that still rejects custom equations.
 
 ## API
 

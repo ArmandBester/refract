@@ -55,14 +55,11 @@ class NonlinearModelSpec(BaseModel):
 
     @property
     def fitted_parameter_count(self) -> int:
-        parameters = validate_custom_options(
-            self.equation,
-            self.custom_equation,
-            self.initial_values,
-            self.fixed_values,
+        parameters = (
+            self.custom_equation.parameters
+            if self.custom_equation is not None
+            else EQUATIONS[self.equation].parameters
         )
-        if parameters is None:
-            parameters = EQUATIONS[self.equation].parameters
         return len(parameters) - len(self.fixed_values or {})
 
 

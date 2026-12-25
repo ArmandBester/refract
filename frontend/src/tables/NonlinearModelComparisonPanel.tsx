@@ -40,6 +40,45 @@ function errorMessage(error: unknown): string {
   return "Nonlinear model comparison could not be computed.";
 }
 
+function resolveModelStarts(
+  equation: NonlinearEquation,
+  customExpression: string,
+  customNames: string[],
+  initialDraft: Record<string, string>,
+  fixedValues: Record<string, number> | null,
+): {
+  custom_equation: CustomEquation | null;
+  initial_values: Record<string, number> | null;
+  error: string | null;
+} {
+  if (equation === "custom") {
+    const custom = buildCustomEquation(
+      customExpression,
+      customNames,
+      initialDraft,
+      fixedValues,
+    );
+    if (custom.error !== null) {
+      return { custom_equation: null, initial_values: null, error: custom.error };
+    }
+    return {
+      custom_equation: custom.custom_equation,
+      initial_values: custom.initial_values,
+      error: null,
+    };
+  }
+  const starts = parseNonlinearInitialValues(
+    equation,
+    initialDraft,
+    fixedValues,
+  );
+  return {
+    custom_equation: null,
+    initial_values: starts.initial_values,
+    error: starts.error,
+  };
+}
+
 export default function NonlinearModelComparisonPanel({
   tableId,
   revision,
@@ -116,59 +155,27 @@ export default function NonlinearModelComparisonPanel({
       setFormError(`Model B: ${constraintsB.error}`);
       return;
     }
-    let customEquationA: CustomEquation | null = null;
-    let initialValuesA: Record<string, number> | null = null;
-    if (equationA === "custom") {
-      const customA = buildCustomEquation(
-        customExpressionA,
-        customNamesA,
-        initialA,
-        constraintsA.fixed_values,
-      );
-      if (customA.error !== null) {
-        setFormError(`Model A: ${customA.error}`);
-        return;
-      }
-      customEquationA = customA.custom_equation;
-      initialValuesA = customA.initial_values;
-    } else {
-      const startsA = parseNonlinearInitialValues(
-        equationA,
-        initialA,
-        constraintsA.fixed_values,
-      );
-      if (startsA.error !== null) {
-        setFormError(`Model A: ${startsA.error}`);
-        return;
-      }
-      initialValuesA = startsA.initial_values;
+    const startsA = resolveModelStarts(
+      equationA,
+      customExpressionA,
+      customNamesA,
+      initialA,
+      constraintsA.fixed_values,
+    );
+    if (startsA.error !== null) {
+      setFormError(`Model A: ${startsA.error}`);
+      return;
     }
-    let customEquationB: CustomEquation | null = null;
-    let initialValuesB: Record<string, number> | null = null;
-    if (equationB === "custom") {
-      const customB = buildCustomEquation(
-        customExpressionB,
-        customNamesB,
-        initialB,
-        constraintsB.fixed_values,
-      );
-      if (customB.error !== null) {
-        setFormError(`Model B: ${customB.error}`);
-        return;
-      }
-      customEquationB = customB.custom_equation;
-      initialValuesB = customB.initial_values;
-    } else {
-      const startsB = parseNonlinearInitialValues(
-        equationB,
-        initialB,
-        constraintsB.fixed_values,
-      );
-      if (startsB.error !== null) {
-        setFormError(`Model B: ${startsB.error}`);
-        return;
-      }
-      initialValuesB = startsB.initial_values;
+    const startsB = resolveModelStarts(
+      equationB,
+      customExpressionB,
+      customNamesB,
+      initialB,
+      constraintsB.fixed_values,
+    );
+    if (startsB.error !== null) {
+      setFormError(`Model B: ${startsB.error}`);
+      return;
     }
     const parameterCountA =
       equationA === "custom" ? customNamesA.length : nonlinearParameterNames(equationA).length;
@@ -192,17 +199,17 @@ export default function NonlinearModelComparisonPanel({
     setApplied({
       model_a: {
         equation: equationA,
-        initial_values: initialValuesA,
+        initial_values: startsA.initial_values,
         fixed_values: constraintsA.fixed_values,
         bounds: constraintsA.bounds,
-        custom_equation: customEquationA,
+        custom_equation: startsA.custom_equation,
       },
       model_b: {
         equation: equationB,
-        initial_values: initialValuesB,
+        initial_values: startsB.initial_values,
         fixed_values: constraintsB.fixed_values,
         bounds: constraintsB.bounds,
-        custom_equation: customEquationB,
+        custom_equation: startsB.custom_equation,
       },
       nested,
       weight_by: weightBy,
