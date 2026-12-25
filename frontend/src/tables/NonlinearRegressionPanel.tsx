@@ -12,11 +12,12 @@ import {
 } from "../api/client";
 import NonlinearConstraintControls from "./NonlinearConstraintControls";
 import {
-  NONLINEAR_EQUATION_OPTIONS,
+  NONLINEAR_REGRESSION_EQUATION_OPTIONS,
   NONLINEAR_WEIGHT_OPTIONS,
   emptyNonlinearConstraintDrafts,
   parseInterpolationTargets,
   parseNonlinearConstraintDrafts,
+  parseNonlinearInitialValues,
   selectedNonlinearSharedParameters,
   type NonlinearConstraintDrafts,
 } from "./nonlinearEquations";
@@ -62,8 +63,15 @@ export default function NonlinearRegressionPanel({
     useState<NonlinearRobustMethod>("none");
   const [routQDraft, setRoutQDraft] = useState("0.01");
   const [interpolationDraft, setInterpolationDraft] = useState("");
+  const [customExpression, setCustomExpression] = useState("");
+  const [customParametersDraft, setCustomParametersDraft] = useState("a, b");
+  const [initialDraft, setInitialDraft] = useState<Record<string, string>>({});
   const [applied, setApplied] = useState<NonlinearRegressionParams>(DEFAULT_PARAMS);
   const [formError, setFormError] = useState<string | null>(null);
+  const customParameterNames = customParametersDraft
+    .split(",")
+    .map((name) => name.trim())
+    .filter((name) => name !== "");
 
   const resultQuery = useQuery({
     queryKey: ["nonlinear-regression", tableId, revision, applied],
@@ -86,10 +94,61 @@ export default function NonlinearRegressionPanel({
       setFormError("Alpha must be between 0 and 1 (exclusive).");
       return;
     }
-    const constraints = parseNonlinearConstraintDrafts(equation, constraintDrafts);
+    const isCustom = equation === "custom";
+    const parameterNames = isCustom ? customParameterNames : undefined;
+    if (isCustom) {
+      if (customExpression.trim() === "") {
+        setFormError("Enter an expression for the custom equation.");
+        return;
+      }
+      if (customParameterNames.length === 0) {
+        setFormError("Enter at least one parameter name for the custom equation.");
+        return;
+      }
+      if (ciMethod !== "wald") {
+        setFormError("Custom equations support Wald confidence intervals only.");
+        return;
+      }
+      if (robustMethod !== "none") {
+        setFormError("ROUT robust fitting is not supported for custom equations.");
+        return;
+      }
+      if (interpolationDraft.trim() !== "") {
+        setFormError("Interpolation is not supported for custom equations.");
+        return;
+      }
+    }
+    const constraints = parseNonlinearConstraintDrafts(
+      equation,
+      constraintDrafts,
+      parameterNames,
+    );
     if (constraints.error !== null) {
       setFormError(constraints.error);
       return;
+    }
+    let initialValues: Record<string, number> | null = null;
+    if (isCustom) {
+      const initial = parseNonlinearInitialValues(
+        equation,
+        initialDraft,
+        constraints.fixed_values,
+        parameterNames,
+      );
+      if (initial.error !== null) {
+        setFormError(initial.error);
+        return;
+      }
+      const freeCount = customParameterNames.filter(
+        (name) => !(constraints.fixed_values && name in constraints.fixed_values),
+      ).length;
+      if (freeCount > 0 && initial.initial_values === null) {
+        setFormError(
+          "Initial values are required for every free parameter of a custom equation.",
+        );
+        return;
+      }
+      initialValues = initial.initial_values ?? {};
     }
     const routQ = Number(routQDraft);
     if (!Number.isFinite(routQ) || routQ <= 0 || routQ >= 1) {
@@ -109,18 +168,23 @@ export default function NonlinearRegressionPanel({
     );
     setApplied({
       equation,
+      custom_equation: isCustom
+        ? { expression: customExpression.trim(), parameters: customParameterNames }
+        : null,
       confidence_level: confidencePercent / 100,
       alpha,
+      initial_values: isCustom ? initialValues : null,
       fixed_values: constraints.fixed_values,
       bounds: constraints.bounds,
-      shared_parameters: shared.length > 0 ? shared : null,
-      interpolation_y: interpolation.values,
+      shared_parameters: isCustom ? null : shared.length > 0 ? shared : null,
+      interpolation_y: isCustom ? null : interpolation.values,
       weight_by: weightBy,
       ci_method: ciMethod,
       robust_method: robustMethod,
       rout_q: routQ,
     });
   };
+  const isCustom = equation === "custom";
 
   return (
     <section className="card descriptive-panel">
@@ -128,8 +192,11 @@ export default function NonlinearRegressionPanel({
         <div>
           <h2>Nonlinear regression</h2>
           <p className="muted">
-            Fits the selected equation to each Y column by least squares. Shared
-            parameters use one value across all Y columns. Optional target Y
+            Fits the selected equation to each Y column by least squares. A
+            user-defined equation uses X, declared parameters, safe arithmetic and
+            a small function list, with required initial values. Custom equations
+            support fixed values, bounds, weighting, and Wald intervals only.
+            Shared parameters use one value across all Y columns. Optional target Y
             values solve the fitted curve for X inside the observed X range, with
             delta-method confidence intervals. Starting values come from the data
             unless the request gives them explicitly. Rows with missing or
@@ -149,17 +216,50 @@ export default function NonlinearRegressionPanel({
             onChange={(event) => {
               const next = event.target.value as NonlinearEquation;
               setEquation(next);
-              setConstraintDrafts(emptyNonlinearConstraintDrafts(next));
-              setSharedParameters([]);
+              if (next === "custom") {
+                setConstraintDrafts({});
+                setInitialDraft({});
+                setSharedParameters([]);
+                setCiMethod("wald");
+                setRobustMethod("none");
+                setInterpolationDraft("");
+              } else {
+                setConstraintDrafts(emptyNonlinearConstraintDrafts(next));
+                setSharedParameters([]);
+              }
             }}
           >
-            {NONLINEAR_EQUATION_OPTIONS.map((option) => (
+            {NONLINEAR_REGRESSION_EQUATION_OPTIONS.map((option) => (
               <option key={option.key} value={option.key}>
                 {option.label}
               </option>
             ))}
           </select>
         </div>
+        {isCustom && (
+          <>
+            <div>
+              <label htmlFor="nlr-custom-expression">Custom expression (Y =)</label>
+              <input
+                id="nlr-custom-expression"
+                type="text"
+                placeholder="a + b * X"
+                value={customExpression}
+                onChange={(event) => setCustomExpression(event.target.value)}
+              />
+            </div>
+            <div>
+              <label htmlFor="nlr-custom-parameters">Parameters (comma separated)</label>
+              <input
+                id="nlr-custom-parameters"
+                type="text"
+                placeholder="a, b"
+                value={customParametersDraft}
+                onChange={(event) => setCustomParametersDraft(event.target.value)}
+              />
+            </div>
+          </>
+        )}
         <div>
           <label htmlFor="nlr-confidence">Confidence level (%)</label>
           <input
@@ -255,8 +355,11 @@ export default function NonlinearRegressionPanel({
           equation={equation}
           drafts={constraintDrafts}
           onChange={setConstraintDrafts}
-          sharedParameters={sharedParameters}
-          onSharedChange={setSharedParameters}
+          parameterNames={isCustom ? customParameterNames : undefined}
+          sharedParameters={isCustom ? undefined : sharedParameters}
+          onSharedChange={isCustom ? undefined : setSharedParameters}
+          initialValues={isCustom ? initialDraft : undefined}
+          onInitialChange={isCustom ? setInitialDraft : undefined}
         />
         <div className="graph-form-actions">
           <button type="submit">Recalculate</button>

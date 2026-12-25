@@ -1,0 +1,54 @@
+# Safe equation expressions
+
+User-defined nonlinear equations are evaluated by a small safe AST evaluator in
+`backend/app/fitting/safe_expr.py`. Python parses the text, validates the tree,
+and compiles it to a callable over NumPy arrays. Python never calls `eval` or
+`exec`.
+
+## Expression contract
+
+- The expression is the right-hand side only. The result formula is
+  `Y = <expression>`, with equation label `user-defined equation`.
+- The trimmed expression must be non-empty and at most 500 characters.
+- The expression may have at most 100 AST nodes and a maximum depth of 20.
+- A custom equation requires 1 to 8 declared parameters. Parameter names must
+  match `[A-Za-z_][A-Za-z0-9_]*`, be at most 32 characters, be unique, and must
+  not be reserved names (`X`, `pi`, or an allowed function name).
+- Every declared parameter must appear in the expression.
+- Every name in the expression must be `X`, `pi`, or a declared parameter.
+
+## Allowed syntax
+
+- Numeric finite constants and names (`X`, `pi`, parameters).
+- Binary `+`, `-`, `*`, `/`, and `**`, and unary `+` and `-`.
+- One-positional-argument calls to `exp`, `log`, `log10`, `sqrt`, `abs`, `sin`,
+  `cos`, `tan`, `arcsin`, `arccos`, `arctan`, `sinh`, `cosh`, and `tanh`.
+- `exp` clips its argument to `[-700, 700]` before evaluation.
+
+Keywords, attribute access, subscripts, lambdas, comparisons, conditionals,
+strings, star arguments, unknown function names, and other syntax are rejected.
+This is not a general expression language.
+
+## Runtime behavior
+
+Curve evaluation uses the same array X values and current parameter values.
+Scalar results are broadcast to the X shape. A non-finite value, invalid
+domain, or evaluation error makes the fit unavailable with the existing
+plain-language note (`The curve could not be evaluated with these data and
+starting values.`). Validation errors in the expression or parameter names
+return HTTP 422 before fitting.
+
+## Current use
+
+Custom equations are supported only for ordinary separate nonlinear
+regression, with fixed values, bounds, weighting, and Wald confidence
+intervals. Explicit initial values are required for every free parameter; the
+backend does not compute automatic starts for custom equations. Profile
+confidence intervals, ROUT, interpolation, shared parameters, global fits,
+nonlinear model comparison, parameter comparison, and XY nonlinear graphs
+reject custom equations with HTTP 422.
+
+The unit tests live in `backend/tests/unit/test_safe_expr.py` and
+`backend/tests/unit/test_nonlinear_regression_custom.py`. Golden fits live in
+`backend/tests/golden/nonlinear_custom/` and compare against base R `nls()` with
+Wald confidence intervals.

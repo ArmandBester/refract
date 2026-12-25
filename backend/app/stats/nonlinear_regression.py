@@ -208,6 +208,7 @@ def compute_nonlinear_regression(
             params.robust_method,
             params.rout_q,
             row_ids,
+            params.custom_equation,
         )
         residuals_list = list(fit.residuals)
         normality = shapiro_wilk(np.asarray(residuals_list, dtype=float))

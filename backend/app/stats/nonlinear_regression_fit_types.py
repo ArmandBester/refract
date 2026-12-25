@@ -67,8 +67,17 @@ def unavailable_fit(
     initial_values: dict[str, float],
     weighted_out_pairs: int = 0,
     domain_out_pairs: int = 0,
+    *,
+    label: str | None = None,
+    formula: str | None = None,
 ) -> NonlinearFit:
-    definition = EQUATIONS[equation]
+    if equation == "custom":
+        if label is None or formula is None:
+            raise ValueError("Custom equation label and formula are required.")
+    else:
+        definition = EQUATIONS[equation]
+        label = definition.label if label is None else label
+        formula = definition.formula if formula is None else formula
     if weighted_out_pairs > 0:
         note = f"{note} {weighted_out_note(weighted_out_pairs)}"
     if domain_out_pairs > 0:
@@ -76,8 +85,8 @@ def unavailable_fit(
     return NonlinearFit(
         available=False,
         equation=equation,
-        equation_label=definition.label,
-        formula=definition.formula,
+        equation_label=label,
+        formula=formula,
         n=n,
         parameter_count=parameter_count,
         fitted_parameter_count=fitted_parameter_count,

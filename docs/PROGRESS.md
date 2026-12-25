@@ -1344,15 +1344,14 @@ panel and trace counts. Result views update their residual plot caption.
    process-pool analysis execution with a result cache (slice 58), async
    analysis jobs with SSE progress (slice 59), and graph analyses and exports
    through the executor (slice 60).
-3. Phase 3 Deming regression (slice 61), comparing slopes and intercepts (slice
-   62), 20 nonlinear equations (slice 63), nonlinear prediction bands (slice 64),
-   nonlinear profile-likelihood confidence intervals (slice 65), ROUT robust
-   nonlinear fitting with outlier removal (slice 66), and nonlinear parameter
-   comparison between two datasets (slice 67) are complete. Remaining Phase 3
-   roadmap item from `docs/playbook/roadmap.md`: user-defined equations through
-   the safe evaluator.
-4. After Phase 3 comes Phase 4: contingency tables, survival analyses,
-   parts-of-whole graphs, ROC curves, and Bland-Altman plots.
+3. Phase 3 is complete through slice 68: Deming regression (slice 61), comparing
+   slopes and intercepts (slice 62), 20 nonlinear equations (slice 63),
+   nonlinear prediction bands (slice 64), nonlinear profile-likelihood confidence
+   intervals (slice 65), ROUT robust nonlinear fitting with outlier removal
+   (slice 66), nonlinear parameter comparison between two datasets (slice 67),
+   and user-defined equations through the safe evaluator (slice 68).
+4. Next is Phase 4: contingency tables, survival analyses, parts-of-whole graphs,
+   ROC curves, and Bland-Altman plots.
 5. Track Mean/SD/N summary-statistic entry as a later product slice.
 
 ## Known issues / follow-ups
@@ -1602,6 +1601,23 @@ panel and trace counts. Result views update their residual plot caption.
 - Extended the R golden fixture with six ROUT cases and updated the golden test,
   unit and API tests, frontend types/panel/result view, and
   `docs/stats/nonlinear-regression.md`, `docs/stats/rout.md`, and this log.
+
+### Phase 3 — User-defined nonlinear equations (slice 68)
+
+- Added `equation = "custom"` with `custom_equation = {expression, parameters}`
+  for ordinary separate nonlinear regression. Expressions use a safe AST
+  evaluator (`app/fitting/safe_expr.py`) with explicit limits (500 characters,
+  100 nodes, depth 20, 1–8 unique parameters), allowed arithmetic, `X`, `pi`,
+  and a fixed function list. Required initial values are enforced for every free
+  parameter. Fixed values, bounds, weighting, and Wald confidence intervals work.
+- Profile confidence intervals, ROUT, interpolation, shared parameters, global
+  fits, model comparison, parameter comparison, and XY nonlinear graphs reject
+  custom equations with HTTP 422. Runtime non-finite curves use the existing
+  safe-failure note.
+- Added an R `nls()` golden fixture (`backend/tests/golden/nonlinear_custom/`)
+  with four custom cases, unit and API tests, frontend types and controls, and
+  `docs/stats/safe-equations.md` plus nonlinear regression and comparison doc
+  updates.
 
 ### Phase 3 — Nonlinear parameter comparison between datasets (slice 67)
 

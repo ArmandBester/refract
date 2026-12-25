@@ -108,6 +108,7 @@ def curve_function(
     equation: NonlinearEquation,
     values: dict[str, float],
     free_names: list[str],
+    evaluator: Callable[[np.ndarray, dict[str, float]], np.ndarray] | None = None,
 ) -> Callable[[np.ndarray, np.ndarray], np.ndarray]:
     """Return a curve evaluator with free parameters replaced by theta."""
 
@@ -115,6 +116,8 @@ def curve_function(
         trial = dict(values)
         for name, value in zip(free_names, theta_vector, strict=True):
             trial[name] = float(value)
+        if evaluator is not None:
+            return evaluator(xs, trial)
         return evaluate_equation(equation, xs, trial)
 
     return evaluate
@@ -129,12 +132,13 @@ def confidence_band_points(
     covariance: np.ndarray | None,
     t_critical: float,
     extra_variance: float = 0.0,
+    evaluator: Callable[[np.ndarray, dict[str, float]], np.ndarray] | None = None,
 ) -> list[BandPoint]:
     """Return delta-method limits for a separate fit curve."""
     if covariance is None or not free_names:
         return []
     theta = np.asarray([values[name] for name in free_names], dtype=float)
-    evaluate = curve_function(equation, values, free_names)
+    evaluate = curve_function(equation, values, free_names, evaluator)
     return band_points_for_function(
         partial(evaluate, grid), grid, curve, theta, covariance, t_critical, extra_variance
     )

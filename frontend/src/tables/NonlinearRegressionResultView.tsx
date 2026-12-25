@@ -273,6 +273,9 @@ export default function NonlinearRegressionResultView({
     params.robust_method === "rout"
       ? `ROUT outlier test at q = ${formatNumber(params.rout_q ?? 0.01)}`
       : "No robust outlier test";
+  const customSummary = params.custom_equation
+    ? `User-defined equation Y = ${params.custom_equation.expression}`
+    : null;
 
   return (
     <div className="descriptive-results">
@@ -280,6 +283,7 @@ export default function NonlinearRegressionResultView({
         Options used: equation {nonlinearEquationLabel(params.equation)}, alpha{" "}
         {params.alpha}, confidence level {confidencePercent}%, parameter CI method{" "}
         {ciMethodLabel(ciMethod)}, {robustSummary}.
+        {customSummary ? ` ${customSummary}.` : ""}
         {sharedSummary ? ` ${sharedSummary}.` : ""}
         {constraintSummary ? ` ${constraintSummary}.` : ""}
         {interpolationSummary ? ` ${interpolationSummary}.` : ""}

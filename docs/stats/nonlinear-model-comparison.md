@@ -18,7 +18,7 @@ Global shared-parameter model comparison is a separate analysis (`docs/stats/glo
 - `confidence_level` (default `0.95`): confidence level for parameter confidence intervals.
 - `alpha` (default `0.05`): significance level for assumption checks.
 
-Both model specifications use the same validation as nonlinear regression: equations must be known; fixed and bound names must be equation parameters; fixed values must be finite; bounds must have `lower < upper` and must not be set on fixed parameters; initial values must name every free parameter once, must not name fixed parameters, must be finite, and must lie inside explicit bounds. Unknown names and invalid bounds return HTTP 422.
+Both model specifications use the same validation as nonlinear regression: equations must be known; custom equations are rejected with HTTP 422 in this analysis; fixed and bound names must be equation parameters; fixed values must be finite; bounds must have `lower < upper` and must not be set on fixed parameters; initial values must name every free parameter once, must not name fixed parameters, must be finite, and must lie inside explicit bounds. Unknown names and invalid bounds return HTTP 422.
 
 When `nested` is not `"none"`, the reduced model must have fewer fitted parameters than the full model (fitted parameter count is equation parameter count minus fixed parameter count). A conflicting relation returns HTTP 422. The backend does not prove that the equations are mathematically nested; the user must declare the relation explicitly.
 

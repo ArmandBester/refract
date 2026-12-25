@@ -15,6 +15,7 @@ export default function NonlinearConstraintControls({
   onSharedChange,
   initialValues,
   onInitialChange,
+  parameterNames,
 }: {
   idPrefix: string;
   equation: NonlinearEquation;
@@ -24,8 +25,9 @@ export default function NonlinearConstraintControls({
   onSharedChange?: (next: string[]) => void;
   initialValues?: Record<string, string>;
   onInitialChange?: (next: Record<string, string>) => void;
+  parameterNames?: string[];
 }) {
-  const names = nonlinearParameterNames(equation);
+  const names = parameterNames ?? nonlinearParameterNames(equation);
   const shared = sharedParameters ?? [];
   const optionalFields = onInitialChange
     ? "Fixed values, initial values, and bounds"

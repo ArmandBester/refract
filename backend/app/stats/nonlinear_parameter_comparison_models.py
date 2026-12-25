@@ -27,6 +27,8 @@ class NonlinearParameterComparisonParams(BaseModel):
 
     @model_validator(mode="after")
     def _validate_choices(self) -> NonlinearParameterComparisonParams:
+        if self.equation == "custom":
+            raise ValueError("User-defined equations are not supported for this analysis.")
         validate_nonlinear_constraints(self.equation, self.fixed_values, self.bounds)
         allowed = EQUATIONS[self.equation].parameters
         if self.parameter not in allowed:

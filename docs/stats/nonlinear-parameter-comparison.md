@@ -15,7 +15,7 @@ and compares the two best-fit values with a t test.
 
 ## Parameters
 
-- `equation` (required): a known nonlinear equation key.
+- `equation` (required): a known nonlinear equation key. Custom equations are rejected with HTTP 422.
 - `parameter` (required): the parameter to compare. It must be a free parameter of
   the selected equation and must not be fixed.
 - `fixed_values` (optional): fixed parameters used for both dataset fits.

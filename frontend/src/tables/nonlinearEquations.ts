@@ -110,7 +110,13 @@ export const NONLINEAR_EQUATION_OPTIONS: NonlinearEquationOption[] = [
   },
 ];
 
+export const NONLINEAR_REGRESSION_EQUATION_OPTIONS: NonlinearEquationOption[] = [
+  ...NONLINEAR_EQUATION_OPTIONS,
+  { key: "custom", label: "User-defined equation", parameters: [] },
+];
+
 export function nonlinearEquationLabel(equation: NonlinearEquation): string {
+  if (equation === "custom") return "User-defined equation";
   return (
     NONLINEAR_EQUATION_OPTIONS.find((option) => option.key === equation)?.label ??
     equation
@@ -139,9 +145,10 @@ export function emptyNonlinearConstraintDraft(): NonlinearConstraintDraft {
 
 export function emptyNonlinearConstraintDrafts(
   equation: NonlinearEquation,
+  parameterNames?: string[],
 ): NonlinearConstraintDrafts {
   const drafts: NonlinearConstraintDrafts = {};
-  for (const name of nonlinearParameterNames(equation)) {
+  for (const name of parameterNames ?? nonlinearParameterNames(equation)) {
     drafts[name] = emptyNonlinearConstraintDraft();
   }
   return drafts;
@@ -196,6 +203,7 @@ type ConstraintParseResult =
 export function parseNonlinearConstraintDrafts(
   equation: NonlinearEquation,
   drafts: NonlinearConstraintDrafts,
+  parameterNames?: string[],
 ): ConstraintParseResult {
   const failure = (error: string): ConstraintParseResult => ({
     fixed_values: null,
@@ -204,7 +212,7 @@ export function parseNonlinearConstraintDrafts(
   });
   const fixedValues: Record<string, number> = {};
   const bounds: Record<string, NonlinearParameterBounds> = {};
-  for (const name of nonlinearParameterNames(equation)) {
+  for (const name of parameterNames ?? nonlinearParameterNames(equation)) {
     const row = drafts[name] ?? emptyNonlinearConstraintDraft();
     if (row.fixed) {
       const raw = row.fixedValue.trim();
@@ -351,8 +359,9 @@ export function parseNonlinearInitialValues(
   equation: NonlinearEquation,
   drafts: Record<string, string>,
   fixedValues?: Record<string, number> | null,
+  parameterNames?: string[],
 ): { initial_values: Record<string, number> | null; error: string | null } {
-  const freeNames = nonlinearParameterNames(equation).filter(
+  const freeNames = (parameterNames ?? nonlinearParameterNames(equation)).filter(
     (name) => !(fixedValues && name in fixedValues),
   );
   const filled = freeNames.filter((name) => (drafts[name] ?? "").trim() !== "");

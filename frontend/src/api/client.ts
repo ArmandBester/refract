@@ -2366,7 +2366,8 @@ export type NonlinearEquation =
   | "weibull"
   | "inhibitor_dose_response"
   | "inverse_x"
-  | "sine_wave";
+  | "sine_wave"
+  | "custom";
 
 export type XyGraphType = "scatter" | "line" | "regression" | "nonlinear";
 
@@ -3189,8 +3190,14 @@ export type NonlinearCiMethod = "wald" | "profile";
 
 export type NonlinearRobustMethod = "none" | "rout";
 
+export interface CustomEquation {
+  expression: string;
+  parameters: string[];
+}
+
 export interface NonlinearRegressionParams {
   equation: NonlinearEquation;
+  custom_equation?: CustomEquation | null;
   confidence_level: number;
   alpha: number;
   initial_values?: Record<string, number> | null;

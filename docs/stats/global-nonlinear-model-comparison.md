@@ -33,7 +33,7 @@ Confidence bands and interpolation are not part of this analysis. Each fitted mo
 - `alpha` (default `0.05`): significance level for assumption checks.
 
 Model specifications reuse the nonlinear regression validators: equations must
-be known; fixed, shared, and bound names must be equation parameters; fixed
+be known; custom equations are rejected with HTTP 422 in this analysis; fixed, shared, and bound names must be equation parameters; fixed
 values cannot be shared or bounded; initial values must name every free
 parameter once and lie inside explicit bounds. Unknown names and invalid bounds
 return HTTP 422.

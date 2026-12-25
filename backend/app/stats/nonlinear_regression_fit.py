@@ -9,20 +9,19 @@ import numpy as np
 from scipy import stats
 from scipy.optimize import least_squares
 
+from app.stats.nonlinear_regression_custom import CustomEquation, resolve_equation
 from app.stats.nonlinear_regression_equation_definitions import equation_x_excluded
 from app.stats.nonlinear_regression_equations import (
-    EQUATIONS,
     NonlinearEquation,
     default_initial_values,
-    evaluate_equation,
 )
 from app.stats.nonlinear_regression_fit_types import (
     CURVE_GRID_POINTS,
     FittedNonlinearParameter,
     NonlinearFit,
     near_bound,
-    unavailable_fit,
 )
+from app.stats.nonlinear_regression_fit_types import unavailable_fit as build_unavailable_fit
 from app.stats.nonlinear_regression_interpolation import (
     InterpolationPoint,
     interpolate_curve,
@@ -66,8 +65,10 @@ def fit_nonlinear(
     robust_method: RobustMethod = "none",
     rout_q: float = 0.01,
     row_indices: Sequence[int] | None = None,
+    custom_equation: CustomEquation | None = None,
 ) -> NonlinearFit:
     """Fit one equation by nonlinear least squares, with plain-language failures."""
+    resolved = resolve_equation(equation, custom_equation)
     raw_xs = np.asarray(xs, dtype=float)
     weighted = apply_weights(weight_by, xs, ys, equation)
     xs = weighted.xs
@@ -82,8 +83,7 @@ def fit_nonlinear(
             np.arange(raw_xs.size) if row_indices is None else np.asarray(row_indices, dtype=int)
         )
         row_ids = base_ids[~equation_x_excluded(equation, raw_xs)]
-    definition = EQUATIONS[equation]
-    parameter_names = definition.parameters
+    parameter_names = resolved.parameters
     parameter_count = len(parameter_names)
     fixed = dict(fixed_values) if fixed_values is not None else {}
     bound_map = dict(bounds) if bounds is not None else {}
@@ -91,6 +91,30 @@ def fit_nonlinear(
     fitted_count = len(free_names)
     n = int(xs.size)
     resolved_start: dict[str, float] = dict(initial_values) if initial_values is not None else {}
+
+    def unavailable_fit(
+        equation_arg: NonlinearEquation,
+        n_arg: int,
+        parameter_count_arg: int,
+        fitted_parameter_count_arg: int,
+        note: str,
+        initial_values_arg: dict[str, float],
+        weighted_out_pairs: int = 0,
+        domain_out_pairs: int = 0,
+    ) -> NonlinearFit:
+        return build_unavailable_fit(
+            resolved.equation,
+            n_arg,
+            parameter_count_arg,
+            fitted_parameter_count_arg,
+            note,
+            initial_values_arg,
+            weighted_out_pairs=weighted_out_pairs,
+            domain_out_pairs=domain_out_pairs,
+            label=resolved.label,
+            formula=resolved.formula,
+        )
+
     if n < fitted_count + 1:
         return unavailable_fit(
             equation,
@@ -98,7 +122,7 @@ def fit_nonlinear(
             parameter_count,
             fitted_count,
             f"At least {fitted_count + 1} paired observations are required for the "
-            f"{definition.label} equation ({fitted_count} fitted parameters).",
+            f"{resolved.label} equation ({fitted_count} fitted parameters).",
             {**fixed, **resolved_start},
             weighted_out_pairs=weighted_out,
             domain_out_pairs=domain_out,
@@ -115,8 +139,21 @@ def fit_nonlinear(
             domain_out_pairs=domain_out,
         )
     if initial_values is None:
-        automatic = default_initial_values(equation, xs, ys, fixed)
-        resolved_start = {name: automatic[name] for name in free_names}
+        if resolved.custom:
+            if fitted_count > 0:
+                return unavailable_fit(
+                    equation,
+                    n,
+                    parameter_count,
+                    fitted_count,
+                    "Initial values are required for a user-defined equation.",
+                    {**fixed, **resolved_start},
+                    weighted_out_pairs=weighted_out,
+                    domain_out_pairs=domain_out,
+                )
+        else:
+            automatic = default_initial_values(equation, xs, ys, fixed)
+            resolved_start = {name: automatic[name] for name in free_names}
 
     lower_bounds = np.asarray(
         [
@@ -168,7 +205,7 @@ def fit_nonlinear(
         values = {
             name: fixed[name] if name in fixed else free_values[name] for name in parameter_names
         }
-        predicted = evaluate_equation(equation, xs, values)
+        predicted = resolved.evaluate(xs, values)
         if not bool(np.all(np.isfinite(predicted))):
             raise _NonFiniteModel
         return np.asarray(sqrt_weights * (predicted - ys), dtype=float)
@@ -244,7 +281,7 @@ def fit_nonlinear(
             weighted_out_pairs=weighted_out,
             domain_out_pairs=domain_out,
         )
-    predicted = evaluate_equation(equation, xs, values)
+    predicted = resolved.evaluate(xs, values)
     residuals_array = ys - predicted
     weighted_residuals = sqrt_weights * residuals_array
 
@@ -365,7 +402,7 @@ def fit_nonlinear(
 
     curve: list[tuple[float, float]] = []
     grid = np.linspace(float(xs.min()), float(xs.max()), CURVE_GRID_POINTS)
-    curve_predicted = evaluate_equation(equation, grid, values)
+    curve_predicted = resolved.evaluate(grid, values)
     if bool(np.all(np.isfinite(curve_predicted))):
         curve = [
             (float(grid_x), float(grid_y))
@@ -377,13 +414,14 @@ def fit_nonlinear(
 
     confidence_band = tuple(
         confidence_band_points(
-            equation,
+            resolved.equation,
             grid,
             curve_predicted,
             values,
             free_names,
             covariance_matrix,
             t_critical,
+            evaluator=resolved.evaluate,
         )
     )
     if not confidence_band:
@@ -396,7 +434,7 @@ def fit_nonlinear(
     else:
         prediction_band = tuple(
             confidence_band_points(
-                equation,
+                resolved.equation,
                 grid,
                 curve_predicted,
                 values,
@@ -404,6 +442,7 @@ def fit_nonlinear(
                 covariance_matrix,
                 t_critical,
                 residual_se**2,
+                evaluator=resolved.evaluate,
             )
         )
         if not prediction_band:
@@ -423,7 +462,7 @@ def fit_nonlinear(
         theta_free = np.asarray([values[name] for name in free_names], dtype=float)
         interpolation_points = tuple(
             interpolate_curve(
-                curve_function(equation, values, free_names),
+                curve_function(resolved.equation, values, free_names, resolved.evaluate),
                 float(xs.min()),
                 float(xs.max()),
                 theta_free,
@@ -457,9 +496,9 @@ def fit_nonlinear(
 
     fit = NonlinearFit(
         available=True,
-        equation=equation,
-        equation_label=definition.label,
-        formula=definition.formula,
+        equation=resolved.equation,
+        equation_label=resolved.label,
+        formula=resolved.formula,
         n=n,
         parameter_count=parameter_count,
         fitted_parameter_count=fitted_count,

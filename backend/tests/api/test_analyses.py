@@ -4313,6 +4313,7 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
             "ci_method": "wald",
             "robust_method": "none",
             "rout_q": 0.01,
+            "custom_equation": None,
         }
         assert data["x_column_index"] == 0
         assert data["x_column_title"] == "Time"
@@ -4538,6 +4539,75 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
         )
         non_xy_response = client.post(f"/api/tables/{non_xy['id']}/analyses/nonlinear-regression")
         assert non_xy_response.status_code == 422
+
+
+def test_nonlinear_regression_custom_equation_endpoint(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            kind="xy",
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Y", "role": "y", "group": None},
+            ],
+            rows=[[str(x), f"{2.0 + 1.5 * x + (0.1 if x % 2 else -0.1):.4f}"] for x in range(1, 8)],
+        )
+        custom = {"expression": "a + b * X", "parameters": ["a", "b"]}
+        response = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json={
+                "equation": "custom",
+                "custom_equation": custom,
+                "initial_values": {"a": 0.0, "b": 1.0},
+                "weight_by": "inverse_y_squared",
+            },
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["params"]["equation"] == "custom"
+        assert data["params"]["custom_equation"] == custom
+        fit = data["y_results"][0]["fit"]
+        assert fit["available"] is True
+        assert fit["equation"] == "custom"
+        assert fit["equation_label"] == "user-defined equation"
+        assert fit["formula"] == "Y = a + b * X"
+        assert [param["name"] for param in fit["parameters"]] == ["a", "b"]
+        base = {
+            "equation": "custom",
+            "custom_equation": custom,
+            "initial_values": {"a": 0.0, "b": 1.0},
+        }
+        invalid_expression = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json={**base, "custom_equation": {"expression": "a + gamma(X)", "parameters": ["a"]}},
+        )
+        assert invalid_expression.status_code == 422
+        missing_start = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json={"equation": "custom", "custom_equation": custom},
+        )
+        assert missing_start.status_code == 422
+        for rejected in (
+            {**base, "ci_method": "profile"},
+            {**base, "robust_method": "rout"},
+            {**base, "interpolation_y": [3.0]},
+            {**base, "shared_parameters": ["b"]},
+        ):
+            unsupported = client.post(
+                f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+                json=rejected,
+            )
+            assert unsupported.status_code == 422
+        comparison = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-model-comparison",
+            json={
+                "model_a": {"equation": "custom"},
+                "model_b": {"equation": "linear"},
+            },
+        )
+        assert comparison.status_code == 422
 
 
 def test_nonlinear_parameter_comparison_endpoint(app_factory) -> None:

@@ -28,6 +28,7 @@ NonlinearEquation = Literal[
     "inhibitor_dose_response",
     "inverse_x",
     "sine_wave",
+    "custom",
 ]
 
 
