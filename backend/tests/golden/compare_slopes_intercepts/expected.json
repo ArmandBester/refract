@@ -1,11 +1,9 @@
 {
-  "cases": [
-    {
-      "params": {"alpha": 0.05},
-      "x_column_index": 0,
-      "x_column_title": "X",
-      "lines": [
-      {
+  "params": {"alpha": 0.05},
+  "x_column_index": 0,
+  "x_column_title": "X",
+  "lines": [
+  {
         "column_index": 1,
         "title": "Y1",
         "n_pairs": 9,
@@ -15,7 +13,7 @@
         "intercept": 0.047083333333326038,
         "residual_degrees_of_freedom": 7
       },
-      {
+  {
         "column_index": 2,
         "title": "Y2",
         "n_pairs": 9,
@@ -25,34 +23,30 @@
         "intercept": 2.7824324324324294,
         "residual_degrees_of_freedom": 7
       }
-      ],
-      "parallel_fit": {
-        "available": true,
-        "common_slope": 2.0156849315068488,
-        "intercepts": [
+  ],
+  "parallel_fit": {
+    "available": true,
+    "common_slope": 2.0156849315068488,
+    "intercepts": [
         {"title": "Y1", "intercept": -0.011103500761033145},
         {"title": "Y2", "intercept": 2.836826484018268}
       ]
-      },
-      "slope_test": {
+  },
+  "slope_test": {
       "available": true,
       "f_statistic": 0.74067932299142236,
-      "df1": 1,
       "df2": 14,
       "p_value": 0.40394182643888488,
       "full_residual_sum_of_squares": 0.31455968468468082,
       "reduced_residual_sum_of_squares": 0.33120167427701258
     },
-      "intercept_test": {
+  "intercept_test": {
       "available": true,
       "f_statistic": 1650.7273568160069,
-      "df1": 1,
       "df2": 15,
       "p_value": 9.269343871152652e-17,
       "full_residual_sum_of_squares": 0.33120167427701258,
       "reduced_residual_sum_of_squares": 36.779445964432284
     }
-    }
-  ]
 }
 

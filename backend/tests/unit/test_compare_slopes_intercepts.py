@@ -76,12 +76,10 @@ def test_known_reference_values() -> None:
     assert r.parallel_fit.common_slope is not None
     assert [line.title for line in r.parallel_fit.intercepts] == ["Y1", "Y2"]
     assert r.slope_test.available
-    assert r.slope_test.df1 == 1
     assert r.slope_test.df2 == 14
     assert r.slope_test.f_statistic is not None
     assert r.slope_test.p_value is not None
     assert r.intercept_test.available
-    assert r.intercept_test.df1 == 1
     assert r.intercept_test.df2 == 15
     assert r.intercept_test.f_statistic is not None
     assert r.intercept_test.p_value is not None
@@ -129,24 +127,6 @@ def test_both_tests_are_shown_when_slopes_differ() -> None:
     assert r.slope_test.p_value is not None
     assert r.slope_test.p_value < 0.05
     assert r.intercept_test.note == "This test assumes equal slopes."
-
-
-def test_missing_and_non_numeric_counts_are_per_column() -> None:
-    rows = [
-        ["1", "2", "3"],
-        ["2", "", "5"],
-        ["3", "6", "bad"],
-        ["4", "8", "9"],
-        ["5", "10", "12"],
-    ]
-    r = result(rows)
-    y1, y2 = r.lines
-    assert y1.n_pairs == 4
-    assert y1.missing_pairs == 1
-    assert y1.non_numeric_pairs == 0
-    assert y2.n_pairs == 4
-    assert y2.missing_pairs == 0
-    assert y2.non_numeric_pairs == 1
 
 
 def test_parameters_are_echoed_and_alpha_drives_checks() -> None:

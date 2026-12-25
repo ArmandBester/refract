@@ -70,7 +70,6 @@ def test_compare_slopes_intercepts_endpoint(app_factory) -> None:
         assert all(line["available"] for line in data["lines"])
         assert data["parallel_fit"]["available"] is True
         assert data["slope_test"]["available"] is True
-        assert data["slope_test"]["df1"] == 1
         assert data["slope_test"]["df2"] == 8
         assert data["intercept_test"]["available"] is True
         assert data["intercept_test"]["note"] == "This test assumes equal slopes."

@@ -39,7 +39,7 @@ function TestSection({ title, test }: { title: string; test: RegressionCompariso
         <dl className="stat-grid">
           <Stat
             label="F statistic"
-            value={`F(${test.df1}, ${test.df2}) = ${formatNumber(test.f_statistic)}`}
+            value={`F(1, ${test.df2}) = ${formatNumber(test.f_statistic)}`}
           />
           <Stat label="p-value" value={formatP(test.p_value)} />
           <Stat

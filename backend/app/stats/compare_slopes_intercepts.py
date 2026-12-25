@@ -44,7 +44,7 @@ def _extract_pairs(
     return pairs, missing, non_numeric
 
 
-def _line_diagnostics(fit: LinearFit | None) -> tuple[ResidualDiagnostics, list[float]]:
+def _line_diagnostics(fit: LinearFit | None) -> ResidualDiagnostics:
     residuals = fit.residuals if fit is not None else []
     shapiro_stat: float | None = None
     shapiro_p: float | None = None
@@ -54,17 +54,14 @@ def _line_diagnostics(fit: LinearFit | None) -> tuple[ResidualDiagnostics, list[
             shapiro_stat = normality.statistic
             shapiro_p = normality.p_value
     runs_test = sign_runs_test(residuals)
-    return (
-        ResidualDiagnostics(
-            shapiro_wilk_statistic=shapiro_stat,
-            shapiro_wilk_p_value=shapiro_p,
-            runs=runs_test.runs,
-            expected_runs=runs_test.expected_runs,
-            runs_z=runs_test.runs_z,
-            runs_p_value=runs_test.p_value,
-            residuals=residuals,
-        ),
-        residuals,
+    return ResidualDiagnostics(
+        shapiro_wilk_statistic=shapiro_stat,
+        shapiro_wilk_p_value=shapiro_p,
+        runs=runs_test.runs,
+        expected_runs=runs_test.expected_runs,
+        runs_z=runs_test.runs_z,
+        runs_p_value=runs_test.p_value,
+        residuals=residuals,
     )
 
 
@@ -87,8 +84,6 @@ def _comparison_test(
     full_perfect_note: str,
     degenerate_note: str,
 ) -> RegressionComparisonTest:
-    if df2 < 1:
-        return RegressionComparisonTest(available=False, note=degenerate_note)
     if _is_zero_rss(full_rss, total_ss):
         return RegressionComparisonTest(
             available=False,
@@ -109,7 +104,6 @@ def _comparison_test(
     return RegressionComparisonTest(
         available=True,
         f_statistic=f_statistic,
-        df1=1,
         df2=df2,
         p_value=p_value,
         full_residual_sum_of_squares=full_rss,
@@ -146,7 +140,7 @@ def compute_compare_slopes_intercepts(
     x_index = x_indices[0]
     x_title = data.columns[x_index].title
     line_models: list[CompareSlopesInterceptsLine] = []
-    line_fits: list[LinearFit | None] = []
+    fitted_lines: list[LinearFit] = []
     group_xs: list[np.ndarray] = []
     group_ys: list[np.ndarray] = []
     checks = []
@@ -165,7 +159,7 @@ def compute_compare_slopes_intercepts(
             note = "X has zero variance; the line fit is undefined."
         else:
             fit = fit_linear(xs, ys)
-        diagnostics, _ = _line_diagnostics(fit)
+        diagnostics = _line_diagnostics(fit)
         line_models.append(
             CompareSlopesInterceptsLine(
                 column_index=y_index,
@@ -181,7 +175,8 @@ def compute_compare_slopes_intercepts(
                 diagnostics=diagnostics,
             )
         )
-        line_fits.append(fit)
+        if fit is not None:
+            fitted_lines.append(fit)
         group_xs.append(xs)
         group_ys.append(ys)
         checks.extend(
@@ -193,8 +188,7 @@ def compute_compare_slopes_intercepts(
             )
         )
 
-    lines_available = all(fit is not None for fit in line_fits)
-    if not lines_available:
+    if len(fitted_lines) != 2:
         unavailable_note = "Both lines must be available for the comparison."
         parallel_fit = CompareSlopesInterceptsParallelFit(available=False, note=unavailable_note)
         slope_test = RegressionComparisonTest(available=False, note=unavailable_note)
@@ -206,12 +200,11 @@ def compute_compare_slopes_intercepts(
             "comparison is not available because both lines must be fitted."
         )
     else:
-        fitted = [fit for fit in line_fits if fit is not None]
         x_all = np.concatenate(group_xs)
         y_all = np.concatenate(group_ys)
         n_total = len(y_all)
         total_ss = float(np.sum((y_all - y_all.mean()) ** 2))
-        separate_rss = sum(fit.rss for fit in fitted)
+        separate_rss = sum(fit.rss for fit in fitted_lines)
 
         group1 = np.arange(n_total) < len(group_xs[0])
         group2 = ~group1
@@ -260,9 +253,9 @@ def compute_compare_slopes_intercepts(
         if slope_test.available and intercept_test.available:
             summary = (
                 f"{line_models[0].title} and {line_models[1].title} vs {x_title}: "
-                f"slope comparison F({slope_test.df1}, {slope_test.df2}) = "
+                f"slope comparison F(1, {slope_test.df2}) = "
                 f"{slope_test.f_statistic:.4g}, p = {slope_test.p_value:.4g}; "
-                f"intercept comparison F({intercept_test.df1}, {intercept_test.df2}) = "
+                f"intercept comparison F(1, {intercept_test.df2}) = "
                 f"{intercept_test.f_statistic:.4g}, p = {intercept_test.p_value:.4g} "
                 "(assumes equal slopes)."
             )

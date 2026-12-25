@@ -3030,7 +3030,6 @@ export interface CompareSlopesInterceptsParams {
 export interface RegressionComparisonTest {
   available: boolean;
   f_statistic: number | null;
-  df1: number | null;
   df2: number | null;
   p_value: number | null;
   full_residual_sum_of_squares: number | null;

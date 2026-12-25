@@ -57,7 +57,6 @@ class CompareSlopesInterceptsParallelFit(BaseModel):
 class RegressionComparisonTest(BaseModel):
     available: bool
     f_statistic: float | None = None
-    df1: int | None = None
     df2: int | None = None
     p_value: float | None = None
     full_residual_sum_of_squares: float | None = None

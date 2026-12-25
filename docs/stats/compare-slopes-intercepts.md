@@ -35,7 +35,8 @@ and `df2 = N - 3`:
 `F = ((RSS_common - RSS_parallel) / 1) / (RSS_parallel / (N - 3))`.
 
 The p-value for each test is the upper tail of the F distribution. Both tests are
-always shown. The intercept test note says that it assumes equal slopes.
+always shown. Results report `df2`; `df1` is always 1. The intercept test note says
+that it assumes equal slopes.
 
 Each Y column also reports its own slope, intercept, residual degrees of freedom
 (`n - 2`), valid, missing, and non-numeric pair counts, and residual diagnostics.
