@@ -421,15 +421,20 @@ def test_nonlinear_graph_applies_weighting_and_reports_excluded_rows() -> None:
     json.dumps(result.model_dump(), allow_nan=False)
 
 
+CUSTOM_LINE = {"expression": "a + b * X", "parameters": ["a", "b"]}
+
+
+def _custom_rows() -> list[list[str | None]]:
+    return [[str(x), f"{2.0 + 1.5 * x + (0.08 if x % 2 else -0.08):.5f}"] for x in range(1, 8)]
+
+
 def test_nonlinear_custom_graph_draws_curve_and_echoes_equation() -> None:
-    rows = [[str(x), f"{2.0 + 1.5 * x + (0.08 if x % 2 else -0.08):.5f}"] for x in range(1, 8)]
-    custom = {"expression": "a + b * X", "parameters": ["a", "b"]}
     result = run_xy(
         [("X", "x"), ("Y", "y")],
-        rows,
+        _custom_rows(),
         graph_type="nonlinear",
         equation="custom",
-        custom_equation=custom,
+        custom_equation=CUSTOM_LINE,
         initial_values={"a": 0.0, "b": 1.0},
         confidence_level=0.9,
     )
@@ -459,14 +464,13 @@ def test_nonlinear_custom_graph_draws_curve_and_echoes_equation() -> None:
 
 
 def test_nonlinear_custom_graph_supports_fixed_bounds_and_weighting() -> None:
-    rows = [[str(x), f"{2.0 + 1.5 * x + (0.08 if x % 2 else -0.08):.5f}"] for x in range(1, 8)]
-    custom = {"expression": "a + b * X", "parameters": ["a", "b"]}
+    rows = _custom_rows()
     fixed = run_xy(
         [("X", "x"), ("Y", "y")],
         rows,
         graph_type="nonlinear",
         equation="custom",
-        custom_equation=custom,
+        custom_equation=CUSTOM_LINE,
         initial_values={"a": 0.0},
         fixed_values={"b": 1.5},
     )
@@ -479,7 +483,7 @@ def test_nonlinear_custom_graph_supports_fixed_bounds_and_weighting() -> None:
         rows,
         graph_type="nonlinear",
         equation="custom",
-        custom_equation=custom,
+        custom_equation=CUSTOM_LINE,
         initial_values={"a": 0.0, "b": 1.0},
         bounds={"b": {"lower": 1.0, "upper": 1.6}},
     )
@@ -493,7 +497,7 @@ def test_nonlinear_custom_graph_supports_fixed_bounds_and_weighting() -> None:
         rows,
         graph_type="nonlinear",
         equation="custom",
-        custom_equation=custom,
+        custom_equation=CUSTOM_LINE,
         initial_values={"a": 0.0, "b": 1.0},
         weight_by="inverse_y_squared",
     )
@@ -520,11 +524,10 @@ def test_nonlinear_custom_graph_reports_evaluation_failure() -> None:
 
 
 def test_nonlinear_custom_graph_validates_options() -> None:
-    custom = {"expression": "a + b * X", "parameters": ["a", "b"]}
     valid = XyGraphParams(
         graph_type="nonlinear",
         equation="custom",
-        custom_equation=custom,
+        custom_equation=CUSTOM_LINE,
         initial_values={"b": 1.0},
         fixed_values={"a": 2.0},
     )
@@ -534,31 +537,31 @@ def test_nonlinear_custom_graph_validates_options() -> None:
         {
             "graph_type": "nonlinear",
             "equation": "custom",
-            "custom_equation": custom,
+            "custom_equation": CUSTOM_LINE,
         },
         {
             "graph_type": "nonlinear",
             "equation": "custom",
-            "custom_equation": custom,
+            "custom_equation": CUSTOM_LINE,
             "initial_values": {"a": 0.0, "b": 1.0},
             "shared_parameters": ["b"],
         },
         {
             "graph_type": "nonlinear",
             "equation": "custom",
-            "custom_equation": custom,
+            "custom_equation": CUSTOM_LINE,
             "initial_values": {"a": 0.0, "b": 1.0},
             "interpolation_y": [2.0],
         },
         {
             "graph_type": "nonlinear",
             "equation": "linear",
-            "custom_equation": custom,
+            "custom_equation": CUSTOM_LINE,
         },
         {
             "graph_type": "line",
             "equation": "custom",
-            "custom_equation": custom,
+            "custom_equation": CUSTOM_LINE,
             "initial_values": {"a": 0.0, "b": 1.0},
         },
         {

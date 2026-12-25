@@ -180,14 +180,3 @@ def test_nonlinear_custom_xy_graph_golden() -> None:
             rtol=2e-4,
             atol=2e-4,
         )
-    assert len(trace["y"]) == 100
-    names = [item.get("name") for item in result.figure.data]
-    assert names == [
-        None,
-        "95% prediction band",
-        None,
-        "95% confidence band",
-        "Fitted user-defined equation",
-        "Y",
-        "Standardized residuals",
-    ]

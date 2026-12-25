@@ -216,7 +216,7 @@ function XyGraphPanelContent({
     let shared: string[] | null = null;
     let interpolation: number[] | null = null;
     let customEquation: XyGraphParams["custom_equation"] = null;
-    let customInitialValues: Record<string, number> | null = null;
+    let initialValuesForParams = initialValues;
     const customGraph = graphType === "nonlinear" && isCustom;
     if (graphType === "nonlinear") {
       const constraints = parseNonlinearConstraintDrafts(
@@ -242,7 +242,7 @@ function XyGraphPanelContent({
           return;
         }
         customEquation = custom.custom_equation;
-        customInitialValues = custom.initial_values;
+        initialValuesForParams = custom.initial_values;
       } else {
         const selectedShared = selectedNonlinearSharedParameters(
           equation,
@@ -263,12 +263,7 @@ function XyGraphPanelContent({
       confidence_level: confidenceLevel,
       equation: graphType === "nonlinear" ? equation : null,
       custom_equation: customEquation,
-      initial_values:
-        graphType === "nonlinear"
-          ? customGraph
-            ? customInitialValues
-            : initialValues
-          : null,
+      initial_values: graphType === "nonlinear" ? initialValuesForParams : null,
       fixed_values: fixedValues,
       bounds,
       shared_parameters: shared,

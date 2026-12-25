@@ -16,17 +16,25 @@ export function initialValueDrafts(
   );
 }
 
+type CustomEquationParseResult =
+  | {
+      custom_equation: CustomEquation;
+      initial_values: Record<string, number>;
+      error: null;
+    }
+  | {
+      custom_equation: null;
+      initial_values: null;
+      error: string;
+    };
+
 export function buildCustomEquation(
   expression: string,
   parameterNames: string[],
   initialDraft: Record<string, string>,
   fixedValues: Record<string, number> | null,
-): {
-  custom_equation: CustomEquation | null;
-  initial_values: Record<string, number> | null;
-  error: string | null;
-} {
-  const failure = (error: string) => ({
+): CustomEquationParseResult {
+  const failure = (error: string): CustomEquationParseResult => ({
     custom_equation: null,
     initial_values: null,
     error,
