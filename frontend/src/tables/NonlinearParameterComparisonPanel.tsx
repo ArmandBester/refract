@@ -9,7 +9,7 @@ import {
 } from "../api/client";
 import NonlinearConstraintControls from "./NonlinearConstraintControls";
 import {
-  NONLINEAR_EQUATION_OPTIONS,
+  NONLINEAR_REGRESSION_EQUATION_OPTIONS,
   emptyNonlinearConstraintDrafts,
   nonlinearParameterNames,
   parseNonlinearConstraintDrafts,
@@ -17,6 +17,8 @@ import {
 } from "./nonlinearEquations";
 import NonlinearParameterComparisonResultView from "./NonlinearParameterComparisonResultView";
 import SaveAnalysisControl from "./SaveAnalysisControl";
+import { customParameterNamesFromDraft, resolveModelStarts } from "./xyCustomEquation";
+import XyCustomEquationFields from "./XyCustomEquationFields";
 
 const DEFAULT_PARAMS: NonlinearParameterComparisonParams = {
   equation: "linear",
@@ -47,9 +49,15 @@ export default function NonlinearParameterComparisonPanel({
     useState<NonlinearConstraintDrafts>(() =>
       emptyNonlinearConstraintDrafts("linear"),
     );
+  const [customExpression, setCustomExpression] = useState("");
+  const [customParametersDraft, setCustomParametersDraft] = useState("a, b");
+  const [initialValues, setInitialValues] = useState<Record<string, string>>({});
   const [applied, setApplied] =
     useState<NonlinearParameterComparisonParams>(DEFAULT_PARAMS);
   const [formError, setFormError] = useState<string | null>(null);
+  const customNames =
+    equation === "custom" ? customParameterNamesFromDraft(customParametersDraft) : null;
+  const parameters = customNames ?? nonlinearParameterNames(equation);
 
   const resultQuery = useQuery({
     queryKey: ["nonlinear-parameter-comparison", tableId, revision, applied],
@@ -72,9 +80,24 @@ export default function NonlinearParameterComparisonPanel({
       setFormError("Alpha must be between 0 and 1 (exclusive).");
       return;
     }
-    const constraints = parseNonlinearConstraintDrafts(equation, constraintDrafts);
+    const constraints = parseNonlinearConstraintDrafts(
+      equation,
+      constraintDrafts,
+      customNames ?? undefined,
+    );
     if (constraints.error !== null) {
       setFormError(constraints.error);
+      return;
+    }
+    const starts = resolveModelStarts(
+      equation,
+      customExpression,
+      customNames ?? [],
+      initialValues,
+      constraints.fixed_values,
+    );
+    if (starts.error !== null) {
+      setFormError(starts.error);
       return;
     }
     const fixedValues = constraints.fixed_values ?? {};
@@ -87,14 +110,14 @@ export default function NonlinearParameterComparisonPanel({
     setApplied({
       equation,
       parameter,
+      custom_equation: starts.custom_equation,
+      initial_values: starts.initial_values,
       fixed_values: Object.keys(fixedValues).length > 0 ? fixedValues : null,
       bounds: Object.keys(bounds).length > 0 ? bounds : null,
       confidence_level: confidencePercent / 100,
       alpha,
     });
   };
-
-  const parameters = nonlinearParameterNames(equation);
 
   return (
     <section className="card descriptive-panel">
@@ -103,9 +126,11 @@ export default function NonlinearParameterComparisonPanel({
           <h2>Compare nonlinear parameter between datasets</h2>
           <p className="muted">
             Fits the same equation separately to two Y columns of an XY table and
-            compares one free parameter with the Prism FAQ 1765 t test. Difference
-            is column A minus column B. The test assumes similar residual variance
-            and sample sizes. Results update after each save.
+            compares one free parameter with the Prism FAQ 1765 t test. The
+            equation can be built in or user-defined; user-defined equations
+            need initial values for every free parameter. Difference is column A
+            minus column B. The test assumes similar residual variance and sample
+            sizes. Results update after each save.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Recalculating…</span>}
@@ -120,11 +145,14 @@ export default function NonlinearParameterComparisonPanel({
             onChange={(event) => {
               const next = event.target.value as NonlinearEquation;
               setEquation(next);
-              setParameter(nonlinearParameterNames(next)[0] ?? "");
+              setParameter(next === "custom" ? "a" : nonlinearParameterNames(next)[0] ?? "");
               setConstraintDrafts(emptyNonlinearConstraintDrafts(next));
+              setCustomExpression("");
+              setCustomParametersDraft("a, b");
+              setInitialValues({});
             }}
           >
-            {NONLINEAR_EQUATION_OPTIONS.map((option) => (
+            {NONLINEAR_REGRESSION_EQUATION_OPTIONS.map((option) => (
               <option key={option.key} value={option.key}>
                 {option.label}
               </option>
@@ -174,11 +202,28 @@ export default function NonlinearParameterComparisonPanel({
         <button type="submit">Recalculate</button>
       </form>
 
+      {equation === "custom" && (
+        <XyCustomEquationFields
+          idPrefix="np-compare"
+          expression={customExpression}
+          onExpressionChange={setCustomExpression}
+          parametersDraft={customParametersDraft}
+          onParametersChange={(next) => {
+            setCustomParametersDraft(next);
+            const names = customParameterNamesFromDraft(next);
+            setParameter((current) => (names.includes(current) ? current : names[0] ?? ""));
+          }}
+        />
+      )}
+
       <NonlinearConstraintControls
         idPrefix="np-compare"
         equation={equation}
         drafts={constraintDrafts}
         onChange={setConstraintDrafts}
+        parameterNames={customNames ?? undefined}
+        initialValues={equation === "custom" ? initialValues : undefined}
+        onInitialChange={equation === "custom" ? setInitialValues : undefined}
       />
 
       {formError && <p className="error">{formError}</p>}

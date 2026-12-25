@@ -16,6 +16,8 @@ NOTE = (
     "df = df_A + df_B; it assumes similar residual variance and sample sizes."
 )
 
+CUSTOM_LINE = {"expression": "a + b * X", "parameters": ["a", "b"]}
+
 
 def _rows() -> list[list[str | None]]:
     rows: list[list[str | None]] = []
@@ -194,6 +196,109 @@ def test_zero_standard_error_makes_comparison_unavailable() -> None:
     assert comparison.note is not None
     assert "standard error" in comparison.note
     assert all(value is None for value in (comparison.difference, comparison.t, comparison.p_value))
+
+
+def test_custom_equation_comparison_uses_custom_parameter() -> None:
+    result = _compute(
+        equation="custom",
+        parameter="b",
+        custom_equation=CUSTOM_LINE,
+        initial_values={"a": 2.0, "b": 1.0},
+    )
+    assert result.params.custom_equation is not None
+    assert result.params.custom_equation.model_dump() == CUSTOM_LINE
+    assert result.params.initial_values == {"a": 2.0, "b": 1.0}
+    for dataset in result.datasets:
+        fit = dataset.fit
+        assert fit.available is True
+        assert fit.equation == "custom"
+        assert fit.equation_label == "user-defined equation"
+        assert fit.formula == "Y = a + b * X"
+        assert [parameter.name for parameter in fit.parameters] == ["a", "b"]
+    assert result.comparison.available is True
+    assert result.comparison.difference == pytest.approx(-1.0, abs=0.05)
+    assert "user-defined equation" in result.summary
+
+
+def test_custom_equation_with_fixed_value_and_bounds() -> None:
+    result = _compute(
+        equation="custom",
+        parameter="b",
+        custom_equation=CUSTOM_LINE,
+        initial_values={"b": 1.0},
+        fixed_values={"a": 2.0},
+        bounds={"b": {"lower": 0.5, "upper": 3.0}},
+    )
+    for dataset in result.datasets:
+        fixed = _parameter(dataset.fit, "a")
+        slope = _parameter(dataset.fit, "b")
+        assert fixed.fixed is True and fixed.estimate == pytest.approx(2.0)
+        assert slope.estimate is not None and 0.5 <= slope.estimate <= 3.0
+    assert result.comparison.available is True
+
+
+def test_builtin_initial_values_are_optional() -> None:
+    result = _compute(
+        equation="linear",
+        parameter="Slope",
+        initial_values={"Intercept": 2.0, "Slope": 1.0},
+    )
+    assert result.params.initial_values == {"Intercept": 2.0, "Slope": 1.0}
+    assert result.comparison.available is True
+
+
+def test_custom_equation_validation_rejects_bad_choices() -> None:
+    with pytest.raises(ValidationError):
+        NonlinearParameterComparisonParams(equation="custom", parameter="a")
+    with pytest.raises(ValidationError):
+        NonlinearParameterComparisonParams(
+            equation="custom", parameter="a", custom_equation=CUSTOM_LINE
+        )
+    with pytest.raises(ValidationError):
+        NonlinearParameterComparisonParams(
+            equation="custom",
+            parameter="a",
+            custom_equation={"expression": "gamma(X) + a", "parameters": ["a"]},
+            initial_values={"a": 1.0},
+        )
+    with pytest.raises(ValidationError):
+        NonlinearParameterComparisonParams(
+            equation="custom",
+            parameter="b",
+            custom_equation=CUSTOM_LINE,
+            initial_values={"a": 2.0, "b": 1.0},
+            fixed_values={"a": 2.0},
+        )
+    with pytest.raises(ValidationError):
+        NonlinearParameterComparisonParams(
+            equation="custom",
+            parameter="b",
+            custom_equation=CUSTOM_LINE,
+            initial_values={"a": 2.0, "b": 1.0},
+            bounds={"Bad": {"lower": 1.0}},
+        )
+    with pytest.raises(ValidationError):
+        NonlinearParameterComparisonParams(
+            equation="linear",
+            parameter="Slope",
+            custom_equation=CUSTOM_LINE,
+        )
+
+
+def test_custom_non_finite_curve_makes_comparison_unavailable() -> None:
+    result = _compute(
+        equation="custom",
+        parameter="a",
+        custom_equation={"expression": "sqrt(-X) + a * X", "parameters": ["a"]},
+        initial_values={"a": 1.0},
+    )
+    assert all(dataset.fit.available is False for dataset in result.datasets)
+    assert all(
+        dataset.fit.note is not None and "could not be evaluated" in dataset.fit.note
+        for dataset in result.datasets
+    )
+    assert result.comparison.available is False
+    assert result.comparison.note is not None and "unavailable" in result.comparison.note
 
 
 def test_parameter_validation_rejects_bad_choices() -> None:

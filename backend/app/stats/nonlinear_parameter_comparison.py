@@ -190,12 +190,13 @@ def compute_nonlinear_parameter_comparison(
             ys,
             params.equation,
             params.confidence_level,
-            None,
+            params.initial_values,
             params.fixed_values,
             params.bounds,
             None,
             "none",
             "wald",
+            custom_equation=params.custom_equation,
         )
         fits.append(fit)
         residuals = list(fit.residuals)

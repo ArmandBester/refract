@@ -4694,6 +4694,8 @@ def test_nonlinear_regression_custom_global_endpoint(app_factory) -> None:
         assert data["params"] == {
             "equation": "linear",
             "parameter": "Slope",
+            "custom_equation": None,
+            "initial_values": None,
             "fixed_values": None,
             "bounds": None,
             "confidence_level": 0.9,
@@ -4743,6 +4745,81 @@ def test_nonlinear_regression_custom_global_endpoint(app_factory) -> None:
             json={"equation": "linear", "parameter": "Slope"},
         )
         assert wrong_columns.status_code == 422
+
+
+def test_nonlinear_parameter_comparison_custom_endpoint(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            kind="xy",
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Control", "role": "y", "group": None},
+                {"title": "Treated", "role": "y", "group": None},
+            ],
+            rows=[
+                [
+                    str(x),
+                    f"{2.0 + 1.0 * x + (0.08 if x % 2 else -0.08):.4f}",
+                    f"{2.0 + 2.0 * x + (0.12 if x % 2 else -0.12):.4f}",
+                ]
+                for x in range(1, 8)
+            ],
+        )
+        custom = {"expression": "a + b * X", "parameters": ["a", "b"]}
+        payload = {
+            "equation": "custom",
+            "parameter": "b",
+            "custom_equation": custom,
+            "initial_values": {"a": 2.0, "b": 1.0},
+            "confidence_level": 0.95,
+            "alpha": 0.05,
+        }
+        response = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-parameter-comparison",
+            json=payload,
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["params"]["custom_equation"] == custom
+        assert data["params"]["initial_values"] == {"a": 2.0, "b": 1.0}
+        assert data["comparison"]["available"] is True
+        for dataset in data["datasets"]:
+            fit = dataset["fit"]
+            assert fit["available"] is True
+            assert fit["equation"] == "custom"
+            assert fit["equation_label"] == "user-defined equation"
+            assert fit["formula"] == "Y = a + b * X"
+        assert "user-defined equation" in data["summary"]
+
+        for invalid in (
+            {
+                "equation": "custom",
+                "parameter": "b",
+                "initial_values": {"a": 2.0, "b": 1.0},
+            },
+            {
+                "equation": "custom",
+                "parameter": "b",
+                "custom_equation": custom,
+            },
+            {
+                "equation": "custom",
+                "parameter": "a",
+                "custom_equation": {
+                    "expression": "gamma(X) + a",
+                    "parameters": ["a"],
+                },
+                "initial_values": {"a": 1.0},
+            },
+        ):
+            rejected = client.post(
+                f"/api/tables/{table['id']}/analyses/nonlinear-parameter-comparison",
+                json=invalid,
+            )
+            assert rejected.status_code == 422, invalid
 
 
 def test_nonlinear_regression_global_endpoint(app_factory) -> None:

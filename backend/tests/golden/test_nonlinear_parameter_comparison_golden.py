@@ -44,7 +44,7 @@ def _parameter(fit, name: str):
 
 def test_nonlinear_parameter_comparison_golden() -> None:
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
-    assert len(expected["cases"]) == 4
+    assert len(expected["cases"]) == 6
     for case in expected["cases"]:
         params = NonlinearParameterComparisonParams(**case["params"])
         data = NonlinearParameterComparisonInput(

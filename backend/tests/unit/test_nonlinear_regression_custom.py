@@ -286,5 +286,10 @@ def test_custom_equation_model_comparison_and_remaining_rejections() -> None:
         NonlinearModelSpec(equation="custom")
     with pytest.raises(ValidationError):
         GlobalNonlinearModelSpec(equation="custom", shared_parameters=[])
-    with pytest.raises(ValidationError):
-        NonlinearParameterComparisonParams(equation="custom", parameter="a")
+    comparison = NonlinearParameterComparisonParams(
+        equation="custom",
+        parameter="b",
+        custom_equation=CUSTOM_LINE,
+        initial_values={"a": 0.0, "b": 1.0},
+    )
+    assert comparison.parameter == "b"

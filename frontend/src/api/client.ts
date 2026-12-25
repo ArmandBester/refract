@@ -3386,6 +3386,8 @@ export function computeNonlinearRegression(
 export interface NonlinearParameterComparisonParams {
   equation: NonlinearEquation;
   parameter: string;
+  custom_equation?: CustomEquation | null;
+  initial_values?: Record<string, number> | null;
   fixed_values?: Record<string, number> | null;
   bounds?: Record<string, NonlinearParameterBounds> | null;
   confidence_level: number;

@@ -1694,3 +1694,20 @@ panel and trace counts. Result views update their residual plot caption.
   for either model, share the start-parsing helper, and results show the custom
   expression. Updated the global comparison, safe equation, nonlinear
   regression, and model comparison docs.
+
+### Phase 4 — Custom equations in nonlinear parameter comparison (slice 73)
+
+- Added `custom_equation` and optional `initial_values` to nonlinear parameter
+  comparison. Custom equations require initial values for every free parameter;
+  one set of fixed values, bounds, and starts applies to both dataset fits.
+  Built-in equations keep automatic starts when initial values are omitted.
+  Comparisons keep unweighted OLS, Wald standard errors, and the Prism FAQ 1765
+  t test; weighting, shared parameters, profile intervals, and interpolation are
+  still outside this analysis. Profile intervals, ROUT, and interpolation still
+  reject custom equations in other analyses.
+- Extended the R `nls()` parameter comparison golden fixture with two custom
+  cases (custom linear slopes and custom decay with fixed plateau and bounds on
+  `k`) and added unit and API tests. Frontend parameter comparison controls now
+  offer user-defined equations with expression, parameter, and start fields;
+  results show the custom expression. Updated the parameter comparison, safe
+  equation, nonlinear regression, and progress docs.

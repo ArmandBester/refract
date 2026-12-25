@@ -28,17 +28,34 @@ read_input <- function(name) {
   )
 }
 
-fit_one <- function(x, y, equation, fixed_values, bounds) {
+substitute_fixed <- function(rhs, fixed) {
+  if (length(fixed) == 0) return(rhs)
+  for (name in names(fixed)) {
+    replacement <- sprintf("(%.17g)", fixed[[name]])
+    rhs <- gsub(paste0("\\b", name, "\\b"), replacement, rhs, perl = TRUE)
+  }
+  rhs
+}
+
+fit_one <- function(x, y, equation, fixed_values, bounds, custom_equation = NULL, initial_values = NULL) {
   ok <- is.finite(x) & is.finite(y)
   data <- data.frame(x = x[ok], y = y[ok])
-  names_order <- switch(
-    equation,
-    linear = c("Intercept", "Slope"),
-    one_phase_decay = c("Plateau", "Span", "k")
-  )
+  names_order <- if (equation == "custom") {
+    custom_equation$parameters
+  } else {
+    switch(
+      equation,
+      linear = c("Intercept", "Slope"),
+      one_phase_decay = c("Plateau", "Span", "k")
+    )
+  }
   free_names <- setdiff(names_order, names(fixed_values))
   formula <- switch(
     equation,
+    custom = {
+      rhs <- substitute_fixed(gsub("X", "x", custom_equation$expression, fixed = TRUE), fixed_values)
+      as.formula(paste("y ~", rhs))
+    },
     linear = {
       if (identical(free_names, c("Intercept", "Slope"))) {
         y ~ Intercept + Slope * x
@@ -62,26 +79,33 @@ fit_one <- function(x, y, equation, fixed_values, bounds) {
   )
   offset_term <- if (equation == "linear") {
     if (identical(free_names, "Intercept")) fixed_values[["Slope"]] else fixed_values[["Intercept"]]
-  } else {
+  } else if (equation == "one_phase_decay") {
     fixed_values[["Plateau"]]
+  } else {
+    NULL
   }
-  start <- switch(
-    equation,
-    linear = {
-      line <- coef(lm(y ~ x, data = data))
-      out <- c()
-      if ("Intercept" %in% free_names) out["Intercept"] <- unname(line[1])
-      if ("Slope" %in% free_names) out["Slope"] <- unname(line[2])
-      out
-    },
-    one_phase_decay = {
-      out <- c()
-      if ("Plateau" %in% free_names) out["Plateau"] <- min(data$y)
-      if ("Span" %in% free_names) out["Span"] <- max(data$y) - min(data$y)
-      if ("k" %in% free_names) out["k"] <- 0.5
-      out
-    }
-  )
+  start <- if (!is.null(initial_values)) {
+    unlist(initial_values)[free_names]
+  } else {
+    switch(
+      equation,
+      custom = stop("custom equations require initial_values"),
+      linear = {
+        line <- coef(lm(y ~ x, data = data))
+        out <- c()
+        if ("Intercept" %in% free_names) out["Intercept"] <- unname(line[1])
+        if ("Slope" %in% free_names) out["Slope"] <- unname(line[2])
+        out
+      },
+      one_phase_decay = {
+        out <- c()
+        if ("Plateau" %in% free_names) out["Plateau"] <- min(data$y)
+        if ("Span" %in% free_names) out["Span"] <- max(data$y) - min(data$y)
+        if ("k" %in% free_names) out["k"] <- 0.5
+        out
+      }
+    )
+  }
   if (length(bounds) > 0) {
     lower <- vapply(
       names(start),
@@ -113,12 +137,12 @@ fit_one <- function(x, y, equation, fixed_values, bounds) {
   fit
 }
 
-run_case <- function(id, input_name, equation, parameter, fixed_values, bounds, confidence_level = 0.95, alpha = 0.05) {
+run_case <- function(id, input_name, equation, parameter, fixed_values, bounds, confidence_level = 0.95, alpha = 0.05, custom_equation = NULL, initial_values = NULL) {
   input <- read_input(input_name)
   y1 <- input$ys[[1]]
   y2 <- input$ys[[2]]
-  fit1 <- fit_one(input$x, y1, equation, fixed_values, bounds)
-  fit2 <- fit_one(input$x, y2, equation, fixed_values, bounds)
+  fit1 <- fit_one(input$x, y1, equation, fixed_values, bounds, custom_equation, initial_values)
+  fit2 <- fit_one(input$x, y2, equation, fixed_values, bounds, custom_equation, initial_values)
   coef1 <- summary(fit1)$coefficients
   coef2 <- summary(fit2)$coefficients
   est_a <- unname(coef1[parameter, "Estimate"])
@@ -167,12 +191,37 @@ run_case <- function(id, input_name, equation, parameter, fixed_values, bounds, 
       "}"
     )
   }
+  initial_json <- if (is.null(initial_values)) {
+    "null"
+  } else {
+    paste0(
+      "{",
+      paste(
+        vapply(
+          names(initial_values),
+          function(name) sprintf('"%s": %s', name, num(initial_values[[name]])),
+          character(1)
+        ),
+        collapse = ", "
+      ),
+      "}"
+    )
+  }
+  custom_json <- if (is.null(custom_equation)) {
+    "null"
+  } else {
+    sprintf(
+      '{"expression": "%s", "parameters": [%s]}',
+      custom_equation$expression,
+      paste(sprintf('"%s"', custom_equation$parameters), collapse = ", ")
+    )
+  }
   sprintf(
     paste0(
       '  {\n',
       '    "id": "%s",\n',
       '    "input": "%s",\n',
-      '    "params": {"equation": "%s", "parameter": "%s", "fixed_values": %s, "bounds": %s, "confidence_level": %s, "alpha": %s},\n',
+      '    "params": {"equation": "%s", "parameter": "%s", "fixed_values": %s, "bounds": %s, "custom_equation": %s, "initial_values": %s, "confidence_level": %s, "alpha": %s},\n',
       '    "x_column_index": 0,\n',
       '    "x_column_title": "%s",\n',
       '    "datasets": [\n',
@@ -182,7 +231,7 @@ run_case <- function(id, input_name, equation, parameter, fixed_values, bounds, 
       '    "comparison": {"available": true, "difference": %s, "standard_error_difference": %s, "t": %s, "df": %d, "p_value": %s, "ci_lower": %s, "ci_upper": %s}\n',
       '  }'
     ),
-    id, input_name, equation, parameter, fixed_json, bounds_json,
+    id, input_name, equation, parameter, fixed_json, bounds_json, custom_json, initial_json,
     num(confidence_level), num(alpha), input$titles[1],
     input$titles[2], sum(is.finite(input$x) & is.finite(y1)), as.integer(input$missing[1]), as.integer(input$non_numeric[1]),
     num(est_a), num(se_a), df_a,
@@ -196,7 +245,21 @@ cases <- c(
   run_case("linear-slope", "input_linear.csv", "linear", "Slope", list(), list()),
   run_case("linear-intercept-90", "input_linear.csv", "linear", "Intercept", list(), list(), confidence_level = 0.90),
   run_case("decay-rate-missing", "input_decay.csv", "one_phase_decay", "k", list(), list()),
-  run_case("decay-rate-fixed-plateau", "input_decay.csv", "one_phase_decay", "k", list(Plateau = 5), list())
+  run_case("decay-rate-fixed-plateau", "input_decay.csv", "one_phase_decay", "k", list(Plateau = 5), list()),
+  run_case(
+    "custom-linear-slope", "input_linear.csv", "custom", "b", list(), list(),
+    custom_equation = list(expression = "a + b * X", parameters = c("a", "b")),
+    initial_values = c(a = 2, b = 1)
+  ),
+  run_case(
+    "custom-decay-fixed-bounds", "input_decay.csv", "custom", "k",
+    list(Plateau = 5), list(k = c(lower = 0.05, upper = 5)),
+    custom_equation = list(
+      expression = "Plateau + Span * exp(-k * X)",
+      parameters = c("Plateau", "Span", "k")
+    ),
+    initial_values = c(Span = 8, k = 0.5)
+  )
 )
 
 output <- paste0('{\n  "cases": [\n', paste(cases, collapse = ",\n"), "\n  ]\n}\n")

@@ -48,11 +48,14 @@ export default function NonlinearParameterComparisonResultView({
   const comparison = result.comparison;
   const datasetA = result.datasets[0];
   const datasetB = result.datasets[1];
+  const equationDescription = params.custom_equation
+    ? `user-defined equation Y = ${params.custom_equation.expression}`
+    : nonlinearEquationLabel(params.equation);
 
   return (
     <div className="descriptive-results">
       <p className="muted">
-        Options used: equation {nonlinearEquationLabel(params.equation)}, parameter{" "}
+        Options used: equation {equationDescription}, parameter{" "}
         {params.parameter}, confidence level {confidencePercent}%, alpha{" "}
         {params.alpha}. X = {result.x_column_title}, dataset A = {datasetA.title},
         dataset B = {datasetB.title}.

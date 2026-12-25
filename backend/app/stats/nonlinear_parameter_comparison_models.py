@@ -5,10 +5,12 @@ from __future__ import annotations
 from pydantic import BaseModel, Field, model_validator
 
 from app.stats.common import AssumptionCheck, ResidualDiagnostics
+from app.stats.nonlinear_regression_custom import CustomEquation, validate_custom_options
 from app.stats.nonlinear_regression_equations import EQUATIONS, NonlinearEquation
 from app.stats.nonlinear_regression_models import (
     NonlinearParameterBounds,
     NonlinearParameterResult,
+    validate_initial_values,
     validate_nonlinear_constraints,
 )
 
@@ -20,6 +22,8 @@ class NonlinearParameterComparisonInputError(ValueError):
 class NonlinearParameterComparisonParams(BaseModel):
     equation: NonlinearEquation
     parameter: str
+    custom_equation: CustomEquation | None = None
+    initial_values: dict[str, float] | None = None
     fixed_values: dict[str, float] | None = None
     bounds: dict[str, NonlinearParameterBounds] | None = None
     confidence_level: float = Field(default=0.95, gt=0.0, lt=1.0)
@@ -27,10 +31,21 @@ class NonlinearParameterComparisonParams(BaseModel):
 
     @model_validator(mode="after")
     def _validate_choices(self) -> NonlinearParameterComparisonParams:
-        if self.equation == "custom":
-            raise ValueError("User-defined equations are not supported for this analysis.")
-        validate_nonlinear_constraints(self.equation, self.fixed_values, self.bounds)
-        allowed = EQUATIONS[self.equation].parameters
+        parameters = validate_custom_options(
+            self.equation,
+            self.custom_equation,
+            self.initial_values,
+            self.fixed_values,
+        )
+        validate_nonlinear_constraints(self.equation, self.fixed_values, self.bounds, parameters)
+        validate_initial_values(
+            self.equation,
+            self.initial_values,
+            self.fixed_values,
+            self.bounds,
+            parameters,
+        )
+        allowed = parameters if parameters is not None else EQUATIONS[self.equation].parameters
         if self.parameter not in allowed:
             raise ValueError(
                 f"Unknown compared parameter for the selected equation: {self.parameter}. "

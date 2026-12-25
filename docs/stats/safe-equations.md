@@ -42,13 +42,15 @@ return HTTP 422 before fitting.
 
 Custom equations are supported for ordinary separate nonlinear regression,
 shared-parameter global nonlinear regression, separate and global nonlinear
-model comparison, and XY nonlinear graphs, with fixed values, bounds, weighting,
-and Wald confidence intervals. Model comparison allows either or both models to
-use a custom equation. XY graphs use one Y column for separate fits, or multiple
-Y columns with shared parameters. Explicit initial values are required for every
-free parameter; the backend does not compute automatic starts for custom
-equations. Profile confidence intervals, ROUT, interpolation, and nonlinear
-parameter comparison reject custom equations with HTTP 422.
+model comparison, nonlinear parameter comparison, and XY nonlinear graphs, with
+fixed values, bounds, weighting, and Wald confidence intervals. Model comparison
+allows either or both models to use a custom equation. Nonlinear parameter
+comparison fits the same custom equation to both datasets with the same fixed
+values, bounds, and required starts. XY graphs use one Y column for separate
+fits, or multiple Y columns with shared parameters. Explicit initial values are
+required for every free parameter; the backend does not compute automatic starts
+for custom equations. Profile confidence intervals, ROUT, and interpolation
+reject custom equations with HTTP 422.
 
 The unit tests live in `backend/tests/unit/test_safe_expr.py` and
 `backend/tests/unit/test_nonlinear_regression_custom.py`.
@@ -59,4 +61,7 @@ shared global fits and graph curves live in
 fixture in `backend/tests/golden/nonlinear_model_comparison/` and the global
 comparison fixture in `backend/tests/golden/global_nonlinear_model_comparison/`
 include custom versus built-in, custom versus custom, and bounded custom cases.
-All compare against base R `nls()` with Wald confidence intervals.
+The parameter comparison fixture in
+`backend/tests/golden/nonlinear_parameter_comparison/` includes a custom linear
+case and a custom decay case with a fixed parameter and bounds. All compare
+against base R `nls()` with Wald confidence intervals.
