@@ -294,7 +294,8 @@ def _compute_rows(rows: list[list[str | None]], *, equation: str = "custom", **k
 
 def test_custom_rout_matches_builtin_line() -> None:
     rows = _rout_rows()
-    custom = _compute_rows(rows, robust_method="rout").y_results[0].fit
+    result = _compute_rows(rows, robust_method="rout")
+    custom = result.y_results[0].fit
     builtin = _compute_rows(rows, equation="linear", robust_method="rout").y_results[0].fit
     assert custom.available is True
     assert custom.rout is not None and builtin.rout is not None
@@ -302,6 +303,10 @@ def test_custom_rout_matches_builtin_line() -> None:
     assert custom.rout.tested_count == builtin.rout.tested_count
     assert custom.rout.kept_n == builtin.rout.kept_n
     assert custom.rout.rsdr == pytest.approx(builtin.rout.rsdr, rel=1e-6, abs=1e-8)
+    flagged = [point for point in custom.rout.points if point.is_outlier]
+    assert len(flagged) == 1
+    assert flagged[0].row_index == 7
+    assert custom.n == len(rows) - 1
     for got_param, want_param in zip(custom.parameters, builtin.parameters, strict=True):
         assert got_param.estimate == pytest.approx(want_param.estimate, rel=1e-6, abs=1e-8)
         assert got_param.standard_error == pytest.approx(
@@ -313,27 +318,11 @@ def test_custom_rout_matches_builtin_line() -> None:
         assert got_point.robust_residual == pytest.approx(
             want_point.robust_residual, rel=1e-5, abs=1e-7
         )
-    json.dumps(custom.model_dump(), allow_nan=False)
-
-
-def test_custom_rout_refits_kept_rows() -> None:
-    rows = _rout_rows()
-    result = _compute_rows(rows, robust_method="rout")
-    fit = result.y_results[0].fit
-    assert fit.available is True
-    assert fit.rout is not None
-    flagged = [point for point in fit.rout.points if point.is_outlier]
-    assert len(flagged) == 1
-    assert flagged[0].row_index == 7
-    assert fit.n == len(rows) - 1
-    kept_rows = [row for index, row in enumerate(rows) if index != 7]
-    ols = _compute_rows(kept_rows).y_results[0].fit
-    for got_param, ols_param in zip(fit.parameters, ols.parameters, strict=True):
-        assert got_param.estimate == pytest.approx(ols_param.estimate, rel=1e-6, abs=1e-8)
     checks = {check.name: check for check in result.checks}
     assert checks["Y: ROUT outliers"].status == "warning"
     assert "ROUT" in result.summary
-    assert fit.note is not None and "ROUT" in fit.note
+    assert custom.note is not None and "ROUT" in custom.note
+    json.dumps(custom.model_dump(), allow_nan=False)
 
 
 def test_custom_rout_supports_fixed_values_and_bounds() -> None:
