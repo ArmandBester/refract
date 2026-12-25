@@ -45,6 +45,18 @@ param_json <- function(name, r_name, fixed_value = NULL) {
   }
   estimate <- fit_coef[[r_name]]
   se <- coef_matrix[r_name, "Std. Error"]
+  lower <- estimate - t_critical * se
+  upper <- estimate + t_critical * se
+  if (ci_method == "profile") {
+    ci <- profile_ci[[r_name]]
+    if (is.null(ci)) {
+      lower <- NA_real_
+      upper <- NA_real_
+    } else {
+      lower <- ci[[1]]
+      upper <- ci[[2]]
+    }
+  }
   sprintf(
     '{"name": %s, "estimate": %s, "standard_error": %s, "t": %s, "p_value": %s, "ci_lower": %s, "ci_upper": %s, "fixed": false}',
     str_json(name),
@@ -52,8 +64,8 @@ param_json <- function(name, r_name, fixed_value = NULL) {
     num(se),
     num(coef_matrix[r_name, "t value"]),
     num(coef_matrix[r_name, "Pr(>|t|)"]),
-    num(estimate - t_critical * se),
-    num(estimate + t_critical * se)
+    num(lower),
+    num(upper)
   )
 }
 
@@ -95,6 +107,16 @@ cases <- list(
     bounds = list(b = list(lower = 0.5, upper = 2.0)),
     weight_by = "inverse_y_squared",
     start = list(a = 0, b = 1)
+  ),
+  list(
+    id = "custom-global-line-profile",
+    input = "input_line_global.csv",
+    expression = "a + b * X",
+    parameters = c("a", "b"),
+    shared = c("b"),
+    ci_method = "profile",
+    tol = 1e-6,
+    start = list(a = 0, b = 1)
   )
 )
 
@@ -107,6 +129,8 @@ for (i in seq_along(cases)) {
   fixed <- if (is.null(case$fixed)) list() else case$fixed
   bounds <- if (is.null(case$bounds)) list() else case$bounds
   weight_by <- if (is.null(case$weight_by)) "none" else case$weight_by
+  ci_method <- if (is.null(case$ci_method)) "wald" else case$ci_method
+  tol <- if (is.null(case$tol)) 1e-8 else case$tol
   confidence_level <- 0.95
   alpha <- 0.05
   fixed_names <- names(fixed)
@@ -164,7 +188,7 @@ for (i in seq_along(cases)) {
     data = long,
     start = start,
     weights = long$w,
-    control = nls.control(maxiter = 500, minFactor = 1e-12, tol = 1e-8)
+    control = nls.control(maxiter = 500, minFactor = 1e-12, tol = tol)
   )
   if (length(bounds) > 0) {
     lower <- stats::setNames(rep(-Inf, length(start)), names(start))
@@ -193,6 +217,15 @@ for (i in seq_along(cases)) {
   tss <- sum(long$w * (long$y - ybar)^2)
   r_squared <- 1 - rss / tss
   adjusted_r_squared <- 1 - (1 - r_squared) * (n - 1) / df
+  profile_ci <- list()
+  if (ci_method == "profile") {
+    for (r_name in names(start)) {
+      profile_ci[[r_name]] <- tryCatch(
+        confint(fit, parm = r_name, level = confidence_level),
+        error = function(e) NULL
+      )
+    }
+  }
 
   global_param_entries <- vapply(
     global_names,
@@ -268,12 +301,12 @@ for (i in seq_along(cases)) {
       '{"equation": "custom", "confidence_level": %s, "alpha": %s, ',
       '"initial_values": %s, "fixed_values": %s, "bounds": %s, ',
       '"shared_parameters": [%s], "interpolation_y": null, "weight_by": %s, ',
-      '"ci_method": "wald", "robust_method": "none", "rout_q": 0.01, ',
+      '"ci_method": %s, "robust_method": "none", "rout_q": 0.01, ',
       '"custom_equation": {"expression": %s, "parameters": [%s]}}'
     ),
     num(confidence_level), num(alpha), json_map(case$start), fixed_json, bounds_json,
     paste(vapply(shared, str_json, character(1)), collapse = ", "),
-    str_json(weight_by),
+    str_json(weight_by), str_json(ci_method),
     str_json(expression),
     paste(vapply(parameter_names, str_json, character(1)), collapse = ", ")
   )

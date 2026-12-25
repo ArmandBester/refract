@@ -74,7 +74,7 @@ def _assert_curve(got_curve, want_curve, *, label: str) -> None:
 
 def test_nonlinear_custom_global_golden_against_r_nls() -> None:
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
-    assert len(expected["cases"]) == 3
+    assert len(expected["cases"]) == 4
     for case in expected["cases"]:
         params = NonlinearRegressionParams(**case["params"])
         data = NonlinearRegressionInput(

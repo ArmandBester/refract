@@ -207,7 +207,7 @@ hidden and only the notes are shown.
   equation, with the fitted curve, observed points, confidence and prediction bands, and
   residual panels: one Y column for separate fits, or at least two Y columns when
   `shared_parameters` is set. Custom equations support shared parameters but do not
-  support interpolation, profile intervals, or ROUT. Prediction bands are omitted when
+  support interpolation or ROUT. Prediction bands are omitted when
   the fit has no band points, such as weighted fits.
 - Per-series styles cover colors and point shapes only; per-series point sizes, line
   widths, and custom legend styling are not supported yet.

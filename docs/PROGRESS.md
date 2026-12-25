@@ -1711,3 +1711,15 @@ panel and trace counts. Result views update their residual plot caption.
   offer user-defined equations with expression, parameter, and start fields;
   results show the custom expression. Updated the parameter comparison, safe
   equation, nonlinear regression, and progress docs.
+
+### Phase 4 — Custom equations in profile confidence intervals (slice 74)
+
+- Enabled `ci_method = "profile"` for custom equations in separate and
+  shared-parameter global nonlinear fits. The existing profile-likelihood engine
+  now runs with custom starts, fixed values, bounds, and weighting. ROUT and
+  interpolation still reject custom equations with HTTP 422.
+- Extended the R `nls()` custom golden fixtures with a separate custom line
+  profile case and a shared-slope global profile case (five and four cases).
+  Added unit and API tests for custom profile intervals, bound-limited `null`
+  endpoints with notes, and JSON safety. Updated the nonlinear regression, safe
+  equation, XY graph, and progress docs.

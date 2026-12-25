@@ -29,7 +29,7 @@ substitute_fixed <- function(expression, fixed_values) {
 
 run_case <- function(id, input_name, expression, parameters, initial_values,
                      fixed_values = list(), bounds = list(), weight_by = "none",
-                     confidence_level = 0.95, alpha = 0.05) {
+                     confidence_level = 0.95, alpha = 0.05, ci_method = "wald") {
   raw <- read.csv(file.path(dir, input_name), colClasses = "character")
   x <- as.numeric(raw[[1]])
   y <- as.numeric(raw[[2]])
@@ -112,6 +112,15 @@ run_case <- function(id, input_name, expression, parameters, initial_values,
   r2 <- 1 - rss / tss
   grid <- seq(min(data$x), max(data$x), length.out = 100)
   curve <- as.numeric(predict(fit, newdata = data.frame(x = grid)))
+  profile_ci <- list()
+  if (ci_method == "profile") {
+    for (name in free_names) {
+      profile_ci[[name]] <- tryCatch(
+        confint(fit, parm = name, level = confidence_level),
+        error = function(e) NULL
+      )
+    }
+  }
   param_entries <- vapply(
     parameters,
     function(name) {
@@ -123,6 +132,18 @@ run_case <- function(id, input_name, expression, parameters, initial_values,
       }
       estimate <- coef_matrix[name, "Estimate"]
       standard_error <- coef_matrix[name, "Std. Error"]
+      ci_lower <- estimate - t_critical * standard_error
+      ci_upper <- estimate + t_critical * standard_error
+      if (ci_method == "profile") {
+        ci <- profile_ci[[name]]
+        if (is.null(ci)) {
+          ci_lower <- NA_real_
+          ci_upper <- NA_real_
+        } else {
+          ci_lower <- ci[[1]]
+          ci_upper <- ci[[2]]
+        }
+      }
       sprintf(
         '{"name": %s, "estimate": %s, "standard_error": %s, "t": %s, "p_value": %s, "ci_lower": %s, "ci_upper": %s, "fixed": false}',
         str_json(name),
@@ -130,8 +151,8 @@ run_case <- function(id, input_name, expression, parameters, initial_values,
         num(standard_error),
         num(coef_matrix[name, "t value"]),
         num(coef_matrix[name, "Pr(>|t|)"]),
-        num(estimate - t_critical * standard_error),
-        num(estimate + t_critical * standard_error)
+        num(ci_lower),
+        num(ci_upper)
       )
     },
     character(1)
@@ -192,11 +213,11 @@ run_case <- function(id, input_name, expression, parameters, initial_values,
       '{"equation": "custom", "confidence_level": %s, "alpha": %s, ',
       '"initial_values": {%s}, "fixed_values": %s, "bounds": %s, ',
       '"shared_parameters": null, "interpolation_y": null, "weight_by": %s, ',
-      '"ci_method": "wald", "robust_method": "none", "rout_q": 0.01, ',
+      '"ci_method": %s, "robust_method": "none", "rout_q": 0.01, ',
       '"custom_equation": {"expression": %s, "parameters": [%s]}}'
     ),
     num(confidence_level), num(alpha), initial_json, fixed_json, bounds_json,
-    str_json(weight_by), str_json(expression),
+    str_json(weight_by), str_json(ci_method), str_json(expression),
     paste(vapply(parameters, str_json, character(1)), collapse = ", ")
   )
   sprintf(
@@ -248,6 +269,10 @@ cases <- c(
   run_case(
     "custom-weighted", "input_line.csv", "a + b * X", c("a", "b"),
     list(a = 0, b = 1), weight_by = "inverse_y_squared"
+  ),
+  run_case(
+    "custom-line-profile", "input_line.csv", "a + b * X", c("a", "b"),
+    list(a = 0, b = 1), ci_method = "profile"
   )
 )
 

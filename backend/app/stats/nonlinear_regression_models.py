@@ -185,10 +185,6 @@ class NonlinearRegressionParams(BaseModel):
             interpolation_y=self.interpolation_y,
         )
         if self.equation == "custom":
-            if self.ci_method == "profile":
-                raise ValueError(
-                    "Profile confidence intervals are not supported for custom equations."
-                )
             if self.robust_method == "rout":
                 raise ValueError("ROUT robust fitting is not supported for custom equations.")
         validate_interpolation_targets(self.interpolation_y)

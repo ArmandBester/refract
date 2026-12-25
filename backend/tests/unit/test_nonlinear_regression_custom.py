@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import pytest
 from pydantic import ValidationError
 
@@ -68,13 +70,13 @@ def test_custom_equation_validates_expression_and_options() -> None:
         NonlinearRegressionParams(equation="custom", initial_values={"a": 0.0, "b": 1.0})
     with pytest.raises(ValidationError):
         NonlinearRegressionParams(equation="custom", custom_equation=CUSTOM_LINE)
-    with pytest.raises(ValidationError):
-        NonlinearRegressionParams(
-            equation="custom",
-            custom_equation=CUSTOM_LINE,
-            initial_values={"a": 0.0, "b": 1.0},
-            ci_method="profile",
-        )
+    profiled = NonlinearRegressionParams(
+        equation="custom",
+        custom_equation=CUSTOM_LINE,
+        initial_values={"a": 0.0, "b": 1.0},
+        ci_method="profile",
+    )
+    assert profiled.ci_method == "profile"
     with pytest.raises(ValidationError):
         NonlinearRegressionParams(
             equation="custom",
@@ -180,6 +182,35 @@ def test_custom_fit_supports_fixed_values_bounds_and_weighting() -> None:
     assert weighted.parameters[1].standard_error is not None
 
 
+def test_custom_profile_intervals_match_wald_for_linear_fit() -> None:
+    wald_fit = _compute().y_results[0].fit
+    profile_fit = _compute(ci_method="profile").y_results[0].fit
+    assert profile_fit.available is True
+    for wald_param, profile_param in zip(wald_fit.parameters, profile_fit.parameters, strict=True):
+        assert profile_param.ci_lower == pytest.approx(wald_param.ci_lower, rel=1e-4, abs=1e-5)
+        assert profile_param.ci_upper == pytest.approx(wald_param.ci_upper, rel=1e-4, abs=1e-5)
+    json.dumps(profile_fit.model_dump(), allow_nan=False)
+
+
+def test_custom_profile_interval_bounded_parameter_returns_null_with_note() -> None:
+    fit = (
+        _compute(
+            ci_method="profile",
+            initial_values={"a": 0.0, "b": 1.5},
+            bounds={"b": {"lower": 1.49, "upper": 1.51}},
+        )
+        .y_results[0]
+        .fit
+    )
+    assert fit.available is True
+    intercept, slope = fit.parameters
+    assert intercept.ci_lower is not None and intercept.ci_upper is not None
+    assert slope.ci_lower is None and slope.ci_upper is None
+    assert fit.note is not None
+    assert "Profile confidence intervals are not available for: b." in fit.note
+    json.dumps(fit.model_dump(), allow_nan=False)
+
+
 def test_custom_equation_non_finite_curve_is_unavailable() -> None:
     fit = (
         _compute(
@@ -213,10 +244,11 @@ def _compute_global(**kwargs):
             for x in range(1, 8)
         ],
     )
+    starts = kwargs.pop("initial_values", {"a": 0.0, "b": 1.0})
     params = NonlinearRegressionParams(
         equation="custom",
         custom_equation=CUSTOM_LINE,
-        initial_values={"a": 0.0, "b": 1.0},
+        initial_values=starts,
         shared_parameters=["b"],
         **kwargs,
     )
@@ -239,6 +271,37 @@ def test_custom_global_fit_supports_shared_parameters() -> None:
     ] == [["a"], ["a"]]
     assert all(len(item.curve) == 100 for item in result.global_y_results)
     assert "shared b" in result.summary
+
+
+def test_custom_global_profile_intervals_for_shared_and_per_y_parameters() -> None:
+    result = _compute_global(ci_method="profile")
+    fit = result.global_fit
+    assert fit is not None and fit.available is True
+    slope = fit.parameters[0]
+    assert slope.ci_lower is not None and slope.ci_upper is not None
+    assert slope.ci_lower < slope.estimate < slope.ci_upper
+    for y_result in result.global_y_results:
+        intercept = y_result.parameters[0]
+        assert intercept.ci_lower is not None and intercept.ci_upper is not None
+        assert intercept.ci_lower < intercept.estimate < intercept.ci_upper
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_custom_global_profile_bounded_parameter_returns_null_with_note() -> None:
+    result = _compute_global(
+        ci_method="profile",
+        initial_values={"a": 0.0, "b": 1.5},
+        bounds={"b": {"lower": 1.49, "upper": 1.51}},
+    )
+    fit = result.global_fit
+    assert fit is not None and fit.available is True
+    slope = fit.parameters[0]
+    assert slope.ci_lower is None and slope.ci_upper is None
+    assert fit.note is not None
+    assert "Profile confidence intervals are not available for: b." in fit.note
+    for y_result in result.global_y_results:
+        intercept = y_result.parameters[0]
+        assert intercept.ci_lower is not None and intercept.ci_upper is not None
 
 
 def test_custom_global_fit_non_finite_curve_is_unavailable() -> None:
