@@ -137,6 +137,15 @@ from app.stats.nonlinear_model_comparison_models import (
     NonlinearModelComparisonParams,
     NonlinearModelComparisonResult,
 )
+from app.stats.nonlinear_parameter_comparison import (
+    compute_nonlinear_parameter_comparison,
+)
+from app.stats.nonlinear_parameter_comparison_models import (
+    NonlinearParameterComparisonColumn,
+    NonlinearParameterComparisonInput,
+    NonlinearParameterComparisonParams,
+    NonlinearParameterComparisonResult,
+)
 from app.stats.nonlinear_regression import compute_nonlinear_regression
 from app.stats.nonlinear_regression_models import (
     NonlinearRegressionColumn,
@@ -1083,6 +1092,36 @@ def global_nonlinear_model_comparison_table(
     )
 
 
+def table_to_nonlinear_parameter_comparison_input(
+    table: DataTable,
+) -> NonlinearParameterComparisonInput:
+    columns: list[NonlinearParameterComparisonColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        columns.append(
+            NonlinearParameterComparisonColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+            )
+        )
+    return NonlinearParameterComparisonInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def nonlinear_parameter_comparison_table(
+    table: DataTable, params: NonlinearParameterComparisonParams
+) -> NonlinearParameterComparisonResult:
+    """Compare one nonlinear parameter between two Y columns on a table snapshot."""
+    return compute_nonlinear_parameter_comparison(
+        table_to_nonlinear_parameter_comparison_input(table), params
+    )
+
+
 def rout_table(table: DataTable, params: RoutParams) -> RoutResult:
     """Run the pure ROUT analysis on a table snapshot."""
     return compute_rout(table_to_rout_input(table), params)
@@ -1108,6 +1147,7 @@ __all__ = [
     "multiple_t_table",
     "global_nonlinear_model_comparison_table",
     "nonlinear_model_comparison_table",
+    "nonlinear_parameter_comparison_table",
     "nonlinear_regression_table",
     "one_sample_table",
     "one_way_anova_table",
@@ -1124,6 +1164,7 @@ __all__ = [
     "table_to_kruskal_wallis_input",
     "table_to_multiple_linear_regression_input",
     "table_to_multiple_t_input",
+    "table_to_nonlinear_parameter_comparison_input",
     "table_to_nonlinear_regression_input",
     "table_to_one_sample_input",
     "table_to_one_way_anova_input",

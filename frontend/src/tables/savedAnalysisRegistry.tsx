@@ -18,6 +18,7 @@ import type {
   NemenyiResult,
   NewmanKeulsResult,
   NonlinearModelComparisonResult,
+  NonlinearParameterComparisonResult,
   NonlinearRegressionResult,
   OneSampleResult,
   OneWayAnovaResult,
@@ -51,6 +52,7 @@ import MultipleTTestResultView from "./MultipleTTestResultView";
 import NemenyiResultView from "./NemenyiResultView";
 import NewmanKeulsResultView from "./NewmanKeulsResultView";
 import NonlinearModelComparisonResultView from "./NonlinearModelComparisonResultView";
+import NonlinearParameterComparisonResultView from "./NonlinearParameterComparisonResultView";
 import NonlinearRegressionResultView from "./NonlinearRegressionResultView";
 import OneSampleResultView from "./OneSampleResultView";
 import OneWayAnovaResultView from "./OneWayAnovaResultView";
@@ -130,6 +132,11 @@ const VIEWS: Record<string, (result: unknown) => ReactNode> = {
   "nonlinear-model-comparison": (result) => (
     <NonlinearModelComparisonResultView
       result={result as NonlinearModelComparisonResult}
+    />
+  ),
+  "nonlinear-parameter-comparison": (result) => (
+    <NonlinearParameterComparisonResultView
+      result={result as NonlinearParameterComparisonResult}
     />
   ),
   "global-nonlinear-model-comparison": (result) => (

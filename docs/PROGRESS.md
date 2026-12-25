@@ -1346,10 +1346,11 @@ panel and trace counts. Result views update their residual plot caption.
    through the executor (slice 60).
 3. Phase 3 Deming regression (slice 61), comparing slopes and intercepts (slice
    62), 20 nonlinear equations (slice 63), nonlinear prediction bands (slice 64),
-   nonlinear profile-likelihood confidence intervals (slice 65), and ROUT robust
-   nonlinear fitting with outlier removal (slice 66) are complete. Remaining
-   Phase 3 roadmap items from `docs/playbook/roadmap.md`: parameter comparison
-   between datasets and user-defined equations through the safe evaluator.
+   nonlinear profile-likelihood confidence intervals (slice 65), ROUT robust
+   nonlinear fitting with outlier removal (slice 66), and nonlinear parameter
+   comparison between two datasets (slice 67) are complete. Remaining Phase 3
+   roadmap item from `docs/playbook/roadmap.md`: user-defined equations through
+   the safe evaluator.
 4. After Phase 3 comes Phase 4: contingency tables, survival analyses,
    parts-of-whole graphs, ROC curves, and Bland-Altman plots.
 5. Track Mean/SD/N summary-statistic entry as a later product slice.
@@ -1601,3 +1602,20 @@ panel and trace counts. Result views update their residual plot caption.
 - Extended the R golden fixture with six ROUT cases and updated the golden test,
   unit and API tests, frontend types/panel/result view, and
   `docs/stats/nonlinear-regression.md`, `docs/stats/rout.md`, and this log.
+
+### Phase 3 — Nonlinear parameter comparison between datasets (slice 67)
+
+- Added a dedicated analysis for one XY table with exactly one X column and two
+  Y columns. It fits the selected equation separately to both columns with
+  ordinary unweighted least squares, optional shared fixed values and bounds, and
+  automatic starting values. It compares one selected free parameter with the
+  Prism FAQ 1765 t test: difference `A - B`, `SE = sqrt(SE_A^2 + SE_B^2)`,
+  `df = df_A + df_B`, two-sided t p-value, and confidence interval at
+  `confidence_level`. The comparison is unavailable with a note when either fit
+  fails or a standard error is not positive and finite. Per-dataset residual
+  checks use `alpha`; all options are echoed.
+- Added `app/stats/nonlinear_parameter_comparison.py`, models, API route
+  `POST /api/tables/{table_id}/analyses/nonlinear-parameter-comparison`, service
+  and registry entries, the R golden fixture with five cases, unit and API tests,
+  frontend types/panel/result view, and
+  `docs/stats/nonlinear-parameter-comparison.md`.

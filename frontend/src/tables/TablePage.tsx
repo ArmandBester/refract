@@ -38,6 +38,7 @@ import VolcanoPanel from "./VolcanoPanel";
 import MultipleLinearRegressionPanel from "./MultipleLinearRegressionPanel";
 import GlobalNonlinearModelComparisonPanel from "./GlobalNonlinearModelComparisonPanel";
 import NonlinearModelComparisonPanel from "./NonlinearModelComparisonPanel";
+import NonlinearParameterComparisonPanel from "./NonlinearParameterComparisonPanel";
 import NonlinearRegressionPanel from "./NonlinearRegressionPanel";
 import SimpleLinearRegressionPanel from "./SimpleLinearRegressionPanel";
 import XyGraphPanel from "./XyGraphPanel";
@@ -122,6 +123,12 @@ export default function TablePage() {
           )}
           {xColumnCount === 1 && yColumnCount === 2 && (
             <CompareSlopesInterceptsPanel tableId={table.id} revision={revision} />
+          )}
+          {xColumnCount === 1 && yColumnCount === 2 && (
+            <NonlinearParameterComparisonPanel
+              tableId={table.id}
+              revision={revision}
+            />
           )}
           {xColumnCount === 1 && (
             <NonlinearRegressionPanel tableId={table.id} revision={revision} />

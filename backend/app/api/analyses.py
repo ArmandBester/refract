@@ -85,6 +85,10 @@ from app.stats.nonlinear_model_comparison_models import (
     NonlinearModelComparisonParams,
     NonlinearModelComparisonResult,
 )
+from app.stats.nonlinear_parameter_comparison_models import (
+    NonlinearParameterComparisonParams,
+    NonlinearParameterComparisonResult,
+)
 from app.stats.nonlinear_regression_models import (
     NonlinearRegressionParams,
     NonlinearRegressionResult,
@@ -347,6 +351,28 @@ def global_nonlinear_model_comparison_analysis(
         "global-nonlinear-model-comparison",
         params,
         GlobalNonlinearModelComparisonResult,
+    )
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/nonlinear-parameter-comparison",
+    response_model=NonlinearParameterComparisonResult,
+)
+def nonlinear_parameter_comparison_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    executor: AnalysisExecutorDep,
+    params: NonlinearParameterComparisonParams,
+) -> NonlinearParameterComparisonResult:
+    table = _get_owned_table(current_user, db, table_id)
+    return _run_analysis(
+        db,
+        executor,
+        table,
+        "nonlinear-parameter-comparison",
+        params,
+        NonlinearParameterComparisonResult,
     )
 
 

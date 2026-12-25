@@ -4540,6 +4540,92 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
         assert non_xy_response.status_code == 422
 
 
+def test_nonlinear_parameter_comparison_endpoint(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            kind="xy",
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Control", "role": "y", "group": None},
+                {"title": "Treated", "role": "y", "group": None},
+            ],
+            rows=[
+                [
+                    str(x),
+                    f"{2.0 + 1.0 * x + (0.08 if x % 2 else -0.08):.4f}",
+                    f"{2.0 + 2.0 * x + (0.12 if x % 2 else -0.12):.4f}",
+                ]
+                for x in range(1, 8)
+            ],
+        )
+        response = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-parameter-comparison",
+            json={"equation": "linear", "parameter": "Slope", "confidence_level": 0.9},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["params"] == {
+            "equation": "linear",
+            "parameter": "Slope",
+            "fixed_values": None,
+            "bounds": None,
+            "confidence_level": 0.9,
+            "alpha": 0.05,
+        }
+        assert data["x_column_index"] == 0
+        assert data["x_column_title"] == "X"
+        assert [dataset["title"] for dataset in data["datasets"]] == [
+            "Control",
+            "Treated",
+        ]
+        assert all(dataset["fit"]["available"] for dataset in data["datasets"])
+        comparison = data["comparison"]
+        assert comparison["available"] is True
+        assert comparison["df"] == 10
+        assert comparison["ci_lower"] < comparison["difference"] < comparison["ci_upper"]
+        assert "Slope" in data["summary"]
+        checks = {check["name"] for check in data["checks"]}
+        assert checks == {
+            "Control: residual normality",
+            "Control: residual independence",
+            "Treated: residual normality",
+            "Treated: residual independence",
+        }
+
+        bad_parameter = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-parameter-comparison",
+            json={"equation": "linear", "parameter": "Rate"},
+        )
+        assert bad_parameter.status_code == 422
+        fixed_parameter = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-parameter-comparison",
+            json={
+                "equation": "linear",
+                "parameter": "Slope",
+                "fixed_values": {"Slope": 1.0},
+            },
+        )
+        assert fixed_parameter.status_code == 422
+        wrong_table = _create_table(
+            client,
+            project_id,
+            kind="xy",
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Only", "role": "y", "group": None},
+            ],
+            rows=[["1", "2.0"], ["2", "3.0"], ["3", "4.0"]],
+        )
+        wrong_columns = client.post(
+            f"/api/tables/{wrong_table['id']}/analyses/nonlinear-parameter-comparison",
+            json={"equation": "linear", "parameter": "Slope"},
+        )
+        assert wrong_columns.status_code == 422
+
+
 def test_nonlinear_regression_global_endpoint(app_factory) -> None:
     with app_factory("single_user") as client:
         project_id = _create_project(client)

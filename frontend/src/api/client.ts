@@ -3375,6 +3375,77 @@ export function computeNonlinearRegression(
   return runAnalysisJob<NonlinearRegressionResult>(tableId, "nonlinear-regression", params);
 }
 
+export interface NonlinearParameterComparisonParams {
+  equation: NonlinearEquation;
+  parameter: string;
+  fixed_values?: Record<string, number> | null;
+  bounds?: Record<string, NonlinearParameterBounds> | null;
+  confidence_level: number;
+  alpha: number;
+}
+
+export interface NonlinearParameterComparisonDiagnostics {
+  shapiro_wilk_statistic: number | null;
+  shapiro_wilk_p_value: number | null;
+  runs: number | null;
+  expected_runs: number | null;
+  runs_z: number | null;
+  runs_p_value: number | null;
+  residuals: number[];
+}
+
+export interface NonlinearParameterComparisonDataset {
+  column_index: number;
+  title: string;
+  n_pairs: number;
+  missing_pairs: number;
+  non_numeric_pairs: number;
+  fit: NonlinearFitResult;
+  diagnostics: NonlinearParameterComparisonDiagnostics;
+}
+
+export interface NonlinearParameterComparisonTest {
+  available: boolean;
+  estimate_a: number | null;
+  standard_error_a: number | null;
+  df_a: number | null;
+  estimate_b: number | null;
+  standard_error_b: number | null;
+  df_b: number | null;
+  difference: number | null;
+  standard_error_difference: number | null;
+  t: number | null;
+  df: number | null;
+  p_value: number | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  note?: string | null;
+}
+
+export interface NonlinearParameterComparisonResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: NonlinearParameterComparisonParams;
+  x_column_index: number;
+  x_column_title: string;
+  datasets: NonlinearParameterComparisonDataset[];
+  comparison: NonlinearParameterComparisonTest;
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeNonlinearParameterComparison(
+  tableId: number | string,
+  params: NonlinearParameterComparisonParams,
+): Promise<NonlinearParameterComparisonResult> {
+  return runAnalysisJob<NonlinearParameterComparisonResult>(
+    tableId,
+    "nonlinear-parameter-comparison",
+    params,
+  );
+}
+
 export type NonlinearNestedRelation = "none" | "a_in_b" | "b_in_a";
 export type NonlinearPreferredModel = "a" | "b" | "tie";
 

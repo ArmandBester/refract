@@ -29,6 +29,9 @@ from app.stats.nonlinear_model_comparison_global_models import (
     GlobalNonlinearModelComparisonParams,
 )
 from app.stats.nonlinear_model_comparison_models import NonlinearModelComparisonParams
+from app.stats.nonlinear_parameter_comparison_models import (
+    NonlinearParameterComparisonParams,
+)
 from app.stats.nonlinear_regression_models import NonlinearRegressionParams
 from app.stats.one_sample import OneSampleParams
 from app.stats.one_way_anova import OneWayAnovaParams
@@ -180,6 +183,12 @@ ANALYSIS_SPECS: dict[str, AnalysisSpec] = {
         "Global nonlinear model comparison",
         GlobalNonlinearModelComparisonParams,
         analysis_service.global_nonlinear_model_comparison_table,
+    ),
+    "nonlinear-parameter-comparison": AnalysisSpec(
+        "nonlinear-parameter-comparison",
+        "Nonlinear parameter comparison",
+        NonlinearParameterComparisonParams,
+        analysis_service.nonlinear_parameter_comparison_table,
     ),
     "trend-test": AnalysisSpec(
         "trend-test", "Trend test", TrendTestParams, analysis_service.trend_test_table
