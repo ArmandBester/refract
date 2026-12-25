@@ -39,8 +39,6 @@ def compute_column_graph(
 ) -> ColumnGraphResult:
     """Build a Plotly figure and column availability notes from precomputed analyses."""
     validate_column_graph_input(data)
-    if len(descriptive.columns) != len(data.column_titles):
-        raise GraphInputError("Column graphs require one descriptive result per column.")
 
     scenes = [
         ColumnScene(

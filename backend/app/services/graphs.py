@@ -93,7 +93,7 @@ def _graph_posthoc(
     executor: AnalysisExecutor,
     table: DataTable,
     params: ColumnGraphParams | GroupedGraphParams,
-) -> object | None:
+) -> BaseModel | None:
     source = params.bracket_source
     if source is None:
         return None

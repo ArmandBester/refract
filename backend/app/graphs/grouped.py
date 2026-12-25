@@ -42,8 +42,6 @@ def compute_grouped_graph(
     """Pool replicate columns by group header and build a grouped bar figure."""
     validate_grouped_graph_input(data)
     groups = resolve_grouped_columns(data.columns)
-    if len(group_stats) != len(groups):
-        raise GraphInputError("Grouped graphs require one descriptive result per group.")
 
     scenes: list[GroupedGroupScene] = []
     for group_index, group in enumerate(groups):

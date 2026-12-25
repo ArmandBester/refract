@@ -1,10 +1,8 @@
 from __future__ import annotations
 
 import pytest
-from sqlalchemy import func, select
 
-from app.models import AnalysisCache
-from app.services.analysis_registry import ANALYSIS_SPECS, AnalysisSpec
+from tests.api.analysis_test_support import analysis_cache_count, disable_analysis_run
 
 
 @pytest.fixture
@@ -437,18 +435,7 @@ def test_volcano_settings_roundtrip_isolation_and_owner_scoping(app_factory) -> 
 def test_volcano_graph_runs_multiple_t_tests_in_worker_and_uses_cache(
     app_factory, monkeypatch
 ) -> None:
-    original = ANALYSIS_SPECS["multiple-t-tests"]
-    parent_calls: list[str] = []
-
-    def fail_in_parent(table, params):
-        parent_calls.append("called")
-        raise AssertionError("analysis ran in the parent process")
-
-    monkeypatch.setitem(
-        ANALYSIS_SPECS,
-        "multiple-t-tests",
-        AnalysisSpec(original.key, original.label, original.params_model, fail_in_parent),
-    )
+    parent_calls = disable_analysis_run(monkeypatch, "multiple-t-tests")
     with app_factory("single_user") as client:
         project_id = _create_project(client)
         table = _column_table(client, project_id)
@@ -458,6 +445,4 @@ def test_volcano_graph_runs_multiple_t_tests_in_worker_and_uses_cache(
         assert second.status_code == 200
         assert second.json() == first.json()
         assert parent_calls == []
-        with client.app.state.session_factory() as db:
-            count = db.scalar(select(func.count()).select_from(AnalysisCache))
-        assert count == 1
+        assert analysis_cache_count(client) == 1

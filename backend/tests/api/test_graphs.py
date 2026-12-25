@@ -1,10 +1,8 @@
 from __future__ import annotations
 
 import pytest
-from sqlalchemy import func, select
 
-from app.models import AnalysisCache
-from app.services.analysis_registry import ANALYSIS_SPECS, AnalysisSpec
+from tests.api.analysis_test_support import analysis_cache_count, disable_analysis_run
 
 
 @pytest.fixture
@@ -328,25 +326,8 @@ def test_column_graph_recomputes_after_edits_and_is_owner_scoped(app_factory) ->
         assert client.post("/api/tables/999/graphs/column").status_code == 404
 
 
-def _disable_analysis_run(monkeypatch, *keys: str) -> list[str]:
-    parent_calls: list[str] = []
-
-    def fail_in_parent(table, params):
-        parent_calls.append("called")
-        raise AssertionError("analysis ran in the parent process")
-
-    for key in keys:
-        original = ANALYSIS_SPECS[key]
-        monkeypatch.setitem(
-            ANALYSIS_SPECS,
-            key,
-            AnalysisSpec(original.key, original.label, original.params_model, fail_in_parent),
-        )
-    return parent_calls
-
-
 def test_column_graph_runs_descriptive_in_worker_and_uses_cache(app_factory, monkeypatch) -> None:
-    parent_calls = _disable_analysis_run(monkeypatch, "descriptive")
+    parent_calls = disable_analysis_run(monkeypatch, "descriptive")
     with app_factory("single_user") as client:
         project_id = _create_project(client)
         table = _create_table(client, project_id, rows=[["1"], ["2"], ["4"]])
@@ -356,15 +337,13 @@ def test_column_graph_runs_descriptive_in_worker_and_uses_cache(app_factory, mon
         assert second.status_code == 200
         assert second.json() == first.json()
         assert parent_calls == []
-        with client.app.state.session_factory() as db:
-            count = db.scalar(select(func.count()).select_from(AnalysisCache))
-        assert count == 1
+        assert analysis_cache_count(client) == 1
 
 
 def test_column_graph_bracket_source_runs_posthoc_in_worker_and_uses_cache(
     app_factory, monkeypatch
 ) -> None:
-    parent_calls = _disable_analysis_run(monkeypatch, "descriptive", "tukey-hsd")
+    parent_calls = disable_analysis_run(monkeypatch, "descriptive", "tukey-hsd")
     with app_factory("single_user") as client:
         project_id = _create_project(client)
         table = _create_table(
@@ -391,9 +370,7 @@ def test_column_graph_bracket_source_runs_posthoc_in_worker_and_uses_cache(
         assert second.json() == first.json()
         assert len(first.json()["brackets"]) == 1
         assert parent_calls == []
-        with client.app.state.session_factory() as db:
-            count = db.scalar(select(func.count()).select_from(AnalysisCache))
-        assert count == 2
+        assert analysis_cache_count(client) == 2
 
 
 def test_column_graph_maps_analysis_timeout_and_memory_failure(app_factory) -> None:

@@ -1,10 +1,8 @@
 from __future__ import annotations
 
 import pytest
-from sqlalchemy import func, select
 
-from app.models import AnalysisCache
-from app.services.analysis_registry import ANALYSIS_SPECS, AnalysisSpec
+from tests.api.analysis_test_support import analysis_cache_count, disable_analysis_run
 
 
 @pytest.fixture
@@ -275,27 +273,10 @@ def test_grouped_graph_is_owner_scoped(app_factory) -> None:
         assert client.post(f"/api/tables/{table['id']}/graphs/grouped").status_code == 404
 
 
-def _disable_analysis_run(monkeypatch, *keys: str) -> list[str]:
-    parent_calls: list[str] = []
-
-    def fail_in_parent(table, params):
-        parent_calls.append("called")
-        raise AssertionError("analysis ran in the parent process")
-
-    for key in keys:
-        original = ANALYSIS_SPECS[key]
-        monkeypatch.setitem(
-            ANALYSIS_SPECS,
-            key,
-            AnalysisSpec(original.key, original.label, original.params_model, fail_in_parent),
-        )
-    return parent_calls
-
-
 def test_grouped_graph_runs_one_worker_descriptive_call_per_group_and_uses_cache(
     app_factory, monkeypatch
 ) -> None:
-    parent_calls = _disable_analysis_run(monkeypatch, "descriptive")
+    parent_calls = disable_analysis_run(monkeypatch, "descriptive")
     with app_factory("single_user") as client:
         project_id = _create_project(client)
         table = _create_table(
@@ -320,15 +301,13 @@ def test_grouped_graph_runs_one_worker_descriptive_call_per_group_and_uses_cache
         assert second.json() == first.json()
         assert [trace["y"][0] for trace in first.json()["figure"]["data"]] == [3.0, 20.0 / 3.0, 7.5]
         assert parent_calls == []
-        with client.app.state.session_factory() as db:
-            count = db.scalar(select(func.count()).select_from(AnalysisCache))
-        assert count == 3
+        assert analysis_cache_count(client) == 3
 
 
 def test_grouped_bracket_source_runs_posthoc_in_worker_and_uses_cache(
     app_factory, monkeypatch
 ) -> None:
-    parent_calls = _disable_analysis_run(monkeypatch, "descriptive", "nemenyi")
+    parent_calls = disable_analysis_run(monkeypatch, "descriptive", "nemenyi")
     with app_factory("single_user") as client:
         project_id = _create_project(client)
         table = _create_table(
@@ -356,6 +335,4 @@ def test_grouped_bracket_source_runs_posthoc_in_worker_and_uses_cache(
         assert second.json() == first.json()
         assert first.json()["figure"]["data"][0]["customdata"][0][3] == "Simultaneous 90% CI"
         assert parent_calls == []
-        with client.app.state.session_factory() as db:
-            count = db.scalar(select(func.count()).select_from(AnalysisCache))
-        assert count == 4
+        assert analysis_cache_count(client) == 4

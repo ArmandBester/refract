@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+
 from fastapi import APIRouter, Body, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
@@ -40,6 +43,22 @@ from app.services.exports import export_file_headers
 router = APIRouter(tags=["graphs"])
 
 
+@contextmanager
+def _graph_errors() -> Iterator[None]:
+    try:
+        yield
+    except (GraphInputError, AnalysisInputError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+    except AnalysisTimeoutError as exc:
+        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=str(exc)) from exc
+    except (AnalysisMemoryLimitError, AnalysisWorkerError, GraphExportError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+        ) from exc
+
+
 def _get_owned_table(current_user: User, db: Session, table_id: int) -> DataTable:
     table = table_service.get_table(db, current_user.id, table_id)
     if table is None:
@@ -60,18 +79,8 @@ def column_graph(
 ) -> ColumnGraphResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else ColumnGraphParams()
-    try:
+    with _graph_errors():
         return graph_service.column_graph_table(db, executor, table, resolved)
-    except (GraphInputError, AnalysisInputError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
-    except AnalysisTimeoutError as exc:
-        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=str(exc)) from exc
-    except (AnalysisMemoryLimitError, AnalysisWorkerError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
-        ) from exc
 
 
 @router.post(
@@ -107,18 +116,8 @@ def grouped_graph(
 ) -> GroupedGraphResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else GroupedGraphParams()
-    try:
+    with _graph_errors():
         return graph_service.grouped_graph_table(db, executor, table, resolved)
-    except (GraphInputError, AnalysisInputError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
-    except AnalysisTimeoutError as exc:
-        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=str(exc)) from exc
-    except (AnalysisMemoryLimitError, AnalysisWorkerError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
-        ) from exc
 
 
 @router.post(
@@ -134,18 +133,8 @@ def volcano_graph(
 ) -> VolcanoGraphResult:
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else VolcanoGraphParams()
-    try:
+    with _graph_errors():
         return graph_service.volcano_graph_table(db, executor, table, resolved)
-    except (GraphInputError, AnalysisInputError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
-    except AnalysisTimeoutError as exc:
-        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=str(exc)) from exc
-    except (AnalysisMemoryLimitError, AnalysisWorkerError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
-        ) from exc
 
 
 def _export_response(rendered: RenderedGraphExport) -> Response:
@@ -166,20 +155,10 @@ def export_column_graph(
 ) -> Response:
     table = _get_owned_table(current_user, db, table_id)
     resolved = payload if payload is not None else ColumnGraphExportRequest()
-    try:
+    with _graph_errors():
         rendered = graph_service.export_column_graph_table(
             db, executor, table, resolved.graph, resolved.export
         )
-    except (GraphInputError, AnalysisInputError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
-    except AnalysisTimeoutError as exc:
-        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=str(exc)) from exc
-    except (AnalysisMemoryLimitError, AnalysisWorkerError, GraphExportError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
-        ) from exc
     return _export_response(rendered)
 
 
@@ -215,20 +194,10 @@ def export_grouped_graph(
 ) -> Response:
     table = _get_owned_table(current_user, db, table_id)
     resolved = payload if payload is not None else GroupedGraphExportRequest()
-    try:
+    with _graph_errors():
         rendered = graph_service.export_grouped_graph_table(
             db, executor, table, resolved.graph, resolved.export
         )
-    except (GraphInputError, AnalysisInputError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
-    except AnalysisTimeoutError as exc:
-        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=str(exc)) from exc
-    except (AnalysisMemoryLimitError, AnalysisWorkerError, GraphExportError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
-        ) from exc
     return _export_response(rendered)
 
 
@@ -242,20 +211,10 @@ def export_volcano_graph(
 ) -> Response:
     table = _get_owned_table(current_user, db, table_id)
     resolved = payload if payload is not None else VolcanoGraphExportRequest()
-    try:
+    with _graph_errors():
         rendered = graph_service.export_volcano_graph_table(
             db, executor, table, resolved.graph, resolved.export
         )
-    except (GraphInputError, AnalysisInputError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
-    except AnalysisTimeoutError as exc:
-        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=str(exc)) from exc
-    except (AnalysisMemoryLimitError, AnalysisWorkerError, GraphExportError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
-        ) from exc
     return _export_response(rendered)
 
 
