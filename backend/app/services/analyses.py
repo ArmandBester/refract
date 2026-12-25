@@ -18,6 +18,13 @@ from app.graphs.residual_plots import (
 )
 from app.models import DataTable
 from app.stats.column_data import column_title
+from app.stats.compare_slopes_intercepts import compute_compare_slopes_intercepts
+from app.stats.compare_slopes_intercepts_models import (
+    CompareSlopesInterceptsColumn,
+    CompareSlopesInterceptsInput,
+    CompareSlopesInterceptsParams,
+    CompareSlopesInterceptsResult,
+)
 from app.stats.deming_regression import compute_deming_regression
 from app.stats.deming_regression_models import (
     DemingRegressionColumn,
@@ -909,6 +916,36 @@ def simple_linear_regression_table(
         table_to_simple_linear_regression_input(table), params
     )
     return _with_plots(result, {"residual_plot": build_simple_linear_residual_plot(result)})
+
+
+def table_to_compare_slopes_intercepts_input(
+    table: DataTable,
+) -> CompareSlopesInterceptsInput:
+    columns: list[CompareSlopesInterceptsColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        columns.append(
+            CompareSlopesInterceptsColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+            )
+        )
+    return CompareSlopesInterceptsInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def compare_slopes_intercepts_table(
+    table: DataTable, params: CompareSlopesInterceptsParams
+) -> CompareSlopesInterceptsResult:
+    """Compare slopes and intercepts of two lines on a table snapshot."""
+    return compute_compare_slopes_intercepts(
+        table_to_compare_slopes_intercepts_input(table), params
+    )
 
 
 def table_to_deming_regression_input(

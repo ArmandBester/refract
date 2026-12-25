@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import type {
+  CompareSlopesInterceptsResult,
   DemingRegressionResult,
   DescriptiveResult,
   DunnPosthocResult,
@@ -33,6 +34,7 @@ import type {
   TwoGroupResult,
   TwoWayAnovaResult,
 } from "../api/client";
+import CompareSlopesInterceptsResultView from "./CompareSlopesInterceptsResultView";
 import DemingRegressionResultView from "./DemingRegressionResultView";
 import DescriptiveResultView from "./DescriptiveResultView";
 import DunnPosthocResultView from "./DunnPosthocResultView";
@@ -115,6 +117,9 @@ const VIEWS: Record<string, (result: unknown) => ReactNode> = {
   ),
   "deming-regression": (result) => (
     <DemingRegressionResultView result={result as DemingRegressionResult} />
+  ),
+  "compare-slopes-intercepts": (result) => (
+    <CompareSlopesInterceptsResultView result={result as CompareSlopesInterceptsResult} />
   ),
   "multiple-linear-regression": (result) => (
     <MultipleLinearRegressionResultView result={result as MultipleLinearRegressionResult} />

@@ -3023,6 +3023,75 @@ export function computeDemingRegression(
   return runAnalysisJob<DemingRegressionResult>(tableId, "deming-regression", params);
 }
 
+export interface CompareSlopesInterceptsParams {
+  alpha: number;
+}
+
+export interface RegressionComparisonTest {
+  available: boolean;
+  f_statistic: number | null;
+  df1: number | null;
+  df2: number | null;
+  p_value: number | null;
+  full_residual_sum_of_squares: number | null;
+  reduced_residual_sum_of_squares: number | null;
+  note?: string | null;
+}
+
+export interface CompareSlopesInterceptsResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: CompareSlopesInterceptsParams;
+  x_column_index: number;
+  x_column_title: string;
+  lines: {
+    column_index: number;
+    title: string;
+    n_pairs: number;
+    missing_pairs: number;
+    non_numeric_pairs: number;
+    available: boolean;
+    slope: number | null;
+    intercept: number | null;
+    residual_degrees_of_freedom: number | null;
+    note?: string | null;
+    diagnostics: {
+      shapiro_wilk_statistic: number | null;
+      shapiro_wilk_p_value: number | null;
+      runs: number | null;
+      expected_runs: number | null;
+      runs_z: number | null;
+      runs_p_value: number | null;
+      residuals: number[];
+    };
+  }[];
+  parallel_fit: {
+    available: boolean;
+    common_slope: number | null;
+    intercepts: {
+      title: string;
+      intercept: number;
+    }[];
+    note?: string | null;
+  };
+  slope_test: RegressionComparisonTest;
+  intercept_test: RegressionComparisonTest;
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeCompareSlopesIntercepts(
+  tableId: number | string,
+  params: CompareSlopesInterceptsParams,
+): Promise<CompareSlopesInterceptsResult> {
+  return runAnalysisJob<CompareSlopesInterceptsResult>(
+    tableId,
+    "compare-slopes-intercepts",
+    params,
+  );
+}
+
 export interface MultipleLinearRegressionParams {
   confidence_level: number;
   alpha: number;

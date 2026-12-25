@@ -27,6 +27,7 @@ EXPECTED_KEYS = {
     "repeated-measures-mixed-model",
     "simple-linear-regression",
     "deming-regression",
+    "compare-slopes-intercepts",
     "multiple-linear-regression",
     "nonlinear-regression",
     "nonlinear-model-comparison",

@@ -33,7 +33,8 @@ to request computed results without moving any statistical logic into TypeScript
   `kruskal-wallis`, `friedman`, `nemenyi`, `dunn-posthoc`, `two-way-anova`,
   `repeated-measures-anova`, `repeated-measures-two-way-anova`,
   `repeated-measures-simple-effects`, `repeated-measures-posthoc`,
-  `repeated-measures-mixed-model`, `nonlinear-regression`, and
+  `repeated-measures-mixed-model`, `deming-regression`,
+  `compare-slopes-intercepts`, `nonlinear-regression`, and
   `nonlinear-model-comparison`. Each endpoint
   loads the owner-scoped
   table through its project, converts it to the analysis input snapshot, and calls the
@@ -79,8 +80,8 @@ to request computed results without moving any statistical logic into TypeScript
   repeated-measures two-way ANOVA, repeated-measures simple effects,
   repeated-measures post-hoc, Dunn post-hoc,
   and volcano graph panels. XY tables render simple linear regression, Deming
-  regression, nonlinear regression, nonlinear model comparison, global nonlinear
-  model comparison, and XY graph panels. Each panel calls its
+  regression, compare slopes and intercepts, nonlinear regression, nonlinear model
+  comparison, global nonlinear model comparison, and XY graph panels. Each panel calls its
   endpoint through TanStack Query after
   each successful save revision and when the user submits explicit analysis options.
   The frontend only renders returned values; it never computes statistics.

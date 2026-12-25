@@ -17,6 +17,10 @@ from app.jobs.analysis_executor import (
 )
 from app.models import DataTable, User
 from app.services import tables as table_service
+from app.stats.compare_slopes_intercepts_models import (
+    CompareSlopesInterceptsParams,
+    CompareSlopesInterceptsResult,
+)
 from app.stats.deming_regression_models import (
     DemingRegressionParams,
     DemingRegressionResult,
@@ -236,6 +240,29 @@ def deming_regression_analysis(
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else DemingRegressionParams()
     return _run_analysis(db, executor, table, "deming-regression", resolved, DemingRegressionResult)
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/compare-slopes-intercepts",
+    response_model=CompareSlopesInterceptsResult,
+)
+def compare_slopes_intercepts_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    executor: AnalysisExecutorDep,
+    params: CompareSlopesInterceptsParams | None = Body(default=None),
+) -> CompareSlopesInterceptsResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else CompareSlopesInterceptsParams()
+    return _run_analysis(
+        db,
+        executor,
+        table,
+        "compare-slopes-intercepts",
+        resolved,
+        CompareSlopesInterceptsResult,
+    )
 
 
 @router.post(

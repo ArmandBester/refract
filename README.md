@@ -184,6 +184,8 @@ jobs and receive progress and results over Server-Sent Events. Defaults are
   AICc, nested extra sum-of-squares F tests, weighting, and R validation.
 - [docs/stats/deming-regression.md](docs/stats/deming-regression.md) — Deming regression,
   jackknife confidence intervals, formulas, and R `mcr` validation.
+- [docs/stats/compare-slopes-intercepts.md](docs/stats/compare-slopes-intercepts.md) —
+  compare slopes and intercepts of two lines, F tests, formulas, and R validation.
 - [docs/graphs/column.md](docs/graphs/column.md) — Column graph types, options, and
   validation.
 - [docs/graphs/xy.md](docs/graphs/xy.md) — XY scatter/line graphs, row ordering, and

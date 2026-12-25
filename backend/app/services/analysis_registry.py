@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from app.models import DataTable
 from app.services import analyses as analysis_service
+from app.stats.compare_slopes_intercepts_models import CompareSlopesInterceptsParams
 from app.stats.deming_regression_models import DemingRegressionParams
 from app.stats.descriptive import DescriptiveParams
 from app.stats.dunn import DunnPosthocParams
@@ -149,6 +150,12 @@ ANALYSIS_SPECS: dict[str, AnalysisSpec] = {
         "Deming regression",
         DemingRegressionParams,
         analysis_service.deming_regression_table,
+    ),
+    "compare-slopes-intercepts": AnalysisSpec(
+        "compare-slopes-intercepts",
+        "Compare slopes and intercepts",
+        CompareSlopesInterceptsParams,
+        analysis_service.compare_slopes_intercepts_table,
     ),
     "multiple-linear-regression": AnalysisSpec(
         "multiple-linear-regression",

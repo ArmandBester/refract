@@ -1521,3 +1521,21 @@ panel and trace counts. Result views update their residual plot caption.
   and API tests for reference values, error variance ratios, negative slopes,
   missing and non-numeric rows, unavailable cases, validation, worker execution,
   and saved analyses. Updated ADR 0004, README, and `docs/stats/deming-regression.md`.
+
+### Phase 3 — Compare slopes and intercepts (slice 62)
+
+- Added `compare-slopes-intercepts` for XY tables with exactly one X and exactly two
+  Y columns. The explicit `alpha` parameter controls the residual assumption checks.
+  Separate, parallel, and common ordinary least-squares models give two extra
+  sum-of-squares F tests: slopes (separate vs parallel) and intercepts (parallel vs
+  common). Both tests are always returned, and the intercept test carries the note
+  that it assumes equal slopes. Results include per-column fits, pair counts,
+  residual diagnostics, the parallel fit, unavailable notes, and a summary.
+- Added `POST /api/tables/{table_id}/analyses/compare-slopes-intercepts`, registered
+  saved analyses and async jobs, and added the panel and result view for XY tables
+  with one X and two Y columns.
+- Added base R golden fixture `backend/tests/golden/compare_slopes_intercepts/`
+  using `lm` and `anova`, plus unit and API tests for equal and unequal slopes,
+  intercepts, missing and non-numeric rows, unavailable cases, perfect fits,
+  validation, worker execution, and saved analyses. Updated README,
+  `docs/stats/compare-slopes-intercepts.md`, and ADR 0004.

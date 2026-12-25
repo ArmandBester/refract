@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { ApiError, getTable } from "../api/client";
+import CompareSlopesInterceptsPanel from "./CompareSlopesInterceptsPanel";
 import DemingRegressionPanel from "./DemingRegressionPanel";
 import DescriptivePanel from "./DescriptivePanel";
 import DunnPosthocPanel from "./DunnPosthocPanel";
@@ -118,6 +119,9 @@ export default function TablePage() {
           )}
           {xColumnCount === 1 && yColumnCount === 1 && (
             <DemingRegressionPanel tableId={table.id} revision={revision} />
+          )}
+          {xColumnCount === 1 && yColumnCount === 2 && (
+            <CompareSlopesInterceptsPanel tableId={table.id} revision={revision} />
           )}
           {xColumnCount === 1 && (
             <NonlinearRegressionPanel tableId={table.id} revision={revision} />
