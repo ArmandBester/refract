@@ -1331,27 +1331,27 @@ panel and trace counts. Result views update their residual plot caption.
 
 ## Next
 
-1. Phase 2 work is complete through slice 37 (including the repeated-measures
-   mixed model), and Phase 3 has started with simple linear regression and
-   correlation (slice 38), multiple linear regression (slice 39), one-click
-   nonlinear regression (slice 40), nonlinear fixed parameters and bounds
-   (slice 41), shared-parameter global fits across Y columns (slice 42), XY
-   graph support for global nonlinear fits (slice 43), and nonlinear confidence
-   bands and residual plots (slice 44), per-series XY colors and marker shapes
-   (slice 45), nonlinear interpolation of unknown X values (slice 46), and
-   weighted nonlinear regression (slice 47), nonlinear model comparison
-   (slice 48), global nonlinear model comparison (slice 49), and result plots
-   for global nonlinear fits and model comparisons (slice 50), residual plots
-   for nonlinear fits and model comparisons (slice 51), and residual plots    for simple linear regression (slice 52), residual order and normal Q-Q
-   plots for those regression analyses (slice 53), multiple linear regression
-   residual plots (slice 54), and multiple linear regression influence and
-   collinearity diagnostics (slice 55),    and analysis figure and diagnostic table
-   exports (slice 56), saved analyses with pinned result cards (slice 57), and
-   process-pool analysis execution with a result cache (slice 58). Next slice:
-   async analysis jobs with SSE progress, then the next roadmap item from
-   `docs/playbook/roadmap.md`.
-2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
-   with SSE progress as later architecture/product slices.
+1. Phase 2 is complete through slice 37, and Phase 3 is in progress. Phase 3
+   analyses are complete through slice 50: simple linear regression and
+   correlation, multiple linear regression, nonlinear regression, fixed values
+   and bounds, shared-parameter global fits, XY graph support for global fits,
+   confidence bands and residual plots, per-series XY styles, interpolation,
+   weighting, model comparison, and result plots. Residual plots and regression
+   diagnostics are complete through slice 55.
+2. Cross-cutting work is complete through slice 60: figure and diagnostic table
+   exports (slice 56), saved analyses with pinned result cards (slice 57),
+   process-pool analysis execution with a result cache (slice 58), async
+   analysis jobs with SSE progress (slice 59), and graph analyses and exports
+   through the executor (slice 60).
+3. Remaining Phase 3 roadmap items from `docs/playbook/roadmap.md`: Deming
+   regression and comparing slopes/intercepts; more nonlinear equations
+   (currently 6, with a roadmap target of 20+); robust fitting and outlier
+   identification; parameter comparison between datasets and profile-likelihood
+   or asymmetric confidence intervals; user-defined equations through the safe
+   evaluator; and prediction bands for nonlinear fits.
+4. After Phase 3 comes Phase 4: contingency tables, survival analyses,
+   parts-of-whole graphs, ROC curves, and Bland-Altman plots.
+5. Track Mean/SD/N summary-statistic entry as a later product slice.
 
 ## Known issues / follow-ups
 
