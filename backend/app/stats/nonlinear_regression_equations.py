@@ -118,20 +118,19 @@ def default_initial_values(
     y_span = y_max - y_min
     if equation == "linear":
         x_mean = float(xs.mean())
-        y_mean = float(ys.mean())
         fixed = fixed_values or {}
+        sxx = float(np.sum((xs - x_mean) ** 2))
         if "Slope" in fixed:
             slope = float(fixed["Slope"])
             intercept = float(np.mean(ys - slope * xs))
-            return {"Intercept": intercept, "Slope": slope}
-        if "Intercept" in fixed:
+        elif "Intercept" in fixed:
             intercept = float(fixed["Intercept"])
-            sxx = float(np.sum((xs - x_mean) ** 2))
             slope = float(np.sum((xs - x_mean) * (ys - intercept)) / sxx) if sxx > 0 else 0.0
-            return {"Intercept": intercept, "Slope": slope}
-        sxx = float(np.sum((xs - x_mean) ** 2))
-        slope = float(np.sum((xs - x_mean) * (ys - y_mean)) / sxx) if sxx > 0 else 0.0
-        return {"Intercept": y_mean - slope * x_mean, "Slope": slope}
+        else:
+            y_mean = float(ys.mean())
+            slope = float(np.sum((xs - x_mean) * (ys - y_mean)) / sxx) if sxx > 0 else 0.0
+            intercept = y_mean - slope * x_mean
+        return {"Intercept": intercept, "Slope": slope}
     if equation == "exponential_growth":
         y_start = float(ys[int(np.argmin(xs))])
         y_end = float(ys[int(np.argmax(xs))])
