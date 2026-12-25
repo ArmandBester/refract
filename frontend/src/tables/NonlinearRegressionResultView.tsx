@@ -6,6 +6,7 @@ import type {
   NonlinearInterpolationResult,
   NonlinearParameterResult,
   NonlinearRegressionResult,
+  NonlinearRoutResult,
 } from "../api/client";
 import AnalysisFigureExportControls from "./AnalysisFigureExportControls";
 import AnalysisTableExportButton from "./AnalysisTableExportButton";
@@ -136,6 +137,62 @@ function InterpolationTable({
   );
 }
 
+function RoutBlock({ rout }: { rout: NonlinearRoutResult }) {
+  return (
+    <div>
+      <h4>ROUT outlier detection</h4>
+      <dl className="stat-grid">
+        <Stat label="FDR q" value={formatNumber(rout.q)} />
+        <Stat label="Robust RSDR" value={formatNumber(rout.rsdr)} />
+        <Stat label="df" value={rout.df} />
+        <Stat label="Tested points" value={rout.tested_count} />
+        <Stat label="Outliers flagged" value={rout.outlier_count} />
+        <Stat label="Kept n" value={rout.kept_n} />
+      </dl>
+      {rout.robust_parameters.length > 0 && (
+        <p className="muted">
+          Robust estimates:{" "}
+          {rout.robust_parameters
+            .map((parameter) => `${parameter.name} = ${formatNumber(parameter.estimate)}`)
+            .join(", ")}
+        </p>
+      )}
+      <div className="table-scroll">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Row</th>
+              <th>X</th>
+              <th>Y</th>
+              <th>Robust residual</th>
+              <th>t ratio</th>
+              <th>p-value</th>
+              <th>Threshold</th>
+              <th>Tested</th>
+              <th>Outlier</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rout.points.map((point) => (
+              <tr key={point.row_index}>
+                <td>{point.row_index + 1}</td>
+                <td>{formatNumber(point.x)}</td>
+                <td>{formatNumber(point.y)}</td>
+                <td>{formatNumber(point.robust_residual)}</td>
+                <td>{formatNumber(point.t_ratio)}</td>
+                <td>{formatP(point.p_value)}</td>
+                <td>{formatNumber(point.threshold)}</td>
+                <td>{point.tested ? "Yes" : "No"}</td>
+                <td>{point.is_outlier ? "Yes" : "No"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function DiagnosticsBlock({
   diag,
   filenameStem,
@@ -212,13 +269,17 @@ export default function NonlinearRegressionResultView({
   );
   const weightSummary = nonlinearWeightSummary(params.weight_by);
   const ciMethod = params.ci_method ?? "wald";
+  const robustSummary =
+    params.robust_method === "rout"
+      ? `ROUT outlier test at q = ${formatNumber(params.rout_q ?? 0.01)}`
+      : "No robust outlier test";
 
   return (
     <div className="descriptive-results">
       <p className="muted">
         Options used: equation {nonlinearEquationLabel(params.equation)}, alpha{" "}
         {params.alpha}, confidence level {confidencePercent}%, parameter CI method{" "}
-        {ciMethodLabel(ciMethod)}.
+        {ciMethodLabel(ciMethod)}, {robustSummary}.
         {sharedSummary ? ` ${sharedSummary}.` : ""}
         {constraintSummary ? ` ${constraintSummary}.` : ""}
         {interpolationSummary ? ` ${interpolationSummary}.` : ""}
@@ -456,6 +517,7 @@ export default function NonlinearRegressionResultView({
                   points={fit.interpolations}
                   confidencePercent={confidencePercent}
                 />
+                {fit.rout && <RoutBlock rout={fit.rout} />}
                 {fit.note && <p className="muted">{fit.note}</p>}
               </>
             ) : (

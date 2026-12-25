@@ -1346,10 +1346,10 @@ panel and trace counts. Result views update their residual plot caption.
    through the executor (slice 60).
 3. Phase 3 Deming regression (slice 61), comparing slopes and intercepts (slice
    62), 20 nonlinear equations (slice 63), nonlinear prediction bands (slice 64),
-   and nonlinear profile-likelihood confidence intervals (slice 65) are complete.
-   Remaining Phase 3 roadmap items from `docs/playbook/roadmap.md`: robust
-   fitting and outlier identification; parameter comparison between datasets;
-   and user-defined equations through the safe evaluator.
+   nonlinear profile-likelihood confidence intervals (slice 65), and ROUT robust
+   nonlinear fitting with outlier removal (slice 66) are complete. Remaining
+   Phase 3 roadmap items from `docs/playbook/roadmap.md`: parameter comparison
+   between datasets and user-defined equations through the safe evaluator.
 4. After Phase 3 comes Phase 4: contingency tables, survival analyses,
    parts-of-whole graphs, ROC curves, and Bland-Altman plots.
 5. Track Mean/SD/N summary-statistic entry as a later product slice.
@@ -1583,3 +1583,21 @@ panel and trace counts. Result views update their residual plot caption.
   extended the R golden fixture with five separate and two global profile cases;
   added unit and API tests; updated `docs/stats/nonlinear-regression.md` and this
   log.
+
+### Phase 3 — Nonlinear ROUT robust fitting and outliers (slice 66)
+
+- Added explicit `robust_method` (`none` default or `rout`) and `rout_q` (default
+  `0.01`) options. ROUT follows Motulsky and Brown (2006): robust nonlinear IRLS
+  under the Lorentzian merit with `RSDR = P68(|r|) * n / (n - K)`, Benjamini-Hochberg
+  flagging over the largest 30% of residuals with `df = n - K`, removal of flagged
+  rows, and an ordinary least-squares refit on kept rows. Zero robust spread makes
+  the fit unavailable with a note. Result adds `fit.rout` with robust estimates,
+  RSDR, counts, and per-point test details, plus a per-Y `ROUT outliers` assumption
+  check.
+- Separate unweighted fits only: `rout` with weights or shared parameters returns
+  HTTP 422. The XY nonlinear graph and model comparison stay ordinary least squares.
+  Shared ROUT helpers moved to `app/stats/rout_common.py` and are reused by the
+  Column ROUT analysis and the new `app/stats/nonlinear_regression_rout.py`.
+- Extended the R golden fixture with six ROUT cases and updated the golden test,
+  unit and API tests, frontend types/panel/result view, and
+  `docs/stats/nonlinear-regression.md`, `docs/stats/rout.md`, and this log.

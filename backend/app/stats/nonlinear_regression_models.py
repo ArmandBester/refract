@@ -142,6 +142,7 @@ def validate_initial_values(
 
 
 CiMethod = Literal["wald", "profile"]
+RobustMethod = Literal["none", "rout"]
 
 
 class NonlinearRegressionParams(BaseModel):
@@ -155,6 +156,8 @@ class NonlinearRegressionParams(BaseModel):
     interpolation_y: list[float] | None = None
     weight_by: WeightChoice = "none"
     ci_method: CiMethod = "wald"
+    robust_method: RobustMethod = "none"
+    rout_q: float = Field(default=0.01, gt=0.0, lt=1.0)
 
     @model_validator(mode="after")
     def _validate_constraints(self) -> NonlinearRegressionParams:
@@ -162,6 +165,13 @@ class NonlinearRegressionParams(BaseModel):
         validate_nonlinear_constraints(self.equation, self.fixed_values, self.bounds)
         validate_shared_parameters(self.equation, self.shared_parameters, self.fixed_values)
         validate_initial_values(self.equation, self.initial_values, self.fixed_values, self.bounds)
+        if self.robust_method == "rout":
+            if self.weight_by != "none":
+                raise ValueError(
+                    'ROUT robust fitting is not supported with weighting; set weight_by to "none".'
+                )
+            if self.shared_parameters:
+                raise ValueError("ROUT robust fitting is not supported with shared parameters.")
         return self
 
 
@@ -200,6 +210,34 @@ class NonlinearBandPoint(BaseModel):
     upper: float
 
 
+class NonlinearRobustParameter(BaseModel):
+    name: str
+    estimate: float
+
+
+class NonlinearOutlierPoint(BaseModel):
+    row_index: int
+    x: float
+    y: float
+    robust_residual: float
+    tested: bool
+    t_ratio: float | None = None
+    p_value: float | None = None
+    threshold: float | None = None
+    is_outlier: bool
+
+
+class NonlinearRoutResult(BaseModel):
+    q: float
+    df: int
+    rsdr: float
+    tested_count: int
+    outlier_count: int
+    kept_n: int
+    robust_parameters: list[NonlinearRobustParameter]
+    points: list[NonlinearOutlierPoint]
+
+
 NonlinearResidualPoint = ResidualPoint
 
 
@@ -227,6 +265,7 @@ class NonlinearFitResult(BaseModel):
     curve: list[NonlinearCurvePoint] = Field(default_factory=list)
     confidence_band: list[NonlinearBandPoint] = Field(default_factory=list)
     prediction_band: list[NonlinearBandPoint] = Field(default_factory=list)
+    rout: NonlinearRoutResult | None = None
     residual_points: list[NonlinearResidualPoint] = Field(default_factory=list)
     interpolations: list[NonlinearInterpolationResult] = Field(default_factory=list)
     domain_out_pairs: int = 0
@@ -308,6 +347,7 @@ __all__ = [
     "NonlinearGlobalFitResult",
     "NonlinearGlobalYResult",
     "NonlinearInterpolationResult",
+    "NonlinearOutlierPoint",
     "NonlinearParameterBounds",
     "NonlinearParameterResult",
     "NonlinearResidualPoint",
@@ -317,6 +357,9 @@ __all__ = [
     "NonlinearRegressionParams",
     "NonlinearRegressionResult",
     "NonlinearRegressionYResult",
+    "NonlinearRobustParameter",
+    "NonlinearRoutResult",
+    "RobustMethod",
     "validate_initial_values",
     "validate_interpolation_targets",
     "validate_nonlinear_constraints",

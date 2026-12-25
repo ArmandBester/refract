@@ -4311,6 +4311,8 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
             "interpolation_y": None,
             "weight_by": "none",
             "ci_method": "wald",
+            "robust_method": "none",
+            "rout_q": 0.01,
         }
         assert data["x_column_index"] == 0
         assert data["x_column_title"] == "Time"
@@ -4379,6 +4381,38 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
             json={"equation": "one_phase_decay", "ci_method": "bootstrap"},
         )
         assert invalid_ci.status_code == 422
+
+        robust = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json={
+                "equation": "one_phase_decay",
+                "robust_method": "rout",
+                "rout_q": 0.05,
+            },
+        )
+        assert robust.status_code == 200
+        robust_data = robust.json()
+        assert robust_data["params"]["robust_method"] == "rout"
+        assert robust_data["params"]["rout_q"] == 0.05
+        robust_fit = robust_data["y_results"][0]["fit"]
+        assert robust_fit["available"] is True
+        assert robust_fit["rout"] is not None
+        assert robust_fit["rout"]["q"] == 0.05
+        assert len(robust_fit["rout"]["points"]) == 9
+        bad_q = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json={"equation": "one_phase_decay", "robust_method": "rout", "rout_q": 0},
+        )
+        assert bad_q.status_code == 422
+        weighted_robust = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json={
+                "equation": "one_phase_decay",
+                "robust_method": "rout",
+                "weight_by": "inverse_y_squared",
+            },
+        )
+        assert weighted_robust.status_code == 422
 
         weighted = client.post(
             f"/api/tables/{table['id']}/analyses/nonlinear-regression",
@@ -4617,6 +4651,16 @@ def test_nonlinear_regression_global_endpoint(app_factory) -> None:
         assert all(
             y_result["prediction_band"] == [] for y_result in weighted_data["global_y_results"]
         )
+
+        shared_robust = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json={
+                "equation": "linear",
+                "shared_parameters": ["Slope"],
+                "robust_method": "rout",
+            },
+        )
+        assert shared_robust.status_code == 422
 
         edited = client.patch(
             f"/api/tables/{table['id']}/cells",

@@ -3187,6 +3187,8 @@ export function computeMultipleLinearRegression(
 
 export type NonlinearCiMethod = "wald" | "profile";
 
+export type NonlinearRobustMethod = "none" | "rout";
+
 export interface NonlinearRegressionParams {
   equation: NonlinearEquation;
   confidence_level: number;
@@ -3198,6 +3200,8 @@ export interface NonlinearRegressionParams {
   interpolation_y?: number[] | null;
   weight_by?: NonlinearWeightBy;
   ci_method?: NonlinearCiMethod;
+  robust_method?: NonlinearRobustMethod;
+  rout_q?: number;
 }
 
 export interface NonlinearParameterResult {
@@ -3246,6 +3250,34 @@ export interface NonlinearInterpolationResult {
   ci_upper: number | null;
 }
 
+export interface NonlinearRobustParameter {
+  name: string;
+  estimate: number;
+}
+
+export interface NonlinearOutlierPoint {
+  row_index: number;
+  x: number;
+  y: number;
+  robust_residual: number;
+  tested: boolean;
+  t_ratio: number | null;
+  p_value: number | null;
+  threshold: number | null;
+  is_outlier: boolean;
+}
+
+export interface NonlinearRoutResult {
+  q: number;
+  df: number;
+  rsdr: number;
+  tested_count: number;
+  outlier_count: number;
+  kept_n: number;
+  robust_parameters: NonlinearRobustParameter[];
+  points: NonlinearOutlierPoint[];
+}
+
 export interface NonlinearFitResult {
   available: boolean;
   equation: NonlinearEquation;
@@ -3263,6 +3295,7 @@ export interface NonlinearFitResult {
   curve: NonlinearCurvePoint[];
   confidence_band: NonlinearBandPoint[];
   prediction_band: NonlinearBandPoint[];
+  rout?: NonlinearRoutResult | null;
   residual_points: NonlinearResidualPoint[];
   interpolations: NonlinearInterpolationResult[];
   note?: string | null;

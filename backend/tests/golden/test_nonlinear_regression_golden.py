@@ -54,6 +54,51 @@ def _assert_graph_band(
         )
 
 
+def _assert_rout(got, want) -> None:
+    if want is None:
+        assert got is None
+        return
+    assert got is not None
+    _assert_close(got.q, want["q"], label="rout.q")
+    assert got.df == want["df"]
+    _assert_close(got.rsdr, want["rsdr"], label="rout.rsdr", atol=2e-4, rtol=1e-3)
+    assert got.tested_count == want["tested_count"]
+    assert got.outlier_count == want["outlier_count"]
+    assert got.kept_n == want["kept_n"]
+    assert len(got.robust_parameters) == len(want["robust_parameters"])
+    for got_param, want_param in zip(got.robust_parameters, want["robust_parameters"], strict=True):
+        assert got_param.name == want_param["name"]
+        _assert_close(
+            got_param.estimate,
+            want_param["estimate"],
+            label=f"rout.{got_param.name}",
+            atol=2e-4,
+            rtol=1e-3,
+        )
+    assert len(got.points) == len(want["points"])
+    for got_point, want_point in zip(got.points, want["points"], strict=True):
+        assert got_point.row_index == want_point["row_index"]
+        _assert_close(got_point.x, want_point["x"], label="rout.x")
+        _assert_close(got_point.y, want_point["y"], label="rout.y")
+        _assert_close(
+            got_point.robust_residual,
+            want_point["robust_residual"],
+            label="rout.robust_residual",
+            atol=2e-4,
+            rtol=1e-3,
+        )
+        assert got_point.tested is want_point["tested"]
+        assert got_point.is_outlier is want_point["is_outlier"]
+        for field in ("t_ratio", "p_value", "threshold"):
+            _assert_close(
+                getattr(got_point, field),
+                want_point[field],
+                label=f"rout.{field}",
+                atol=5e-4,
+                rtol=2e-3,
+            )
+
+
 def _assert_close(
     actual: float | None,
     expected: float | None,
@@ -73,11 +118,13 @@ def _assert_close(
 
 def test_nonlinear_regression_golden_against_r_nls() -> None:
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
-    assert len(expected["cases"]) == 33
+    assert len(expected["cases"]) == 39
     for case in expected["cases"]:
         params = NonlinearRegressionParams(**case["params"])
         assert params.weight_by == case["params"]["weight_by"]
         assert params.ci_method == case["params"]["ci_method"]
+        assert params.robust_method == case["params"]["robust_method"]
+        assert params.rout_q == case["params"]["rout_q"]
         profile = params.ci_method == "profile"
         ci_atol = 1e-4 if profile else 1e-5
         ci_rtol = 1e-3 if profile else 1e-4
@@ -158,6 +205,7 @@ def test_nonlinear_regression_golden_against_r_nls() -> None:
                 _assert_close(actual_point.y, want_point["y"], label="curve.y")
             _assert_band(fit.confidence_band, want_fit["confidence_band"])
             _assert_band(fit.prediction_band, want_fit["prediction_band"])
+            _assert_rout(fit.rout, want_fit["rout"])
             _assert_residual_points(fit.residual_points, want_fit["residual_points"])
             _assert_interpolations(fit.interpolations, want_fit["interpolations"])
             diag = got.diagnostics
@@ -322,6 +370,8 @@ def test_nonlinear_regression_global_golden_against_r_nls() -> None:
         params = NonlinearRegressionParams(**case["params"])
         assert params.weight_by == case["params"]["weight_by"]
         assert params.ci_method == case["params"]["ci_method"]
+        assert params.robust_method == case["params"]["robust_method"]
+        assert params.rout_q == case["params"]["rout_q"]
         profile = params.ci_method == "profile"
         result = compute_nonlinear_regression(data, params)
         assert result.x_column_index == case["x_column_index"]

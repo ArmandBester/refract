@@ -6,6 +6,7 @@ import {
   computeNonlinearRegression,
   type NonlinearCiMethod,
   type NonlinearEquation,
+  type NonlinearRobustMethod,
   type NonlinearRegressionParams,
   type NonlinearWeightBy,
 } from "../api/client";
@@ -57,6 +58,9 @@ export default function NonlinearRegressionPanel({
   const [sharedParameters, setSharedParameters] = useState<string[]>([]);
   const [weightBy, setWeightBy] = useState<NonlinearWeightBy>("none");
   const [ciMethod, setCiMethod] = useState<NonlinearCiMethod>("wald");
+  const [robustMethod, setRobustMethod] =
+    useState<NonlinearRobustMethod>("none");
+  const [routQDraft, setRoutQDraft] = useState("0.01");
   const [interpolationDraft, setInterpolationDraft] = useState("");
   const [applied, setApplied] = useState<NonlinearRegressionParams>(DEFAULT_PARAMS);
   const [formError, setFormError] = useState<string | null>(null);
@@ -87,6 +91,11 @@ export default function NonlinearRegressionPanel({
       setFormError(constraints.error);
       return;
     }
+    const routQ = Number(routQDraft);
+    if (!Number.isFinite(routQ) || routQ <= 0 || routQ >= 1) {
+      setFormError("ROUT q must be between 0 and 1 (exclusive).");
+      return;
+    }
     const interpolation = parseInterpolationTargets(interpolationDraft);
     if (interpolation.error !== null) {
       setFormError(interpolation.error);
@@ -108,6 +117,8 @@ export default function NonlinearRegressionPanel({
       interpolation_y: interpolation.values,
       weight_by: weightBy,
       ci_method: ciMethod,
+      robust_method: robustMethod,
+      rout_q: routQ,
     });
   };
 
@@ -203,6 +214,31 @@ export default function NonlinearRegressionPanel({
             <option value="wald">Wald (symmetric)</option>
             <option value="profile">Profile likelihood</option>
           </select>
+        </div>
+        <div>
+          <label htmlFor="nlr-robust-method">Robust fitting</label>
+          <select
+            id="nlr-robust-method"
+            value={robustMethod}
+            onChange={(event) =>
+              setRobustMethod(event.target.value as NonlinearRobustMethod)
+            }
+          >
+            <option value="none">Ordinary least squares (no ROUT)</option>
+            <option value="rout">ROUT outlier test and refit</option>
+          </select>
+        </div>
+        <div>
+          <label htmlFor="nlr-rout-q">ROUT FDR q</label>
+          <input
+            id="nlr-rout-q"
+            type="number"
+            min="0.001"
+            max="0.999"
+            step="any"
+            value={routQDraft}
+            onChange={(event) => setRoutQDraft(event.target.value)}
+          />
         </div>
         <div>
           <label htmlFor="nlr-interpolation">Interpolation Y values</label>

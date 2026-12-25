@@ -146,10 +146,7 @@ validation.
 
 ### Known differences and conventions
 
-- **Constant model only:** Refract currently implements `K = 1` (one location per
-  column). ROUT for nonlinear regression models with multiple parameters is not yet
-  implemented; the paper's general method uses the same steps with the full model and
-  its parameter count.
+- **Model scope:** The Column analysis implements the constant model (`K = 1`). ROUT for nonlinear regression curves (`K = fitted parameter count`) is implemented in the nonlinear regression analysis with `robust_method = "rout"`; see `docs/stats/nonlinear-regression.md`. Both share the percentile, RSDR, and Benjamini-Hochberg helpers in `rout_common.py` and add the input-scale handling or curve refit specific to each analysis.
 - **Robust fit implementation:** Refract uses the stable IRLS fixed point described
   above instead of a black-box one-dimensional optimizer; both solve the same
   profile-Lorentzian objective and agree within golden tolerances. Convergence is

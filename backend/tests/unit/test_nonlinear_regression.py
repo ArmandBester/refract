@@ -278,8 +278,11 @@ def test_alpha_and_confidence_level_are_echoed_and_used() -> None:
     assert {check.name for check in low.checks} == {
         "Y: residual normality",
         "Y: residual independence",
+        "Y: ROUT outliers",
     }
-    assert all("alpha = 0.5" in check.detail for check in high.checks)
+    assert all(
+        "alpha = 0.5" in check.detail for check in high.checks if check.name != "Y: ROUT outliers"
+    )
     narrow = low.y_results[0].fit.parameters[0]
     wide = high.y_results[0].fit.parameters[0]
     assert narrow.estimate == pytest.approx(wide.estimate)
@@ -877,6 +880,181 @@ def test_profile_interval_fixed_parameter_stays_null() -> None:
     slope = fit.parameters[1]
     assert slope.ci_lower is not None and slope.ci_upper is not None
     assert slope.ci_lower < slope.estimate < slope.ci_upper
+
+
+def _rout_rows() -> list[list[str | None]]:
+    return [
+        ["1", "2.18"],
+        ["2", "2.52"],
+        ["3", "3.18"],
+        ["4", "3.52"],
+        ["5", "4.18"],
+        ["6", "4.52"],
+        ["7", "5.18"],
+        ["8", "9.02"],
+        ["9", "6.18"],
+        ["10", "6.52"],
+    ]
+
+
+def test_rout_flags_outlier_and_refits_on_kept_rows() -> None:
+    rows = _rout_rows()
+    result = compute(rows, equation="linear", robust_method="rout")
+    assert result.params.robust_method == "rout"
+    assert result.params.rout_q == 0.01
+    fit = result.y_results[0].fit
+    assert fit.available is True
+    rout = fit.rout
+    assert rout is not None
+    assert rout.q == 0.01
+    assert rout.outlier_count == 1
+    assert rout.kept_n == len(rows) - 1
+    assert len(rout.points) == len(rows)
+    flagged = [point for point in rout.points if point.is_outlier]
+    assert len(flagged) == 1
+    assert flagged[0].row_index == 7
+    assert flagged[0].tested is True
+    assert flagged[0].t_ratio is not None and flagged[0].p_value is not None
+    assert all(not point.is_outlier for point in rout.points if point.row_index != 7)
+    assert fit.n == len(rows) - 1
+    kept_rows = [row for index, row in enumerate(rows) if index != 7]
+    ols = compute(kept_rows, equation="linear").y_results[0].fit
+    for got_param, ols_param in zip(fit.parameters, ols.parameters, strict=True):
+        assert got_param.estimate == pytest.approx(ols_param.estimate, rel=1e-6, abs=1e-8)
+        assert got_param.ci_lower == pytest.approx(ols_param.ci_lower, rel=1e-5, abs=1e-6)
+        assert got_param.ci_upper == pytest.approx(ols_param.ci_upper, rel=1e-5, abs=1e-6)
+    assert len(fit.residual_points) == len(rows) - 1
+    assert len(fit.confidence_band) == 100
+    checks = {check.name: check for check in result.checks}
+    assert checks["Y: ROUT outliers"].status == "warning"
+    assert "ROUT" in result.summary
+    assert fit.note is not None and "ROUT" in fit.note
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_rout_without_outliers_matches_ordinary_fit() -> None:
+    rows = [
+        ["1", "2.1"],
+        ["2", "3.9"],
+        ["3", "6.2"],
+        ["4", "7.8"],
+        ["5", "10.1"],
+        ["6", "12.2"],
+    ]
+    ordinary = compute(rows, equation="linear").y_results[0].fit
+    result = compute(rows, equation="linear", robust_method="rout")
+    fit = result.y_results[0].fit
+    assert fit.available is True
+    rout = fit.rout
+    assert rout is not None
+    assert rout.outlier_count == 0
+    assert rout.kept_n == len(rows)
+    assert fit.n == len(rows)
+    for got_param, ordinary_param in zip(fit.parameters, ordinary.parameters, strict=True):
+        assert got_param.estimate == pytest.approx(ordinary_param.estimate, rel=1e-6, abs=1e-8)
+        assert got_param.ci_lower == pytest.approx(ordinary_param.ci_lower, rel=1e-5, abs=1e-6)
+    checks = {check.name: check for check in result.checks}
+    assert checks["Y: ROUT outliers"].status == "passed"
+
+
+def test_rout_row_index_uses_table_rows() -> None:
+    rows: list[list[str | None]] = [["", ""], ["", ""]]
+    rows.extend(_rout_rows())
+    result = compute(rows, equation="linear", robust_method="rout")
+    y_result = result.y_results[0]
+    assert y_result.n_pairs == len(_rout_rows())
+    assert y_result.missing_pairs == 2
+    fit = y_result.fit
+    assert fit.rout is not None
+    flagged = [point for point in fit.rout.points if point.is_outlier]
+    assert len(flagged) == 1
+    assert flagged[0].row_index == 9
+
+
+def test_rout_fixed_and_bounded_parameters_are_respected() -> None:
+    fixed = (
+        compute(
+            _rout_rows(),
+            equation="linear",
+            fixed_values={"Intercept": 1.6},
+            robust_method="rout",
+        )
+        .y_results[0]
+        .fit
+    )
+    assert fixed.available is True and fixed.rout is not None
+    assert fixed.rout.outlier_count == 1
+    assert [parameter.name for parameter in fixed.rout.robust_parameters] == ["Slope"]
+    assert fixed.parameters[0].fixed is True
+    assert fixed.parameters[0].estimate == pytest.approx(1.6)
+
+    bounded = (
+        compute(
+            _rout_rows(),
+            equation="linear",
+            initial_values={"Intercept": 0.0, "Slope": 0.5},
+            bounds={"Slope": {"lower": 0.4, "upper": 0.6}},
+            robust_method="rout",
+        )
+        .y_results[0]
+        .fit
+    )
+    assert bounded.available is True and bounded.rout is not None
+    assert bounded.rout.outlier_count == 1
+    slope = bounded.parameters[1]
+    assert slope.estimate is not None and 0.4 <= slope.estimate <= 0.6
+
+
+def test_rout_q_monotonicity() -> None:
+    rows = _rout_rows()
+    rows[3][1] = "4.0"
+    counts = [
+        compute(rows, equation="linear", robust_method="rout", rout_q=q).y_results[0].fit.rout
+        for q in (0.001, 0.01, 0.1)
+    ]
+    assert all(rout is not None for rout in counts)
+    outlier_counts = [rout.outlier_count for rout in counts if rout is not None]
+    assert outlier_counts == sorted(outlier_counts, reverse=True)
+
+
+def test_rout_zero_spread_and_all_fixed_return_notes() -> None:
+    perfect_rows = [[str(x), str(2.0 + 3.0 * x)] for x in range(1, 7)]
+    perfect = compute(perfect_rows, equation="linear", robust_method="rout").y_results[0].fit
+    assert perfect.available is False
+    assert perfect.note is not None and "robust spread is zero" in perfect.note
+    assert perfect.rout is None
+
+    fixed = (
+        compute(
+            perfect_rows,
+            equation="linear",
+            fixed_values={"Intercept": 2.0, "Slope": 3.0},
+            robust_method="rout",
+        )
+        .y_results[0]
+        .fit
+    )
+    assert fixed.available is True
+    assert fixed.rout is None
+    assert fixed.note is not None
+    assert "ROUT outlier detection requires at least one fitted parameter" in fixed.note
+
+
+def test_rout_option_validation() -> None:
+    rows = _rout_rows()
+    with pytest.raises(ValidationError):
+        compute(rows, equation="linear", robust_method="rout", weight_by="inverse_y_squared")
+    with pytest.raises(ValidationError):
+        compute(rows, equation="linear", robust_method="rout", rout_q=0.0)
+    with pytest.raises(ValidationError):
+        compute(rows, equation="linear", robust_method="rout", rout_q=1.0)
+    with pytest.raises(ValidationError):
+        compute(
+            rows,
+            equation="linear",
+            robust_method="rout",
+            shared_parameters=["Slope"],
+        )
 
 
 def test_new_equation_evaluators_guard_overflow_and_zero_denominators() -> None:

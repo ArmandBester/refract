@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from app.stats.column_data import cell_at, classify_cell
-from app.stats.common import ResidualDiagnostics, shapiro_wilk, sign_runs_test
+from app.stats.common import AssumptionCheck, ResidualDiagnostics, shapiro_wilk, sign_runs_test
 from app.stats.nonlinear_regression_equations import EQUATIONS
 from app.stats.nonlinear_regression_fit import NonlinearFit, fit_nonlinear
 from app.stats.nonlinear_regression_global import fit_global_nonlinear
@@ -66,6 +66,7 @@ def _fit_result(fit: NonlinearFit) -> NonlinearFitResult:
             NonlinearBandPoint(x=point.x, lower=point.lower, upper=point.upper)
             for point in fit.prediction_band
         ],
+        rout=fit.rout,
         residual_points=[
             NonlinearResidualPoint(
                 x=point.x,
@@ -153,12 +154,14 @@ def compute_nonlinear_regression(
     x_index = x_indices[0]
     x_title = data.columns[x_index].title
     series: list[YSeriesData] = []
+    series_row_indices: list[list[int]] = []
     for y_index in y_indices:
         y_title = data.columns[y_index].title
         pairs: list[tuple[float, float]] = []
+        row_ids: list[int] = []
         missing_pairs = 0
         non_numeric_pairs = 0
-        for row in data.rows:
+        for row_index, row in enumerate(data.rows):
             x_kind, x_value = classify_cell(cell_at(row, x_index))
             y_kind, y_value = classify_cell(cell_at(row, y_index))
             if (
@@ -168,6 +171,7 @@ def compute_nonlinear_regression(
                 and y_value is not None
             ):
                 pairs.append((x_value, y_value))
+                row_ids.append(row_index)
             elif x_kind == "non_numeric" or y_kind == "non_numeric":
                 non_numeric_pairs += 1
             else:
@@ -183,12 +187,13 @@ def compute_nonlinear_regression(
                 non_numeric_pairs=non_numeric_pairs,
             )
         )
+        series_row_indices.append(row_ids)
 
     if params.shared_parameters:
         return compute_global_nonlinear(data, params, x_index, x_title, series)
 
     y_results: list[NonlinearRegressionYResult] = []
-    for item in series:
+    for item, row_ids in zip(series, series_row_indices, strict=True):
         fit = fit_nonlinear(
             item.xs,
             item.ys,
@@ -200,6 +205,9 @@ def compute_nonlinear_regression(
             params.interpolation_y,
             params.weight_by,
             params.ci_method,
+            params.robust_method,
+            params.rout_q,
+            row_ids,
         )
         residuals_list = list(fit.residuals)
         normality = shapiro_wilk(np.asarray(residuals_list, dtype=float))
@@ -227,16 +235,17 @@ def compute_nonlinear_regression(
             )
         )
 
-    checks = [
-        check
-        for yr in y_results
-        for check in residual_assumption_checks(
-            yr.title,
-            yr.diagnostics.shapiro_wilk_p_value,
-            yr.diagnostics.runs_p_value,
-            params.alpha,
+    checks: list[AssumptionCheck] = []
+    for yr in y_results:
+        checks.extend(
+            residual_assumption_checks(
+                yr.title,
+                yr.diagnostics.shapiro_wilk_p_value,
+                yr.diagnostics.runs_p_value,
+                params.alpha,
+            )
         )
-    ]
+        checks.append(_rout_check(yr.title, params, yr.fit))
     return NonlinearRegressionResult(
         table_id=data.table_id,
         table_name=data.table_name,
@@ -250,20 +259,60 @@ def compute_nonlinear_regression(
     )
 
 
+def _rout_check(
+    title: str, params: NonlinearRegressionParams, fit: NonlinearFitResult
+) -> AssumptionCheck:
+    name = f"{title}: ROUT outliers"
+    if params.robust_method != "rout":
+        return AssumptionCheck(
+            name=name,
+            status="not_applicable",
+            detail="ROUT robust fitting was not requested.",
+        )
+    rout = fit.rout
+    if rout is None:
+        return AssumptionCheck(
+            name=name,
+            status="not_applicable",
+            detail=fit.note or "ROUT outlier detection is not available.",
+        )
+    if rout.outlier_count > 0:
+        return AssumptionCheck(
+            name=name,
+            status="warning",
+            detail=f"ROUT flagged {rout.outlier_count} outlier(s) at q = {rout.q:g}.",
+        )
+    return AssumptionCheck(
+        name=name,
+        status="passed",
+        detail=f"ROUT flagged no outliers at q = {rout.q:g}.",
+    )
+
+
 def _summary(y_results: list[NonlinearRegressionYResult]) -> str:
     parts: list[str] = []
     for yr in y_results:
         fit = yr.fit
         if fit.available and fit.r_squared is not None:
-            parts.append(
+            text = (
                 f"{yr.title}: {fit.equation_label}, R squared = {fit.r_squared:.4g} "
                 f"(n = {yr.n_pairs})."
             )
         elif fit.available:
-            parts.append(f"{yr.title}: {fit.equation_label} (n = {yr.n_pairs}).")
+            text = f"{yr.title}: {fit.equation_label} (n = {yr.n_pairs})."
         else:
             reason = f": {fit.note}" if fit.note else "."
-            parts.append(f"{yr.title}: not available (n = {yr.n_pairs}){reason}")
+            text = f"{yr.title}: not available (n = {yr.n_pairs}){reason}"
+        rout = fit.rout
+        if fit.available and rout is not None:
+            if rout.outlier_count > 0:
+                text += (
+                    f" ROUT removed {rout.outlier_count} outlier(s) at q = {rout.q:g} "
+                    "before refitting."
+                )
+            else:
+                text += f" ROUT flagged no outliers at q = {rout.q:g}."
+        parts.append(text)
     return " ".join(parts)
 
 

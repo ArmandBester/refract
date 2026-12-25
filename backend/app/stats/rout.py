@@ -21,10 +21,11 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from scipy import stats
 
 from app.stats.column_data import parse_numeric_column, power_of_two_scale
 from app.stats.rout_checks import build_checks
+from app.stats.rout_common import outlier_positions
+from app.stats.rout_common import rsdr as _rsdr
 from app.stats.rout_models import (
     RoutColumnResult,
     RoutInput,
@@ -46,16 +47,7 @@ __all__ = [
     "summarize_rout",
 ]
 
-_P68 = 0.6827
 _MAX_ITERATIONS = 200
-
-
-def _p68(values: np.ndarray) -> float:
-    return float(np.quantile(np.abs(values), _P68, method="linear"))
-
-
-def _rsdr(residuals: np.ndarray, n: int, k: int = 1) -> float:
-    return _p68(residuals) * n / (n - k)
 
 
 def _robust_center(values: np.ndarray) -> tuple[float, float]:
@@ -72,7 +64,7 @@ def _robust_center(values: np.ndarray) -> tuple[float, float]:
     center = float(np.median(values))
     for _ in range(_MAX_ITERATIONS):
         residuals = values - center
-        rsdr = _rsdr(residuals, n)
+        rsdr = _rsdr(residuals, n, 1)
         if rsdr <= 0:
             return center, 0.0
         with np.errstate(over="ignore", invalid="ignore"):
@@ -86,40 +78,7 @@ def _robust_center(values: np.ndarray) -> tuple[float, float]:
         if converged:
             break
     final_residuals = values - center
-    return center, _rsdr(final_residuals, n)
-
-
-def _outlier_positions(
-    residuals: np.ndarray, rsdr: float, q: float, n: int
-) -> tuple[list[bool], dict[int, tuple[float, float, float]]]:
-    """Benjamini-Hochberg outlier loop over the largest 30% of |residuals|.
-
-    Returns (flags, test details by row position). Points at or beyond the first
-    significant residual are flagged, including any tied residuals.
-    """
-    absolute = np.abs(residuals)
-    order = sorted(range(n), key=lambda index: (float(absolute[index]), index))
-    df = n - 1
-    # At most 30% of residuals (the furthest ones) are tested; always test at least one.
-    tested_count = max(1, (3 * n) // 10)
-    start_rank = n - tested_count + 1
-    details: dict[int, tuple[float, float, float]] = {}
-    flags = [False] * n
-    boundary: float | None = None
-    for rank in range(start_rank, n + 1):
-        position = order[rank - 1]
-        threshold = q * (n - (rank - 1)) / n
-        t_ratio = float(absolute[position]) / rsdr
-        p_value = float(2.0 * stats.t.sf(t_ratio, df))
-        details[position] = (t_ratio, p_value, threshold)
-        if p_value <= threshold:
-            boundary = float(absolute[position])
-            break
-    if boundary is not None:
-        for position in range(n):
-            if float(absolute[position]) >= boundary:
-                flags[position] = True
-    return flags, details
+    return center, _rsdr(final_residuals, n, 1)
 
 
 def _analyze_column(
@@ -161,7 +120,7 @@ def _analyze_column(
         return unavailable("Robust center or spread exceeds the representable range")
 
     residuals = values - center
-    flags, details = _outlier_positions(residuals, rsdr, params.q, n)
+    flags, details = outlier_positions(residuals, rsdr, params.q, n - 1)
 
     points: list[RoutPoint] = []
     for position in range(n):
