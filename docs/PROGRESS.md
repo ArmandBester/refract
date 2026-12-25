@@ -1662,3 +1662,19 @@ panel and trace counts. Result views update their residual plot caption.
   values, bounds, and weighting. Added global and shared XY graph golden tests,
   unit and API tests, settings coverage, frontend shared-parameter controls, and
   updated the nonlinear regression, safe equation, and XY graph docs.
+
+### Phase 4 — Custom equations in separate nonlinear model comparison (slice 71)
+
+- Added `custom_equation` to each nonlinear model comparison specification.
+  Model A and model B can use built-in or custom equations, including mixed and
+  custom/custom comparisons, with existing fixed values, bounds, weighting,
+  nested F test, AIC/AICc, plots, residual plots, and saved analyses. Custom
+  equations require safe expressions and initial values for every free
+  parameter. Global nonlinear model comparison and nonlinear parameter
+  comparison still reject custom equations with HTTP 422.
+- Extended the R `nls()` model comparison golden fixture with three custom cases
+  (custom versus built-in, weighted custom versus custom, and bounded custom)
+  and added unit and API tests. Frontend model comparison controls now offer
+  user-defined equations for either model and results show the custom
+  expression. Updated the nonlinear model comparison, safe equation, and
+  nonlinear regression docs.

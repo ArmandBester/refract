@@ -36,8 +36,14 @@ export default function NonlinearModelComparisonResultView({
 }) {
   const params = result.params;
   const confidencePercent = Number((params.confidence_level * 100).toPrecision(12));
+  const modelAEquation = params.model_a.custom_equation
+    ? `User-defined equation Y = ${params.model_a.custom_equation.expression}`
+    : nonlinearEquationLabel(params.model_a.equation);
+  const modelBEquation = params.model_b.custom_equation
+    ? `User-defined equation Y = ${params.model_b.custom_equation.expression}`
+    : nonlinearEquationLabel(params.model_b.equation);
   const modelAOptions = [
-    nonlinearEquationLabel(params.model_a.equation),
+    modelAEquation,
     nonlinearConstraintSummary(
       params.model_a.fixed_values,
       params.model_a.bounds,
@@ -46,7 +52,7 @@ export default function NonlinearModelComparisonResultView({
     .filter(Boolean)
     .join("; ");
   const modelBOptions = [
-    nonlinearEquationLabel(params.model_b.equation),
+    modelBEquation,
     nonlinearConstraintSummary(
       params.model_b.fixed_values,
       params.model_b.bounds,

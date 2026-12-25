@@ -7,6 +7,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, model_validator
 
 from app.stats.common import AssumptionCheck
+from app.stats.nonlinear_regression_custom import CustomEquation, validate_custom_options
 from app.stats.nonlinear_regression_equations import EQUATIONS, NonlinearEquation
 from app.stats.nonlinear_regression_models import (
     NonlinearCurvePoint,
@@ -32,16 +33,37 @@ class NonlinearModelSpec(BaseModel):
     initial_values: dict[str, float] | None = None
     fixed_values: dict[str, float] | None = None
     bounds: dict[str, NonlinearParameterBounds] | None = None
+    custom_equation: CustomEquation | None = None
 
     @model_validator(mode="after")
     def _validate_model(self) -> NonlinearModelSpec:
-        validate_nonlinear_constraints(self.equation, self.fixed_values, self.bounds)
-        validate_initial_values(self.equation, self.initial_values, self.fixed_values, self.bounds)
+        parameters = validate_custom_options(
+            self.equation,
+            self.custom_equation,
+            self.initial_values,
+            self.fixed_values,
+        )
+        validate_nonlinear_constraints(self.equation, self.fixed_values, self.bounds, parameters)
+        validate_initial_values(
+            self.equation,
+            self.initial_values,
+            self.fixed_values,
+            self.bounds,
+            parameters,
+        )
         return self
 
     @property
     def fitted_parameter_count(self) -> int:
-        return len(EQUATIONS[self.equation].parameters) - len(self.fixed_values or {})
+        parameters = validate_custom_options(
+            self.equation,
+            self.custom_equation,
+            self.initial_values,
+            self.fixed_values,
+        )
+        if parameters is None:
+            parameters = EQUATIONS[self.equation].parameters
+        return len(parameters) - len(self.fixed_values or {})
 
 
 class NonlinearModelComparisonParams(BaseModel):

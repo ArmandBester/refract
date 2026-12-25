@@ -41,18 +41,22 @@ return HTTP 422 before fitting.
 ## Current use
 
 Custom equations are supported for ordinary separate nonlinear regression,
-shared-parameter global nonlinear regression, and XY nonlinear graphs, with
-fixed values, bounds, weighting, and Wald confidence intervals. XY graphs use
-one Y column for separate fits, or multiple Y columns with shared parameters.
-Explicit initial values are required for every free parameter; the backend does
-not compute automatic starts for custom equations. Profile confidence
-intervals, ROUT, interpolation, nonlinear model comparison, and parameter
-comparison reject custom equations with HTTP 422.
+shared-parameter global nonlinear regression, separate nonlinear model
+comparison, and XY nonlinear graphs, with fixed values, bounds, weighting, and
+Wald confidence intervals. Model comparison allows either or both models to use
+a custom equation. XY graphs use one Y column for separate fits, or multiple Y
+columns with shared parameters. Explicit initial values are required for every
+free parameter; the backend does not compute automatic starts for custom
+equations. Profile confidence intervals, ROUT, interpolation, global nonlinear
+model comparison, and nonlinear parameter comparison reject custom equations
+with HTTP 422.
 
 The unit tests live in `backend/tests/unit/test_safe_expr.py` and
 `backend/tests/unit/test_nonlinear_regression_custom.py`.
 `backend/tests/unit/test_xy_graphs.py` covers custom XY graphs. Golden separate
 fits and graph curves live in `backend/tests/golden/nonlinear_custom/`. Golden
 shared global fits and graph curves live in
-`backend/tests/golden/nonlinear_custom_global/`. Both compare against base R
-`nls()` with Wald confidence intervals.
+`backend/tests/golden/nonlinear_custom_global/`. The separate model comparison
+fixture in `backend/tests/golden/nonlinear_model_comparison/` includes custom
+versus built-in, custom versus custom, and bounded custom cases. All compare
+against base R `nls()` with Wald confidence intervals.

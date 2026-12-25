@@ -108,6 +108,7 @@ def _fit_model(
         spec.bounds,
         None,
         params.weight_by,
+        custom_equation=spec.custom_equation,
     )
 
 

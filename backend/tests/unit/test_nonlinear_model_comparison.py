@@ -61,6 +61,19 @@ def linear_rows(count: int = 8) -> list[list[str | None]]:
     return [[str(x), str(2.0 + 3.0 * x + (0.2 if x % 2 else -0.2))] for x in range(1, count + 1)]
 
 
+CUSTOM_LINE = {"expression": "a + b * X", "parameters": ["a", "b"]}
+
+
+def custom_spec(**overrides: object) -> NonlinearModelSpec:
+    values: dict[str, object] = {
+        "equation": "custom",
+        "custom_equation": CUSTOM_LINE,
+        "initial_values": {"a": 0.0, "b": 3.0},
+    }
+    values.update(overrides)
+    return NonlinearModelSpec(**values)  # type: ignore[arg-type]
+
+
 def test_information_criteria_match_base_r_definition() -> None:
     aic, aicc, note = information_criteria(6, 0.128, 0.0, 2)
     assert aic == pytest.approx(-0.05764451, abs=1e-7)
@@ -293,6 +306,109 @@ def test_model_spec_and_params_validation() -> None:
         comparison_params(confidence_level=1.0)
     with pytest.raises(ValidationError):
         comparison_params(alpha=0.0)
+
+
+def test_custom_model_spec_validation_and_nested_counts() -> None:
+    reduced = custom_spec(
+        fixed_values={"a": 2.0},
+        initial_values={"b": 3.0},
+    )
+    full = custom_spec()
+    params = comparison_params(model_a=reduced, model_b=full, nested="a_in_b")
+    assert params.model_a.fitted_parameter_count == 1
+    assert params.model_b.fitted_parameter_count == 2
+    dumped = params.model_dump(mode="json")
+    assert dumped["model_a"]["custom_equation"] == CUSTOM_LINE
+    assert dumped["model_b"]["custom_equation"] == CUSTOM_LINE
+
+    all_fixed = custom_spec(
+        fixed_values={"a": 2.0, "b": 3.0},
+        initial_values=None,
+    )
+    assert all_fixed.fitted_parameter_count == 0
+
+    with pytest.raises(ValidationError, match="custom_equation is required"):
+        custom_spec(custom_equation=None)
+    with pytest.raises(ValidationError, match="initial values"):
+        custom_spec(initial_values=None)
+    with pytest.raises(ValidationError):
+        linear_spec(custom_equation=CUSTOM_LINE)
+    with pytest.raises(ValidationError, match="Unknown fixed"):
+        custom_spec(fixed_values={"Bad": 1.0}, initial_values={"a": 0.0, "b": 3.0})
+    with pytest.raises(ValidationError, match="Unknown bound"):
+        custom_spec(bounds={"Bad": {"lower": 1.0}})
+    with pytest.raises(ValidationError):
+        custom_spec(custom_equation={"expression": "a + gamma(X)", "parameters": ["a"]})
+
+
+def test_custom_vs_builtin_nested_comparison() -> None:
+    result = compute_nonlinear_model_comparison(
+        make_input(linear_rows()),
+        comparison_params(
+            model_a=custom_spec(fixed_values={"a": 0.0}, initial_values={"b": 3.0}),
+            model_b=linear_spec(),
+            nested="a_in_b",
+        ),
+    )
+    yr = result.y_results[0]
+    assert yr.model_a.available is True and yr.model_b.available is True
+    assert yr.model_a.equation == "custom"
+    assert yr.model_a.equation_label == "user-defined equation"
+    assert yr.model_a.formula == "Y = a + b * X"
+    assert yr.model_a.fitted_parameter_count == 1
+    assert yr.model_a.parameters[0].fixed is True
+    assert yr.extra_sum_of_squares_f.available is True
+    assert result.params.model_a.custom_equation is not None
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_custom_vs_custom_weighted_bounds_and_fixed_values() -> None:
+    rows = linear_rows() + [["9", "0"]]
+    result = compute_nonlinear_model_comparison(
+        make_input(rows),
+        comparison_params(
+            model_a=custom_spec(
+                initial_values={"a": 0.0, "b": 3.0},
+                bounds={"b": {"lower": 2.5, "upper": 3.5}},
+            ),
+            model_b=custom_spec(
+                fixed_values={"a": 2.0},
+                initial_values={"b": 3.0},
+            ),
+            nested="b_in_a",
+            weight_by="inverse_y_squared",
+        ),
+    )
+    yr = result.y_results[0]
+    assert yr.weighted_out_pairs == 1
+    assert yr.model_a.n == 8 and yr.model_b.n == 8
+    assert yr.model_a.equation == "custom" and yr.model_b.equation == "custom"
+    assert yr.model_a.fitted_parameter_count == 2
+    assert yr.model_b.fitted_parameter_count == 1
+    assert yr.extra_sum_of_squares_f.available is True
+    assert yr.model_a.aicc is not None and yr.model_b.aicc is not None
+
+
+def test_custom_non_finite_curve_keeps_other_model_and_notes() -> None:
+    result = compute_nonlinear_model_comparison(
+        make_input(linear_rows()),
+        comparison_params(
+            model_a=custom_spec(
+                custom_equation={"expression": "sqrt(-X) + a", "parameters": ["a"]},
+                initial_values={"a": 1.0},
+            ),
+            model_b=linear_spec(),
+            nested="none",
+        ),
+    )
+    yr = result.y_results[0]
+    assert yr.model_a.available is False
+    assert yr.model_a.note is not None
+    assert "could not be evaluated" in yr.model_a.note
+    assert yr.model_b.available is True
+    assert yr.aicc_comparison.available is False
+    assert yr.aicc_comparison.note is not None
+    assert "not available" in result.summary
 
 
 def test_compute_nested_comparison_reports_models_and_tests() -> None:

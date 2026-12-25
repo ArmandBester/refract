@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import {
   ApiError,
   computeNonlinearModelComparison,
+  type CustomEquation,
   type NonlinearEquation,
   type NonlinearModelComparisonParams,
   type NonlinearNestedRelation,
@@ -11,8 +12,8 @@ import {
 } from "../api/client";
 import NonlinearConstraintControls from "./NonlinearConstraintControls";
 import {
-  NONLINEAR_EQUATION_OPTIONS,
   NONLINEAR_NESTED_OPTIONS,
+  NONLINEAR_REGRESSION_EQUATION_OPTIONS,
   NONLINEAR_WEIGHT_OPTIONS,
   emptyNonlinearConstraintDrafts,
   nonlinearParameterNames,
@@ -22,6 +23,8 @@ import {
 } from "./nonlinearEquations";
 import NonlinearModelComparisonResultView from "./NonlinearModelComparisonResultView";
 import SaveAnalysisControl from "./SaveAnalysisControl";
+import { buildCustomEquation, customParameterNamesFromDraft } from "./xyCustomEquation";
+import XyCustomEquationFields from "./XyCustomEquationFields";
 
 const DEFAULT_PARAMS: NonlinearModelComparisonParams = {
   model_a: { equation: "one_phase_decay" },
@@ -58,6 +61,10 @@ export default function NonlinearModelComparisonPanel({
   );
   const [initialA, setInitialA] = useState<Record<string, string>>({});
   const [initialB, setInitialB] = useState<Record<string, string>>({});
+  const [customExpressionA, setCustomExpressionA] = useState("");
+  const [customParametersDraftA, setCustomParametersDraftA] = useState("a, b");
+  const [customExpressionB, setCustomExpressionB] = useState("");
+  const [customParametersDraftB, setCustomParametersDraftB] = useState("a, b");
   const [nested, setNested] = useState<NonlinearNestedRelation>(
     DEFAULT_PARAMS.nested,
   );
@@ -69,6 +76,10 @@ export default function NonlinearModelComparisonPanel({
   const [applied, setApplied] =
     useState<NonlinearModelComparisonParams>(DEFAULT_PARAMS);
   const [formError, setFormError] = useState<string | null>(null);
+  const customNamesA =
+    equationA === "custom" ? customParameterNamesFromDraft(customParametersDraftA) : [];
+  const customNamesB =
+    equationB === "custom" ? customParameterNamesFromDraft(customParametersDraftB) : [];
 
   const resultQuery = useQuery({
     queryKey: ["nonlinear-model-comparison", tableId, revision, applied],
@@ -87,40 +98,84 @@ export default function NonlinearModelComparisonPanel({
       setFormError("Alpha must be between 0 and 1 (exclusive).");
       return;
     }
-    const constraintsA = parseNonlinearConstraintDrafts(equationA, draftsA);
+    const constraintsA = parseNonlinearConstraintDrafts(
+      equationA,
+      draftsA,
+      equationA === "custom" ? customNamesA : undefined,
+    );
     if (constraintsA.error !== null) {
       setFormError(`Model A: ${constraintsA.error}`);
       return;
     }
-    const constraintsB = parseNonlinearConstraintDrafts(equationB, draftsB);
+    const constraintsB = parseNonlinearConstraintDrafts(
+      equationB,
+      draftsB,
+      equationB === "custom" ? customNamesB : undefined,
+    );
     if (constraintsB.error !== null) {
       setFormError(`Model B: ${constraintsB.error}`);
       return;
     }
-    const startsA = parseNonlinearInitialValues(
-      equationA,
-      initialA,
-      constraintsA.fixed_values,
-    );
-    if (startsA.error !== null) {
-      setFormError(`Model A: ${startsA.error}`);
-      return;
+    let customEquationA: CustomEquation | null = null;
+    let initialValuesA: Record<string, number> | null = null;
+    if (equationA === "custom") {
+      const customA = buildCustomEquation(
+        customExpressionA,
+        customNamesA,
+        initialA,
+        constraintsA.fixed_values,
+      );
+      if (customA.error !== null) {
+        setFormError(`Model A: ${customA.error}`);
+        return;
+      }
+      customEquationA = customA.custom_equation;
+      initialValuesA = customA.initial_values;
+    } else {
+      const startsA = parseNonlinearInitialValues(
+        equationA,
+        initialA,
+        constraintsA.fixed_values,
+      );
+      if (startsA.error !== null) {
+        setFormError(`Model A: ${startsA.error}`);
+        return;
+      }
+      initialValuesA = startsA.initial_values;
     }
-    const startsB = parseNonlinearInitialValues(
-      equationB,
-      initialB,
-      constraintsB.fixed_values,
-    );
-    if (startsB.error !== null) {
-      setFormError(`Model B: ${startsB.error}`);
-      return;
+    let customEquationB: CustomEquation | null = null;
+    let initialValuesB: Record<string, number> | null = null;
+    if (equationB === "custom") {
+      const customB = buildCustomEquation(
+        customExpressionB,
+        customNamesB,
+        initialB,
+        constraintsB.fixed_values,
+      );
+      if (customB.error !== null) {
+        setFormError(`Model B: ${customB.error}`);
+        return;
+      }
+      customEquationB = customB.custom_equation;
+      initialValuesB = customB.initial_values;
+    } else {
+      const startsB = parseNonlinearInitialValues(
+        equationB,
+        initialB,
+        constraintsB.fixed_values,
+      );
+      if (startsB.error !== null) {
+        setFormError(`Model B: ${startsB.error}`);
+        return;
+      }
+      initialValuesB = startsB.initial_values;
     }
-    const fittedA =
-      nonlinearParameterNames(equationA).length -
-      Object.keys(constraintsA.fixed_values ?? {}).length;
-    const fittedB =
-      nonlinearParameterNames(equationB).length -
-      Object.keys(constraintsB.fixed_values ?? {}).length;
+    const parameterCountA =
+      equationA === "custom" ? customNamesA.length : nonlinearParameterNames(equationA).length;
+    const parameterCountB =
+      equationB === "custom" ? customNamesB.length : nonlinearParameterNames(equationB).length;
+    const fittedA = parameterCountA - Object.keys(constraintsA.fixed_values ?? {}).length;
+    const fittedB = parameterCountB - Object.keys(constraintsB.fixed_values ?? {}).length;
     if (nested === "a_in_b" && fittedA >= fittedB) {
       setFormError(
         "Model A nested in model B requires model A to have fewer fitted parameters than model B.",
@@ -137,15 +192,17 @@ export default function NonlinearModelComparisonPanel({
     setApplied({
       model_a: {
         equation: equationA,
-        initial_values: startsA.initial_values,
+        initial_values: initialValuesA,
         fixed_values: constraintsA.fixed_values,
         bounds: constraintsA.bounds,
+        custom_equation: customEquationA,
       },
       model_b: {
         equation: equationB,
-        initial_values: startsB.initial_values,
+        initial_values: initialValuesB,
         fixed_values: constraintsB.fixed_values,
         bounds: constraintsB.bounds,
+        custom_equation: customEquationB,
       },
       nested,
       weight_by: weightBy,
@@ -161,10 +218,11 @@ export default function NonlinearModelComparisonPanel({
           <h2>Nonlinear model comparison</h2>
           <p className="muted">
             Fits two explicit nonlinear models to each Y column and compares
-            them with AICc. An extra sum-of-squares F test is reported only when
-            a nested relation is selected. Both models use the same rows,
-            weights, confidence level, and alpha. Results update after each
-            save.
+            them with AICc. Each model can be a built-in or user-defined
+            equation; user-defined equations need initial values for every free
+            parameter. An extra sum-of-squares F test is reported only when a
+            nested relation is selected. Both models use the same rows, weights,
+            confidence level, and alpha. Results update after each save.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Recalculating…</span>}
@@ -239,15 +297,26 @@ export default function NonlinearModelComparisonPanel({
                 setEquationA(next);
                 setDraftsA(emptyNonlinearConstraintDrafts(next));
                 setInitialA({});
+                setCustomExpressionA("");
+                setCustomParametersDraftA("a, b");
               }}
             >
-              {NONLINEAR_EQUATION_OPTIONS.map((option) => (
+              {NONLINEAR_REGRESSION_EQUATION_OPTIONS.map((option) => (
                 <option key={option.key} value={option.key}>
                   {option.label}
                 </option>
               ))}
             </select>
           </div>
+          {equationA === "custom" && (
+            <XyCustomEquationFields
+              idPrefix="nmc-a"
+              expression={customExpressionA}
+              onExpressionChange={setCustomExpressionA}
+              parametersDraft={customParametersDraftA}
+              onParametersChange={setCustomParametersDraftA}
+            />
+          )}
           <NonlinearConstraintControls
             idPrefix="nmc-a"
             equation={equationA}
@@ -255,6 +324,7 @@ export default function NonlinearModelComparisonPanel({
             onChange={setDraftsA}
             initialValues={initialA}
             onInitialChange={setInitialA}
+            parameterNames={equationA === "custom" ? customNamesA : undefined}
           />
         </div>
 
@@ -269,15 +339,26 @@ export default function NonlinearModelComparisonPanel({
                 setEquationB(next);
                 setDraftsB(emptyNonlinearConstraintDrafts(next));
                 setInitialB({});
+                setCustomExpressionB("");
+                setCustomParametersDraftB("a, b");
               }}
             >
-              {NONLINEAR_EQUATION_OPTIONS.map((option) => (
+              {NONLINEAR_REGRESSION_EQUATION_OPTIONS.map((option) => (
                 <option key={option.key} value={option.key}>
                   {option.label}
                 </option>
               ))}
             </select>
           </div>
+          {equationB === "custom" && (
+            <XyCustomEquationFields
+              idPrefix="nmc-b"
+              expression={customExpressionB}
+              onExpressionChange={setCustomExpressionB}
+              parametersDraft={customParametersDraftB}
+              onParametersChange={setCustomParametersDraftB}
+            />
+          )}
           <NonlinearConstraintControls
             idPrefix="nmc-b"
             equation={equationB}
@@ -285,6 +366,7 @@ export default function NonlinearModelComparisonPanel({
             onChange={setDraftsB}
             initialValues={initialB}
             onInitialChange={setInitialB}
+            parameterNames={equationB === "custom" ? customNamesB : undefined}
           />
         </div>
 

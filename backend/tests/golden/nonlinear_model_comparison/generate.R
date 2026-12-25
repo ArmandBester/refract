@@ -114,6 +114,62 @@ cases <- list(
       start = c(Intercept = 0, Slope = 3.3)
     ),
     nested = "a_in_b"
+  ),
+  list(
+    input = "input_one_phase_decay.csv",
+    model_a = list(
+      equation = "custom",
+      custom = list(
+        expression = "Plateau + Span * exp(-k * X)",
+        parameters = c("Plateau", "Span", "k")
+      ),
+      start = c(Span = 8.5, k = 0.4),
+      fixed_values = list(Plateau = 2)
+    ),
+    model_b = list(
+      equation = "one_phase_decay",
+      start = c(Plateau = 2, Span = 8.5, k = 0.4)
+    ),
+    nested = "a_in_b"
+  ),
+  list(
+    input = "input_one_phase_decay.csv",
+    model_a = list(
+      equation = "custom",
+      custom = list(
+        expression = "Plateau + Span * exp(-k * X)",
+        parameters = c("Plateau", "Span", "k")
+      ),
+      start = c(Plateau = 2, Span = 8, k = 0.4)
+    ),
+    model_b = list(
+      equation = "custom",
+      custom = list(
+        expression = "Plateau + Span * exp(-k * X)",
+        parameters = c("Plateau", "Span", "k")
+      ),
+      start = c(Span = 8, k = 0.4),
+      fixed_values = list(Plateau = 2)
+    ),
+    nested = "b_in_a",
+    weight_by = "inverse_y_squared"
+  ),
+  list(
+    input = "input_linear.csv",
+    model_a = list(
+      equation = "custom",
+      custom = list(
+        expression = "a + b * X",
+        parameters = c("a", "b")
+      ),
+      start = c(a = 0, b = 3),
+      bounds = list(b = list(lower = 2.5, upper = 3.5))
+    ),
+    model_b = list(
+      equation = "linear",
+      start = c(Intercept = 0, Slope = 3)
+    ),
+    nested = "none"
   )
 )
 
@@ -243,7 +299,16 @@ substitute_fixed <- function(rhs, fixed) {
 }
 
 fit_model <- function(spec, x, y, weights) {
-  meta <- equation_meta[[spec$equation]]
+  meta <- if (spec$equation == "custom") {
+    list(
+      label = "user-defined equation",
+      formula = paste("Y =", spec$custom$expression),
+      rhs = spec$custom$expression,
+      parameters = spec$custom$parameters
+    )
+  } else {
+    equation_meta[[spec$equation]]
+  }
   parameter_names <- meta$parameters
   fixed <- if (is.null(spec$fixed_values)) list() else spec$fixed_values
   bounds <- if (is.null(spec$bounds)) list() else spec$bounds
@@ -261,7 +326,7 @@ fit_model <- function(spec, x, y, weights) {
       full_start[[name]] <- start[[name]]
     }
   }
-  rhs <- substitute_fixed(meta$rhs, fixed)
+  rhs <- substitute_fixed(gsub("X", "x", meta$rhs, fixed = TRUE), fixed)
   fit <- NULL
   residuals_values <- NULL
   if (fitted_count > 0) {
@@ -427,12 +492,22 @@ model_json <- function(model, indent) {
 spec_params_json <- function(spec) {
   fixed_names <- names(spec$fixed_values)
   free_start <- spec$start[!(names(spec$start) %in% fixed_names)]
+  custom_json <- if (spec$equation == "custom") {
+    sprintf(
+      '{"expression": "%s", "parameters": [%s]}',
+      spec$custom$expression,
+      paste(sprintf('"%s"', spec$custom$parameters), collapse = ", ")
+    )
+  } else {
+    "null"
+  }
   paste0(
     "{\n",
     sprintf('        "equation": "%s",\n', spec$equation),
     sprintf('        "initial_values": %s,\n', json_number_map(free_start)),
     sprintf('        "fixed_values": %s,\n', json_number_map(spec$fixed_values)),
-    sprintf('        "bounds": %s\n', json_bounds(spec$bounds)),
+    sprintf('        "bounds": %s,\n', json_bounds(spec$bounds)),
+    sprintf('        "custom_equation": %s\n', custom_json),
     "      }"
   )
 }

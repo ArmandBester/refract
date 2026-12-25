@@ -2,14 +2,15 @@
 
 ## Scope
 
-This analysis is available for XY tables with exactly one X column and at least one Y column. Each Y column is analyzed separately. Model A and model B are explicit model specifications with an equation, optional initial values, optional fixed values, and optional bounds. Missing or non-numeric X/Y pairs are excluded for that Y column and counted in `n_pairs`, `missing_pairs`, and `non_numeric_pairs`. Rows with an undefined weight under the shared `weight_by` choice are excluded and counted in `weighted_out_pairs`.
+This analysis is available for XY tables with exactly one X column and at least one Y column. Each Y column is analyzed separately. Model A and model B are explicit model specifications with an equation, optional custom equation, optional initial values, optional fixed values, and optional bounds. Each model can use a built-in equation or a user-defined equation; mixed and custom/custom comparisons are supported. Missing or non-numeric X/Y pairs are excluded for that Y column and counted in `n_pairs`, `missing_pairs`, and `non_numeric_pairs`. Rows with an undefined weight under the shared `weight_by` choice are excluded and counted in `weighted_out_pairs`.
 
 Global shared-parameter model comparison is a separate analysis (`docs/stats/global-nonlinear-model-comparison.md`). Prediction intervals and interpolation are not part of this analysis. Each fitted model includes its observed points and fitted curve for the result plot.
 
 ## Parameters
 
-- `model_a` (required): `{equation, initial_values, fixed_values, bounds}`.
-- `model_b` (required): `{equation, initial_values, fixed_values, bounds}`.
+- `model_a` (required): `{equation, initial_values, fixed_values, bounds, custom_equation}`.
+- `model_b` (required): `{equation, initial_values, fixed_values, bounds, custom_equation}`.
+  - `custom_equation` is required when `equation` is `"custom"`, with `{expression, parameters}` following the safe expression rules in `docs/stats/safe-equations.md`. It must be `null` when `equation` is built in.
 - `nested` (default `"none"`): `"none"`, `"a_in_b"`, or `"b_in_a"`.
   - `"a_in_b"` means model A is the reduced model and is nested inside model B.
   - `"b_in_a"` means model B is the reduced model and is nested inside model A.
@@ -18,7 +19,7 @@ Global shared-parameter model comparison is a separate analysis (`docs/stats/glo
 - `confidence_level` (default `0.95`): confidence level for parameter confidence intervals.
 - `alpha` (default `0.05`): significance level for assumption checks.
 
-Both model specifications use the same validation as nonlinear regression: equations must be known; custom equations are rejected with HTTP 422 in this analysis; fixed and bound names must be equation parameters; fixed values must be finite; bounds must have `lower < upper` and must not be set on fixed parameters; initial values must name every free parameter once, must not name fixed parameters, must be finite, and must lie inside explicit bounds. Unknown names and invalid bounds return HTTP 422.
+Both model specifications use the same validation as nonlinear regression: equations must be known; custom equations require `custom_equation` with a valid safe expression and parameters; custom equations require initial values for every free parameter; fixed and bound names must be equation parameters (custom parameter names for custom equations); fixed values must be finite; bounds must have `lower < upper` and must not be set on fixed parameters; initial values must name every free parameter once, must not name fixed parameters, must be finite, and must lie inside explicit bounds. Unknown names and invalid bounds return HTTP 422.
 
 When `nested` is not `"none"`, the reduced model must have fewer fitted parameters than the full model (fitted parameter count is equation parameter count minus fixed parameter count). A conflicting relation returns HTTP 422. The backend does not prove that the equations are mathematically nested; the user must declare the relation explicitly.
 
@@ -28,7 +29,7 @@ All options are explicit and echoed in `result.params`.
 
 Both models are fitted with the same nonlinear least-squares engine as nonlinear regression, using the same confidence level and weighting. For each Y column, the result reports for model A and model B:
 
-- `available`, equation key/label/formula, `n`, `parameter_count`, `fitted_parameter_count`, residual degrees of freedom, and resolved initial values.
+- `available`, equation key/label/formula, `n`, `parameter_count`, `fitted_parameter_count`, residual degrees of freedom, and resolved initial values. A custom equation has key `custom`, label `user-defined equation`, and formula `Y = <expression>`.
 - Parameter table: estimate, standard error, t statistic, p-value, confidence interval at `confidence_level`, and a `fixed` flag.
 - `observations`: valid X-Y pairs used by the fit (after weighting exclusions) as `{x, y}` points. `curve`: 100 equally spaced points over the observed X range with the fitted curve values. `residual_points`: one point per fitted pair with observed `x`, `fitted`, raw `residual = y - fitted`, and `standardized_residual = sqrt(w) * residual / residual_standard_error`.
 - Weighted residual sum of squares `rss = sum(w_i * (y_i - fitted_i)^2)`, weighted R squared around the weighted mean, adjusted R squared, and weighted residual standard error.
@@ -75,7 +76,7 @@ If one model fails, the other model result stays available. Comparison fields ar
 
 ## R validation
 
-Golden fixture: `backend/tests/golden/nonlinear_model_comparison/` with base R `generate.R`, committed `expected.json`, and `test_nonlinear_model_comparison_golden.py`. R computes fits with `nls` (reduced formulas for fixed parameters and `algorithm = "port"` for bounds), `AIC(fit)` for AIC, `AICc = AIC + 2*K*(K+1)/(n-K-1)` with `K = length(coef(fit)) + 1`, and `pf` for the nested F p-value. Seven cases cover nested `a_in_b` and `b_in_a`, non-nested AICc-only comparison, bounded and fixed specifications, weighted nested comparison with `nls(..., weights = w)`, AICc unavailable for small `n`, and multiple Y columns with a missing pair. The fixture also checks per-Y observations, per-model fitted curves from R `predict`, and per-model residual points computed in R from the fitted values, raw residuals, weights, and residual standard error. Golden tests compare the result plot and residual plot traces against those R values, including residual order and normal Q-Q coordinates from R `qnorm(ppoints)`.
+Golden fixture: `backend/tests/golden/nonlinear_model_comparison/` with base R `generate.R`, committed `expected.json`, and `test_nonlinear_model_comparison_golden.py`. R computes fits with `nls` (custom expressions are substituted as R formulas, fixed parameters use reduced formulas, and bounds use `algorithm = "port"`), `AIC(fit)` for AIC, `AICc = AIC + 2*K*(K+1)/(n-K-1)` with `K = length(coef(fit)) + 1`, and `pf` for the nested F p-value. Ten cases cover nested `a_in_b` and `b_in_a`, non-nested AICc-only comparison, bounded and fixed specifications, weighted nested comparison with `nls(..., weights = w)`, AICc unavailable for small `n`, multiple Y columns with a missing pair, custom versus built-in nested comparison, custom versus custom weighted comparison, and custom bounds. The fixture also checks per-Y observations, per-model fitted curves from R `predict`, and per-model residual points computed in R from the fitted values, raw residuals, weights, and residual standard error. Golden tests compare the result plot and residual plot traces against those R values, including residual order and normal Q-Q coordinates from R `qnorm(ppoints)`.
 
 Known differences and conventions:
 

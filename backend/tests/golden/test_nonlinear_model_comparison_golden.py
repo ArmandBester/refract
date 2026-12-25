@@ -137,7 +137,7 @@ def _assert_residual_points(got_points, want_points, label: str) -> None:
 
 def test_nonlinear_model_comparison_golden_against_r_nls() -> None:
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
-    assert len(expected["cases"]) == 7
+    assert len(expected["cases"]) == 10
     inputs: dict[str, NonlinearRegressionInput] = {}
     for case in expected["cases"]:
         params = NonlinearModelComparisonParams(**case["params"])

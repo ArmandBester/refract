@@ -3,18 +3,20 @@ export default function XyCustomEquationFields({
   onExpressionChange,
   parametersDraft,
   onParametersChange,
+  idPrefix = "xy",
 }: {
   expression: string;
   onExpressionChange: (value: string) => void;
   parametersDraft: string;
   onParametersChange: (value: string) => void;
+  idPrefix?: string;
 }) {
   return (
     <>
       <div>
-        <label htmlFor="xy-custom-expression">Custom expression (Y =)</label>
+        <label htmlFor={`${idPrefix}-custom-expression`}>Custom expression (Y =)</label>
         <input
-          id="xy-custom-expression"
+          id={`${idPrefix}-custom-expression`}
           type="text"
           placeholder="a + b * X"
           value={expression}
@@ -22,9 +24,9 @@ export default function XyCustomEquationFields({
         />
       </div>
       <div>
-        <label htmlFor="xy-custom-parameters">Parameters (comma separated)</label>
+        <label htmlFor={`${idPrefix}-custom-parameters`}>Parameters (comma separated)</label>
         <input
-          id="xy-custom-parameters"
+          id={`${idPrefix}-custom-parameters`}
           type="text"
           placeholder="a, b"
           value={parametersDraft}

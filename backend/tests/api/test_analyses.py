@@ -4976,12 +4976,14 @@ def test_nonlinear_model_comparison_endpoint(app_factory) -> None:
                 "initial_values": {"Span": 8.0, "k": 0.4},
                 "fixed_values": {"Plateau": 2.0},
                 "bounds": None,
+                "custom_equation": None,
             },
             "model_b": {
                 "equation": "one_phase_decay",
                 "initial_values": {"Plateau": 2.0, "Span": 8.0, "k": 0.4},
                 "fixed_values": None,
                 "bounds": None,
+                "custom_equation": None,
             },
             "nested": "a_in_b",
             "weight_by": "none",
@@ -5160,6 +5162,94 @@ def test_nonlinear_model_comparison_endpoint(app_factory) -> None:
             json=_model_comparison_payload(),
         )
         assert missing.status_code == 404
+
+
+def test_nonlinear_model_comparison_custom_endpoint(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            kind="xy",
+            columns=[
+                {"title": "Time", "role": "x", "group": None},
+                {"title": "Signal", "role": "y", "group": None},
+            ],
+            rows=[
+                ["0", "10.0"],
+                ["1", "7.0"],
+                ["2", "5.3"],
+                ["3", "4.0"],
+                ["4", "3.4"],
+                ["5", "2.8"],
+                ["6", "2.6"],
+                ["7", "2.3"],
+                ["8", "2.3"],
+                ["9", "0"],
+            ],
+        )
+        custom = {
+            "expression": "Plateau + Span * exp(-k * X)",
+            "parameters": ["Plateau", "Span", "k"],
+        }
+        payload = _model_comparison_payload(
+            model_a={
+                "equation": "custom",
+                "custom_equation": custom,
+                "initial_values": {"Span": 8.0, "k": 0.4},
+                "fixed_values": {"Plateau": 2.0},
+            },
+        )
+        response = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-model-comparison",
+            json=payload,
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["params"]["model_a"]["custom_equation"] == custom
+        assert data["params"]["model_a"]["equation"] == "custom"
+        result = data["y_results"][0]
+        model_a = result["model_a"]
+        assert model_a["available"] is True
+        assert model_a["equation"] == "custom"
+        assert model_a["equation_label"] == "user-defined equation"
+        assert model_a["formula"] == "Y = Plateau + Span * exp(-k * X)"
+        assert model_a["fitted_parameter_count"] == 2
+        assert len(model_a["curve"]) == 100
+        assert result["extra_sum_of_squares_f"]["available"] is True
+        assert [trace["name"] for trace in data["plot"]["data"]] == [
+            "Observed points",
+            "Model A: user-defined equation",
+            "Model B: one-phase decay",
+        ]
+        assert data["residual_plot"] is not None
+
+        for invalid in (
+            _model_comparison_payload(model_a={"equation": "custom", "initial_values": {"a": 0.0}}),
+            _model_comparison_payload(model_a={"equation": "custom", "custom_equation": custom}),
+            _model_comparison_payload(
+                model_a={
+                    "equation": "custom",
+                    "custom_equation": {"expression": "a + gamma(X)", "parameters": ["a"]},
+                    "initial_values": {"a": 1.0},
+                }
+            ),
+            _model_comparison_payload(
+                model_a={
+                    "equation": "custom",
+                    "custom_equation": custom,
+                    "initial_values": {"Span": 8.0, "k": 0.4},
+                    "fixed_values": {"Plateau": 2.0},
+                    "bounds": {"Bad": {"lower": 1.0}},
+                }
+            ),
+            _model_comparison_payload(model_a={"equation": "linear", "custom_equation": custom}),
+        ):
+            rejected = client.post(
+                f"/api/tables/{table['id']}/analyses/nonlinear-model-comparison",
+                json=invalid,
+            )
+            assert rejected.status_code == 422, invalid
 
 
 def test_nonlinear_model_comparison_multi_y_and_owner_scoping(app_factory) -> None:

@@ -268,7 +268,13 @@ def test_custom_global_fit_non_finite_curve_is_unavailable() -> None:
     assert "could not be evaluated" in result.global_fit.note
 
 
-def test_custom_equation_rejected_in_global_and_comparison_models() -> None:
+def test_custom_equation_model_comparison_and_remaining_rejections() -> None:
+    spec = NonlinearModelSpec(
+        equation="custom",
+        custom_equation=CUSTOM_LINE,
+        initial_values={"a": 0.0, "b": 1.0},
+    )
+    assert spec.fitted_parameter_count == 2
     with pytest.raises(ValidationError):
         NonlinearModelSpec(equation="custom")
     with pytest.raises(ValidationError):
