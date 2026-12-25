@@ -1344,12 +1344,12 @@ panel and trace counts. Result views update their residual plot caption.
    process-pool analysis execution with a result cache (slice 58), async
    analysis jobs with SSE progress (slice 59), and graph analyses and exports
    through the executor (slice 60).
-3. Phase 3 Deming regression is complete (slice 61). Remaining Phase 3 roadmap
-   items from `docs/playbook/roadmap.md`: comparing slopes/intercepts; more
-   nonlinear equations (currently 6, with a roadmap target of 20+); robust
-   fitting and outlier identification; parameter comparison between datasets and
-   profile-likelihood or asymmetric confidence intervals; user-defined equations
-   through the safe evaluator; and prediction bands for nonlinear fits.
+3. Phase 3 Deming regression (slice 61), comparing slopes and intercepts (slice
+   62), and 20 nonlinear equations (slice 63) are complete. Remaining Phase 3
+   roadmap items from `docs/playbook/roadmap.md`: robust fitting and outlier
+   identification; parameter comparison between datasets and profile-likelihood
+   or asymmetric confidence intervals; user-defined equations through the safe
+   evaluator; and prediction bands for nonlinear fits.
 4. After Phase 3 comes Phase 4: contingency tables, survival analyses,
    parts-of-whole graphs, ROC curves, and Bland-Altman plots.
 5. Track Mean/SD/N summary-statistic entry as a later product slice.
