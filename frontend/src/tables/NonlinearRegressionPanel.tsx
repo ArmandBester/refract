@@ -166,7 +166,7 @@ export default function NonlinearRegressionPanel({
       fixed_values: constraints.fixed_values,
       bounds: constraints.bounds,
       shared_parameters: shared.length > 0 ? shared : null,
-      interpolation_y: isCustom ? null : interpolation.values,
+      interpolation_y: interpolation.values,
       weight_by: weightBy,
       ci_method: ciMethod,
       robust_method: robustMethod,
@@ -184,9 +184,9 @@ export default function NonlinearRegressionPanel({
             Fits the selected equation to each Y column by least squares. A
             user-defined equation uses X, declared parameters, safe arithmetic and
             a small function list, with required initial values. Custom equations
-            support fixed values, bounds, weighting, shared parameters, and Wald
-            intervals only; interpolation is not supported. Shared parameters use
-            one value across all Y columns. Optional target Y values solve the fitted
+            support fixed values, bounds, weighting, shared parameters, Wald or
+            profile intervals, and interpolation. Shared parameters use one value
+            across all Y columns. Optional target Y values solve the fitted
             curve for X inside the observed X range, with delta-method confidence
             intervals. Starting values come from the data unless the request gives
             them explicitly. Rows with missing or non-numeric X or Y are excluded and
@@ -211,7 +211,6 @@ export default function NonlinearRegressionPanel({
                 setSharedParameters([]);
                 setCiMethod("wald");
                 setRobustMethod("none");
-                setInterpolationDraft("");
               } else {
                 setConstraintDrafts(emptyNonlinearConstraintDrafts(next));
                 setSharedParameters([]);

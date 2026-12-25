@@ -33,9 +33,26 @@ def _close(actual, expected, *, label: str, rtol: float, atol: float) -> None:
     )
 
 
+def _assert_interpolations(got_points, want_points) -> None:
+    assert len(got_points) == len(want_points)
+    for got, want in zip(got_points, want_points, strict=True):
+        _close(
+            got.target_y, want["target_y"], label="interpolation.target_y", rtol=1e-9, atol=1e-10
+        )
+        _close(got.x, want["x"], label="interpolation.x", rtol=1e-5, atol=1e-6)
+        for field in ("ci_lower", "ci_upper"):
+            _close(
+                getattr(got, field),
+                want[field],
+                label=f"interpolation.{field}",
+                rtol=2e-4,
+                atol=2e-4,
+            )
+
+
 def test_nonlinear_custom_golden() -> None:
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
-    assert len(expected["cases"]) == 5
+    assert len(expected["cases"]) == 6
     for case in expected["cases"]:
         params = NonlinearRegressionParams(**case["params"])
         data = NonlinearRegressionInput(
@@ -128,6 +145,7 @@ def test_nonlinear_custom_golden() -> None:
                 rtol=2e-4,
                 atol=2e-4,
             )
+        _assert_interpolations(fit.interpolations, want["interpolations"])
 
 
 def test_nonlinear_custom_xy_graph_golden() -> None:

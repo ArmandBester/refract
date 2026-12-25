@@ -4600,10 +4600,21 @@ def test_nonlinear_regression_custom_equation_endpoint(app_factory) -> None:
             param["ci_lower"] < param["estimate"] < param["ci_upper"]
             for param in profiled_data["y_results"][0]["fit"]["parameters"]
         )
-        for rejected in (
-            {**base, "robust_method": "rout"},
-            {**base, "interpolation_y": [3.0]},
-        ):
+        interpolated = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json={**base, "interpolation_y": [5.5]},
+        )
+        assert interpolated.status_code == 200
+        interpolated_data = interpolated.json()
+        assert interpolated_data["params"]["interpolation_y"] == [5.5]
+        points = interpolated_data["y_results"][0]["fit"]["interpolations"]
+        assert len(points) == 1
+        assert points[0]["target_y"] == 5.5
+        assert 1.0 < points[0]["x"] < 7.0
+        assert points[0]["ci_lower"] is not None
+        assert points[0]["ci_upper"] is not None
+        assert points[0]["ci_lower"] < points[0]["x"] < points[0]["ci_upper"]
+        for rejected in ({**base, "robust_method": "rout"},):
             unsupported = client.post(
                 f"/api/tables/{table['id']}/analyses/nonlinear-regression",
                 json=rejected,
@@ -4674,6 +4685,22 @@ def test_nonlinear_regression_custom_global_endpoint(app_factory) -> None:
         ] == [["a"], ["a"]]
         assert len(data["global_y_results"][0]["curve"]) == 100
         assert "user-defined equation" in data["summary"]
+
+        interpolated = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json={**payload, "interpolation_y": [10.0]},
+        )
+        assert interpolated.status_code == 200
+        interpolated_data = interpolated.json()
+        assert interpolated_data["params"]["interpolation_y"] == [10.0]
+        for y_result in interpolated_data["global_y_results"]:
+            points = y_result["interpolations"]
+            assert len(points) == 1
+            assert points[0]["target_y"] == 10.0
+            assert 1.0 < points[0]["x"] < 7.0
+            assert points[0]["ci_lower"] is not None
+            assert points[0]["ci_upper"] is not None
+            assert points[0]["ci_lower"] < points[0]["x"] < points[0]["ci_upper"]
 
     with app_factory("single_user") as client:
         project_id = _create_project(client)

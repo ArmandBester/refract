@@ -72,9 +72,25 @@ def _assert_curve(got_curve, want_curve, *, label: str) -> None:
         _close(got.y, want["y"], label=f"{label}.y", rtol=2e-4, atol=3e-4)
 
 
+def _assert_interpolations(got_points, want_points, *, label: str) -> None:
+    assert len(got_points) == len(want_points)
+    for got, want in zip(got_points, want_points, strict=True):
+        prefix = f"{label}.interpolation"
+        _close(got.target_y, want["target_y"], label=f"{prefix}.target_y", rtol=1e-9, atol=1e-10)
+        _close(got.x, want["x"], label=f"{prefix}.x", rtol=1e-5, atol=1e-6)
+        for field in ("ci_lower", "ci_upper"):
+            _close(
+                getattr(got, field),
+                want[field],
+                label=f"{prefix}.{field}",
+                rtol=2e-4,
+                atol=2e-4,
+            )
+
+
 def test_nonlinear_custom_global_golden_against_r_nls() -> None:
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
-    assert len(expected["cases"]) == 4
+    assert len(expected["cases"]) == 5
     for case in expected["cases"]:
         params = NonlinearRegressionParams(**case["params"])
         data = NonlinearRegressionInput(
@@ -147,6 +163,7 @@ def test_nonlinear_custom_global_golden_against_r_nls() -> None:
                 atol=1e-5,
             )
             _assert_curve(got.curve, want_y["curve"], label=f"{prefix}.curve")
+            _assert_interpolations(got.interpolations, want_y["interpolations"], label=prefix)
 
 
 def test_xy_custom_global_graph_golden_against_r_nls() -> None:

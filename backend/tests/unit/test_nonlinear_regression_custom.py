@@ -77,13 +77,13 @@ def test_custom_equation_validates_expression_and_options() -> None:
             initial_values={"a": 0.0, "b": 1.0},
             robust_method="rout",
         )
-    with pytest.raises(ValidationError):
-        NonlinearRegressionParams(
-            equation="custom",
-            custom_equation=CUSTOM_LINE,
-            initial_values={"a": 0.0, "b": 1.0},
-            interpolation_y=[2.0],
-        )
+    interpolated = NonlinearRegressionParams(
+        equation="custom",
+        custom_equation=CUSTOM_LINE,
+        initial_values={"a": 0.0, "b": 1.0},
+        interpolation_y=[2.0],
+    )
+    assert interpolated.interpolation_y == [2.0]
     shared = NonlinearRegressionParams(
         equation="custom",
         custom_equation=CUSTOM_LINE,
@@ -204,6 +204,43 @@ def test_custom_profile_interval_bounded_parameter_returns_null_with_note() -> N
     json.dumps(fit.model_dump(), allow_nan=False)
 
 
+def test_custom_separate_interpolation_returns_point_and_interval() -> None:
+    fit = _compute(interpolation_y=[5.5]).y_results[0].fit
+    assert fit.available is True
+    assert len(fit.interpolations) == 1
+    point = fit.interpolations[0]
+    assert point.target_y == pytest.approx(5.5)
+    assert 1.0 < point.x < 7.0
+    assert point.ci_lower is not None and point.ci_upper is not None
+    assert point.ci_lower < point.x < point.ci_upper
+    json.dumps(fit.model_dump(), allow_nan=False)
+
+
+def test_custom_separate_interpolation_uses_fixed_and_bounded_parameters() -> None:
+    fit = (
+        _compute(
+            interpolation_y=[5.5],
+            initial_values={"b": 1.5},
+            fixed_values={"a": 2.0},
+            bounds={"b": {"lower": 1.0, "upper": 1.6}},
+        )
+        .y_results[0]
+        .fit
+    )
+    assert fit.available is True
+    assert len(fit.interpolations) == 1
+    point = fit.interpolations[0]
+    assert 1.0 < point.x < 7.0
+    assert point.ci_lower is not None and point.ci_upper is not None
+    assert point.ci_lower < point.x < point.ci_upper
+
+
+def test_custom_interpolation_target_outside_curve_returns_no_points() -> None:
+    fit = _compute(interpolation_y=[50.0]).y_results[0].fit
+    assert fit.available is True
+    assert fit.interpolations == []
+
+
 def test_custom_equation_non_finite_curve_is_unavailable() -> None:
     fit = (
         _compute(
@@ -276,6 +313,25 @@ def test_custom_global_profile_intervals_for_shared_and_per_y_parameters() -> No
         intercept = y_result.parameters[0]
         assert intercept.ci_lower is not None and intercept.ci_upper is not None
         assert intercept.ci_lower < intercept.estimate < intercept.ci_upper
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_custom_global_interpolation_returns_points_for_each_y() -> None:
+    result = _compute_global(interpolation_y=[10.0])
+    fit = result.global_fit
+    assert fit is not None and fit.available is True
+    assert len(result.global_y_results) == 2
+    for y_result in result.global_y_results:
+        assert len(y_result.interpolations) == 1
+        point = y_result.interpolations[0]
+        assert point.target_y == pytest.approx(10.0)
+        assert 1.0 < point.x < 7.0
+        assert point.ci_lower is not None and point.ci_upper is not None
+        assert point.ci_lower < point.x < point.ci_upper
+    assert (
+        result.global_y_results[0].interpolations[0].x
+        != result.global_y_results[1].interpolations[0].x
+    )
     json.dumps(result.model_dump(), allow_nan=False)
 
 

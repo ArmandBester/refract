@@ -43,26 +43,27 @@ return HTTP 422 before fitting.
 Custom equations are supported for ordinary separate nonlinear regression,
 shared-parameter global nonlinear regression, separate and global nonlinear
 model comparison, nonlinear parameter comparison, and XY nonlinear graphs, with
-fixed values, bounds, weighting, and Wald or profile confidence intervals.
-Model comparison allows either or both models to use a custom equation.
-Nonlinear parameter comparison fits the same custom equation to both datasets
-with the same fixed values, bounds, and required starts, and still uses Wald
-intervals. XY graphs use one Y column for separate fits, or multiple Y columns
-with shared parameters. Explicit initial values are required for every free
-parameter; the backend does not compute automatic starts for custom equations.
-ROUT and interpolation reject custom equations with HTTP 422.
+fixed values, bounds, weighting, interpolation, and Wald or profile confidence
+intervals. Model comparison allows either or both models to use a custom
+equation. Nonlinear parameter comparison fits the same custom equation to both
+datasets with the same fixed values, bounds, and required starts, and still uses
+Wald intervals. XY graphs use one Y column for separate fits, or multiple Y
+columns with shared parameters. Explicit initial values are required for every
+free parameter; the backend does not compute automatic starts for custom
+equations. ROUT rejects custom equations with HTTP 422.
 
 The unit tests live in `backend/tests/unit/test_safe_expr.py` and
 `backend/tests/unit/test_nonlinear_regression_custom.py`.
 `backend/tests/unit/test_xy_graphs.py` covers custom XY graphs. Golden separate
 fits and graph curves live in `backend/tests/golden/nonlinear_custom/` and
-include a profile-interval case. Golden shared global fits and graph curves
-live in `backend/tests/golden/nonlinear_custom_global/` and include a shared
-profile case. The separate model comparison fixture in
+include profile-interval and interpolation cases. Golden shared global fits and
+graph curves live in `backend/tests/golden/nonlinear_custom_global/` and include
+a shared profile case and a shared interpolation case. The separate model comparison fixture in
 `backend/tests/golden/nonlinear_model_comparison/` and the global comparison
 fixture in `backend/tests/golden/global_nonlinear_model_comparison/`
 include custom versus built-in, custom versus custom, and bounded custom cases.
 The parameter comparison fixture in
 `backend/tests/golden/nonlinear_parameter_comparison/` includes a custom linear
 case and a custom decay case with a fixed parameter and bounds. All compare
-against base R `nls()` with Wald confidence intervals.
+against base R `nls()`, using Wald or profile confidence intervals and
+interpolation where the fixture cases request them.

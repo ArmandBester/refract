@@ -182,7 +182,6 @@ class NonlinearRegressionParams(BaseModel):
             self.custom_equation,
             self.initial_values,
             self.fixed_values,
-            interpolation_y=self.interpolation_y,
         )
         if self.equation == "custom":
             if self.robust_method == "rout":

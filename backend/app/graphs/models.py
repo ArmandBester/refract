@@ -182,7 +182,6 @@ class XyGraphParams(BaseModel):
                 self.custom_equation,
                 self.initial_values,
                 self.fixed_values,
-                interpolation_y=self.interpolation_y,
             )
             validate_nonlinear_constraints(
                 self.equation, self.fixed_values, self.bounds, parameters

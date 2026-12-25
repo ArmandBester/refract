@@ -29,7 +29,7 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `graph_type` | `"scatter"` | `"scatter"`, `"line"`, `"regression"`, `"nonlinear"` | Scatter draws markers only; line draws markers connected in row order; regression draws a fitted line with bands and a residual plot; nonlinear draws observed points with a fitted curve |
 | `confidence_level` | `0.95` | `0 < x < 1` | Confidence level for regression bands and parameter confidence intervals; echoed for all XY graph types |
 | `equation` | `null` | equation key or `null` | Required when `graph_type` is `"nonlinear"`; selects a built-in curve equation from `docs/stats/nonlinear-regression.md` or `"custom"`. Echoed for all XY graph types |
-| `custom_equation` | `null` | `{expression, parameters}` or `null` | User-defined equation when `equation` is `"custom"`; only for single-Y nonlinear graphs. The expression is the right-hand side only. Sending it with a built-in equation returns 422 |
+| `custom_equation` | `null` | `{expression, parameters}` or `null` | User-defined equation when `equation` is `"custom"`; supported for single-Y and shared-parameter nonlinear graphs. The expression is the right-hand side only. Sending it with a built-in equation returns 422 |
 | `initial_values` | `null` | object or `null` | Optional explicit starting values for free parameters of a built-in nonlinear equation; required for every free parameter of a custom equation |
 | `fixed_values` | `null` | object or `null` | Optional fixed parameter values for a nonlinear equation |
 | `bounds` | `null` | object or `null` | Optional `{lower, upper}` bounds for free parameters of a nonlinear equation |
@@ -38,7 +38,7 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `weight_by` | `"none"` | `"none"`, `"inverse_y"`, `"inverse_y_squared"`, `"inverse_x_squared"` | Optional weighting for nonlinear fits; rows with undefined weights are excluded and reported in series notes |
 | `style` | see below | `XyGraphStyle` | Explicit display style |
 
-`custom_equation`, `initial_values`, `fixed_values`, `bounds`, `shared_parameters`, `interpolation_y`, and non-`none` `weight_by` are rejected for non-nonlinear graph types. They follow the validation rules in `docs/stats/nonlinear-regression.md`. When `shared_parameters` is non-empty, the graph requires at least two Y columns; without shared parameters, a nonlinear graph still requires exactly one Y column. Custom equations fit exactly one Y column and reject `shared_parameters` and `interpolation_y` with HTTP 422.
+`custom_equation`, `initial_values`, `fixed_values`, `bounds`, `shared_parameters`, `interpolation_y`, and non-`none` `weight_by` are rejected for non-nonlinear graph types. They follow the validation rules in `docs/stats/nonlinear-regression.md`. When `shared_parameters` is non-empty, the graph requires at least two Y columns; without shared parameters, a nonlinear graph still requires exactly one Y column. Custom equations follow the same column rule and support interpolation.
 
 `XyGraphStyle` has the shared `GraphStyle` fields plus two XY fields:
 
@@ -143,7 +143,7 @@ Reference: base R `nls`; see `docs/stats/nonlinear-regression.md`.
 
 - Without shared parameters, requires exactly one Y column and an explicit `equation`; zero or multiple Y columns return 422, and a missing equation returns 422. With non-empty `shared_parameters`, requires at least two Y columns and uses the shared-parameter global fit.
 - Uses the shared backend nonlinear regression fit on the valid X-Y pairs, including optional `initial_values`, `fixed_values`, `bounds`, `shared_parameters`, `interpolation_y`, and `weight_by`. The result echoes these params. Rows excluded by weighting add a per-series note with the count.
-- A custom equation uses `equation = "custom"` and `custom_equation = {expression, parameters}` with the safe expression rules in `docs/stats/safe-equations.md`. It supports fixed values, bounds, weighting, shared parameters, and Wald confidence and prediction bands. Initial values are required for every free parameter. Without shared parameters it fits one Y column; with shared parameters it requires at least two Y columns and uses the shared global fit. Interpolation returns HTTP 422. The fitted curve trace is named `Fitted user-defined equation` for a separate fit and `Fitted <Y title>: user-defined equation` for a global fit. A runtime non-finite curve uses the normal unavailable-fit note.
+- A custom equation uses `equation = "custom"` and `custom_equation = {expression, parameters}` with the safe expression rules in `docs/stats/safe-equations.md`. It supports fixed values, bounds, weighting, shared parameters, interpolation, and Wald confidence and prediction bands. Initial values are required for every free parameter. Without shared parameters it fits one Y column; with shared parameters it requires at least two Y columns and uses the shared global fit. The fitted curve trace is named `Fitted user-defined equation` for a separate fit and `Fitted <Y title>: user-defined equation` for a global fit. A runtime non-finite curve uses the normal unavailable-fit note.
 - For a single-Y fit that is available, the figure has two stacked panels that share X. The top panel draws the prediction band (two filled traces named `<level>% prediction band`), the confidence band (two filled traces named `<level>% confidence band`), the fitted curve (`lines`, 100 grid points over the observed X range, named `Fitted <equation label>`), and the observed points (`markers`, named with the Y column title). The bottom panel draws `Standardized residuals` against observed X, with a zero line, dashed lines at `-2` and `+2`, and a `±2` label.
 - For a global fit that is available, the top panel draws each Y column in table order: its prediction band (`<level>% prediction band: <Y title>`), its confidence band (`<level>% confidence band: <Y title>`), its fitted curve (`Fitted <Y title>: <equation label>`), and its observed points (named with the Y column title). Below the top panel there is one stacked residual panel per Y column, named `<Y title>: standardized residuals`, with Y axis title `Standardized residual: <Y title>` and the same zero and `±2` threshold lines. The last panel has the X axis title.
 - Prediction bands use the fit's delta-method limits and display color with alpha `0.12`, the same fill as regression prediction bands. Confidence bands use alpha `0.28`. Both are omitted when the fit has no band points (all parameters fixed, singular covariance, or weighted fit for prediction bands), and the fit note appears in graph notes. Residual panels are still drawn.
@@ -206,8 +206,8 @@ hidden and only the notes are shown.
   straight-line fits only. Nonlinear curve graphs support one built-in or user-defined
   equation, with the fitted curve, observed points, confidence and prediction bands, and
   residual panels: one Y column for separate fits, or at least two Y columns when
-  `shared_parameters` is set. Custom equations support shared parameters but do not
-  support interpolation or ROUT. Prediction bands are omitted when
+  `shared_parameters` is set. Custom equations support shared parameters and
+  interpolation. ROUT is not available in XY graphs. Prediction bands are omitted when
   the fit has no band points, such as weighted fits.
 - Per-series styles cover colors and point shapes only; per-series point sizes, line
   widths, and custom legend styling are not supported yet.

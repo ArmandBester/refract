@@ -36,6 +36,100 @@ eval_rhs <- function(expression, xs, values) {
   as.numeric(eval(parse(text = rhs), envir = list(.x = xs)))
 }
 
+json_targets <- function(targets) {
+  if (is.null(targets) || length(targets) == 0) return("null")
+  paste0("[", paste(vapply(as.numeric(targets), num, character(1)), collapse = ", "), "]")
+}
+
+find_roots <- function(fn, x_min, x_max, target) {
+  grid <- seq(x_min, x_max, length.out = 1001)
+  vals <- fn(grid) - target
+  roots <- numeric(0)
+  for (k in seq_along(grid)) {
+    if (is.finite(vals[k]) && vals[k] == 0) roots <- c(roots, grid[k])
+  }
+  for (k in seq_len(length(grid) - 1)) {
+    a <- vals[k]
+    b <- vals[k + 1]
+    if (is.finite(a) && is.finite(b) && a != 0 && b != 0 && a * b < 0) {
+      root <- tryCatch(
+        uniroot(
+          function(xv) fn(xv) - target,
+          lower = grid[k],
+          upper = grid[k + 1],
+          tol = 1e-12
+        )$root,
+        error = function(e) NA_real_
+      )
+      if (is.finite(root)) roots <- c(roots, root)
+    }
+  }
+  roots <- sort(roots)
+  unique_roots <- numeric(0)
+  for (r in roots) {
+    if (
+      length(unique_roots) == 0 ||
+        abs(r - unique_roots[[length(unique_roots)]]) > 1e-9 * max(1, abs(r))
+    ) {
+      unique_roots <- c(unique_roots, r)
+    }
+  }
+  unique_roots
+}
+
+interpolation_interval <- function(
+  fn, fn_theta, root, theta, covariance, t_critical
+) {
+  if (is.null(covariance) || length(theta) == 0) {
+    return(c(NA_real_, NA_real_))
+  }
+  x_step <- 1e-6 * max(1, abs(root))
+  slope <- (fn(root + x_step) - fn(root - x_step)) / (2 * x_step)
+  gradient <- vapply(
+    seq_along(theta),
+    function(i) {
+      step <- 1e-6 * max(1, abs(theta[i]))
+      plus <- theta
+      minus <- theta
+      plus[i] <- plus[i] + step
+      minus[i] <- minus[i] - step
+      (fn_theta(root, plus) - fn_theta(root, minus)) / (2 * step)
+    },
+    numeric(1)
+  )
+  if (!is.finite(slope) || slope == 0) return(c(NA_real_, NA_real_))
+  variance <- as.numeric(t(gradient) %*% as.matrix(covariance) %*% gradient)
+  width <- t_critical * sqrt(max(0, variance)) / abs(slope)
+  if (!is.finite(width)) return(c(NA_real_, NA_real_))
+  c(root - width, root + width)
+}
+
+json_interpolations <- function(
+  targets, fn, x_min, x_max, fn_theta, theta, covariance, t_critical
+) {
+  if (is.null(targets) || length(targets) == 0) return("[]")
+  entries <- character(0)
+  for (target in targets) {
+    roots <- find_roots(fn, x_min, x_max, target)
+    for (root in roots) {
+      ci <- interpolation_interval(
+        fn, fn_theta, root, theta, covariance, t_critical
+      )
+      lower <- if (is.na(ci[1])) "null" else num(ci[1])
+      upper <- if (is.na(ci[2])) "null" else num(ci[2])
+      entries <- c(
+        entries,
+        sprintf(
+          '{"target_y": %s, "x": %s, "ci_lower": %s, "ci_upper": %s}',
+          num(target), num(root), lower, upper
+        )
+      )
+    }
+  }
+  if (length(entries) == 0) return("[]")
+  paste0("[", paste(entries, collapse = ", "), "]")
+}
+
 param_json <- function(name, r_name, fixed_value = NULL) {
   if (!is.null(fixed_value)) {
     return(sprintf(
@@ -116,6 +210,15 @@ cases <- list(
     shared = c("b"),
     ci_method = "profile",
     tol = 1e-6,
+    start = list(a = 0, b = 1)
+  ),
+  list(
+    id = "custom-global-line-interpolation",
+    input = "input_line_global.csv",
+    expression = "a + b * X",
+    parameters = c("a", "b"),
+    shared = c("b"),
+    interpolation_y = c(10),
     start = list(a = 0, b = 1)
   )
 )
@@ -210,6 +313,11 @@ for (i in seq_along(cases)) {
   fitted_count <- length(start)
   df <- n - fitted_count
   t_critical <- qt((1 + confidence_level) / 2, df)
+  theta <- fit_coef[names(start)]
+  covariance <- tryCatch(
+    as.matrix(vcov(fit))[names(start), names(start), drop = FALSE],
+    error = function(e) NULL
+  )
   residuals <- as.numeric(residuals(fit))
   rss <- sum(long$w * residuals^2)
   rse <- sqrt(rss / df)
@@ -262,6 +370,33 @@ for (i in seq_along(cases)) {
       }
     }
     grid <- seq(min(group$x), max(group$x), length.out = 100)
+    group_values <- function(th) {
+      mapped <- list()
+      for (name in parameter_names) {
+        mapped[[name]] <- if (name %in% fixed_names) {
+          fixed[[name]]
+        } else if (name %in% shared) {
+          th[[name]]
+        } else {
+          th[[paste0(name, "_", g)]]
+        }
+      }
+      mapped
+    }
+    group_fn <- function(xv, th = theta) {
+      eval_rhs(expression, xv, group_values(th))
+    }
+    group_fn_theta <- function(xv, th) group_fn(xv, th)
+    y_interpolations <- json_interpolations(
+      case$interpolation_y,
+      function(xv) group_fn(xv, theta),
+      min(group$x),
+      max(group$x),
+      group_fn_theta,
+      theta,
+      covariance,
+      t_critical
+    )
     y_param_entries <- vapply(
       per_y_names,
       function(name) param_json(name, paste0(name, "_", g)),
@@ -270,7 +405,7 @@ for (i in seq_along(cases)) {
     y_initial <- list()
     for (name in per_y_names) y_initial[[name]] <- case$start[[name]]
     y_entries[g] <- sprintf(
-      '{\n        "column_index": %d,\n        "title": %s,\n        "n_pairs": %d,\n        "missing_pairs": 0,\n        "non_numeric_pairs": 0,\n        "weighted_out_pairs": %d,\n        "domain_out_pairs": 0,\n        "x_title": "X",\n        "initial_values": %s,\n        "parameters": [%s],\n        "r_squared": %s,\n        "curve": [%s]\n      }',
+      '{\n        "column_index": %d,\n        "title": %s,\n        "n_pairs": %d,\n        "missing_pairs": 0,\n        "non_numeric_pairs": 0,\n        "weighted_out_pairs": %d,\n        "domain_out_pairs": 0,\n        "x_title": "X",\n        "initial_values": %s,\n        "parameters": [%s],\n        "r_squared": %s,\n        "curve": [%s],\n        "interpolations": %s\n      }',
       g,
       str_json(paste0("Y", g)),
       nrow(group),
@@ -278,7 +413,8 @@ for (i in seq_along(cases)) {
       json_map(y_initial),
       paste(y_param_entries, collapse = ", "),
       num(group_r2),
-      curve_json(grid, values)
+      curve_json(grid, values),
+      y_interpolations
     )
   }
 
@@ -300,13 +436,13 @@ for (i in seq_along(cases)) {
     paste0(
       '{"equation": "custom", "confidence_level": %s, "alpha": %s, ',
       '"initial_values": %s, "fixed_values": %s, "bounds": %s, ',
-      '"shared_parameters": [%s], "interpolation_y": null, "weight_by": %s, ',
+      '"shared_parameters": [%s], "interpolation_y": %s, "weight_by": %s, ',
       '"ci_method": %s, "robust_method": "none", "rout_q": 0.01, ',
       '"custom_equation": {"expression": %s, "parameters": [%s]}}'
     ),
     num(confidence_level), num(alpha), json_map(case$start), fixed_json, bounds_json,
     paste(vapply(shared, str_json, character(1)), collapse = ", "),
-    str_json(weight_by), str_json(ci_method),
+    json_targets(case$interpolation_y), str_json(weight_by), str_json(ci_method),
     str_json(expression),
     paste(vapply(parameter_names, str_json, character(1)), collapse = ", ")
   )

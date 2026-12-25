@@ -1723,3 +1723,21 @@ panel and trace counts. Result views update their residual plot caption.
   Added unit and API tests for custom profile intervals, bound-limited `null`
   endpoints with notes, and JSON safety. Updated the nonlinear regression, safe
   equation, XY graph, and progress docs.
+
+### Phase 4 — Custom equations in nonlinear interpolation (slice 75)
+
+- Enabled `interpolation_y` for custom equations in separate and shared-parameter
+  global nonlinear fits and XY nonlinear graphs. Removed the custom interpolation
+  rejection from shared validation. The existing interpolation engine now runs
+  with resolved custom evaluators, fixed values, bounds, weighting, global
+  covariance, and custom starts. ROUT still rejects custom equations with HTTP
+  422.
+- Extended the R `nls()` custom golden fixtures with a separate custom line
+  interpolation case and a shared-slope global interpolation case (six and five
+  cases). Both use base R `uniroot()` roots and delta-method intervals from
+  `vcov()` and numeric gradients. Added unit and API tests for separate, global,
+  fixed, bounded, XY graph, and no-root interpolation cases.
+- Frontend nonlinear regression and XY graph panels now accept interpolation
+  targets for custom equations and keep the interpolation draft when switching
+  equations. Fixed stale XY custom-equation docs. Updated the nonlinear
+  regression, safe equation, and progress docs.

@@ -237,6 +237,12 @@ function XyGraphPanelContent({
         isCustom ? customParameterNames : undefined,
       );
       shared = selectedShared.length > 0 ? selectedShared : null;
+      const parsedInterpolation = parseInterpolationTargets(interpolationDraft);
+      if (parsedInterpolation.error !== null) {
+        setFormError(parsedInterpolation.error);
+        return;
+      }
+      interpolation = parsedInterpolation.values;
       if (customGraph) {
         const custom = buildCustomEquation(
           customExpression,
@@ -250,13 +256,6 @@ function XyGraphPanelContent({
         }
         customEquation = custom.custom_equation;
         initialValuesForParams = custom.initial_values;
-      } else {
-        const parsedInterpolation = parseInterpolationTargets(interpolationDraft);
-        if (parsedInterpolation.error !== null) {
-          setFormError(parsedInterpolation.error);
-          return;
-        }
-        interpolation = parsedInterpolation.values;
       }
     }
     const nextParams: XyGraphParams = {
@@ -323,9 +322,9 @@ function XyGraphPanelContent({
             the fitted curve, confidence and prediction bands, and a residual plot below.
             A user-defined equation uses X, declared parameters, safe arithmetic, and a
             small function list, with required initial values. It fits one Y column, or
-            multiple Y columns when shared parameters are selected; interpolation is not
-            supported. Shared parameters fit all Y columns together and draw one band and
-            residual panel per Y column. Multi-Y graphs accept optional per-series colors
+            multiple Y columns when shared parameters are selected, and supports
+            interpolation. Shared parameters fit all Y columns together and draw one band
+            and residual panel per Y column. Multi-Y graphs accept optional per-series colors
             and point shapes in Y-column order.
             Optional target Y values mark interpolated X values with horizontal confidence
             interval bars. Fixed values and bounds are optional.
@@ -369,7 +368,7 @@ function XyGraphPanelContent({
               </select>
             </div>
           )}
-          {graphType === "nonlinear" && !isCustom && (
+          {graphType === "nonlinear" && (
             <div>
               <label htmlFor="xy-interpolation">Interpolation Y values</label>
               <input
@@ -398,7 +397,6 @@ function XyGraphPanelContent({
                       : emptyNonlinearConstraintDrafts(next),
                   );
                   setSharedParameters([]);
-                  if (next === "custom") setInterpolationDraft("");
                 }}
               >
                 {NONLINEAR_REGRESSION_EQUATION_OPTIONS.map((option) => (

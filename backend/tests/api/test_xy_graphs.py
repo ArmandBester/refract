@@ -405,10 +405,20 @@ def test_xy_nonlinear_custom_graph_endpoint(app_factory) -> None:
         assert len(traces[4]["x"]) == 100
         assert "NaN" not in response.text
 
-        for invalid in (
-            {**payload, "interpolation_y": [7.0]},
-            {**payload, "initial_values": None},
-        ):
+        interpolated = client.post(
+            f"/api/tables/{table['id']}/graphs/xy",
+            json={**payload, "interpolation_y": [7.0]},
+        )
+        assert interpolated.status_code == 200
+        interpolated_data = interpolated.json()
+        assert interpolated_data["params"]["interpolation_y"] == [7.0]
+        interpolated_traces = interpolated_data["figure"]["data"]
+        assert interpolated_traces[6]["name"] == "Interpolated Y = 7"
+        assert interpolated_traces[6]["marker"]["symbol"] == "x"
+        assert interpolated_traces[6]["y"] == [7.0]
+        assert interpolated_traces[6]["error_x"]["array"][0] > 0.0
+
+        for invalid in ({**payload, "initial_values": None},):
             rejected = client.post(f"/api/tables/{table['id']}/graphs/xy", json=invalid)
             assert rejected.status_code == 422
         single_shared = client.post(
@@ -449,15 +459,18 @@ def test_xy_nonlinear_custom_graph_endpoint(app_factory) -> None:
                 "custom_equation": payload["custom_equation"],
                 "initial_values": {"a": 0.0, "b": 1.0},
                 "shared_parameters": ["b"],
+                "interpolation_y": [7.0],
             },
         )
         assert shared_response.status_code == 200
         shared_data = shared_response.json()
         assert shared_data["params"]["shared_parameters"] == ["b"]
+        assert shared_data["params"]["interpolation_y"] == [7.0]
         assert [series["available"] for series in shared_data["series"]] == [True, True]
-        assert [trace.get("name") for trace in shared_data["figure"]["data"]][4] == (
-            "Fitted Y1: user-defined equation"
-        )
+        shared_trace_names = [trace.get("name") for trace in shared_data["figure"]["data"]]
+        assert shared_trace_names[4] == "Fitted Y1: user-defined equation"
+        assert "Interpolated Y1: Y = 7" in shared_trace_names
+        assert "Interpolated Y2: Y = 7" in shared_trace_names
         assert "NaN" not in shared_response.text
 
 
