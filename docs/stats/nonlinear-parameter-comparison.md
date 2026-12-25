@@ -35,11 +35,11 @@ options are explicit and echoed in `result.params`.
 Each Y column is fitted separately with the nonlinear regression engine using
 ordinary least squares, automatic starting values, Wald standard errors, and the
 explicit `fixed_values`, `bounds`, and `confidence_level`. Dataset results include
-the pair counts, the full nonlinear fit result (available flag, formula, n,
-parameter table, R squared, curve, bands, residual points, note), residual
-diagnostics, and per-dataset normality and independence checks at `alpha`. Prediction
-bands are included by the shared fit result; weighting, ROUT, shared parameters,
-profile intervals, and interpolation are not part of this analysis.
+the pair counts, a compact fit result (available flag, formula, n,
+parameter table, R squared, residual standard error, note), residual diagnostics,
+and per-dataset normality and independence checks at `alpha`. Weighting, ROUT,
+shared parameters, profile intervals, interpolation, and result plots are not part
+of this analysis.
 
 The comparison uses the t-test approach in GraphPad Prism FAQ 1765, "Comparing fits
 to two sets of data (same equation)". With `estimate_A` and `estimate_B` for the
@@ -78,10 +78,10 @@ Golden values are in `backend/tests/golden/nonlinear_parameter_comparison/`. The
 base R script `generate.R` fits each dataset with `nls()` (reduced formulas for
 fixed parameters and `algorithm = "port"` for bounds) and computes the difference,
 standard error, t statistic, sum of degrees of freedom, p-value with `pt`, and
-confidence interval with `qt` directly in base R. Five cases cover a significant
+confidence interval with `qt` directly in base R. Four cases cover a significant
 linear slope difference, a non-significant linear intercept difference with a 90%
-confidence level, a one-phase decay rate difference with one missing pair, a decay
-rate with fixed `Plateau = 5`, and a bounded linear slope. Golden tolerances are
+confidence level, a one-phase decay rate difference with one missing pair, and a
+decay rate with fixed `Plateau = 5`. Golden tolerances are
 `1e-4` relative (or `1e-5` absolute) for estimates, `1e-3` relative (or `2e-4`
 absolute) for standard errors, differences, and interval limits, and `2e-3`
 relative (or `5e-4` absolute) for t statistics and p-values.

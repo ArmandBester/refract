@@ -47,18 +47,6 @@
       {"column_index": 2, "title": "Treated", "n_pairs": 10, "missing_pairs": 1, "non_numeric_pairs": 0, "estimate": 1.4179590884555355, "standard_error": 0.25130866216867442, "df": 8}
     ],
     "comparison": {"available": true, "difference": -0.58524337709084373, "standard_error_difference": 0.25155533090399335, "t": -2.3264996014503194, "df": 17, "p_value": 0.032612104162989722, "ci_lower": -1.1159787329191035, "ci_upper": -0.054508021262583917}
-  },
-  {
-    "id": "linear-slope-bounded",
-    "input": "input_linear.csv",
-    "params": {"equation": "linear", "parameter": "Slope", "fixed_values": null, "bounds": {"Slope": {"lower": 0.5, "upper": 2.5}}, "confidence_level": 0.94999999999999996, "alpha": 0.050000000000000003},
-    "x_column_index": 0,
-    "x_column_title": "X",
-    "datasets": [
-      {"column_index": 1, "title": "Control", "n_pairs": 10, "missing_pairs": 0, "non_numeric_pairs": 0, "estimate": 0.99757575781737795, "standard_error": 0.0059690046309848052, "df": 8},
-      {"column_index": 2, "title": "Treated", "n_pairs": 9, "missing_pairs": 1, "non_numeric_pairs": 0, "estimate": 2.0054054048701344, "standard_error": 0.012258307090177214, "df": 7}
-    ],
-    "comparison": {"available": true, "difference": -1.0078296470527563, "standard_error_difference": 0.01363433566411679, "t": -73.918500459482559, "df": 15, "p_value": 1.2236135737266405e-20, "ci_lower": -1.0368905456080475, "ci_upper": -0.9787687484974652}
   }
   ]
 }

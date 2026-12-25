@@ -7,8 +7,8 @@ from pydantic import BaseModel, Field, model_validator
 from app.stats.common import AssumptionCheck, ResidualDiagnostics
 from app.stats.nonlinear_regression_equations import EQUATIONS, NonlinearEquation
 from app.stats.nonlinear_regression_models import (
-    NonlinearFitResult,
     NonlinearParameterBounds,
+    NonlinearParameterResult,
     validate_nonlinear_constraints,
 )
 
@@ -52,13 +52,27 @@ class NonlinearParameterComparisonInput(BaseModel):
     rows: list[list[str | None]]
 
 
+class NonlinearParameterComparisonFit(BaseModel):
+    available: bool
+    equation: NonlinearEquation
+    equation_label: str
+    formula: str
+    n: int
+    fitted_parameter_count: int
+    residual_degrees_of_freedom: int | None = None
+    parameters: list[NonlinearParameterResult] = Field(default_factory=list)
+    r_squared: float | None = None
+    residual_standard_error: float | None = None
+    note: str | None = None
+
+
 class NonlinearParameterComparisonDataset(BaseModel):
     column_index: int
     title: str
     n_pairs: int
     missing_pairs: int
     non_numeric_pairs: int
-    fit: NonlinearFitResult
+    fit: NonlinearParameterComparisonFit
     diagnostics: ResidualDiagnostics
 
 
@@ -96,6 +110,7 @@ class NonlinearParameterComparisonResult(BaseModel):
 __all__ = [
     "NonlinearParameterComparisonColumn",
     "NonlinearParameterComparisonDataset",
+    "NonlinearParameterComparisonFit",
     "NonlinearParameterComparisonInput",
     "NonlinearParameterComparisonInputError",
     "NonlinearParameterComparisonParams",

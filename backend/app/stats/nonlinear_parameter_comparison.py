@@ -16,6 +16,7 @@ from app.stats.common import (
 )
 from app.stats.nonlinear_parameter_comparison_models import (
     NonlinearParameterComparisonDataset,
+    NonlinearParameterComparisonFit,
     NonlinearParameterComparisonInput,
     NonlinearParameterComparisonInputError,
     NonlinearParameterComparisonParams,
@@ -23,14 +24,7 @@ from app.stats.nonlinear_parameter_comparison_models import (
     NonlinearParameterComparisonTest,
 )
 from app.stats.nonlinear_regression_fit import NonlinearFit, fit_nonlinear
-from app.stats.nonlinear_regression_models import (
-    NonlinearBandPoint,
-    NonlinearCurvePoint,
-    NonlinearFitResult,
-    NonlinearInterpolationResult,
-    NonlinearParameterResult,
-    NonlinearResidualPoint,
-)
+from app.stats.nonlinear_regression_models import NonlinearParameterResult
 from app.stats.regression_checks import residual_assumption_checks
 
 NOTE = (
@@ -39,17 +33,15 @@ NOTE = (
 )
 
 
-def _fit_result(fit: NonlinearFit) -> NonlinearFitResult:
-    return NonlinearFitResult(
+def _fit_result(fit: NonlinearFit) -> NonlinearParameterComparisonFit:
+    return NonlinearParameterComparisonFit(
         available=fit.available,
         equation=fit.equation,
         equation_label=fit.equation_label,
         formula=fit.formula,
         n=fit.n,
-        parameter_count=fit.parameter_count,
         fitted_parameter_count=fit.fitted_parameter_count,
         residual_degrees_of_freedom=fit.residual_degrees_of_freedom,
-        initial_values=fit.initial_values or {},
         parameters=[
             NonlinearParameterResult(
                 name=parameter.name,
@@ -64,36 +56,7 @@ def _fit_result(fit: NonlinearFit) -> NonlinearFitResult:
             for parameter in fit.parameters
         ],
         r_squared=fit.r_squared,
-        adjusted_r_squared=fit.adjusted_r_squared,
         residual_standard_error=fit.residual_standard_error,
-        curve=[NonlinearCurvePoint(x=x, y=y) for x, y in fit.curve],
-        confidence_band=[
-            NonlinearBandPoint(x=point.x, lower=point.lower, upper=point.upper)
-            for point in fit.confidence_band
-        ],
-        prediction_band=[
-            NonlinearBandPoint(x=point.x, lower=point.lower, upper=point.upper)
-            for point in fit.prediction_band
-        ],
-        residual_points=[
-            NonlinearResidualPoint(
-                x=point.x,
-                fitted=point.fitted,
-                residual=point.residual,
-                standardized_residual=point.standardized_residual,
-            )
-            for point in fit.residual_points
-        ],
-        interpolations=[
-            NonlinearInterpolationResult(
-                target_y=point.target_y,
-                x=point.x,
-                ci_lower=point.ci_lower,
-                ci_upper=point.ci_upper,
-            )
-            for point in fit.interpolations
-        ],
-        domain_out_pairs=fit.domain_out_pairs,
         note=fit.note,
     )
 
@@ -116,11 +79,9 @@ def _extract_pairs(
     return pairs, missing, non_numeric
 
 
-def _parameter_values(fit: NonlinearFit, parameter: str) -> tuple[float, float | None, int | None]:
-    entry = next((item for item in fit.parameters if item.name == parameter), None)
-    if entry is None:
-        return math.nan, None, fit.residual_degrees_of_freedom
-    return entry.estimate, entry.standard_error, fit.residual_degrees_of_freedom
+def _parameter_values(fit: NonlinearFit, parameter: str) -> tuple[float, float | None]:
+    entry = next(item for item in fit.parameters if item.name == parameter)
+    return entry.estimate, entry.standard_error
 
 
 def _unavailable_test(note: str) -> NonlinearParameterComparisonTest:
@@ -136,8 +97,10 @@ def _compare(
         return _unavailable_test(
             "The comparison is not available because one or both fits are unavailable."
         )
-    estimate_a, se_a, df_a = _parameter_values(fits[0], parameter)
-    estimate_b, se_b, df_b = _parameter_values(fits[1], parameter)
+    estimate_a, se_a = _parameter_values(fits[0], parameter)
+    estimate_b, se_b = _parameter_values(fits[1], parameter)
+    df_a = fits[0].residual_degrees_of_freedom
+    df_b = fits[1].residual_degrees_of_freedom
     if (
         se_a is None
         or se_b is None
@@ -156,16 +119,14 @@ def _compare(
     difference = estimate_a - estimate_b
     se_difference = math.sqrt(se_a * se_a + se_b * se_b)
     df = df_a + df_b
-    if not all(math.isfinite(value) for value in (difference, se_difference)) or se_difference <= 0:
-        return _unavailable_test(
-            "The comparison is not available because the results are not finite."
-        )
     t_value = difference / se_difference
     p_value = float(2.0 * stats.t.sf(abs(t_value), df))
     t_critical = float(stats.t.ppf((1.0 + confidence_level) / 2.0, df))
     ci_lower = difference - t_critical * se_difference
     ci_upper = difference + t_critical * se_difference
-    if not all(math.isfinite(value) for value in (t_value, p_value, ci_lower, ci_upper)):
+    if not all(
+        math.isfinite(value) for value in (se_difference, t_value, p_value, ci_lower, ci_upper)
+    ):
         return _unavailable_test(
             "The comparison is not available because the results are not finite."
         )

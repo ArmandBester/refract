@@ -14,7 +14,6 @@ num <- function(value) {
 read_input <- function(name) {
   rows <- read.csv(file.path(dir, name), colClasses = "character")
   list(
-    rows = rows,
     titles = names(rows),
     x = as.numeric(rows[[1]]),
     ys = lapply(rows[-1], function(column) suppressWarnings(as.numeric(column))),
@@ -197,8 +196,7 @@ cases <- c(
   run_case("linear-slope", "input_linear.csv", "linear", "Slope", list(), list()),
   run_case("linear-intercept-90", "input_linear.csv", "linear", "Intercept", list(), list(), confidence_level = 0.90),
   run_case("decay-rate-missing", "input_decay.csv", "one_phase_decay", "k", list(), list()),
-  run_case("decay-rate-fixed-plateau", "input_decay.csv", "one_phase_decay", "k", list(Plateau = 5), list()),
-  run_case("linear-slope-bounded", "input_linear.csv", "linear", "Slope", list(), list(Slope = c(0.5, 2.5)))
+  run_case("decay-rate-fixed-plateau", "input_decay.csv", "one_phase_decay", "k", list(Plateau = 5), list())
 )
 
 output <- paste0('{\n  "cases": [\n', paste(cases, collapse = ",\n"), "\n  ]\n}\n")

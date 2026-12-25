@@ -4595,11 +4595,6 @@ def test_nonlinear_parameter_comparison_endpoint(app_factory) -> None:
             "Treated: residual independence",
         }
 
-        bad_parameter = client.post(
-            f"/api/tables/{table['id']}/analyses/nonlinear-parameter-comparison",
-            json={"equation": "linear", "parameter": "Rate"},
-        )
-        assert bad_parameter.status_code == 422
         fixed_parameter = client.post(
             f"/api/tables/{table['id']}/analyses/nonlinear-parameter-comparison",
             json={

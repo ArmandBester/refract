@@ -3394,13 +3394,27 @@ export interface NonlinearParameterComparisonDiagnostics {
   residuals: number[];
 }
 
+export interface NonlinearParameterComparisonFit {
+  available: boolean;
+  equation: NonlinearEquation;
+  equation_label: string;
+  formula: string;
+  n: number;
+  fitted_parameter_count: number;
+  residual_degrees_of_freedom: number | null;
+  parameters: NonlinearParameterResult[];
+  r_squared: number | null;
+  residual_standard_error: number | null;
+  note?: string | null;
+}
+
 export interface NonlinearParameterComparisonDataset {
   column_index: number;
   title: string;
   n_pairs: number;
   missing_pairs: number;
   non_numeric_pairs: number;
-  fit: NonlinearFitResult;
+  fit: NonlinearParameterComparisonFit;
   diagnostics: NonlinearParameterComparisonDiagnostics;
 }
 

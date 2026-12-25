@@ -1616,6 +1616,6 @@ panel and trace counts. Result views update their residual plot caption.
   checks use `alpha`; all options are echoed.
 - Added `app/stats/nonlinear_parameter_comparison.py`, models, API route
   `POST /api/tables/{table_id}/analyses/nonlinear-parameter-comparison`, service
-  and registry entries, the R golden fixture with five cases, unit and API tests,
+  and registry entries, the R golden fixture with four cases, unit and API tests,
   frontend types/panel/result view, and
   `docs/stats/nonlinear-parameter-comparison.md`.
