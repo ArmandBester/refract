@@ -57,11 +57,6 @@ def robust_nonlinear_fit(
     and solves the weighted nonlinear least-squares problem with the same bounds
     and optimizer settings as the ordinary fit.
     """
-    if k <= 0:
-        return RobustNonlinearFit(
-            available=False,
-            note="ROUT outlier detection requires at least one fitted parameter.",
-        )
     theta = np.asarray(theta0, dtype=float).copy()
     converged = False
     for _ in range(MAX_ROUT_ITERATIONS):

@@ -200,4 +200,23 @@ def failed_profile_note(labels: Sequence[str]) -> str | None:
     return "Profile confidence intervals are not available for: " + ", ".join(labels) + "."
 
 
-__all__ = ["failed_profile_note", "profile_intervals"]
+def profile_confidence_intervals(
+    residual: ResidualFunction,
+    theta_hat: np.ndarray,
+    free_names: Sequence[str],
+    lower: np.ndarray,
+    upper: np.ndarray,
+    standard_errors: Sequence[float],
+    residual_se: float,
+    t_critical: float,
+) -> tuple[dict[str, tuple[float | None, float | None]], str | None]:
+    """Return profile intervals by parameter name and the failure note, if any."""
+    intervals = profile_intervals(
+        residual, theta_hat, lower, upper, standard_errors, residual_se, t_critical
+    )
+    result = {name: interval for name, interval in zip(free_names, intervals, strict=True)}
+    failed = [name for name, interval in result.items() if interval == (None, None)]
+    return result, failed_profile_note(failed)
+
+
+__all__ = ["failed_profile_note", "profile_confidence_intervals", "profile_intervals"]

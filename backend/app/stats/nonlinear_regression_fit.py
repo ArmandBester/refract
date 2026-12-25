@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
 
 import numpy as np
 from scipy import stats
@@ -17,23 +16,25 @@ from app.stats.nonlinear_regression_equations import (
     default_initial_values,
     evaluate_equation,
 )
+from app.stats.nonlinear_regression_fit_types import (
+    CURVE_GRID_POINTS,
+    FittedNonlinearParameter,
+    NonlinearFit,
+    near_bound,
+    unavailable_fit,
+)
 from app.stats.nonlinear_regression_interpolation import (
     InterpolationPoint,
     interpolate_curve,
 )
 from app.stats.nonlinear_regression_models import (
     CiMethod,
-    NonlinearOutlierPoint,
     NonlinearParameterBounds,
-    NonlinearRobustParameter,
-    NonlinearRoutResult,
     RobustMethod,
 )
-from app.stats.nonlinear_regression_profile import failed_profile_note, profile_intervals
-from app.stats.nonlinear_regression_rout import robust_nonlinear_fit
+from app.stats.nonlinear_regression_profile import profile_confidence_intervals
 from app.stats.nonlinear_regression_uncertainty import (
     BandPoint,
-    ResidualPoint,
     confidence_band_points,
     curve_function,
 )
@@ -45,87 +46,10 @@ from app.stats.nonlinear_regression_weights import (
     weighted_fit_stats,
     weighted_out_note,
 )
-from app.stats.rout_common import outlier_positions
-
-CURVE_GRID_POINTS = 100
-BOUND_TOLERANCE = 1e-6
-
-
-@dataclass(frozen=True)
-class FittedNonlinearParameter:
-    name: str
-    estimate: float
-    standard_error: float | None = None
-    t: float | None = None
-    p_value: float | None = None
-    ci_lower: float | None = None
-    ci_upper: float | None = None
-    fixed: bool = False
-
-
-@dataclass(frozen=True)
-class NonlinearFit:
-    available: bool
-    equation: NonlinearEquation
-    equation_label: str
-    formula: str
-    n: int
-    parameter_count: int
-    fitted_parameter_count: int
-    residual_degrees_of_freedom: int | None = None
-    initial_values: dict[str, float] | None = None
-    parameters: tuple[FittedNonlinearParameter, ...] = ()
-    r_squared: float | None = None
-    adjusted_r_squared: float | None = None
-    residual_standard_error: float | None = None
-    residuals: tuple[float, ...] = ()
-    curve: tuple[tuple[float, float], ...] = ()
-    confidence_band: tuple[BandPoint, ...] = ()
-    prediction_band: tuple[BandPoint, ...] = ()
-    rout: NonlinearRoutResult | None = None
-    residual_points: tuple[ResidualPoint, ...] = ()
-    interpolations: tuple[InterpolationPoint, ...] = ()
-    weighted_out_pairs: int = 0
-    domain_out_pairs: int = 0
-    note: str | None = None
 
 
 class _NonFiniteModel(Exception):
     """Raised internally when a trial parameter set gives a non-finite curve."""
-
-
-def _unavailable(
-    equation: NonlinearEquation,
-    n: int,
-    parameter_count: int,
-    fitted_parameter_count: int,
-    note: str,
-    initial_values: dict[str, float],
-    weighted_out_pairs: int = 0,
-    domain_out_pairs: int = 0,
-) -> NonlinearFit:
-    definition = EQUATIONS[equation]
-    if weighted_out_pairs > 0:
-        note = f"{note} {weighted_out_note(weighted_out_pairs)}"
-    if domain_out_pairs > 0:
-        note = f"{note} {domain_out_note(domain_out_pairs, equation)}"
-    return NonlinearFit(
-        available=False,
-        equation=equation,
-        equation_label=definition.label,
-        formula=definition.formula,
-        n=n,
-        parameter_count=parameter_count,
-        fitted_parameter_count=fitted_parameter_count,
-        initial_values=initial_values,
-        weighted_out_pairs=weighted_out_pairs,
-        domain_out_pairs=domain_out_pairs,
-        note=note,
-    )
-
-
-def near_bound(value: float, bound: float) -> bool:
-    return math.isfinite(bound) and abs(value - bound) <= BOUND_TOLERANCE * max(1.0, abs(bound))
 
 
 def fit_nonlinear(
@@ -154,12 +78,10 @@ def fit_nonlinear(
     domain_out = weighted.domain_out_pairs
     row_ids: np.ndarray | None = None
     if robust_method == "rout":
-        base_ids = np.asarray(
-            row_indices if row_indices is not None else np.arange(raw_xs.size), dtype=int
+        base_ids = (
+            np.arange(raw_xs.size) if row_indices is None else np.asarray(row_indices, dtype=int)
         )
-        row_ids = (
-            base_ids[~equation_x_excluded(equation, raw_xs)] if weight_by == "none" else base_ids
-        )
+        row_ids = base_ids[~equation_x_excluded(equation, raw_xs)]
     definition = EQUATIONS[equation]
     parameter_names = definition.parameters
     parameter_count = len(parameter_names)
@@ -170,7 +92,7 @@ def fit_nonlinear(
     n = int(xs.size)
     resolved_start: dict[str, float] = dict(initial_values) if initial_values is not None else {}
     if n < fitted_count + 1:
-        return _unavailable(
+        return unavailable_fit(
             equation,
             n,
             parameter_count,
@@ -182,7 +104,7 @@ def fit_nonlinear(
             domain_out_pairs=domain_out,
         )
     if float(xs.min()) == float(xs.max()):
-        return _unavailable(
+        return unavailable_fit(
             equation,
             n,
             parameter_count,
@@ -225,7 +147,7 @@ def fit_nonlinear(
             if initial_values is None
             else "Starting values lie outside the parameter bounds"
         )
-        return _unavailable(
+        return unavailable_fit(
             equation,
             n,
             parameter_count,
@@ -251,6 +173,12 @@ def fit_nonlinear(
             raise _NonFiniteModel
         return np.asarray(sqrt_weights * (predicted - ys), dtype=float)
 
+    def safe_residual(theta: np.ndarray) -> np.ndarray | None:
+        try:
+            return residual(theta)
+        except _NonFiniteModel:
+            return None
+
     result = None
     note: str | None = None
     if fitted_count > 0:
@@ -266,7 +194,7 @@ def fit_nonlinear(
                 max_nfev=5000,
             )
         except _NonFiniteModel:
-            return _unavailable(
+            return unavailable_fit(
                 equation,
                 n,
                 parameter_count,
@@ -277,7 +205,7 @@ def fit_nonlinear(
                 domain_out_pairs=domain_out,
             )
         except (ValueError, FloatingPointError, np.linalg.LinAlgError):
-            return _unavailable(
+            return unavailable_fit(
                 equation,
                 n,
                 parameter_count,
@@ -288,7 +216,7 @@ def fit_nonlinear(
                 domain_out_pairs=domain_out,
             )
         if not bool(result.success):
-            return _unavailable(
+            return unavailable_fit(
                 equation,
                 n,
                 parameter_count,
@@ -306,7 +234,7 @@ def fit_nonlinear(
 
     values = {name: fixed[name] if name in fixed else free_values[name] for name in parameter_names}
     if not all(math.isfinite(value) for value in values.values()):
-        return _unavailable(
+        return unavailable_fit(
             equation,
             n,
             parameter_count,
@@ -382,29 +310,17 @@ def fit_nonlinear(
         and standard_errors is not None
         and covariance_matrix is not None
     ):
-
-        def profile_residual(trial: np.ndarray) -> np.ndarray | None:
-            try:
-                return residual(trial)
-            except _NonFiniteModel:
-                return None
-
         theta_free = np.asarray([values[name] for name in free_names], dtype=float)
-        intervals = profile_intervals(
-            profile_residual,
+        profile_cis, profile_note = profile_confidence_intervals(
+            safe_residual,
             theta_free,
+            free_names,
             lower_bounds,
             upper_bounds,
             standard_errors,
             residual_se,
             t_critical,
         )
-        failed_names: list[str] = []
-        for name, interval in zip(free_names, intervals, strict=True):
-            profile_cis[name] = interval
-            if interval == (None, None):
-                failed_names.append(name)
-        profile_note = failed_profile_note(failed_names)
         if profile_note is not None:
             note = f"{note} {profile_note}" if note else profile_note
     free_index = {name: index for index, name in enumerate(free_names)}
@@ -528,7 +444,7 @@ def fit_nonlinear(
         math.isfinite(point) for pair in curve for point in pair
     )
     if not all_finite:
-        return _unavailable(
+        return unavailable_fit(
             equation,
             n,
             parameter_count,
@@ -563,134 +479,26 @@ def fit_nonlinear(
         domain_out_pairs=domain_out,
         note=note,
     )
-    if robust_method != "rout" or not fit.available:
+    if robust_method != "rout":
         return fit
-    if fitted_count == 0:
-        rout_note = "ROUT outlier detection requires at least one fitted parameter."
-        combined_note = f"{fit.note} {rout_note}" if fit.note else rout_note
-        return replace(fit, note=combined_note)
+    from app.stats.nonlinear_regression_rout_apply import RoutFitInput, apply_rout
 
-    def safe_residual(trial: np.ndarray) -> np.ndarray | None:
-        try:
-            return residual(trial)
-        except _NonFiniteModel:
-            return None
-
-    theta_free = np.asarray([values[name] for name in free_names], dtype=float)
-    robust = robust_nonlinear_fit(
-        safe_residual, theta_free, lower_bounds, upper_bounds, n, fitted_count
-    )
-    if not robust.available or robust.rsdr is None:
-        return _unavailable(
-            equation,
-            n,
-            parameter_count,
-            fitted_count,
-            robust.note or "ROUT robust fitting is not available.",
-            start_echo,
-            weighted_out_pairs=weighted_out,
-            domain_out_pairs=domain_out,
+    return apply_rout(
+        RoutFitInput(
+            fit=fit,
+            xs=xs,
+            ys=ys,
+            lower=lower_bounds,
+            upper=upper_bounds,
+            residual=safe_residual,
+            row_ids=row_ids,
+            confidence_level=confidence_level,
+            initial_values=initial_values,
+            bounds=bounds,
+            interpolation_y=interpolation_y,
+            ci_method=ci_method,
+            rout_q=rout_q,
         )
-    robust_theta = np.asarray(robust.theta, dtype=float)
-    robust_free = {name: float(value) for name, value in zip(free_names, robust_theta, strict=True)}
-    robust_values = {
-        name: fixed[name] if name in fixed else robust_free[name] for name in parameter_names
-    }
-    predicted_robust = evaluate_equation(equation, xs, robust_values)
-    if not bool(np.all(np.isfinite(predicted_robust))):
-        return _unavailable(
-            equation,
-            n,
-            parameter_count,
-            fitted_count,
-            "The robust fit did not produce finite results.",
-            start_echo,
-            weighted_out_pairs=weighted_out,
-            domain_out_pairs=domain_out,
-        )
-    robust_residuals = ys - predicted_robust
-    rout_df = n - fitted_count
-    flags, details = outlier_positions(robust_residuals, robust.rsdr, rout_q, rout_df)
-    tested_count = max(1, (3 * n) // 10)
-    ids = row_ids if row_ids is not None else np.arange(n)
-    points = [
-        NonlinearOutlierPoint(
-            row_index=int(ids[position]),
-            x=float(xs[position]),
-            y=float(ys[position]),
-            robust_residual=float(robust_residuals[position]),
-            tested=position in details,
-            t_ratio=details[position][0] if position in details else None,
-            p_value=details[position][1] if position in details else None,
-            threshold=details[position][2] if position in details else None,
-            is_outlier=bool(flags[position]),
-        )
-        for position in range(n)
-    ]
-    outlier_count = sum(1 for flag in flags if flag)
-    rout_result = NonlinearRoutResult(
-        q=rout_q,
-        df=rout_df,
-        rsdr=float(robust.rsdr),
-        tested_count=tested_count,
-        outlier_count=outlier_count,
-        kept_n=n - outlier_count,
-        robust_parameters=[
-            NonlinearRobustParameter(name=name, estimate=float(value))
-            for name, value in zip(free_names, robust_theta, strict=True)
-        ],
-        points=points,
-    )
-    if outlier_count == 0:
-        rout_note = f"ROUT outlier detection at q = {rout_q:g} flagged no outliers."
-        combined_note = f"{fit.note} {rout_note}" if fit.note else rout_note
-        return replace(fit, rout=rout_result, note=combined_note)
-    kept_mask = ~np.asarray(flags, dtype=bool)
-    kept_n = int(np.count_nonzero(kept_mask))
-    if kept_n < fitted_count + 1:
-        return _unavailable(
-            equation,
-            n,
-            parameter_count,
-            fitted_count,
-            f"ROUT flagged {outlier_count} outlier(s); fewer than "
-            f"{fitted_count + 1} observations remain after removal.",
-            start_echo,
-            weighted_out_pairs=weighted_out,
-            domain_out_pairs=domain_out,
-        )
-    kept_ids = None if row_ids is None else row_ids[kept_mask]
-    refit = fit_nonlinear(
-        xs[kept_mask],
-        ys[kept_mask],
-        equation,
-        confidence_level,
-        initial_values,
-        fixed_values,
-        bounds,
-        interpolation_y,
-        "none",
-        ci_method,
-        "none",
-        rout_q,
-        kept_ids,
-    )
-    if not refit.available:
-        return refit
-    notes = [
-        f"ROUT flagged {outlier_count} outlier(s) at q = {rout_q:g} and "
-        "removed them before refitting."
-    ]
-    if refit.note:
-        notes.append(refit.note)
-    if domain_out > 0:
-        notes.append(domain_out_note(domain_out, equation))
-    return replace(
-        refit,
-        rout=rout_result,
-        weighted_out_pairs=weighted_out,
-        domain_out_pairs=domain_out,
-        note=" ".join(notes),
     )
 
 

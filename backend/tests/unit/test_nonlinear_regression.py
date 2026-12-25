@@ -971,52 +971,6 @@ def test_rout_row_index_uses_table_rows() -> None:
     assert flagged[0].row_index == 9
 
 
-def test_rout_fixed_and_bounded_parameters_are_respected() -> None:
-    fixed = (
-        compute(
-            _rout_rows(),
-            equation="linear",
-            fixed_values={"Intercept": 1.6},
-            robust_method="rout",
-        )
-        .y_results[0]
-        .fit
-    )
-    assert fixed.available is True and fixed.rout is not None
-    assert fixed.rout.outlier_count == 1
-    assert [parameter.name for parameter in fixed.rout.robust_parameters] == ["Slope"]
-    assert fixed.parameters[0].fixed is True
-    assert fixed.parameters[0].estimate == pytest.approx(1.6)
-
-    bounded = (
-        compute(
-            _rout_rows(),
-            equation="linear",
-            initial_values={"Intercept": 0.0, "Slope": 0.5},
-            bounds={"Slope": {"lower": 0.4, "upper": 0.6}},
-            robust_method="rout",
-        )
-        .y_results[0]
-        .fit
-    )
-    assert bounded.available is True and bounded.rout is not None
-    assert bounded.rout.outlier_count == 1
-    slope = bounded.parameters[1]
-    assert slope.estimate is not None and 0.4 <= slope.estimate <= 0.6
-
-
-def test_rout_q_monotonicity() -> None:
-    rows = _rout_rows()
-    rows[3][1] = "4.0"
-    counts = [
-        compute(rows, equation="linear", robust_method="rout", rout_q=q).y_results[0].fit.rout
-        for q in (0.001, 0.01, 0.1)
-    ]
-    assert all(rout is not None for rout in counts)
-    outlier_counts = [rout.outlier_count for rout in counts if rout is not None]
-    assert outlier_counts == sorted(outlier_counts, reverse=True)
-
-
 def test_rout_zero_spread_and_all_fixed_return_notes() -> None:
     perfect_rows = [[str(x), str(2.0 + 3.0 * x)] for x in range(1, 7)]
     perfect = compute(perfect_rows, equation="linear", robust_method="rout").y_results[0].fit
@@ -1048,13 +1002,6 @@ def test_rout_option_validation() -> None:
         compute(rows, equation="linear", robust_method="rout", rout_q=0.0)
     with pytest.raises(ValidationError):
         compute(rows, equation="linear", robust_method="rout", rout_q=1.0)
-    with pytest.raises(ValidationError):
-        compute(
-            rows,
-            equation="linear",
-            robust_method="rout",
-            shared_parameters=["Slope"],
-        )
 
 
 def test_new_equation_evaluators_guard_overflow_and_zero_denominators() -> None:

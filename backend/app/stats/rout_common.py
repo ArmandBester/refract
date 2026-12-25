@@ -18,6 +18,11 @@ def rsdr(residuals: np.ndarray, n: int, k: int) -> float:
     return p68(residuals) * n / (n - k)
 
 
+def tested_count(n: int) -> int:
+    """Return the number of largest residuals tested by the Benjamini-Hochberg step."""
+    return max(1, (3 * n) // 10)
+
+
 def outlier_positions(
     residuals: np.ndarray, spread: float, q: float, df: int
 ) -> tuple[list[bool], dict[int, tuple[float, float, float]]]:
@@ -29,8 +34,7 @@ def outlier_positions(
     n = residuals.size
     absolute = np.abs(residuals)
     order = sorted(range(n), key=lambda index: (float(absolute[index]), index))
-    tested_count = max(1, (3 * n) // 10)
-    start_rank = n - tested_count + 1
+    start_rank = n - tested_count(n) + 1
     details: dict[int, tuple[float, float, float]] = {}
     flags = [False] * n
     boundary: float | None = None
@@ -50,4 +54,4 @@ def outlier_positions(
     return flags, details
 
 
-__all__ = ["P68", "outlier_positions", "p68", "rsdr"]
+__all__ = ["P68", "outlier_positions", "p68", "rsdr", "tested_count"]

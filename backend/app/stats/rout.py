@@ -24,7 +24,7 @@ import numpy as np
 
 from app.stats.column_data import parse_numeric_column, power_of_two_scale
 from app.stats.rout_checks import build_checks
-from app.stats.rout_common import outlier_positions
+from app.stats.rout_common import outlier_positions, tested_count
 from app.stats.rout_common import rsdr as _rsdr
 from app.stats.rout_models import (
     RoutColumnResult,
@@ -160,8 +160,7 @@ def _analyze_column(
         else None
     )
     outlier_count = sum(1 for flag in flags if flag)
-    tested_count = max(1, (3 * n) // 10)
-    if outlier_count > tested_count:
+    if outlier_count > tested_count(n):
         notes.append(
             "Residuals tied at the outlier boundary caused more than 30% of "
             "the values to be flagged."
