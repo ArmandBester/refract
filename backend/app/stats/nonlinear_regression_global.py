@@ -10,11 +10,10 @@ from scipy import stats
 from scipy.optimize import least_squares
 
 from app.stats.common import ResidualDiagnostics, shapiro_wilk, sign_runs_test
+from app.stats.nonlinear_regression_custom import CustomEquation, resolve_equation
 from app.stats.nonlinear_regression_equations import (
-    EQUATIONS,
     NonlinearEquation,
     default_initial_values,
-    evaluate_equation,
 )
 from app.stats.nonlinear_regression_fit import CURVE_GRID_POINTS, near_bound
 from app.stats.nonlinear_regression_global_helpers import (
@@ -63,10 +62,13 @@ def fit_global_nonlinear(
     interpolation_y: list[float] | None = None,
     weight_by: WeightChoice = "none",
     ci_method: CiMethod = "wald",
+    custom_equation: CustomEquation | None = None,
 ) -> GlobalFitComputation:
     """Fit shared and per-Y parameter groups across multiple Y columns."""
-    definition = EQUATIONS[equation]
-    all_names = definition.parameters
+    if equation == "custom" and initial_values is None:
+        raise ValueError("Custom equations require initial values for every free parameter.")
+    resolved = resolve_equation(equation, custom_equation)
+    all_names = resolved.parameters
     fixed = dict(fixed_values or {})
     shared_set = set(shared_parameters)
     shared_names = [name for name in all_names if name in shared_set]
@@ -107,9 +109,9 @@ def fit_global_nonlinear(
         ]
         fit = NonlinearGlobalFitResult(
             available=False,
-            equation=definition.key,
-            equation_label=definition.label,
-            formula=definition.formula,
+            equation=resolved.equation,
+            equation_label=resolved.label,
+            formula=resolved.formula,
             n=total_n,
             y_count=len(series),
             parameter_count=len(all_names),
@@ -201,7 +203,7 @@ def fit_global_nonlinear(
                     values[name] = float(theta[shared_index[name]])
                 else:
                     values[name] = float(theta[per_y_index[(y_index, name)]])
-            predicted = evaluate_equation(equation, weighted.xs, values)
+            predicted = resolved.evaluate(weighted.xs, values)
             if not bool(np.all(np.isfinite(predicted))):
                 raise _NonFiniteModel
             residual_parts.append(
@@ -246,7 +248,7 @@ def fit_global_nonlinear(
         for y_index in range(len(series))
     ]
     evaluator = GlobalCurveEvaluator(
-        equation,
+        resolved.evaluate,
         all_names,
         fixed,
         shared_set,
@@ -520,9 +522,9 @@ def fit_global_nonlinear(
     pooled_normality = shapiro_wilk(residuals_all)
     fit = NonlinearGlobalFitResult(
         available=True,
-        equation=definition.key,
-        equation_label=definition.label,
-        formula=definition.formula,
+        equation=resolved.equation,
+        equation_label=resolved.label,
+        formula=resolved.formula,
         n=total_n,
         y_count=len(series),
         parameter_count=len(all_names),

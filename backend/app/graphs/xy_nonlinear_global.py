@@ -59,6 +59,7 @@ def build_nonlinear_global_figure(
         series=[_global_series_data(scene) for scene in scenes],
         interpolation_y=params.interpolation_y,
         weight_by=params.weight_by,
+        custom_equation=params.custom_equation,
     )
     fit = computation.fit
     if not fit.available:

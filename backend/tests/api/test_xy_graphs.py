@@ -406,12 +406,59 @@ def test_xy_nonlinear_custom_graph_endpoint(app_factory) -> None:
         assert "NaN" not in response.text
 
         for invalid in (
-            {**payload, "shared_parameters": ["b"]},
             {**payload, "interpolation_y": [7.0]},
             {**payload, "initial_values": None},
         ):
             rejected = client.post(f"/api/tables/{table['id']}/graphs/xy", json=invalid)
             assert rejected.status_code == 422
+        single_shared = client.post(
+            f"/api/tables/{table['id']}/graphs/xy",
+            json={
+                **payload,
+                "initial_values": {"a": 0.0, "b": 1.0},
+                "fixed_values": None,
+                "shared_parameters": ["b"],
+            },
+        )
+        assert single_shared.status_code == 422
+        assert "at least two Y columns" in single_shared.json()["detail"]
+
+        multi_y = _create_table(
+            client,
+            project_id,
+            name="Custom shared curves",
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Y1", "role": "y", "group": None},
+                {"title": "Y2", "role": "y", "group": None},
+            ],
+            rows=[
+                [
+                    str(x),
+                    f"{2.0 + 1.5 * x + (0.08 if x % 2 else -0.08):.5f}",
+                    f"{4.0 + 1.5 * x + (-0.06 if x % 2 else 0.06):.5f}",
+                ]
+                for x in range(1, 8)
+            ],
+        )
+        shared_response = client.post(
+            f"/api/tables/{multi_y['id']}/graphs/xy",
+            json={
+                "graph_type": "nonlinear",
+                "equation": "custom",
+                "custom_equation": payload["custom_equation"],
+                "initial_values": {"a": 0.0, "b": 1.0},
+                "shared_parameters": ["b"],
+            },
+        )
+        assert shared_response.status_code == 200
+        shared_data = shared_response.json()
+        assert shared_data["params"]["shared_parameters"] == ["b"]
+        assert [series["available"] for series in shared_data["series"]] == [True, True]
+        assert [trace.get("name") for trace in shared_data["figure"]["data"]][4] == (
+            "Fitted Y1: user-defined equation"
+        )
+        assert "NaN" not in shared_response.text
 
 
 def test_xy_global_nonlinear_graph_endpoint(app_factory) -> None:

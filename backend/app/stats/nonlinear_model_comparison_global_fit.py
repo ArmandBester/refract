@@ -24,6 +24,7 @@ from app.stats.nonlinear_model_comparison_stats import information_criteria
 from app.stats.nonlinear_regression_equations import (
     EQUATIONS,
     default_initial_values,
+    evaluate_equation,
 )
 from app.stats.nonlinear_regression_fit import CURVE_GRID_POINTS, near_bound
 from app.stats.nonlinear_regression_global_helpers import (
@@ -188,7 +189,7 @@ def fit_global_comparison_model(
         if y_index is not None
     }
     evaluator = GlobalCurveEvaluator(
-        spec.equation,
+        lambda xs, values: evaluate_equation(spec.equation, xs, values),
         all_names,
         fixed,
         shared_set,

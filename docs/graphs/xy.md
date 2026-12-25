@@ -143,7 +143,7 @@ Reference: base R `nls`; see `docs/stats/nonlinear-regression.md`.
 
 - Without shared parameters, requires exactly one Y column and an explicit `equation`; zero or multiple Y columns return 422, and a missing equation returns 422. With non-empty `shared_parameters`, requires at least two Y columns and uses the shared-parameter global fit.
 - Uses the shared backend nonlinear regression fit on the valid X-Y pairs, including optional `initial_values`, `fixed_values`, `bounds`, `shared_parameters`, `interpolation_y`, and `weight_by`. The result echoes these params. Rows excluded by weighting add a per-series note with the count.
-- A custom equation uses `equation = "custom"` and `custom_equation = {expression, parameters}` with the safe expression rules in `docs/stats/safe-equations.md`. It supports fixed values, bounds, weighting, and Wald confidence and prediction bands. Initial values are required for every free parameter. Custom equations fit one Y column only; shared parameters and interpolation return HTTP 422. The fitted curve trace is named `Fitted user-defined equation`, and a runtime non-finite curve uses the normal unavailable-fit note.
+- A custom equation uses `equation = "custom"` and `custom_equation = {expression, parameters}` with the safe expression rules in `docs/stats/safe-equations.md`. It supports fixed values, bounds, weighting, shared parameters, and Wald confidence and prediction bands. Initial values are required for every free parameter. Without shared parameters it fits one Y column; with shared parameters it requires at least two Y columns and uses the shared global fit. Interpolation returns HTTP 422. The fitted curve trace is named `Fitted user-defined equation` for a separate fit and `Fitted <Y title>: user-defined equation` for a global fit. A runtime non-finite curve uses the normal unavailable-fit note.
 - For a single-Y fit that is available, the figure has two stacked panels that share X. The top panel draws the prediction band (two filled traces named `<level>% prediction band`), the confidence band (two filled traces named `<level>% confidence band`), the fitted curve (`lines`, 100 grid points over the observed X range, named `Fitted <equation label>`), and the observed points (`markers`, named with the Y column title). The bottom panel draws `Standardized residuals` against observed X, with a zero line, dashed lines at `-2` and `+2`, and a `±2` label.
 - For a global fit that is available, the top panel draws each Y column in table order: its prediction band (`<level>% prediction band: <Y title>`), its confidence band (`<level>% confidence band: <Y title>`), its fitted curve (`Fitted <Y title>: <equation label>`), and its observed points (named with the Y column title). Below the top panel there is one stacked residual panel per Y column, named `<Y title>: standardized residuals`, with Y axis title `Standardized residual: <Y title>` and the same zero and `±2` threshold lines. The last panel has the X axis title.
 - Prediction bands use the fit's delta-method limits and display color with alpha `0.12`, the same fill as regression prediction bands. Confidence bands use alpha `0.28`. Both are omitted when the fit has no band points (all parameters fixed, singular covariance, or weighted fit for prediction bands), and the fit note appears in graph notes. Residual panels are still drawn.
@@ -203,12 +203,12 @@ hidden and only the notes are shown.
   linear regression instead of this graph panel.
 - No sorting or curve joining; line graphs connect points in table row order and break
   at skipped rows. No jitter or smoothing. Regression graphs support one Y column and
-  straight-line fits only. Nonlinear curve graphs support one built-in equation, or a
-  single-Y user-defined equation, with the fitted curve, observed points, confidence and
-  prediction bands, and residual panels: one Y column for separate fits, or at least two Y
-  columns when `shared_parameters` is set. Custom equations do not support shared
-  parameters, interpolation, profile intervals, or ROUT. Prediction bands are omitted
-  when the fit has no band points, such as weighted fits.
+  straight-line fits only. Nonlinear curve graphs support one built-in or user-defined
+  equation, with the fitted curve, observed points, confidence and prediction bands, and
+  residual panels: one Y column for separate fits, or at least two Y columns when
+  `shared_parameters` is set. Custom equations support shared parameters but do not
+  support interpolation, profile intervals, or ROUT. Prediction bands are omitted when
+  the fit has no band points, such as weighted fits.
 - Per-series styles cover colors and point shapes only; per-series point sizes, line
   widths, and custom legend styling are not supported yet.
 - Core/style settings persist per table on **Update graph** (ADR 0007).

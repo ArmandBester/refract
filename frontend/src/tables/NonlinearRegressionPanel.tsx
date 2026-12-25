@@ -153,6 +153,7 @@ export default function NonlinearRegressionPanel({
       equation,
       sharedParameters,
       constraints.fixed_values,
+      parameterNames,
     );
     setApplied({
       equation,
@@ -164,7 +165,7 @@ export default function NonlinearRegressionPanel({
       initial_values: isCustom ? initialValues : null,
       fixed_values: constraints.fixed_values,
       bounds: constraints.bounds,
-      shared_parameters: isCustom ? null : shared.length > 0 ? shared : null,
+      shared_parameters: shared.length > 0 ? shared : null,
       interpolation_y: isCustom ? null : interpolation.values,
       weight_by: weightBy,
       ci_method: ciMethod,
@@ -183,13 +184,13 @@ export default function NonlinearRegressionPanel({
             Fits the selected equation to each Y column by least squares. A
             user-defined equation uses X, declared parameters, safe arithmetic and
             a small function list, with required initial values. Custom equations
-            support fixed values, bounds, weighting, and Wald intervals only.
-            Shared parameters use one value across all Y columns. Optional target Y
-            values solve the fitted curve for X inside the observed X range, with
-            delta-method confidence intervals. Starting values come from the data
-            unless the request gives them explicitly. Rows with missing or
-            non-numeric X or Y are excluded and counted. Results update after each
-            save.
+            support fixed values, bounds, weighting, shared parameters, and Wald
+            intervals only; interpolation is not supported. Shared parameters use
+            one value across all Y columns. Optional target Y values solve the fitted
+            curve for X inside the observed X range, with delta-method confidence
+            intervals. Starting values come from the data unless the request gives
+            them explicitly. Rows with missing or non-numeric X or Y are excluded and
+            counted. Results update after each save.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Recalculating…</span>}
@@ -344,8 +345,8 @@ export default function NonlinearRegressionPanel({
           drafts={constraintDrafts}
           onChange={setConstraintDrafts}
           parameterNames={isCustom ? customParameterNames : undefined}
-          sharedParameters={isCustom ? undefined : sharedParameters}
-          onSharedChange={isCustom ? undefined : setSharedParameters}
+          sharedParameters={sharedParameters}
+          onSharedChange={setSharedParameters}
           initialValues={isCustom ? initialDraft : undefined}
           onInitialChange={isCustom ? setInitialDraft : undefined}
         />

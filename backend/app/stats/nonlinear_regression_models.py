@@ -182,7 +182,6 @@ class NonlinearRegressionParams(BaseModel):
             self.custom_equation,
             self.initial_values,
             self.fixed_values,
-            shared_parameters=self.shared_parameters,
             interpolation_y=self.interpolation_y,
         )
         if self.equation == "custom":

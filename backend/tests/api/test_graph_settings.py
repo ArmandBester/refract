@@ -372,6 +372,7 @@ def test_xy_custom_equation_settings_roundtrip(app_factory) -> None:
             "initial_values": {"b": 1.0},
             "fixed_values": {"a": 2.0},
             "bounds": {"b": {"lower": 1.0, "upper": 2.0}},
+            "shared_parameters": ["b"],
             "weight_by": "inverse_y_squared",
         }
         saved = client.put(
@@ -385,6 +386,7 @@ def test_xy_custom_equation_settings_roundtrip(app_factory) -> None:
         assert params["initial_values"] == {"b": 1.0}
         assert params["fixed_values"] == {"a": 2.0}
         assert params["bounds"] == {"b": {"lower": 1.0, "upper": 2.0}}
+        assert params["shared_parameters"] == ["b"]
         loaded = client.get(f"/api/tables/{table['id']}/graphs/xy/settings")
         assert loaded.status_code == 200
         assert loaded.json() == saved.json()

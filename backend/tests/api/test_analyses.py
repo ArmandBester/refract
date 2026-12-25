@@ -4593,13 +4593,18 @@ def test_nonlinear_regression_custom_equation_endpoint(app_factory) -> None:
             {**base, "ci_method": "profile"},
             {**base, "robust_method": "rout"},
             {**base, "interpolation_y": [3.0]},
-            {**base, "shared_parameters": ["b"]},
         ):
             unsupported = client.post(
                 f"/api/tables/{table['id']}/analyses/nonlinear-regression",
                 json=rejected,
             )
             assert unsupported.status_code == 422
+        single_shared = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json={**base, "shared_parameters": ["b"]},
+        )
+        assert single_shared.status_code == 422
+        assert "at least two Y columns" in single_shared.json()["detail"]
         comparison = client.post(
             f"/api/tables/{table['id']}/analyses/nonlinear-model-comparison",
             json={
@@ -4610,7 +4615,56 @@ def test_nonlinear_regression_custom_equation_endpoint(app_factory) -> None:
         assert comparison.status_code == 422
 
 
-def test_nonlinear_parameter_comparison_endpoint(app_factory) -> None:
+def test_nonlinear_regression_custom_global_endpoint(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            kind="xy",
+            columns=[
+                {"title": "X", "role": "x", "group": None},
+                {"title": "Y1", "role": "y", "group": None},
+                {"title": "Y2", "role": "y", "group": None},
+            ],
+            rows=[
+                [
+                    str(x),
+                    f"{2.0 + 1.5 * x + (0.08 if x % 2 else -0.08):.5f}",
+                    f"{4.0 + 1.5 * x + (-0.06 if x % 2 else 0.06):.5f}",
+                ]
+                for x in range(1, 8)
+            ],
+        )
+        custom = {"expression": "a + b * X", "parameters": ["a", "b"]}
+        payload = {
+            "equation": "custom",
+            "custom_equation": custom,
+            "initial_values": {"a": 0.0, "b": 1.0},
+            "shared_parameters": ["b"],
+        }
+        response = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json=payload,
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["params"]["custom_equation"] == custom
+        assert data["params"]["shared_parameters"] == ["b"]
+        assert data["y_results"] == []
+        fit = data["global_fit"]
+        assert fit["available"] is True
+        assert fit["equation"] == "custom"
+        assert fit["equation_label"] == "user-defined equation"
+        assert fit["formula"] == "Y = a + b * X"
+        assert [param["name"] for param in fit["parameters"]] == ["b"]
+        assert [item["title"] for item in data["global_y_results"]] == ["Y1", "Y2"]
+        assert [
+            [param["name"] for param in item["parameters"]] for item in data["global_y_results"]
+        ] == [["a"], ["a"]]
+        assert len(data["global_y_results"][0]["curve"]) == 100
+        assert "user-defined equation" in data["summary"]
+
     with app_factory("single_user") as client:
         project_id = _create_project(client)
         table = _create_table(

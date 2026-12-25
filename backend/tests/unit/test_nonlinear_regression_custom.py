@@ -89,12 +89,19 @@ def test_custom_equation_validates_expression_and_options() -> None:
             initial_values={"a": 0.0, "b": 1.0},
             interpolation_y=[2.0],
         )
+    shared = NonlinearRegressionParams(
+        equation="custom",
+        custom_equation=CUSTOM_LINE,
+        initial_values={"a": 0.0, "b": 1.0},
+        shared_parameters=["b"],
+    )
+    assert shared.shared_parameters == ["b"]
     with pytest.raises(ValidationError):
         NonlinearRegressionParams(
             equation="custom",
             custom_equation=CUSTOM_LINE,
             initial_values={"a": 0.0, "b": 1.0},
-            shared_parameters=["b"],
+            shared_parameters=["Bad"],
         )
     with pytest.raises(ValidationError):
         NonlinearRegressionParams(
@@ -185,6 +192,80 @@ def test_custom_equation_non_finite_curve_is_unavailable() -> None:
     assert fit.available is False
     assert fit.note is not None
     assert "could not be evaluated" in fit.note
+
+
+def _compute_global(**kwargs):
+    data = NonlinearRegressionInput(
+        table_id=1,
+        table_name="test",
+        kind="xy",
+        columns=[
+            NonlinearRegressionColumn(title="X", role="x"),
+            NonlinearRegressionColumn(title="Y1", role="y"),
+            NonlinearRegressionColumn(title="Y2", role="y"),
+        ],
+        rows=[
+            [
+                str(x),
+                f"{2.0 + 1.5 * x + (0.08 if x % 2 else -0.08):.5f}",
+                f"{4.0 + 1.5 * x + (-0.06 if x % 2 else 0.06):.5f}",
+            ]
+            for x in range(1, 8)
+        ],
+    )
+    params = NonlinearRegressionParams(
+        equation="custom",
+        custom_equation=CUSTOM_LINE,
+        initial_values={"a": 0.0, "b": 1.0},
+        shared_parameters=["b"],
+        **kwargs,
+    )
+    return compute_nonlinear_regression(data, params)
+
+
+def test_custom_global_fit_supports_shared_parameters() -> None:
+    result = _compute_global()
+    fit = result.global_fit
+    assert fit is not None
+    assert fit.available is True
+    assert fit.equation == "custom"
+    assert fit.equation_label == "user-defined equation"
+    assert fit.formula == "Y = a + b * X"
+    assert fit.fitted_parameter_count == 3
+    assert [parameter.name for parameter in fit.parameters] == ["b"]
+    assert len(result.global_y_results) == 2
+    assert [
+        [parameter.name for parameter in item.parameters] for item in result.global_y_results
+    ] == [["a"], ["a"]]
+    assert all(len(item.curve) == 100 for item in result.global_y_results)
+    assert "shared b" in result.summary
+
+
+def test_custom_global_fit_non_finite_curve_is_unavailable() -> None:
+    data = NonlinearRegressionInput(
+        table_id=1,
+        table_name="test",
+        kind="xy",
+        columns=[
+            NonlinearRegressionColumn(title="X", role="x"),
+            NonlinearRegressionColumn(title="Y1", role="y"),
+            NonlinearRegressionColumn(title="Y2", role="y"),
+        ],
+        rows=[["1", "2", "3"], ["2", "4", "5"], ["3", "6", "7"]],
+    )
+    result = compute_nonlinear_regression(
+        data,
+        NonlinearRegressionParams(
+            equation="custom",
+            custom_equation={"expression": "sqrt(-X) + a + b * X", "parameters": ["a", "b"]},
+            initial_values={"a": 1.0, "b": 1.0},
+            shared_parameters=["b"],
+        ),
+    )
+    assert result.global_fit is not None
+    assert result.global_fit.available is False
+    assert result.global_fit.note is not None
+    assert "could not be evaluated" in result.global_fit.note
 
 
 def test_custom_equation_rejected_in_global_and_comparison_models() -> None:

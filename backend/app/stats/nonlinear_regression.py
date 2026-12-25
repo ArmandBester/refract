@@ -6,7 +6,7 @@ import numpy as np
 
 from app.stats.column_data import cell_at, classify_cell
 from app.stats.common import AssumptionCheck, ResidualDiagnostics, shapiro_wilk, sign_runs_test
-from app.stats.nonlinear_regression_equations import EQUATIONS
+from app.stats.nonlinear_regression_custom import resolve_equation
 from app.stats.nonlinear_regression_fit import NonlinearFit, fit_nonlinear
 from app.stats.nonlinear_regression_global import fit_global_nonlinear
 from app.stats.nonlinear_regression_global_helpers import (
@@ -98,9 +98,9 @@ def compute_global_nonlinear(
     series: list[YSeriesData],
 ) -> NonlinearRegressionResult:
     """Return the analysis result for a shared-parameter global fit."""
-    definition = EQUATIONS[params.equation]
+    resolved = resolve_equation(params.equation, params.custom_equation)
     shared_set = set(params.shared_parameters or [])
-    shared_names = [name for name in definition.parameters if name in shared_set]
+    shared_names = [name for name in resolved.parameters if name in shared_set]
     computation = fit_global_nonlinear(
         equation=params.equation,
         confidence_level=params.confidence_level,
@@ -113,6 +113,7 @@ def compute_global_nonlinear(
         interpolation_y=params.interpolation_y,
         weight_by=params.weight_by,
         ci_method=params.ci_method,
+        custom_equation=params.custom_equation,
     )
     return NonlinearRegressionResult(
         table_id=data.table_id,

@@ -507,6 +507,56 @@ def test_nonlinear_custom_graph_supports_fixed_bounds_and_weighting() -> None:
     assert weighted.figure.data[2]["name"] == "Fitted user-defined equation"
 
 
+def test_nonlinear_custom_graph_supports_shared_parameters() -> None:
+    rows = [
+        [
+            str(x),
+            f"{2.0 + 1.5 * x + (0.08 if x % 2 else -0.08):.5f}",
+            f"{4.0 + 1.5 * x + (-0.06 if x % 2 else 0.06):.5f}",
+        ]
+        for x in range(1, 8)
+    ]
+    result = run_xy(
+        [("X", "x"), ("Y1", "y"), ("Y2", "y")],
+        rows,
+        graph_type="nonlinear",
+        equation="custom",
+        custom_equation=CUSTOM_LINE,
+        initial_values={"a": 0.0, "b": 1.0},
+        shared_parameters=["b"],
+    )
+    assert result.params.shared_parameters == ["b"]
+    assert [series.available for series in result.series] == [True, True]
+    assert [trace.get("name") for trace in result.figure.data] == [
+        None,
+        "95% prediction band: Y1",
+        None,
+        "95% confidence band: Y1",
+        "Fitted Y1: user-defined equation",
+        "Y1",
+        None,
+        "95% prediction band: Y2",
+        None,
+        "95% confidence band: Y2",
+        "Fitted Y2: user-defined equation",
+        "Y2",
+        "Y1: standardized residuals",
+        "Y2: standardized residuals",
+    ]
+    json.dumps(result.model_dump(), allow_nan=False)
+
+    with pytest.raises(GraphInputError, match="at least two Y columns"):
+        run_xy(
+            [("X", "x"), ("Y", "y")],
+            _custom_rows(),
+            graph_type="nonlinear",
+            equation="custom",
+            custom_equation=CUSTOM_LINE,
+            initial_values={"a": 0.0, "b": 1.0},
+            shared_parameters=["b"],
+        )
+
+
 def test_nonlinear_custom_graph_reports_evaluation_failure() -> None:
     result = run_xy(
         [("X", "x"), ("Y", "y")],
@@ -538,13 +588,6 @@ def test_nonlinear_custom_graph_validates_options() -> None:
             "graph_type": "nonlinear",
             "equation": "custom",
             "custom_equation": CUSTOM_LINE,
-        },
-        {
-            "graph_type": "nonlinear",
-            "equation": "custom",
-            "custom_equation": CUSTOM_LINE,
-            "initial_values": {"a": 0.0, "b": 1.0},
-            "shared_parameters": ["b"],
         },
         {
             "graph_type": "nonlinear",

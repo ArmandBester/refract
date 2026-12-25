@@ -15,10 +15,7 @@ from app.stats.common import (
     NormalityTest,
     ResidualDiagnostics,
 )
-from app.stats.nonlinear_regression_equations import (
-    NonlinearEquation,
-    evaluate_equation,
-)
+from app.stats.nonlinear_regression_custom import Evaluator
 from app.stats.nonlinear_regression_models import (
     NonlinearGlobalFitResult,
     NonlinearGlobalYResult,
@@ -47,7 +44,7 @@ class GlobalFitComputation:
 
 @dataclass(frozen=True)
 class GlobalCurveEvaluator:
-    equation: NonlinearEquation
+    evaluate: Evaluator
     parameter_names: tuple[str, ...]
     fixed: dict[str, float]
     shared_set: set[str]
@@ -63,7 +60,7 @@ class GlobalCurveEvaluator:
                 trial[name] = float(theta_vector[self.shared_index[name]])
             else:
                 trial[name] = float(theta_vector[self.per_y_index[(y_index, name)]])
-        return evaluate_equation(self.equation, grid, trial)
+        return self.evaluate(grid, trial)
 
 
 class YCheckSource(Protocol):

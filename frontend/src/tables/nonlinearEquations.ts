@@ -252,8 +252,9 @@ export function selectedNonlinearSharedParameters(
   equation: NonlinearEquation,
   sharedParameters: string[],
   fixedValues?: Record<string, number> | null,
+  parameterNames?: string[],
 ): string[] {
-  return nonlinearParameterNames(equation).filter(
+  return (parameterNames ?? nonlinearParameterNames(equation)).filter(
     (name) =>
       sharedParameters.includes(name) &&
       !(fixedValues && name in fixedValues),

@@ -1650,3 +1650,15 @@ panel and trace counts. Result views update their residual plot caption.
 - Added an XY graph check to the R `nls()` custom golden test plus unit, API,
   settings, and export tests. Updated `docs/graphs/xy.md`,
   `docs/stats/safe-equations.md`, and `docs/stats/nonlinear-regression.md`.
+
+### Phase 4 — Custom equations in shared-parameter XY graphs and global fits (slice 70)
+
+- Enabled shared parameters for custom equations in nonlinear regression global
+  fits and shared-parameter XY nonlinear graphs. Global fits now resolve custom
+  labels, formula, parameter names, and the safe evaluator; interpolation,
+  profile intervals, and ROUT remain HTTP 422 for custom equations.
+- Added an R `nls()` golden fixture (`backend/tests/golden/nonlinear_custom_global/`)
+  with three custom global cases covering shared and per-Y parameters, fixed
+  values, bounds, and weighting. Added global and shared XY graph golden tests,
+  unit and API tests, settings coverage, frontend shared-parameter controls, and
+  updated the nonlinear regression, safe equation, and XY graph docs.

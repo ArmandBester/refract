@@ -230,6 +230,13 @@ function XyGraphPanelContent({
       }
       fixedValues = constraints.fixed_values;
       bounds = constraints.bounds;
+      const selectedShared = selectedNonlinearSharedParameters(
+        equation,
+        sharedParameters,
+        constraints.fixed_values,
+        isCustom ? customParameterNames : undefined,
+      );
+      shared = selectedShared.length > 0 ? selectedShared : null;
       if (customGraph) {
         const custom = buildCustomEquation(
           customExpression,
@@ -244,12 +251,6 @@ function XyGraphPanelContent({
         customEquation = custom.custom_equation;
         initialValuesForParams = custom.initial_values;
       } else {
-        const selectedShared = selectedNonlinearSharedParameters(
-          equation,
-          sharedParameters,
-          constraints.fixed_values,
-        );
-        shared = selectedShared.length > 0 ? selectedShared : null;
         const parsedInterpolation = parseInterpolationTargets(interpolationDraft);
         if (parsedInterpolation.error !== null) {
           setFormError(parsedInterpolation.error);
@@ -321,10 +322,11 @@ function XyGraphPanelContent({
             Nonlinear curves use one selected equation and draw observed points,
             the fitted curve, confidence and prediction bands, and a residual plot below.
             A user-defined equation uses X, declared parameters, safe arithmetic, and a
-            small function list, with required initial values; it fits one Y column and
-            does not support shared parameters or interpolation. Shared parameters fit all
-            Y columns together and draw one band and residual panel per Y column. Multi-Y
-            graphs accept optional per-series colors and point shapes in Y-column order.
+            small function list, with required initial values. It fits one Y column, or
+            multiple Y columns when shared parameters are selected; interpolation is not
+            supported. Shared parameters fit all Y columns together and draw one band and
+            residual panel per Y column. Multi-Y graphs accept optional per-series colors
+            and point shapes in Y-column order.
             Optional target Y values mark interpolated X values with horizontal confidence
             interval bars. Fixed values and bounds are optional.
           </p>
@@ -437,8 +439,8 @@ function XyGraphPanelContent({
             drafts={constraintDrafts}
             onChange={setConstraintDrafts}
             parameterNames={isCustom ? customParameterNames : undefined}
-            sharedParameters={isCustom ? undefined : sharedParameters}
-            onSharedChange={isCustom ? undefined : setSharedParameters}
+            sharedParameters={sharedParameters}
+            onSharedChange={setSharedParameters}
             initialValues={isCustom ? initialDraft : undefined}
             onInitialChange={isCustom ? setInitialDraft : undefined}
           />

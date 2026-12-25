@@ -45,7 +45,6 @@ def validate_custom_options(
     initial_values: dict[str, float] | None,
     fixed_values: dict[str, float] | None,
     *,
-    shared_parameters: list[str] | None = None,
     interpolation_y: list[float] | None = None,
 ) -> tuple[str, ...] | None:
     """Validate custom equation presence and unsupported options; return its parameters."""
@@ -58,8 +57,6 @@ def validate_custom_options(
     parameters = tuple(custom_equation.parameters)
     if interpolation_y:
         raise ValueError("Interpolation is not supported for custom equations.")
-    if shared_parameters:
-        raise ValueError("Shared parameters are not supported for custom equations.")
     fixed = fixed_values or {}
     free_count = sum(name not in fixed for name in parameters)
     if free_count > 0 and initial_values is None:
