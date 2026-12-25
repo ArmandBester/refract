@@ -23,7 +23,7 @@ MAX_AST_DEPTH = 20
 MAX_PARAMETERS = 8
 MAX_PARAMETER_NAME_LENGTH = 32
 
-NAME_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+NAME_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 Evaluator = Callable[[np.ndarray, dict[str, float]], np.ndarray]
 Value = float | np.ndarray

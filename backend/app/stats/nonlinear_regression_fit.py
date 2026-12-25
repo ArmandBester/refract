@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
+from functools import partial
 
 import numpy as np
 from scipy import stats
@@ -92,32 +93,15 @@ def fit_nonlinear(
     n = int(xs.size)
     resolved_start: dict[str, float] = dict(initial_values) if initial_values is not None else {}
 
-    def unavailable_fit(
-        equation_arg: NonlinearEquation,
-        n_arg: int,
-        parameter_count_arg: int,
-        fitted_parameter_count_arg: int,
-        note: str,
-        initial_values_arg: dict[str, float],
-        weighted_out_pairs: int = 0,
-        domain_out_pairs: int = 0,
-    ) -> NonlinearFit:
-        return build_unavailable_fit(
-            resolved.equation,
-            n_arg,
-            parameter_count_arg,
-            fitted_parameter_count_arg,
-            note,
-            initial_values_arg,
-            weighted_out_pairs=weighted_out_pairs,
-            domain_out_pairs=domain_out_pairs,
-            label=resolved.label,
-            formula=resolved.formula,
-        )
+    unavailable_fit = partial(
+        build_unavailable_fit,
+        resolved.equation,
+        label=resolved.label,
+        formula=resolved.formula,
+    )
 
     if n < fitted_count + 1:
         return unavailable_fit(
-            equation,
             n,
             parameter_count,
             fitted_count,
@@ -129,7 +113,6 @@ def fit_nonlinear(
         )
     if float(xs.min()) == float(xs.max()):
         return unavailable_fit(
-            equation,
             n,
             parameter_count,
             fitted_count,
@@ -139,10 +122,9 @@ def fit_nonlinear(
             domain_out_pairs=domain_out,
         )
     if initial_values is None:
-        if resolved.custom:
+        if resolved.equation == "custom":
             if fitted_count > 0:
                 return unavailable_fit(
-                    equation,
                     n,
                     parameter_count,
                     fitted_count,
@@ -185,7 +167,6 @@ def fit_nonlinear(
             else "Starting values lie outside the parameter bounds"
         )
         return unavailable_fit(
-            equation,
             n,
             parameter_count,
             fitted_count,
@@ -232,7 +213,6 @@ def fit_nonlinear(
             )
         except _NonFiniteModel:
             return unavailable_fit(
-                equation,
                 n,
                 parameter_count,
                 fitted_count,
@@ -243,7 +223,6 @@ def fit_nonlinear(
             )
         except (ValueError, FloatingPointError, np.linalg.LinAlgError):
             return unavailable_fit(
-                equation,
                 n,
                 parameter_count,
                 fitted_count,
@@ -254,7 +233,6 @@ def fit_nonlinear(
             )
         if not bool(result.success):
             return unavailable_fit(
-                equation,
                 n,
                 parameter_count,
                 fitted_count,
@@ -272,7 +250,6 @@ def fit_nonlinear(
     values = {name: fixed[name] if name in fixed else free_values[name] for name in parameter_names}
     if not all(math.isfinite(value) for value in values.values()):
         return unavailable_fit(
-            equation,
             n,
             parameter_count,
             fitted_count,
@@ -484,7 +461,6 @@ def fit_nonlinear(
     )
     if not all_finite:
         return unavailable_fit(
-            equation,
             n,
             parameter_count,
             fitted_count,

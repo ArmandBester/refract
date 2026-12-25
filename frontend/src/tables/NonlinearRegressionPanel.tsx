@@ -105,18 +105,6 @@ export default function NonlinearRegressionPanel({
         setFormError("Enter at least one parameter name for the custom equation.");
         return;
       }
-      if (ciMethod !== "wald") {
-        setFormError("Custom equations support Wald confidence intervals only.");
-        return;
-      }
-      if (robustMethod !== "none") {
-        setFormError("ROUT robust fitting is not supported for custom equations.");
-        return;
-      }
-      if (interpolationDraft.trim() !== "") {
-        setFormError("Interpolation is not supported for custom equations.");
-        return;
-      }
     }
     const constraints = parseNonlinearConstraintDrafts(
       equation,

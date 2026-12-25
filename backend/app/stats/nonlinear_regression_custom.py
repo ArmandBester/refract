@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from app.fitting.safe_expr import compile_expression
 from app.stats.nonlinear_regression_equation_definitions import EQUATIONS, NonlinearEquation
@@ -19,13 +19,11 @@ class CustomEquation(BaseModel):
     """Explicit user-defined equation as an expression and parameter names."""
 
     expression: str
-    parameters: list[str]
+    parameters: list[str] = Field(min_length=1)
 
     @model_validator(mode="after")
     def _validate_expression(self) -> CustomEquation:
         self.expression = self.expression.strip()
-        if len(self.parameters) == 0:
-            raise ValueError("At least one parameter is required.")
         compile_expression(self.expression, self.parameters)
         return self
 
@@ -39,7 +37,6 @@ class ResolvedNonlinearEquation:
     formula: str
     parameters: tuple[str, ...]
     evaluate: Evaluator
-    custom: bool = False
 
 
 def resolve_equation(
@@ -56,7 +53,6 @@ def resolve_equation(
             formula=f"Y = {custom_equation.expression}",
             parameters=tuple(custom_equation.parameters),
             evaluate=compile_expression(custom_equation.expression, custom_equation.parameters),
-            custom=True,
         )
     definition = EQUATIONS[equation]
     return ResolvedNonlinearEquation(
