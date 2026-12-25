@@ -85,6 +85,12 @@ skipped; CI sets this flag.
 Graph export tests and local exports require Chrome or Chromium on the machine; the
 Docker image includes it. See `docs/graphs/export.md`.
 
+Analyses run in a small process pool with a hard timeout and per-worker memory
+limit. Successful results are cached by content hash. Defaults are
+`ANALYSIS_POOL_WORKERS=2`, `ANALYSIS_TIMEOUT_SECONDS=60`,
+`ANALYSIS_MEMORY_LIMIT_MB=1024`, and `ANALYSIS_CACHE_MAX_ENTRIES=500`; see
+`docs/adr/0010-analysis-jobs.md`.
+
 ## Project layout
 
 - `backend/app/` — FastAPI app (`api`, `core`, `db`, `models`, `services`, `stats`,
@@ -116,6 +122,8 @@ Docker image includes it. See `docs/graphs/export.md`.
   per-table graph core/style settings.
 - [docs/adr/0008-saved-analyses.md](docs/adr/0008-saved-analyses.md) — saved analysis
   snapshots, staleness fingerprints, and pinned result cards.
+- [docs/adr/0010-analysis-jobs.md](docs/adr/0010-analysis-jobs.md) — analysis process
+  pool, limits, and content-hash result cache.
 - [docs/stats/descriptive.md](docs/stats/descriptive.md) — descriptive statistics
   formulas, references, and validation.
 - [docs/stats/two-group.md](docs/stats/two-group.md) — two-group test parameters,

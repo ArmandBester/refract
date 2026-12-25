@@ -12,6 +12,8 @@ import app.services.saved_analyses as saved_service
 from app.core.config import Settings
 from app.db.base import Base
 from app.db.session import create_engine_from_url, make_session_factory
+from app.jobs.analysis_executor import AnalysisExecutor
+from app.jobs.analysis_pool import AnalysisPool
 from app.main import create_app
 from app.models import DataTable, SavedAnalysis, SavedAnalysisRecomputeJob
 
@@ -107,7 +109,7 @@ def _gate_first_analysis(monkeypatch) -> tuple[threading.Event, threading.Event]
     blocked = False
     original_run = saved_service._run_analysis
 
-    def slow_run(table, analysis_key, params):
+    def slow_run(db, executor, table, analysis_key, params):
         nonlocal blocked
         with lock:
             should_block = not blocked
@@ -116,7 +118,7 @@ def _gate_first_analysis(monkeypatch) -> tuple[threading.Event, threading.Event]
             started.set()
             if not release.wait(timeout=5):
                 raise RuntimeError("test gate timed out")
-        return original_run(table, analysis_key, params)
+        return original_run(db, executor, table, analysis_key, params)
 
     monkeypatch.setattr(saved_service, "_run_analysis", slow_run)
     return started, release
@@ -784,17 +786,19 @@ def test_bulk_recompute_only_one_worker_claims_job(app_factory, monkeypatch) -> 
         calls_lock = threading.Lock()
         real_run = saved_service._run_analysis
 
-        def counting_run(table, analysis_key, params):
+        def counting_run(db, executor, table, analysis_key, params):
             with calls_lock:
                 calls.append(1)
-            return real_run(table, analysis_key, params)
+            return real_run(db, executor, table, analysis_key, params)
 
         monkeypatch.setattr(saved_service, "_run_analysis", counting_run)
         started, release = _gate_first_analysis(monkeypatch)
 
+        analysis_executor = client.app.state.analysis_executor
+
         def worker() -> None:
             with session_factory() as db:
-                saved_service.run_recompute_job(db, table_id)
+                saved_service.run_recompute_job(db, table_id, analysis_executor)
 
         threads = [threading.Thread(target=worker) for _ in range(2)]
         try:
@@ -840,7 +844,7 @@ def test_two_simultaneous_recompute_requests_start_one_worker(app_factory, monke
         starts: list[int] = []
         starts_lock = threading.Lock()
 
-        def fake_worker(session_factory, worker_table_id: int) -> None:
+        def fake_worker(session_factory, worker_table_id: int, analysis_executor) -> None:
             with starts_lock:
                 starts.append(worker_table_id)
 
@@ -1031,7 +1035,12 @@ def test_restart_marks_running_recompute_job_as_interrupted(
             "summary": saved_row.summary,
             "table_fingerprint": saved_row.table_fingerprint,
         }
-        saved_service.recompute_saved_analysis(db, saved_row)
+        pool = AnalysisPool(workers=1, timeout_seconds=10, memory_limit_mb=1024)
+        executor = AnalysisExecutor(pool)
+        try:
+            saved_service.recompute_saved_analysis(db, saved_row, executor)
+        finally:
+            executor.close()
         snapshot["version"] = saved_row.version
         saved_service._store_recompute_batch(db, table_row, [snapshot])
         db.add(

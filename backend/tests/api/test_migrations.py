@@ -43,6 +43,7 @@ def test_migrations_upgrade_fresh_database(
         "projects",
         "tables",
         "saved_analysis_recompute_jobs",
+        "analysis_cache",
     } <= tables
     assert "graph_export_defaults" in table_columns
     assert "graph_settings" in table_columns

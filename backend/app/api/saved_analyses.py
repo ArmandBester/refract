@@ -6,7 +6,7 @@ from typing import Literal, cast
 from fastapi import APIRouter, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import CurrentUser, DbDep
+from app.api.deps import AnalysisExecutorDep, CurrentUser, DbDep
 from app.api.schemas import (
     SavedAnalysisCreate,
     SavedAnalysisDetailOut,
@@ -102,10 +102,11 @@ def create_saved_analysis(
     payload: SavedAnalysisCreate,
     current_user: CurrentUser,
     db: DbDep,
+    executor: AnalysisExecutorDep,
 ) -> SavedAnalysisSummaryOut:
     table = _get_owned_table(current_user, db, table_id)
     try:
-        saved = service.create_saved_analysis(db, table, payload)
+        saved = service.create_saved_analysis(db, table, payload, executor)
     except SavedAnalysisError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
@@ -123,13 +124,14 @@ def recompute_stale_saved_analyses(
     request: Request,
     current_user: CurrentUser,
     db: DbDep,
+    executor: AnalysisExecutorDep,
 ) -> SavedAnalysisRecomputeJobOut:
     table = _get_owned_table(current_user, db, table_id)
     job, should_start = service.start_recompute_job(db, table)
     if should_start:
         try:
             request.app.state.recompute_executor.submit(
-                run_bulk_recompute_job, request.app.state.session_factory, table.id
+                run_bulk_recompute_job, request.app.state.session_factory, table.id, executor
             )
         except Exception as exc:
             logger.exception("Could not submit bulk recompute job for table %s", table.id)
@@ -235,11 +237,14 @@ def update_saved_analysis(
     response_model=SavedAnalysisSummaryOut,
 )
 def recompute_saved_analysis(
-    saved_id: int, current_user: CurrentUser, db: DbDep
+    saved_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    executor: AnalysisExecutorDep,
 ) -> SavedAnalysisSummaryOut:
     saved = _get_owned_saved(db, current_user, saved_id)
     try:
-        updated = service.recompute_saved_analysis(db, saved)
+        updated = service.recompute_saved_analysis(db, saved, executor)
     except SavedAnalysisError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)

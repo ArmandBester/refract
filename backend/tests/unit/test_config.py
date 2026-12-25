@@ -37,6 +37,10 @@ def test_default_settings() -> None:
     assert settings.session_cookie_name == "refract_session"
     assert settings.cookie_secure is False
     assert settings.session_ttl_hours == 168
+    assert settings.analysis_pool_workers == 2
+    assert settings.analysis_timeout_seconds == 60.0
+    assert settings.analysis_memory_limit_mb == 1024
+    assert settings.analysis_cache_max_entries == 500
 
 
 def test_invalid_auth_mode_rejected() -> None:
@@ -47,3 +51,14 @@ def test_invalid_auth_mode_rejected() -> None:
 def test_invalid_session_ttl_rejected() -> None:
     with pytest.raises(ValidationError):
         Settings(session_ttl_hours=0)
+
+
+def test_invalid_analysis_limits_rejected() -> None:
+    with pytest.raises(ValidationError):
+        Settings(analysis_pool_workers=0)
+    with pytest.raises(ValidationError):
+        Settings(analysis_timeout_seconds=0)
+    with pytest.raises(ValidationError):
+        Settings(analysis_memory_limit_mb=0)
+    with pytest.raises(ValidationError):
+        Settings(analysis_cache_max_entries=-1)

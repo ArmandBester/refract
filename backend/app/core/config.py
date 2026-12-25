@@ -18,3 +18,7 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     single_user_username: str = "local"
     static_dir: str = "static"
+    analysis_pool_workers: int = Field(default=2, ge=1)
+    analysis_timeout_seconds: float = Field(default=60.0, gt=0)
+    analysis_memory_limit_mb: int = Field(default=1024, ge=1)
+    analysis_cache_max_entries: int = Field(default=500, ge=0)

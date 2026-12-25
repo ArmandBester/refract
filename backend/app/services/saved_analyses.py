@@ -4,7 +4,6 @@ import copy
 from datetime import UTC, datetime
 from typing import Any
 
-from pydantic import BaseModel, ValidationError
 from sqlalchemy import case, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -14,6 +13,7 @@ from app.api.schemas import (
     SavedAnalysisCreate,
     SavedAnalysisUpdate,
 )
+from app.jobs.analysis_executor import AnalysisError, AnalysisExecutor
 from app.models import (
     DataTable,
     Project,
@@ -82,26 +82,22 @@ def _spec_for(analysis_key: str) -> AnalysisSpec:
 
 
 def _run_analysis(
-    table: DataTable, analysis_key: str, params_payload: Any
+    db: Session,
+    executor: AnalysisExecutor,
+    table: DataTable,
+    analysis_key: str,
+    params_payload: Any,
 ) -> tuple[AnalysisSpec, dict[str, Any], dict[str, Any], str]:
     spec = _spec_for(analysis_key)
     try:
-        resolved = spec.params_model.model_validate(params_payload)
-    except ValidationError as exc:
-        first = exc.errors()[0]["msg"] if exc.errors() else str(exc)
-        raise SavedAnalysisError(f"Invalid analysis parameters: {first}") from exc
-    try:
-        result: BaseModel = spec.run(table, resolved)
-    except ValueError as exc:
+        execution = executor.run(db, table, analysis_key, params_payload)
+    except AnalysisError as exc:
         raise SavedAnalysisError(str(exc)) from exc
-    summary = getattr(result, "summary", "")
-    result_payload = result.model_dump(mode="json")
-    params_resolved = resolved.model_dump(mode="json")
-    return spec, params_resolved, result_payload, summary if isinstance(summary, str) else ""
+    return spec, execution.params, execution.result, execution.summary
 
 
 def create_saved_analysis(
-    db: Session, table: DataTable, payload: SavedAnalysisCreate
+    db: Session, table: DataTable, payload: SavedAnalysisCreate, executor: AnalysisExecutor
 ) -> SavedAnalysis:
     spec = _spec_for(payload.analysis_key)
     count = db.scalar(
@@ -110,7 +106,7 @@ def create_saved_analysis(
     if (count or 0) >= MAX_SAVED_ANALYSES:
         raise SavedAnalysisError(f"A table can have at most {MAX_SAVED_ANALYSES} saved analyses.")
     _, params_resolved, result_payload, summary = _run_analysis(
-        table, payload.analysis_key, payload.params
+        db, executor, table, payload.analysis_key, payload.params
     )
     title = payload.title.strip() if payload.title is not None else spec.label
     if not title:
@@ -157,10 +153,12 @@ def update_saved_analysis(
     return saved
 
 
-def recompute_saved_analysis(db: Session, saved: SavedAnalysis) -> SavedAnalysis:
+def recompute_saved_analysis(
+    db: Session, saved: SavedAnalysis, executor: AnalysisExecutor
+) -> SavedAnalysis:
     table = saved.table
     _, params_resolved, result_payload, summary = _run_analysis(
-        table, saved.analysis_key, saved.params
+        db, executor, table, saved.analysis_key, saved.params
     )
     saved.params = params_resolved
     saved.result = result_payload
@@ -302,7 +300,11 @@ def _skipped_item(saved: SavedAnalysis, previous_summary: str, reason: str) -> d
 
 
 def _recompute_one(
-    db: Session, table: DataTable, saved: SavedAnalysis, expected_version: int
+    db: Session,
+    executor: AnalysisExecutor,
+    table: DataTable,
+    saved: SavedAnalysis,
+    expected_version: int,
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
     previous_summary = saved.summary
     try:
@@ -318,7 +320,7 @@ def _recompute_one(
     }
     try:
         _, params_resolved, result_payload, summary = _run_analysis(
-            table, saved.analysis_key, saved.params
+            db, executor, table, saved.analysis_key, saved.params
         )
     except SavedAnalysisError as exc:
         return _not_recomputed_item(saved, previous_summary, "failed", str(exc)), None
@@ -396,7 +398,7 @@ def _table_snapshot(table: DataTable) -> DataTable:
     )
 
 
-def run_recompute_job(db: Session, table_id: int) -> None:
+def run_recompute_job(db: Session, table_id: int, executor: AnalysisExecutor) -> None:
     claimed_id = db.scalar(
         update(SavedAnalysisRecomputeJob)
         .where(
@@ -422,7 +424,7 @@ def run_recompute_job(db: Session, table_id: int) -> None:
     for saved in stale:
         if _cancel_requested(db, job.id):
             break
-        item, undo_entry = _recompute_one(db, table, saved, saved.version)
+        item, undo_entry = _recompute_one(db, executor, table, saved, saved.version)
         if undo_entry is not None:
             undo_entries.append(undo_entry)
         job.items = [*job.items, item]

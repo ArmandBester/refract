@@ -1,0 +1,51 @@
+from __future__ import annotations
+
+import os
+
+import pytest
+
+from app.jobs.analysis_pool import AnalysisPool, AnalysisTimeoutError
+
+
+def _descriptive_task() -> dict:
+    return {
+        "analysis_key": "descriptive",
+        "params": {"confidence_level": 0.95, "frequency_bins": 10, "alpha": 0.05},
+        "table": {
+            "id": 1,
+            "name": "Example",
+            "kind": "column",
+            "columns": [{"title": "A", "role": "value", "group": None}],
+            "rows": [["1"], ["2"], ["4"]],
+        },
+    }
+
+
+def test_pool_runs_analysis_in_child_process_and_replaces_timed_out_worker() -> None:
+    pool = AnalysisPool(workers=1, timeout_seconds=10, memory_limit_mb=1024)
+    try:
+        first = pool.run(_descriptive_task())
+        assert first["ok"] is True
+        assert first["worker_pid"] != os.getpid()
+        assert first["result"]["columns"][0]["mean"] == pytest.approx(7.0 / 3.0)
+
+        with pytest.raises(AnalysisTimeoutError, match="timed out"):
+            pool.run(_descriptive_task(), timeout_seconds=0.000001)
+
+        second = pool.run(_descriptive_task())
+        assert second["ok"] is True
+        assert second["worker_pid"] != first["worker_pid"]
+        assert second["result"]["columns"][0]["mean"] == pytest.approx(7.0 / 3.0)
+    finally:
+        pool.close()
+
+
+def test_pool_memory_limit_returns_clear_failure() -> None:
+    pool = AnalysisPool(workers=1, timeout_seconds=10, memory_limit_mb=1)
+    try:
+        response = pool.run(_descriptive_task())
+        assert response["ok"] is False
+        assert response["kind"] == "memory"
+        assert "memory limit" in response["message"]
+    finally:
+        pool.close()

@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.jobs.analysis_executor import AnalysisExecutor
 from app.models import User
 from app.services.auth import get_user_by_session_token
 
@@ -28,6 +29,14 @@ def get_db(request: Request) -> Iterator[Session]:
 
 DbDep = Annotated[Session, Depends(get_db)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
+
+
+def get_analysis_executor(request: Request) -> AnalysisExecutor:
+    executor: AnalysisExecutor = request.app.state.analysis_executor
+    return executor
+
+
+AnalysisExecutorDep = Annotated[AnalysisExecutor, Depends(get_analysis_executor)]
 
 
 def get_current_user(request: Request, db: DbDep, settings: SettingsDep) -> User:
@@ -51,4 +60,11 @@ def get_current_user(request: Request, db: DbDep, settings: SettingsDep) -> User
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
-__all__ = ["CurrentUser", "DbDep", "SettingsDep", "get_current_user"]
+__all__ = [
+    "AnalysisExecutorDep",
+    "CurrentUser",
+    "DbDep",
+    "SettingsDep",
+    "get_analysis_executor",
+    "get_current_user",
+]

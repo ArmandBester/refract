@@ -1,6 +1,6 @@
 # Refract progress
 
-_Last updated: 2026-12-24_
+_Last updated: 2026-12-25_
 
 ## Done
 
@@ -1308,6 +1308,27 @@ panel and trace counts. Result views update their residual plot caption.
   graph-export, health, analysis-export, acceptance, migration, SPA, and saved-analysis API
   modules run on both SQLite and Postgres, plus Postgres-specific simultaneous-request tests. Docs: ADR 0008, ADR 0009, and ADR 0004 update.
 
+### Phase 3 — Process-pool analysis execution and result cache (slice 58)
+
+- Added `backend/app/jobs/analysis_pool.py` with lazy spawned workers, a hard
+  per-analysis timeout, a per-worker memory limit, worker replacement after timeout
+  or crash, and clear timeout/worker/memory failures.
+- Added `backend/app/jobs/analysis_executor.py` and the `analysis_cache` table
+  (migration `0014_analysis_cache`). Successful results are stored as JSON under a
+  SHA-256 key built from the analysis key, resolved params, table id and name, and
+  the analysis input fingerprint. Cache hits update the last-used time. Entries
+  above the configured limit are evicted least-recently-used first.
+- Analysis API routes and saved-analysis create, single recompute, and bulk
+  recompute paths now run through the executor. Existing response shapes stay the
+  same. Timeouts return 504; memory or worker failures return 503; input errors
+  still return 422.
+- Added explicit settings `ANALYSIS_POOL_WORKERS=2`, `ANALYSIS_TIMEOUT_SECONDS=60`,
+  `ANALYSIS_MEMORY_LIMIT_MB=1024`, and `ANALYSIS_CACHE_MAX_ENTRIES=500`.
+  See ADR 0010.
+- Tests cover child-process execution, timeout replacement, memory-limit failure,
+  cache keys, cache hits, cache eviction, typed errors, API timeout/cache behavior,
+  and migrations on SQLite and Postgres.
+
 ## Next
 
 1. Phase 2 work is complete through slice 37 (including the repeated-measures
@@ -1325,8 +1346,10 @@ panel and trace counts. Result views update their residual plot caption.
    plots for those regression analyses (slice 53), multiple linear regression
    residual plots (slice 54), and multiple linear regression influence and
    collinearity diagnostics (slice 55),    and analysis figure and diagnostic table
-   exports (slice 56), and saved analyses with pinned result cards (slice 57). Next Phase 3
-   slice: pick the next roadmap item from `docs/playbook/roadmap.md`.
+   exports (slice 56), saved analyses with pinned result cards (slice 57), and
+   process-pool analysis execution with a result cache (slice 58). Next slice:
+   async analysis jobs with SSE progress, then the next roadmap item from
+   `docs/playbook/roadmap.md`.
 2. Track Mean/SD/N summary-statistic entry and process-pool/content-hash result caching
    with SSE progress as later architecture/product slices.
 

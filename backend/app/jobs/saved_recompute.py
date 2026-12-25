@@ -6,15 +6,20 @@ import logging
 
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.jobs.analysis_executor import AnalysisExecutor
 from app.services import saved_analyses as service
 
 logger = logging.getLogger(__name__)
 
 
-def run_bulk_recompute_job(session_factory: sessionmaker[Session], table_id: int) -> None:
+def run_bulk_recompute_job(
+    session_factory: sessionmaker[Session],
+    table_id: int,
+    analysis_executor: AnalysisExecutor,
+) -> None:
     with session_factory() as db:
         try:
-            service.run_recompute_job(db, table_id)
+            service.run_recompute_job(db, table_id, analysis_executor)
         except Exception as exc:
             logger.exception("Bulk saved-analysis recompute failed for table %s", table_id)
             db.rollback()
