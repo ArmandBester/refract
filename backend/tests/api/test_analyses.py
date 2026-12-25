@@ -4310,6 +4310,7 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
             "shared_parameters": None,
             "interpolation_y": None,
             "weight_by": "none",
+            "ci_method": "wald",
         }
         assert data["x_column_index"] == 0
         assert data["x_column_title"] == "Time"
@@ -4361,6 +4362,23 @@ def test_nonlinear_regression_endpoint(app_factory) -> None:
         assert points[0]["target_y"] == 4.5
         assert 0.0 < points[0]["x"] < 8.0
         assert points[0]["ci_lower"] < points[0]["x"] < points[0]["ci_upper"]
+
+        profiled = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json={"equation": "one_phase_decay", "ci_method": "profile"},
+        )
+        assert profiled.status_code == 200
+        profiled_data = profiled.json()
+        assert profiled_data["params"]["ci_method"] == "profile"
+        assert all(
+            param["ci_lower"] < param["estimate"] < param["ci_upper"]
+            for param in profiled_data["y_results"][0]["fit"]["parameters"]
+        )
+        invalid_ci = client.post(
+            f"/api/tables/{table['id']}/analyses/nonlinear-regression",
+            json={"equation": "one_phase_decay", "ci_method": "bootstrap"},
+        )
+        assert invalid_ci.status_code == 422
 
         weighted = client.post(
             f"/api/tables/{table['id']}/analyses/nonlinear-regression",

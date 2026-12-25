@@ -19,7 +19,8 @@ from app.stats.nonlinear_regression_interpolation import (
     InterpolationPoint,
     interpolate_curve,
 )
-from app.stats.nonlinear_regression_models import NonlinearParameterBounds
+from app.stats.nonlinear_regression_models import CiMethod, NonlinearParameterBounds
+from app.stats.nonlinear_regression_profile import profile_intervals
 from app.stats.nonlinear_regression_uncertainty import (
     BandPoint,
     ResidualPoint,
@@ -125,6 +126,7 @@ def fit_nonlinear(
     bounds: dict[str, NonlinearParameterBounds] | None = None,
     interpolation_y: list[float] | None = None,
     weight_by: WeightChoice = "none",
+    ci_method: CiMethod = "wald",
 ) -> NonlinearFit:
     """Fit one equation by nonlinear least squares, with plain-language failures."""
     weighted = apply_weights(weight_by, xs, ys, equation)
@@ -349,6 +351,42 @@ def fit_nonlinear(
         if standard_errors is not None and fitted_count > 0
         else 0.0
     )
+    profile_cis: dict[str, tuple[float | None, float | None]] = {}
+    if (
+        ci_method == "profile"
+        and fitted_count > 0
+        and standard_errors is not None
+        and covariance_matrix is not None
+    ):
+
+        def profile_residual(trial: np.ndarray) -> np.ndarray | None:
+            try:
+                return residual(trial)
+            except _NonFiniteModel:
+                return None
+
+        theta_free = np.asarray([values[name] for name in free_names], dtype=float)
+        intervals = profile_intervals(
+            profile_residual,
+            theta_free,
+            lower_bounds,
+            upper_bounds,
+            standard_errors,
+            residual_se,
+            t_critical,
+        )
+        failed_names: list[str] = []
+        for name, interval in zip(free_names, intervals, strict=True):
+            profile_cis[name] = interval
+            if interval == (None, None):
+                failed_names.append(name)
+        if failed_names:
+            profile_note = (
+                "Profile confidence intervals are not available for: "
+                + ", ".join(failed_names)
+                + "."
+            )
+            note = f"{note} {profile_note}" if note else profile_note
     free_index = {name: index for index, name in enumerate(free_names)}
     fitted_parameters: list[FittedNonlinearParameter] = []
     for name in parameter_names:
@@ -363,6 +401,10 @@ def fit_nonlinear(
             fitted_parameters.append(FittedNonlinearParameter(name=name, estimate=estimate))
         elif standard_error > 0.0:
             t_value = estimate / standard_error
+            ci_lower: float | None = estimate - t_critical * standard_error
+            ci_upper: float | None = estimate + t_critical * standard_error
+            if name in profile_cis:
+                ci_lower, ci_upper = profile_cis[name]
             fitted_parameters.append(
                 FittedNonlinearParameter(
                     name=name,
@@ -370,8 +412,8 @@ def fit_nonlinear(
                     standard_error=standard_error,
                     t=t_value,
                     p_value=float(2.0 * stats.t.sf(abs(t_value), df)),
-                    ci_lower=estimate - t_critical * standard_error,
-                    ci_upper=estimate + t_critical * standard_error,
+                    ci_lower=ci_lower,
+                    ci_upper=ci_upper,
                 )
             )
         else:

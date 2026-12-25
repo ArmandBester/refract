@@ -111,6 +111,7 @@ def compute_global_nonlinear(
         series=series,
         interpolation_y=params.interpolation_y,
         weight_by=params.weight_by,
+        ci_method=params.ci_method,
     )
     return NonlinearRegressionResult(
         table_id=data.table_id,
@@ -198,6 +199,7 @@ def compute_nonlinear_regression(
             params.bounds,
             params.interpolation_y,
             params.weight_by,
+            params.ci_method,
         )
         residuals_list = list(fit.residuals)
         normality = shapiro_wilk(np.asarray(residuals_list, dtype=float))

@@ -156,26 +156,36 @@ def parameter_result(
     standard_error: float | None,
     df: int,
     t_critical: float,
+    ci: tuple[float | None, float | None] | None = None,
 ) -> NonlinearParameterResult:
     if standard_error is None:
         return NonlinearParameterResult(name=name, estimate=estimate)
     if standard_error > 0.0:
         t_value = estimate / standard_error
+        ci_lower, ci_upper = (
+            ci
+            if ci is not None
+            else (
+                estimate - t_critical * standard_error,
+                estimate + t_critical * standard_error,
+            )
+        )
         return NonlinearParameterResult(
             name=name,
             estimate=estimate,
             standard_error=standard_error,
             t=t_value,
             p_value=float(2.0 * stats.t.sf(abs(t_value), df)),
-            ci_lower=estimate - t_critical * standard_error,
-            ci_upper=estimate + t_critical * standard_error,
+            ci_lower=ci_lower,
+            ci_upper=ci_upper,
         )
+    ci_lower, ci_upper = ci if ci is not None else (estimate, estimate)
     return NonlinearParameterResult(
         name=name,
         estimate=estimate,
         standard_error=standard_error,
-        ci_lower=estimate,
-        ci_upper=estimate,
+        ci_lower=ci_lower,
+        ci_upper=ci_upper,
     )
 
 

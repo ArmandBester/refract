@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import {
   ApiError,
   computeNonlinearRegression,
+  type NonlinearCiMethod,
   type NonlinearEquation,
   type NonlinearRegressionParams,
   type NonlinearWeightBy,
@@ -55,6 +56,7 @@ export default function NonlinearRegressionPanel({
     );
   const [sharedParameters, setSharedParameters] = useState<string[]>([]);
   const [weightBy, setWeightBy] = useState<NonlinearWeightBy>("none");
+  const [ciMethod, setCiMethod] = useState<NonlinearCiMethod>("wald");
   const [interpolationDraft, setInterpolationDraft] = useState("");
   const [applied, setApplied] = useState<NonlinearRegressionParams>(DEFAULT_PARAMS);
   const [formError, setFormError] = useState<string | null>(null);
@@ -105,6 +107,7 @@ export default function NonlinearRegressionPanel({
       shared_parameters: shared.length > 0 ? shared : null,
       interpolation_y: interpolation.values,
       weight_by: weightBy,
+      ci_method: ciMethod,
     });
   };
 
@@ -186,6 +189,19 @@ export default function NonlinearRegressionPanel({
                 {option.label}
               </option>
             ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="nlr-ci-method">Parameter CI method</label>
+          <select
+            id="nlr-ci-method"
+            value={ciMethod}
+            onChange={(event) =>
+              setCiMethod(event.target.value as NonlinearCiMethod)
+            }
+          >
+            <option value="wald">Wald (symmetric)</option>
+            <option value="profile">Profile likelihood</option>
           </select>
         </div>
         <div>

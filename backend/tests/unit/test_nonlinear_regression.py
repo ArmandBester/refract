@@ -779,6 +779,106 @@ def test_fixed_slope_stays_exact_and_json_safe(values: list[float], slope: float
     assert fit.parameters[0].estimate == pytest.approx(expected, rel=1e-6, abs=1e-8)
 
 
+def test_profile_confidence_intervals_match_wald_for_linear_fit() -> None:
+    rows = [
+        ["1", "2.1"],
+        ["2", "3.9"],
+        ["3", "6.2"],
+        ["4", "7.8"],
+        ["5", "10.1"],
+        ["6", "12.2"],
+    ]
+    wald = compute(rows, equation="linear")
+    profile = compute(rows, equation="linear", ci_method="profile")
+    assert wald.params.ci_method == "wald"
+    assert profile.params.ci_method == "profile"
+    wald_fit = wald.y_results[0].fit
+    profile_fit = profile.y_results[0].fit
+    for wald_param, profile_param in zip(wald_fit.parameters, profile_fit.parameters, strict=True):
+        assert profile_param.ci_lower == pytest.approx(wald_param.ci_lower, rel=1e-4, abs=1e-5)
+        assert profile_param.ci_upper == pytest.approx(wald_param.ci_upper, rel=1e-4, abs=1e-5)
+    json.dumps(profile.model_dump(), allow_nan=False)
+
+
+def test_profile_intervals_are_wider_than_wald_for_nonlinear_fit() -> None:
+    rows = [
+        [str(x), str(2.0 + 8.0 * math.exp(-0.5 * x) + (0.15 if x % 2 else -0.15))]
+        for x in range(0, 9)
+    ]
+    wald_fit = compute(rows, equation="one_phase_decay").y_results[0].fit
+    profile_fit = compute(rows, equation="one_phase_decay", ci_method="profile").y_results[0].fit
+    assert wald_fit.available and profile_fit.available
+    assert all(
+        parameter.ci_lower is not None and parameter.ci_upper is not None
+        for parameter in profile_fit.parameters
+    )
+    changed = False
+    for wald_param, profile_param in zip(wald_fit.parameters, profile_fit.parameters, strict=True):
+        assert profile_param.ci_lower < profile_param.estimate < profile_param.ci_upper
+        if (
+            abs(profile_param.ci_lower - wald_param.ci_lower) > 1e-4
+            or abs(profile_param.ci_upper - wald_param.ci_upper) > 1e-4
+        ):
+            changed = True
+    assert changed
+    json.dumps(profile_fit.model_dump(), allow_nan=False)
+
+
+def test_profile_interval_bounded_parameter_returns_null_with_note() -> None:
+    rows = [
+        ["1", "2.1"],
+        ["2", "3.9"],
+        ["3", "6.2"],
+        ["4", "7.8"],
+        ["5", "10.1"],
+        ["6", "12.2"],
+    ]
+    fit = (
+        compute(
+            rows,
+            equation="linear",
+            ci_method="profile",
+            initial_values={"Intercept": 0.0, "Slope": 1.71},
+            bounds={"Slope": {"lower": 1.70, "upper": 1.73}},
+        )
+        .y_results[0]
+        .fit
+    )
+    assert fit.available is True
+    intercept, slope = fit.parameters
+    assert intercept.ci_lower is not None and intercept.ci_upper is not None
+    assert slope.ci_lower is None and slope.ci_upper is None
+    assert fit.note is not None
+    assert "Profile confidence intervals are not available for: Slope." in fit.note
+    json.dumps(fit.model_dump(), allow_nan=False)
+
+
+def test_profile_interval_fixed_parameter_stays_null() -> None:
+    rows = [
+        ["1", "2.1"],
+        ["2", "3.9"],
+        ["3", "6.2"],
+        ["4", "7.8"],
+        ["5", "10.1"],
+        ["6", "12.2"],
+    ]
+    fit = (
+        compute(
+            rows,
+            equation="linear",
+            fixed_values={"Intercept": 2.0},
+            ci_method="profile",
+        )
+        .y_results[0]
+        .fit
+    )
+    assert fit.parameters[0].fixed is True
+    assert fit.parameters[0].ci_lower is None and fit.parameters[0].ci_upper is None
+    slope = fit.parameters[1]
+    assert slope.ci_lower is not None and slope.ci_upper is not None
+    assert slope.ci_lower < slope.estimate < slope.ci_upper
+
+
 def test_new_equation_evaluators_guard_overflow_and_zero_denominators() -> None:
     x = np.array([-1e6, 1e6])
     cases: dict[str, dict[str, float]] = {

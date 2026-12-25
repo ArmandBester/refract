@@ -249,6 +249,53 @@ cases <- list(
     formula = "Y = Baseline + Amplitude * sin(Frequency * X + Phase)",
     formula_rhs = "Baseline + Amplitude * sin(Frequency * x + Phase)",
     start = c(Baseline = 4, Amplitude = 3, Frequency = 1.2, Phase = 0.5)
+  ),
+  list(
+    input = "input_linear.csv",
+    equation = "linear",
+    label = "straight line",
+    formula = "Y = Intercept + Slope * X",
+    formula_rhs = "Intercept + Slope * x",
+    start = c(Intercept = 0, Slope = 1),
+    ci_method = "profile"
+  ),
+  list(
+    input = "input_one_phase_decay.csv",
+    equation = "one_phase_decay",
+    label = "one-phase decay",
+    formula = "Y = Plateau + Span * exp(-k * X)",
+    formula_rhs = "Plateau + Span * exp(-k * x)",
+    start = c(Plateau = 1.5, Span = 8.5, k = 0.4),
+    ci_method = "profile"
+  ),
+  list(
+    input = "input_logistic_growth.csv",
+    equation = "logistic_growth",
+    label = "logistic growth",
+    formula = "Y = Bottom + (Top - Bottom) / (1 + exp(-k * (X - X0)))",
+    formula_rhs = "Bottom + (Top - Bottom) / (1 + exp(-k * (x - X0)))",
+    start = c(Bottom = 2, Top = 10, k = 0.8, X0 = 3),
+    ci_method = "profile"
+  ),
+  list(
+    input = "input_one_phase_decay.csv",
+    equation = "one_phase_decay",
+    label = "one-phase decay",
+    formula = "Y = Plateau + Span * exp(-k * X)",
+    formula_rhs = "Plateau + Span * exp(-k * x)",
+    start = c(Plateau = 2, Span = 8.5, k = 0.4),
+    fixed_values = list(Plateau = 2),
+    ci_method = "profile"
+  ),
+  list(
+    input = "input_linear.csv",
+    equation = "linear",
+    label = "straight line",
+    formula = "Y = Intercept + Slope * X",
+    formula_rhs = "Intercept + Slope * x",
+    start = c(Intercept = 0, Slope = 1),
+    weight_by = "inverse_y_squared",
+    ci_method = "profile"
   )
 )
 
@@ -531,6 +578,7 @@ for (i in seq_along(cases)) {
   ci_lower <- stats::setNames(rep(NA_real_, p), parameter_names)
   ci_upper <- stats::setNames(rep(NA_real_, p), parameter_names)
   t_critical <- qt((1 + confidence_level) / 2, df)
+  ci_method <- if (is.null(case$ci_method)) "wald" else case$ci_method
   for (name in parameter_names) {
     if (name %in% fixed_names) {
       estimates[[name]] <- fixed[[name]]
@@ -543,7 +591,25 @@ for (i in seq_along(cases)) {
       ci_upper[[name]] <- estimates[[name]] + t_critical * standard_errors[[name]]
     }
   }
+  if (ci_method == "profile" && !is.null(fit)) {
+    for (name in free_names) {
+      profile_ci <- tryCatch(
+        confint(fit, parm = name, level = confidence_level),
+        error = function(e) NULL
+      )
+      if (is.null(profile_ci)) {
+        ci_lower[[name]] <- NA_real_
+        ci_upper[[name]] <- NA_real_
+      } else {
+        ci_lower[[name]] <- profile_ci[[1]]
+        ci_upper[[name]] <- profile_ci[[2]]
+      }
+    }
+  }
 
+  format_optional_number <- function(value) {
+    if (is.na(value)) "null" else sprintf("%.17g", value)
+  }
   parameter_json <- paste(
     vapply(
       parameter_names,
@@ -556,14 +622,14 @@ for (i in seq_along(cases)) {
           )
         } else {
           sprintf(
-            '{"name": "%s", "estimate": %.17g, "standard_error": %.17g, "t": %.17g, "p_value": %.17g, "ci_lower": %.17g, "ci_upper": %.17g, "fixed": false}',
+            '{"name": "%s", "estimate": %.17g, "standard_error": %.17g, "t": %.17g, "p_value": %.17g, "ci_lower": %s, "ci_upper": %s, "fixed": false}',
             name,
             estimates[[name]],
             standard_errors[[name]],
             t_values[[name]],
             p_values[[name]],
-            ci_lower[[name]],
-            ci_upper[[name]]
+            format_optional_number(ci_lower[[name]]),
+            format_optional_number(ci_upper[[name]])
           )
         }
       },
@@ -667,6 +733,7 @@ for (i in seq_along(cases)) {
       "bounds": %s,
       "interpolation_y": %s,
       "weight_by": "%s",
+      "ci_method": "%s",
       "initial_values": {%s}
     },
     "x_column_index": 0,
@@ -722,6 +789,7 @@ for (i in seq_along(cases)) {
     json_bounds(bounds),
     json_targets(interpolation_targets),
     weight_by,
+    ci_method,
     free_start_json,
     n_pairs,
     weighted_out_pairs,
@@ -822,6 +890,29 @@ global_cases <- list(
     r_map = list(Y1 = c(Intercept = "Intercept1"), Y2 = c(Intercept = "Intercept2")),
     interpolation_y = c(10),
     weight_by = "inverse_y_squared"
+  ),
+  list(
+    equation = "linear",
+    label = "straight line",
+    shared = c("Slope"),
+    fixed = list(),
+    bounds = list(),
+    start = c(Intercept = 4, Slope = 0.1),
+    r_map = list(Y1 = c(Intercept = "Intercept1"), Y2 = c(Intercept = "Intercept2")),
+    ci_method = "profile"
+  ),
+  list(
+    equation = "one_phase_decay",
+    label = "one-phase decay",
+    shared = c("Plateau"),
+    fixed = list(),
+    bounds = list(),
+    start = c(Plateau = 3, Span = 5, k = 0.45),
+    r_map = list(
+      Y1 = c(Span = "Span1", k = "k1"),
+      Y2 = c(Span = "Span2", k = "k2")
+    ),
+    ci_method = "profile"
   )
 )
 
@@ -915,19 +1006,44 @@ for (i in seq_along(global_cases)) {
   fitted_count <- length(start)
   df <- n - fitted_count
   t_critical <- qt((1 + confidence_level) / 2, df)
+  ci_method <- if (is.null(case$ci_method)) "wald" else case$ci_method
+  profile_ci <- list()
+  if (ci_method == "profile") {
+    for (r_name in names(start)) {
+      profile_ci[[r_name]] <- tryCatch(
+        confint(fit, parm = r_name, level = confidence_level),
+        error = function(e) NULL
+      )
+    }
+  }
+  format_optional_number <- function(value) {
+    if (is.na(value)) "null" else sprintf("%.17g", value)
+  }
 
   free_param_json <- function(name, r_name) {
     estimate <- fit_coef[[r_name]]
     se <- coef_matrix[r_name, "Std. Error"]
+    lower <- estimate - t_critical * se
+    upper <- estimate + t_critical * se
+    if (ci_method == "profile") {
+      ci <- profile_ci[[r_name]]
+      if (is.null(ci)) {
+        lower <- NA_real_
+        upper <- NA_real_
+      } else {
+        lower <- ci[[1]]
+        upper <- ci[[2]]
+      }
+    }
     sprintf(
-      '{"name": "%s", "estimate": %.17g, "standard_error": %.17g, "t": %.17g, "p_value": %.17g, "ci_lower": %.17g, "ci_upper": %.17g, "fixed": false}',
+      '{"name": "%s", "estimate": %.17g, "standard_error": %.17g, "t": %.17g, "p_value": %.17g, "ci_lower": %s, "ci_upper": %s, "fixed": false}',
       name,
       estimate,
       se,
       coef_matrix[r_name, "t value"],
       coef_matrix[r_name, "Pr(>|t|)"],
-      estimate - t_critical * se,
-      estimate + t_critical * se
+      format_optional_number(lower),
+      format_optional_number(upper)
     )
   }
   fixed_param_json <- function(name, value) {
@@ -1143,6 +1259,7 @@ for (i in seq_along(global_cases)) {
       "bounds": %s,
       "interpolation_y": %s,
       "weight_by": "%s",
+      "ci_method": "%s",
       "initial_values": {%s}
     },
     "x_column_index": 0,
@@ -1173,6 +1290,7 @@ for (i in seq_along(global_cases)) {
     json_bounds(bounds),
     json_targets(global_interpolation_targets),
     weight_by,
+    ci_method,
     paste(params_start_parts, collapse = ", "),
     case$equation,
     case$label,

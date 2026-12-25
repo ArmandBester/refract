@@ -348,6 +348,56 @@ def test_global_bound_notes_and_auto_start_failure() -> None:
     assert "standard error" in fit.note
 
 
+def _noisy_global_rows() -> list[list[str | None]]:
+    rows: list[list[str | None]] = []
+    for x in range(1, 7):
+        noise = 0.1 if x % 2 else -0.1
+        rows.append([str(x), str(2.0 + 3.0 * x + noise), str(5.0 + 3.0 * x + noise)])
+    return rows
+
+
+def test_profile_intervals_for_global_fit_parameters() -> None:
+    result = compute(
+        _noisy_global_rows(),
+        equation="linear",
+        shared_parameters=["Slope"],
+        initial_values={"Intercept": 1.0, "Slope": 1.0},
+        ci_method="profile",
+    )
+    assert result.params.ci_method == "profile"
+    fit = result.global_fit
+    assert fit is not None and fit.available is True
+    slope = fit.parameters[0]
+    assert slope.ci_lower is not None and slope.ci_upper is not None
+    assert slope.ci_lower < slope.estimate < slope.ci_upper
+    for y_result in result.global_y_results:
+        intercept = y_result.parameters[0]
+        assert intercept.ci_lower is not None and intercept.ci_upper is not None
+        assert intercept.ci_lower < intercept.estimate < intercept.ci_upper
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_profile_interval_bounded_global_parameter_returns_null_with_note() -> None:
+    result = compute(
+        _noisy_global_rows(),
+        equation="linear",
+        shared_parameters=["Slope"],
+        initial_values={"Intercept": 1.0, "Slope": 2.97},
+        bounds={"Slope": {"lower": 2.96, "upper": 2.99}},
+        ci_method="profile",
+    )
+    fit = result.global_fit
+    assert fit is not None and fit.available is True
+    slope = fit.parameters[0]
+    assert slope.estimate is not None
+    assert slope.ci_lower is None and slope.ci_upper is None
+    assert fit.note is not None
+    assert "Profile confidence intervals are not available for: Slope." in fit.note
+    for y_result in result.global_y_results:
+        intercept = y_result.parameters[0]
+        assert intercept.ci_lower is not None and intercept.ci_upper is not None
+
+
 def test_global_missing_and_non_numeric_counts_are_reported_per_y() -> None:
     rows = [
         ["1", "2", "5"],

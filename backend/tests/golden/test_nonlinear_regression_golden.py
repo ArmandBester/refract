@@ -73,10 +73,14 @@ def _assert_close(
 
 def test_nonlinear_regression_golden_against_r_nls() -> None:
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
-    assert len(expected["cases"]) == 28
+    assert len(expected["cases"]) == 33
     for case in expected["cases"]:
         params = NonlinearRegressionParams(**case["params"])
         assert params.weight_by == case["params"]["weight_by"]
+        assert params.ci_method == case["params"]["ci_method"]
+        profile = params.ci_method == "profile"
+        ci_atol = 1e-4 if profile else 1e-5
+        ci_rtol = 1e-3 if profile else 1e-4
         data = NonlinearRegressionInput(
             table_id=1,
             table_name="golden",
@@ -114,17 +118,20 @@ def test_nonlinear_regression_golden_against_r_nls() -> None:
             for got_param, want_param in zip(fit.parameters, want_fit["parameters"], strict=True):
                 assert got_param.name == want_param["name"]
                 assert got_param.fixed is want_param["fixed"]
-                for field in (
-                    "estimate",
-                    "standard_error",
-                    "ci_lower",
-                    "ci_upper",
-                ):
+                for field in ("estimate", "standard_error"):
                     _assert_close(
                         getattr(got_param, field),
                         want_param[field],
                         label=f"{got_param.name}.{field}",
                         atol=1e-5,
+                    )
+                for field in ("ci_lower", "ci_upper"):
+                    _assert_close(
+                        getattr(got_param, field),
+                        want_param[field],
+                        label=f"{got_param.name}.{field}",
+                        atol=ci_atol,
+                        rtol=ci_rtol,
                     )
                 for field in ("t", "p_value"):
                     _assert_close(
@@ -195,17 +202,27 @@ def _load_global_input() -> NonlinearRegressionInput:
     )
 
 
-def _assert_parameters(got_parameters, want_parameters) -> None:
+def _assert_parameters(got_parameters, want_parameters, *, profile: bool = False) -> None:
     assert len(got_parameters) == len(want_parameters)
+    ci_atol = 1e-4 if profile else 1e-5
+    ci_rtol = 1e-3 if profile else 1e-4
     for got_param, want_param in zip(got_parameters, want_parameters, strict=True):
         assert got_param.name == want_param["name"]
         assert got_param.fixed is want_param["fixed"]
-        for field in ("estimate", "standard_error", "ci_lower", "ci_upper"):
+        for field in ("estimate", "standard_error"):
             _assert_close(
                 getattr(got_param, field),
                 want_param[field],
                 label=f"{got_param.name}.{field}",
                 atol=1e-5,
+            )
+        for field in ("ci_lower", "ci_upper"):
+            _assert_close(
+                getattr(got_param, field),
+                want_param[field],
+                label=f"{got_param.name}.{field}",
+                atol=ci_atol,
+                rtol=ci_rtol,
             )
         for field in ("t", "p_value"):
             _assert_close(
@@ -299,11 +316,13 @@ def _assert_diagnostics(diag, want_diag) -> None:
 
 def test_nonlinear_regression_global_golden_against_r_nls() -> None:
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
-    assert len(expected["global_cases"]) == 5
+    assert len(expected["global_cases"]) == 7
     data = _load_global_input()
     for case in expected["global_cases"]:
         params = NonlinearRegressionParams(**case["params"])
         assert params.weight_by == case["params"]["weight_by"]
+        assert params.ci_method == case["params"]["ci_method"]
+        profile = params.ci_method == "profile"
         result = compute_nonlinear_regression(data, params)
         assert result.x_column_index == case["x_column_index"]
         assert result.x_column_title == case["x_column_title"]
@@ -321,7 +340,7 @@ def test_nonlinear_regression_global_golden_against_r_nls() -> None:
         assert fit.fitted_parameter_count == want_fit["fitted_parameter_count"]
         assert fit.residual_degrees_of_freedom == want_fit["residual_degrees_of_freedom"]
         assert fit.initial_values == want_fit["initial_values"]
-        _assert_parameters(fit.parameters, want_fit["parameters"])
+        _assert_parameters(fit.parameters, want_fit["parameters"], profile=profile)
         _assert_close(fit.r_squared, want_fit["r_squared"], label="global_r_squared")
         _assert_close(
             fit.adjusted_r_squared,
@@ -343,7 +362,7 @@ def test_nonlinear_regression_global_golden_against_r_nls() -> None:
             assert got.weighted_out_pairs == want["weighted_out_pairs"]
             assert got.x_title == want["x_title"]
             assert got.initial_values == want["initial_values"]
-            _assert_parameters(got.parameters, want["parameters"])
+            _assert_parameters(got.parameters, want["parameters"], profile=profile)
             _assert_close(got.r_squared, want["r_squared"], label="y_r_squared")
             _assert_curve(got.curve, want["curve"])
             _assert_band(got.confidence_band, want["confidence_band"])

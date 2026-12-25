@@ -54,12 +54,18 @@ function formatInitialValues(initialValues: Record<string, number>): string {
     .join(", ");
 }
 
+function ciMethodLabel(ciMethod: string): string {
+  return ciMethod === "profile" ? "profile likelihood" : "Wald";
+}
+
 function ParameterTable({
   parameters,
   confidencePercent,
+  ciMethod,
 }: {
   parameters: NonlinearParameterResult[];
   confidencePercent: number;
+  ciMethod: string;
 }) {
   return (
     <div className="table-scroll">
@@ -71,7 +77,9 @@ function ParameterTable({
             <th>SE</th>
             <th>t</th>
             <th>p-value</th>
-            <th>{confidencePercent}% CI</th>
+            <th>
+              {confidencePercent}% {ciMethod === "profile" ? "profile" : "Wald"} CI
+            </th>
             <th>Status</th>
           </tr>
         </thead>
@@ -203,12 +211,14 @@ export default function NonlinearRegressionResultView({
     params.interpolation_y,
   );
   const weightSummary = nonlinearWeightSummary(params.weight_by);
+  const ciMethod = params.ci_method ?? "wald";
 
   return (
     <div className="descriptive-results">
       <p className="muted">
         Options used: equation {nonlinearEquationLabel(params.equation)}, alpha{" "}
-        {params.alpha}, confidence level {confidencePercent}%.
+        {params.alpha}, confidence level {confidencePercent}%, parameter CI method{" "}
+        {ciMethodLabel(ciMethod)}.
         {sharedSummary ? ` ${sharedSummary}.` : ""}
         {constraintSummary ? ` ${constraintSummary}.` : ""}
         {interpolationSummary ? ` ${interpolationSummary}.` : ""}
@@ -281,6 +291,7 @@ export default function NonlinearRegressionResultView({
                   <ParameterTable
                     parameters={result.global_fit.parameters}
                     confidencePercent={confidencePercent}
+                    ciMethod={ciMethod}
                   />
                 )}
                 {result.global_fit.note && (
@@ -344,6 +355,7 @@ export default function NonlinearRegressionResultView({
                     <ParameterTable
                       parameters={yr.parameters}
                       confidencePercent={confidencePercent}
+                      ciMethod={ciMethod}
                     />
                   ) : (
                     <p className="muted">All parameters are shared or fixed.</p>
@@ -438,6 +450,7 @@ export default function NonlinearRegressionResultView({
                 <ParameterTable
                   parameters={fit.parameters}
                   confidencePercent={confidencePercent}
+                  ciMethod={ciMethod}
                 />
                 <InterpolationTable
                   points={fit.interpolations}

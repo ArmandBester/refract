@@ -1345,11 +1345,11 @@ panel and trace counts. Result views update their residual plot caption.
    analysis jobs with SSE progress (slice 59), and graph analyses and exports
    through the executor (slice 60).
 3. Phase 3 Deming regression (slice 61), comparing slopes and intercepts (slice
-   62), 20 nonlinear equations (slice 63), and nonlinear prediction bands (slice
-   64) are complete. Remaining Phase 3 roadmap items from
-   `docs/playbook/roadmap.md`: robust fitting and outlier identification;
-   parameter comparison between datasets and profile-likelihood or asymmetric
-   confidence intervals; and user-defined equations through the safe evaluator.
+   62), 20 nonlinear equations (slice 63), nonlinear prediction bands (slice 64),
+   and nonlinear profile-likelihood confidence intervals (slice 65) are complete.
+   Remaining Phase 3 roadmap items from `docs/playbook/roadmap.md`: robust
+   fitting and outlier identification; parameter comparison between datasets;
+   and user-defined equations through the safe evaluator.
 4. After Phase 3 comes Phase 4: contingency tables, survival analyses,
    parts-of-whole graphs, ROC curves, and Bland-Altman plots.
 5. Track Mean/SD/N summary-statistic entry as a later product slice.
@@ -1569,3 +1569,17 @@ panel and trace counts. Result views update their residual plot caption.
   available, no new option), and the global fit plot draws them per Y column. Updated
   the frontend types, description text, R golden fixture, unit, API, graph, and plot
   tests, and the nonlinear regression and XY graph docs.
+
+### Phase 3 — Nonlinear profile-likelihood confidence intervals (slice 65)
+
+- Added an explicit `ci_method` option (`wald` default or `profile`) echoed in
+  nonlinear regression results. Profile-likelihood intervals follow base R
+  `confint.nls`: fix each free parameter, minimize the residual sum of squares over
+  the other parameters with the same bounds, and solve for the `t` cutoff. Applied
+  to separate and global fits (joint and per-Y free parameters). Bound-limited or
+  failed profiles return `null` limits for that parameter with a note.
+- Added `app/stats/nonlinear_regression_profile.py`; updated fit models, separate
+  and global fits, frontend client types, panel control, and parameter table labels;
+  extended the R golden fixture with five separate and two global profile cases;
+  added unit and API tests; updated `docs/stats/nonlinear-regression.md` and this
+  log.

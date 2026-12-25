@@ -3185,6 +3185,8 @@ export function computeMultipleLinearRegression(
   return runAnalysisJob<MultipleLinearRegressionResult>(tableId, "multiple-linear-regression", params);
 }
 
+export type NonlinearCiMethod = "wald" | "profile";
+
 export interface NonlinearRegressionParams {
   equation: NonlinearEquation;
   confidence_level: number;
@@ -3195,6 +3197,7 @@ export interface NonlinearRegressionParams {
   shared_parameters?: string[] | null;
   interpolation_y?: number[] | null;
   weight_by?: NonlinearWeightBy;
+  ci_method?: NonlinearCiMethod;
 }
 
 export interface NonlinearParameterResult {

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -141,6 +141,9 @@ def validate_initial_values(
         )
 
 
+CiMethod = Literal["wald", "profile"]
+
+
 class NonlinearRegressionParams(BaseModel):
     equation: NonlinearEquation = "one_phase_decay"
     confidence_level: float = Field(default=0.95, gt=0.0, lt=1.0)
@@ -151,6 +154,7 @@ class NonlinearRegressionParams(BaseModel):
     shared_parameters: list[str] | None = None
     interpolation_y: list[float] | None = None
     weight_by: WeightChoice = "none"
+    ci_method: CiMethod = "wald"
 
     @model_validator(mode="after")
     def _validate_constraints(self) -> NonlinearRegressionParams:
@@ -297,6 +301,7 @@ class NonlinearRegressionResult(BaseModel):
 
 
 __all__ = [
+    "CiMethod",
     "NonlinearBandPoint",
     "NonlinearCurvePoint",
     "NonlinearFitResult",

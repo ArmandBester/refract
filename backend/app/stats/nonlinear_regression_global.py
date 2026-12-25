@@ -25,6 +25,7 @@ from app.stats.nonlinear_regression_global_helpers import (
 )
 from app.stats.nonlinear_regression_interpolation import interpolate_curve
 from app.stats.nonlinear_regression_models import (
+    CiMethod,
     NonlinearBandPoint,
     NonlinearCurvePoint,
     NonlinearGlobalFitResult,
@@ -34,6 +35,7 @@ from app.stats.nonlinear_regression_models import (
     NonlinearParameterResult,
     NonlinearResidualPoint,
 )
+from app.stats.nonlinear_regression_profile import profile_intervals
 from app.stats.nonlinear_regression_uncertainty import band_points_for_function
 from app.stats.nonlinear_regression_uncertainty import residual_points as build_residual_points
 from app.stats.nonlinear_regression_weights import (
@@ -60,6 +62,7 @@ def fit_global_nonlinear(
     series: list[YSeriesData],
     interpolation_y: list[float] | None = None,
     weight_by: WeightChoice = "none",
+    ci_method: CiMethod = "wald",
 ) -> GlobalFitComputation:
     """Fit shared and per-Y parameter groups across multiple Y columns."""
     definition = EQUATIONS[equation]
@@ -318,9 +321,42 @@ def fit_global_nonlinear(
         if standard_errors is not None
         else 0.0
     )
+    profile_cis: list[tuple[float | None, float | None]] | None = None
+    if ci_method == "profile" and standard_errors is not None and covariance_matrix is not None:
+
+        def profile_residual(trial: np.ndarray) -> np.ndarray | None:
+            try:
+                return residual(trial)
+            except _NonFiniteModel:
+                return None
+
+        profile_cis = profile_intervals(
+            profile_residual,
+            theta,
+            lower_bounds,
+            upper_bounds,
+            standard_errors,
+            residual_se,
+            t_critical,
+        )
+        failed_labels = [
+            name if y_index is None else f"{series[y_index].title}: {name}"
+            for (y_index, name), interval in zip(entries, profile_cis, strict=True)
+            if interval == (None, None)
+        ]
+        if failed_labels:
+            profile_note = (
+                "Profile confidence intervals are not available for: "
+                + ", ".join(failed_labels)
+                + "."
+            )
+            note = f"{note} {profile_note}" if note else profile_note
 
     def error_for(index: int) -> float | None:
         return standard_errors[index] if standard_errors is not None else None
+
+    def ci_for(index: int) -> tuple[float | None, float | None] | None:
+        return profile_cis[index] if profile_cis is not None else None
 
     global_parameters: list[NonlinearParameterResult] = []
     for name in global_param_names:
@@ -341,6 +377,7 @@ def fit_global_nonlinear(
                     error_for(index),
                     df,
                     t_critical,
+                    ci_for(index),
                 )
             )
 
@@ -424,6 +461,7 @@ def fit_global_nonlinear(
                         error_for(per_y_index[(y_index, name)]),
                         df,
                         t_critical,
+                        ci_for(per_y_index[(y_index, name)]),
                     )
                     for name in per_y_names
                 ],
