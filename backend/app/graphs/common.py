@@ -31,7 +31,8 @@ __all__ = [
 ]
 
 _BASE_BOTTOM_MARGIN = 75
-_BOTTOM_MARGIN_FACTOR = 5.0
+_BOTTOM_MARGIN_FACTOR = 4.0
+_BOTTOM_MARGIN_PADDING = 15
 _TITLE_TOP_PADDING_FACTOR = 2.1
 _TITLE_MIN_TOP_PADDING_PX = 30
 _LEGEND_LINE_HEIGHT_FACTOR = 1.45
@@ -73,7 +74,10 @@ def style_layout(
 ) -> dict[str, Any]:
     title_padding = _title_top_padding(style.font_size)
     top_margin = max(55, title_padding + round(style.font_size) + 10) if style.title else 30
-    bottom_margin = max(_BASE_BOTTOM_MARGIN, round(style.font_size * _BOTTOM_MARGIN_FACTOR))
+    bottom_margin = max(
+        _BASE_BOTTOM_MARGIN,
+        round(style.font_size * _BOTTOM_MARGIN_FACTOR + _BOTTOM_MARGIN_PADDING),
+    )
     layout: dict[str, Any] = {
         "template": {},
         "autosize": True,

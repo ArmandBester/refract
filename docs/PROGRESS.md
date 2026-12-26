@@ -2199,7 +2199,11 @@ panel and trace counts. Result views update their residual plot caption.
 - No frontend files changed; browser rendering was not viewed.
 - Changed the large-font column bar fixture x-axis title to `Groups` so the
   rendered check catches bottom clipping from descenders. Scaled the shared
-  bottom margin with the font size (`max(75, round(5 * font_size))` px), which
-  keeps x-axis titles clear of the bottom edge at large fonts and leaves the
-  default 14 px layout unchanged. Updated `docs/graphs/column.md` and
+  bottom margin with the font size (`max(75, round(4 * font_size + 15))` px),
+  which keeps x-axis titles clear of the bottom edge at large fonts and leaves
+  the default 14 px layout unchanged. Updated `docs/graphs/column.md` and
   `docs/graphs/xy.md`.
+- Review of `c492353`: reduced the bottom margin at 36 px from 180 px to
+  159 px, giving 11 px bottom clearance instead of 32 px. The `Groups` fixture
+  clips at the earlier 75 px margin, so it still catches the bug. Updated the
+  formula in this log.
