@@ -19,6 +19,7 @@ import DunnettPanel from "./DunnettPanel";
 import GamesHowellPanel from "./GamesHowellPanel";
 import GraphPanel from "./GraphPanel";
 import GroupedGraphPanel from "./GroupedGraphPanel";
+import ContingencyPanel from "./ContingencyPanel";
 import KruskalWallisPanel from "./KruskalWallisPanel";
 import MultipleTTestPanel from "./MultipleTTestPanel";
 import OneSamplePanel from "./OneSamplePanel";
@@ -47,6 +48,7 @@ const KIND_LABELS = {
   column: "Column",
   xy: "XY",
   grouped: "Grouped",
+  contingency: "Contingency",
 } as const;
 
 function errorMessage(error: unknown): string {
@@ -164,6 +166,8 @@ export default function TablePage() {
             />
           )}
         </>
+      ) : table.kind === "contingency" ? (
+        <ContingencyPanel tableId={table.id} revision={revision} />
       ) : (
         <>
           <GroupedGraphPanel tableId={table.id} revision={revision} />

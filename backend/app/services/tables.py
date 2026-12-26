@@ -36,6 +36,13 @@ def validate_columns(kind: TableKind, columns: list[dict[str, Any]]) -> None:
             raise TableValidationError("XY tables only allow x and y columns")
         if "x" not in roles or "y" not in roles:
             raise TableValidationError("XY tables need at least one X column and one Y column")
+    elif kind == "contingency":
+        if roles[0] != "label" or any(role != "value" for role in roles[1:]):
+            raise TableValidationError(
+                "Contingency tables need a row-label column first and count columns after it"
+            )
+        if len(columns) < 3:
+            raise TableValidationError("Contingency tables need at least two count columns")
     elif any(role != "value" for role in roles):
         raise TableValidationError("Column and grouped tables only allow value columns")
 
@@ -51,10 +58,39 @@ def default_columns(kind: TableKind) -> list[dict[str, Any]]:
             {"title": "Group 1", "role": "value", "group": None},
             {"title": "Group 2", "role": "value", "group": None},
         ]
+    if kind == "contingency":
+        return [
+            {"title": "Row", "role": "label", "group": None},
+            {"title": "Column 1", "role": "value", "group": None},
+            {"title": "Column 2", "role": "value", "group": None},
+        ]
     return [
         {"title": "Column 1", "role": "value", "group": None},
         {"title": "Column 2", "role": "value", "group": None},
     ]
+
+
+def _validate_contingency_value(value: str | None, row_index: int, column_index: int) -> None:
+    if value is None:
+        return
+    text = value.strip()
+    if text == "":
+        return
+    if not text.isdigit():
+        raise TableValidationError(
+            f"Count in row {row_index + 1}, column {column_index + 1} "
+            "must be a non-negative whole number"
+        )
+
+
+def _validate_contingency_rows(columns: list[dict[str, Any]], rows: list[list[str | None]]) -> None:
+    if columns and columns[0].get("role") != "label":
+        return
+    for row_index, row in enumerate(rows):
+        if len(row) != len(columns):
+            continue
+        for column_index in range(1, len(columns)):
+            _validate_contingency_value(row[column_index], row_index, column_index)
 
 
 def list_tables(db: Session, project_id: int) -> list[DataTable]:
@@ -89,7 +125,10 @@ def create_table(
         else default_columns(payload.kind)
     )
     validate_columns(payload.kind, columns)
-    rows: list[list[str | None]] = [[None] * len(columns) for _ in range(payload.row_count)]
+    row_count = payload.row_count
+    if row_count is None:
+        row_count = 2 if payload.kind == "contingency" else 10
+    rows: list[list[str | None]] = [[None] * len(columns) for _ in range(row_count)]
     table = DataTable(
         project_id=project.id, name=payload.name, kind=payload.kind, columns=columns, rows=rows
     )
@@ -116,14 +155,22 @@ def import_table(
     columns = [
         {
             "title": title,
-            "role": "x"
-            if (payload.kind == "xy" and index == 0)
-            else ("y" if payload.kind == "xy" else "value"),
+            "role": (
+                "x"
+                if (payload.kind == "xy" and index == 0)
+                else (
+                    "y"
+                    if payload.kind == "xy"
+                    else ("label" if (payload.kind == "contingency" and index == 0) else "value")
+                )
+            ),
             "group": None,
         }
         for index, title in enumerate(titles)
     ]
     validate_columns(payload.kind, columns)
+    if payload.kind == "contingency":
+        _validate_contingency_rows(columns, rows)
     table = DataTable(
         project_id=project.id,
         name=payload.name,
@@ -162,6 +209,8 @@ def update_table(db: Session, table: DataTable, payload: TableUpdate) -> DataTab
                 raise TableValidationError(
                     f"Row {row_index + 1} has {len(row)} cells; expected {width}"
                 )
+        if kind == "contingency":
+            _validate_contingency_rows(table.columns, payload.rows)
         table.rows = [list(row) for row in payload.rows]
 
     db.commit()
@@ -173,12 +222,15 @@ def apply_cell_updates(db: Session, table: DataTable, updates: list[CellUpdate])
     row_count = len(table.rows)
     column_count = len(table.columns)
     new_rows = [list(row) for row in table.rows]
+    contingency = table.kind == "contingency"
     for update in updates:
         if update.row >= row_count or update.col >= column_count:
             raise TableValidationError(
                 f"Cell (row {update.row + 1}, column {update.col + 1}) is outside the table "
                 f"({row_count} rows x {column_count} columns)"
             )
+        if contingency and table.columns[update.col].get("role") != "label":
+            _validate_contingency_value(update.value, update.row, update.col)
         new_rows[update.row][update.col] = update.value
     table.rows = new_rows
     db.commit()

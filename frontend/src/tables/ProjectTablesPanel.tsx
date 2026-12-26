@@ -16,6 +16,7 @@ const KIND_LABELS: Record<TableKind, string> = {
   column: "Column",
   xy: "XY",
   grouped: "Grouped",
+  contingency: "Contingency",
 };
 
 function errorMessage(error: unknown): string {
@@ -163,6 +164,7 @@ export default function ProjectTablesPanel({ projectId }: { projectId: number })
               <option value="column">Column</option>
               <option value="xy">XY</option>
               <option value="grouped">Grouped</option>
+              <option value="contingency">Contingency</option>
             </select>
           </div>
           <button type="submit" disabled={createMutation.isPending}>
@@ -206,6 +208,7 @@ export default function ProjectTablesPanel({ projectId }: { projectId: number })
                 <option value="column">Column</option>
                 <option value="xy">XY</option>
                 <option value="grouped">Grouped</option>
+                <option value="contingency">Contingency</option>
               </select>
             </div>
           </div>

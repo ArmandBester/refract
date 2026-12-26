@@ -55,8 +55,8 @@ class HealthResponse(BaseModel):
     database: str
 
 
-TableKind = Literal["column", "xy", "grouped"]
-ColumnRole = Literal["x", "y", "value"]
+TableKind = Literal["column", "xy", "grouped", "contingency"]
+ColumnRole = Literal["x", "y", "value", "label"]
 DelimiterChoice = Literal["auto", ",", "\t", ";"]
 CellValue = Annotated[str, StringConstraints(max_length=5000)] | None
 
@@ -70,7 +70,7 @@ class ColumnSpec(BaseModel):
 class TableCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     kind: TableKind
-    row_count: int = Field(default=10, ge=0, le=10_000)
+    row_count: int | None = Field(default=None, ge=0, le=10_000)
     columns: list[ColumnSpec] | None = Field(default=None, min_length=1, max_length=500)
 
 

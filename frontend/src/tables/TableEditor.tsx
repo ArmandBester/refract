@@ -68,6 +68,10 @@ function defaultColumn(kind: TableKind, index: number): ColumnSpec {
   if (kind === "grouped") {
     return { title: `Group ${index + 1}`, role: "value", group: null };
   }
+  if (kind === "contingency") {
+    if (index === 0) return { title: "Row", role: "label", group: null };
+    return { title: `Column ${index}`, role: "value", group: null };
+  }
   return { title: `Column ${index + 1}`, role: "value", group: null };
 }
 
@@ -83,6 +87,17 @@ function columnsValid(kind: TableKind, columns: ColumnSpec[]): string | null {
     const roles = new Set(columns.map((column) => column.role));
     if (!roles.has("x") || !roles.has("y")) {
       return "XY tables need at least one X column and one Y column.";
+    }
+  }
+  if (kind === "contingency") {
+    if (columns[0]?.role !== "label") {
+      return "Contingency tables need the row-label column first.";
+    }
+    if (columns.slice(1).some((column) => column.role !== "value")) {
+      return "Only the first contingency column may be the row-label column.";
+    }
+    if (columns.length < 3) {
+      return "Contingency tables need at least two count columns.";
     }
   }
   return null;
@@ -446,7 +461,7 @@ export default function TableEditor({ initialTable, onSaved }: Props) {
     }
     const groupText = (patch.group ?? activeColumn.group ?? "").trim();
     const group = groupText === "" ? null : groupText;
-    const role = kind === "xy" ? (patch.role ?? activeColumn.role) : "value";
+    const role = kind === "xy" ? (patch.role ?? activeColumn.role) : activeColumn.role;
     if (
       title === activeColumn.title &&
       group === activeColumn.group &&

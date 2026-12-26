@@ -25,6 +25,13 @@ from app.stats.compare_slopes_intercepts_models import (
     CompareSlopesInterceptsParams,
     CompareSlopesInterceptsResult,
 )
+from app.stats.contingency import (
+    ContingencyColumn,
+    ContingencyInput,
+    ContingencyParams,
+    ContingencyResult,
+    compute_contingency,
+)
 from app.stats.deming_regression import compute_deming_regression
 from app.stats.deming_regression_models import (
     DemingRegressionColumn,
@@ -306,6 +313,32 @@ def table_to_two_group_input(table: DataTable) -> TwoGroupInput:
 def two_group_table(table: DataTable, params: TwoGroupParams) -> TwoGroupResult:
     """Run the pure two-group comparison on a table snapshot."""
     return compute_two_group(table_to_two_group_input(table), params)
+
+
+def table_to_contingency_input(table: DataTable) -> ContingencyInput:
+    columns: list[ContingencyColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            ContingencyColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return ContingencyInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def contingency_table(table: DataTable, params: ContingencyParams) -> ContingencyResult:
+    """Run the contingency table analysis on a table snapshot."""
+    return compute_contingency(table_to_contingency_input(table), params)
 
 
 def table_to_multiple_t_input(table: DataTable) -> MultipleTInput:
@@ -1129,6 +1162,7 @@ def rout_table(table: DataTable, params: RoutParams) -> RoutResult:
 
 __all__ = [
     "ColumnStats",
+    "contingency_table",
     "describe_table",
     "dunn_posthoc_table",
     "dunnett_table",
@@ -1156,6 +1190,7 @@ __all__ = [
     "fisher_lsd_table",
     "holm_sidak_table",
     "tamhane_t2_table",
+    "table_to_contingency_input",
     "table_to_descriptive_input",
     "table_to_dunn_posthoc_input",
     "table_to_dunnett_input",

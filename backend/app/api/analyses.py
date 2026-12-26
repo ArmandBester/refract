@@ -21,6 +21,10 @@ from app.stats.compare_slopes_intercepts_models import (
     CompareSlopesInterceptsParams,
     CompareSlopesInterceptsResult,
 )
+from app.stats.contingency import (
+    ContingencyParams,
+    ContingencyResult,
+)
 from app.stats.deming_regression_models import (
     DemingRegressionParams,
     DemingRegressionResult,
@@ -194,6 +198,22 @@ def descriptive_statistics(
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else DescriptiveParams()
     return _run_analysis(db, executor, table, "descriptive", resolved, DescriptiveResult)
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/contingency",
+    response_model=ContingencyResult,
+)
+def contingency_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    executor: AnalysisExecutorDep,
+    params: ContingencyParams | None = Body(default=None),
+) -> ContingencyResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else ContingencyParams()
+    return _run_analysis(db, executor, table, "contingency", resolved, ContingencyResult)
 
 
 @router.post(

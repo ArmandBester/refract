@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import type {
   CompareSlopesInterceptsResult,
+  ContingencyResult,
   DemingRegressionResult,
   DescriptiveResult,
   DunnPosthocResult,
@@ -36,6 +37,7 @@ import type {
   TwoWayAnovaResult,
 } from "../api/client";
 import CompareSlopesInterceptsResultView from "./CompareSlopesInterceptsResultView";
+import ContingencyResultView from "./ContingencyResultView";
 import DemingRegressionResultView from "./DemingRegressionResultView";
 import DescriptiveResultView from "./DescriptiveResultView";
 import DunnPosthocResultView from "./DunnPosthocResultView";
@@ -72,6 +74,7 @@ import TwoWayAnovaResultView from "./TwoWayAnovaResultView";
 const VIEWS: Record<string, (result: unknown) => ReactNode> = {
   descriptive: (result) => <DescriptiveResultView result={result as DescriptiveResult} />,
   "one-sample": (result) => <OneSampleResultView result={result as OneSampleResult} />,
+  contingency: (result) => <ContingencyResultView result={result as ContingencyResult} />,
   rout: (result) => <RoutResultView result={result as RoutResult} />,
   "two-group": (result) => <TwoGroupResultView result={result as TwoGroupResult} />,
   "multiple-t-tests": (result) => (

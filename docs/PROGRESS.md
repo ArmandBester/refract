@@ -1,6 +1,6 @@
 # Refract progress
 
-_Last updated: 2026-12-25_
+_Last updated: 2026-12-26_
 
 ## Done
 
@@ -1776,3 +1776,26 @@ panel and trace counts. Result views update their residual plot caption.
   delete, copy isolation, and the project limit, plus migration assertions.
   Updated AGENTS, safe equation, nonlinear regression, and progress docs, and
   the custom-equation form copy.
+
+### Phase 4 — Contingency tables (slice 78)
+
+- Added table kind `contingency` with a first row-label column (role `label`) and
+  at least two whole-number count columns (role `value`). New tables default to
+  `Row`, `Column 1`, `Column 2` and two rows. Bad count cells return HTTP 422 on
+  table create/update, cell updates, and CSV import; blank counts count as zero.
+- Added `app.stats.contingency` and `contingency_models`: Pearson chi-square for
+  all table sizes with optional Yates correction (2 by 2 only), Fisher exact
+  two-sided for 2 by 2 tables, and sample odds ratio and relative risk with Woolf
+  log confidence intervals for 2 by 2 tables. Zero cells make effect sizes
+  unavailable with notes; zero row/column totals or single-row/single-column
+  tables return unavailable notes. Explicit `alpha`, `yates_correction`, and
+  `confidence_level` are echoed in results.
+- Added `POST /api/tables/{table_id}/analyses/contingency`, registered the
+  `contingency` analysis key for saved analyses and async jobs, and added the
+  frontend `ContingencyPanel` and `ContingencyResultView` on Contingency tables
+  plus Contingency options for table create and CSV import.
+- Added R golden fixture `backend/tests/golden/contingency/` (ten cases), golden
+  tests against R, unit tests, and API tests for validation, analysis, owner
+  scoping, saved analyses, and async jobs. Documented formulas, references, and
+  limits in `docs/stats/contingency.md`. The contingency count graph remains
+  planned for slice 79.

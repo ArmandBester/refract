@@ -24,8 +24,8 @@ export interface Project {
   updated_at: string;
 }
 
-export type TableKind = "column" | "xy" | "grouped";
-export type ColumnRole = "x" | "y" | "value";
+export type TableKind = "column" | "xy" | "grouped" | "contingency";
+export type ColumnRole = "x" | "y" | "value" | "label";
 export type DelimiterChoice = "auto" | "," | "\t" | ";";
 
 export interface ColumnSpec {
@@ -324,6 +324,64 @@ export function computeDescriptive(
   params: DescriptiveParams,
 ): Promise<DescriptiveResult> {
   return runAnalysisJob<DescriptiveResult>(tableId, "descriptive", params);
+}
+
+export interface ContingencyParams {
+  alpha: number;
+  yates_correction: boolean;
+  confidence_level: number;
+}
+
+export interface ChiSquareResult {
+  available: boolean;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  yates_correction: boolean;
+  note: string | null;
+}
+
+export interface FisherExactResult {
+  available: boolean;
+  p_value: number | null;
+  alternative: string;
+  note: string | null;
+}
+
+export interface EffectEstimate {
+  available: boolean;
+  estimate: number | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  method: string;
+  note: string | null;
+}
+
+export interface ContingencyResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: ContingencyParams;
+  row_labels: string[];
+  column_labels: string[];
+  counts: number[][];
+  row_totals: number[];
+  column_totals: number[];
+  grand_total: number;
+  expected: number[][] | null;
+  chi_square: ChiSquareResult;
+  fisher_exact: FisherExactResult;
+  odds_ratio: EffectEstimate;
+  relative_risk: EffectEstimate;
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeContingency(
+  tableId: number | string,
+  params: ContingencyParams,
+): Promise<ContingencyResult> {
+  return runAnalysisJob<ContingencyResult>(tableId, "contingency", params);
 }
 
 export type OneSampleTest = "t" | "wilcoxon";

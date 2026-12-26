@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from app.models import DataTable
 from app.services import analyses as analysis_service
 from app.stats.compare_slopes_intercepts_models import CompareSlopesInterceptsParams
+from app.stats.contingency import ContingencyParams
 from app.stats.deming_regression_models import DemingRegressionParams
 from app.stats.descriptive import DescriptiveParams
 from app.stats.dunn import DunnPosthocParams
@@ -66,6 +67,12 @@ ANALYSIS_SPECS: dict[str, AnalysisSpec] = {
         "One-sample t and Wilcoxon tests",
         OneSampleParams,
         analysis_service.one_sample_table,
+    ),
+    "contingency": AnalysisSpec(
+        "contingency",
+        "Contingency table analysis",
+        ContingencyParams,
+        analysis_service.contingency_table,
     ),
     "rout": AnalysisSpec("rout", "ROUT outlier detection", RoutParams, analysis_service.rout_table),
     "two-group": AnalysisSpec(
