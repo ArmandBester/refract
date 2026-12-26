@@ -106,9 +106,14 @@ function columnsValid(kind: TableKind, columns: ColumnSpec[]): string | null {
 interface Props {
   initialTable: TableData;
   onSaved?: () => void;
+  onStructureChange?: (columns: ColumnSpec[], rowCount: number) => void;
 }
 
-export default function TableEditor({ initialTable, onSaved }: Props) {
+export default function TableEditor({
+  initialTable,
+  onSaved,
+  onStructureChange,
+}: Props) {
   const tableId = initialTable.id;
   const kind = initialTable.kind;
   const [columns, setColumns] = useState<ColumnSpec[]>(() =>
@@ -133,6 +138,8 @@ export default function TableEditor({ initialTable, onSaved }: Props) {
   const failedRef = useRef(false);
   const onSavedRef = useRef(onSaved);
   onSavedRef.current = onSaved;
+  const onStructureChangeRef = useRef(onStructureChange);
+  onStructureChangeRef.current = onStructureChange;
 
   const bumpHistory = () => setHistoryVersion((version) => version + 1);
 
@@ -143,6 +150,7 @@ export default function TableEditor({ initialTable, onSaved }: Props) {
         rowsRef.current = fresh.rows;
         setColumns(fresh.columns);
         setRows(fresh.rows);
+        onStructureChangeRef.current?.(fresh.columns, fresh.rows.length);
         pastRef.current = [];
         futureRef.current = [];
         setSelection(makeSelection());
@@ -231,6 +239,7 @@ export default function TableEditor({ initialTable, onSaved }: Props) {
       rowsRef.current = after.rows;
       setColumns(after.columns);
       setRows(after.rows);
+      onStructureChangeRef.current?.(after.columns, after.rows.length);
       if (record) {
         pushHistory({ type: "structure", before, after });
         enqueue(() => updateTable(tableId, { columns: after.columns, rows: after.rows }));
@@ -266,6 +275,7 @@ export default function TableEditor({ initialTable, onSaved }: Props) {
       rowsRef.current = cloneRows(entry.before.rows);
       setColumns(columnsRef.current);
       setRows(rowsRef.current);
+      onStructureChangeRef.current?.(columnsRef.current, rowsRef.current.length);
       setSelection(makeSelection());
       enqueue(() =>
         updateTable(tableId, {
@@ -292,6 +302,7 @@ export default function TableEditor({ initialTable, onSaved }: Props) {
       rowsRef.current = cloneRows(entry.after.rows);
       setColumns(columnsRef.current);
       setRows(rowsRef.current);
+      onStructureChangeRef.current?.(columnsRef.current, rowsRef.current.length);
       setSelection(makeSelection());
       enqueue(() =>
         updateTable(tableId, {

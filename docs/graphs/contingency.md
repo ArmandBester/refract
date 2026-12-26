@@ -111,8 +111,9 @@ The per-column color list always matches the current count columns: added column
 get the current style color (or the next saved color), removed columns drop out
 of the submitted list, and **Options used** shows the number of current count
 columns when per-column colors are in use. The panel reads the current count
-columns from the latest graph result, so added or removed columns and renamed
-count columns appear in the pickers before **Update graph** is clicked. When the
+columns from the table page state, which follows structure edits immediately,
+so added or removed columns and renamed count columns appear in the pickers
+before **Update graph** is clicked. When the
 user switches to **100% stacked bars** and the y-axis title is still `Count`, the
 panel changes the y-axis title draft to `Percent of row` (and back to `Count`
 when leaving that graph type); custom axis titles are kept.

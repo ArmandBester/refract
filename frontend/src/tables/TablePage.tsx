@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
-import { ApiError, getTable } from "../api/client";
+import { ApiError, getTable, type ColumnSpec } from "../api/client";
 import CompareSlopesInterceptsPanel from "./CompareSlopesInterceptsPanel";
 import DemingRegressionPanel from "./DemingRegressionPanel";
 import DescriptivePanel from "./DescriptivePanel";
@@ -65,6 +65,19 @@ export default function TablePage() {
   });
   const [revision, setRevision] = useState(0);
   const handleSaved = useCallback(() => setRevision((value) => value + 1), []);
+  const [structure, setStructure] = useState<{
+    tableId: number;
+    columns: ColumnSpec[];
+    rowCount: number;
+  } | null>(null);
+  const tableId = tableQuery.data?.id;
+  const handleStructureChange = useCallback(
+    (columns: ColumnSpec[], rowCount: number) => {
+      if (tableId === undefined) return;
+      setStructure({ tableId, columns, rowCount });
+    },
+    [tableId],
+  );
 
   if (tableQuery.isLoading) return <p>Loading table…</p>;
   if (tableQuery.isError) {
@@ -77,8 +90,12 @@ export default function TablePage() {
   }
 
   const table = tableQuery.data!;
-  const xColumnCount = table.columns.filter((column) => column.role === "x").length;
-  const yColumnCount = table.columns.filter((column) => column.role === "y").length;
+  const currentColumns =
+    structure?.tableId === table.id ? structure.columns : table.columns;
+  const currentRowCount =
+    structure?.tableId === table.id ? structure.rowCount : table.rows.length;
+  const xColumnCount = currentColumns.filter((column) => column.role === "x").length;
+  const yColumnCount = currentColumns.filter((column) => column.role === "y").length;
 
   return (
     <div className="stack">
@@ -88,11 +105,16 @@ export default function TablePage() {
       <div>
         <h1>{table.name}</h1>
         <p className="muted">
-          {KIND_LABELS[table.kind]} table · {table.rows.length} rows × {table.columns.length}{" "}
+          {KIND_LABELS[table.kind]} table · {currentRowCount} rows × {currentColumns.length}{" "}
           columns
         </p>
       </div>
-      <TableEditor key={table.id} initialTable={table} onSaved={handleSaved} />
+      <TableEditor
+        key={table.id}
+        initialTable={table}
+        onSaved={handleSaved}
+        onStructureChange={handleStructureChange}
+      />
       <SavedAnalysesSection tableId={table.id} revision={revision} />
       {table.kind === "column" ? (
         <>
@@ -172,7 +194,7 @@ export default function TablePage() {
           <ContingencyGraphPanel
             tableId={table.id}
             revision={revision}
-            columnTitles={table.columns
+            columnTitles={currentColumns
               .filter((column) => column.role === "value")
               .map((column, index) => column.title.trim() || `Column ${index + 1}`)}
           />

@@ -1823,6 +1823,11 @@ panel and trace counts. Result views update their residual plot caption.
   "Options used" before **Update graph**; the legend uses normal trace order;
   switching to 100% stacked bars changes a default `Count` y-axis title draft
   to `Percent of row` (and back when leaving that type).
+- Table headers now follow structure edits: `TableEditor` reports current
+  columns and row count on add/remove/rename/undo/redo/resync, and `TablePage`
+  uses that state for the header, graph panel column titles, and XY column
+  counts. The contingency graph panel uses the page's current columns directly
+  instead of reading them from the graph result.
 
 ### Phase 4 — Contingency count graph (slice 79)
 

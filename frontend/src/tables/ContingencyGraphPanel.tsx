@@ -135,19 +135,15 @@ function ContingencyGraphPanelContent({
     queryFn: () => computeContingencyGraph(tableId, applied),
   });
   const data = resultQuery.data;
-  const currentColumnTitles = data?.column_labels ?? columnTitles;
   const fallbackColor = isValidHexColor(styleDraft.color)
     ? styleDraft.color
     : "#000000";
   const resolvedSeriesColors = reconcileSeriesColors(
     seriesColors,
-    currentColumnTitles,
+    columnTitles,
     fallbackColor,
   );
-  const seriesColorCount = Math.min(
-    currentColumnTitles.length,
-    MAX_SERIES_COLORS,
-  );
+  const seriesColorCount = Math.min(columnTitles.length, MAX_SERIES_COLORS);
 
   const applyParams = (event: FormEvent) => {
     event.preventDefault();
@@ -202,9 +198,7 @@ function ContingencyGraphPanelContent({
           graphType === "percent" ? "Percent of row" : "Count",
       }),
     );
-    setSeriesColors(
-      initialSeriesColors(DEFAULT_CONTINGENCY_STYLE, currentColumnTitles),
-    );
+    setSeriesColors(initialSeriesColors(DEFAULT_CONTINGENCY_STYLE, columnTitles));
   };
 
   const updateSeriesColor = (index: number, color: string) => {
@@ -273,7 +267,7 @@ function ContingencyGraphPanelContent({
         <fieldset className="graph-style-controls">
           <legend>Series colors</legend>
           <div className="graph-style-grid">
-            {currentColumnTitles
+            {columnTitles
               .slice(0, MAX_SERIES_COLORS)
               .map((title, index) => {
                 const color = resolvedSeriesColors[index] ?? "";
