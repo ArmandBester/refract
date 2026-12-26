@@ -46,11 +46,12 @@ _LINE_HEIGHT_FACTOR = 1.45
 _TITLE_LINE_HEIGHT_FACTOR = 1.9
 _TITLE_TOP_PADDING_FACTOR = 2.1
 _TITLE_MIN_TOP_PADDING_PX = 30
-_TITLE_REFERENCE_FONT_SIZE = 14.0
+_REFERENCE_FONT_SIZE = 14.0
 _BASE_BOTTOM_MARGIN = 75
 _LEGEND_BOTTOM_OVERHEAD_PX = 72.0
 _ROW_LABEL_MAX_CHARS = 20
 _TITLE_MAX_CHARS = 60
+_ANNOTATION_MAX_CHARS = 60
 
 
 def _expected_legend_rows(labels: list[str], font_size: float) -> int:
@@ -75,7 +76,7 @@ def _expected_legend_rows(labels: list[str], font_size: float) -> int:
 def _layout_margins(
     style: ContingencyGraphStyle,
     *,
-    annotation_count: int,
+    annotation_line_count: int,
     title_line_count: int,
     column_labels: list[str],
 ) -> dict[str, int]:
@@ -92,12 +93,12 @@ def _layout_margins(
                 title_padding / 2.0 + (title_line_count - 1) * title_line_height + style.font_size
             )
             top = title_padding + (title_line_count - 1) * title_line_height + 25.0
-        if annotation_count:
-            top = max(top, title_bottom + annotation_count * line_height + 15.0)
+        if annotation_line_count:
+            top = max(top, title_bottom + annotation_line_count * line_height + 15.0)
     else:
         top = 30.0
-        if annotation_count:
-            top = max(top, annotation_count * line_height + 18.0)
+        if annotation_line_count:
+            top = max(top, annotation_line_count * line_height + 18.0)
     rows = _expected_legend_rows(column_labels, style.font_size)
     bottom = max(
         float(_BASE_BOTTOM_MARGIN),
@@ -161,8 +162,8 @@ def _title_top_padding(font_size: float) -> int:
     return max(_TITLE_MIN_TOP_PADDING_PX, round(font_size * _TITLE_TOP_PADDING_FACTOR))
 
 
-def _title_max_chars(font_size: float) -> int:
-    return max(1, round(_TITLE_MAX_CHARS * _TITLE_REFERENCE_FONT_SIZE / font_size))
+def _scaled_max_chars(font_size: float, reference_chars: int) -> int:
+    return max(1, round(reference_chars * _REFERENCE_FONT_SIZE / font_size))
 
 
 def _wrap_lines(text: str, max_chars: int) -> list[str]:
@@ -187,9 +188,16 @@ def _wrapped_ticktext(label: str) -> str:
     return _escaped_lines(_wrap_lines(label, _ROW_LABEL_MAX_CHARS))
 
 
-def _annotation_payload(text: str, style: ContingencyGraphStyle) -> dict[str, Any]:
-    return {
-        "text": escape_text(text),
+def _annotation_payload(
+    text: str,
+    style: ContingencyGraphStyle,
+) -> tuple[dict[str, Any], int]:
+    lines = _wrap_lines(
+        text,
+        _scaled_max_chars(style.font_size, _ANNOTATION_MAX_CHARS),
+    )
+    payload = {
+        "text": _escaped_lines(lines),
         "xref": "paper",
         "yref": "paper",
         "x": 0.0,
@@ -199,12 +207,13 @@ def _annotation_payload(text: str, style: ContingencyGraphStyle) -> dict[str, An
         "showarrow": False,
         "font": {"size": style.font_size},
     }
+    return payload, len(lines)
 
 
 def _chi_square_annotation(
     chi_square: ChiSquareResult,
     style: ContingencyGraphStyle,
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], int]:
     if (
         chi_square.available
         and chi_square.statistic is not None
@@ -228,7 +237,7 @@ def _chi_square_annotation(
 def _fisher_exact_annotation(
     fisher_exact: FisherExactResult,
     style: ContingencyGraphStyle,
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], int]:
     if fisher_exact.available and fisher_exact.p_value is not None:
         text = f"Fisher exact (two-sided) p = {format_p_value(fisher_exact.p_value)}"
     else:
@@ -238,16 +247,18 @@ def _fisher_exact_annotation(
 
 def _stack_annotations(
     annotations: list[dict[str, Any]],
+    line_counts: list[int],
     font_size: float,
 ) -> None:
     """Stack annotations top to bottom in the shared band above the plot."""
     if len(annotations) < 2:
         return
     line_height = round(font_size * _LINE_HEIGHT_FACTOR)
-    for index, annotation in enumerate(annotations):
-        shift = (len(annotations) - 1 - index) * line_height
-        if shift:
-            annotation["yshift"] = shift
+    lines_below = 0
+    for annotation, line_count in reversed(list(zip(annotations, line_counts, strict=True))):
+        if lines_below:
+            annotation["yshift"] = lines_below * line_height
+        lines_below += line_count
 
 
 def _hover_stats_text(
@@ -295,10 +306,15 @@ def compute_contingency_graph(
     else:
         percent_rows = []
     style = params.style
-    title_lines = _wrap_lines(style.title, _title_max_chars(style.font_size)) if style.title else []
+    title_lines = (
+        _wrap_lines(style.title, _scaled_max_chars(style.font_size, _TITLE_MAX_CHARS))
+        if style.title
+        else []
+    )
     chi_square: ChiSquareResult | None = None
     fisher_exact: FisherExactResult | None = None
     annotations: list[dict[str, Any]] = []
+    annotation_line_counts: list[int] = []
     if row_labels and (params.show_chi_square or params.show_fisher_exact):
         analysis = compute_contingency(
             data,
@@ -308,13 +324,17 @@ def compute_contingency_graph(
             chi_square = analysis.chi_square
             if not chi_square.available:
                 notes.append(f"Chi-square test is not available: {chi_square.note}")
-            annotations.append(_chi_square_annotation(chi_square, style))
+            annotation, line_count = _chi_square_annotation(chi_square, style)
+            annotations.append(annotation)
+            annotation_line_counts.append(line_count)
         if params.show_fisher_exact:
             fisher_exact = analysis.fisher_exact
             if not fisher_exact.available:
                 notes.append(f"Fisher exact test is not available: {fisher_exact.note}")
-            annotations.append(_fisher_exact_annotation(fisher_exact, style))
-        _stack_annotations(annotations, style.font_size)
+            annotation, line_count = _fisher_exact_annotation(fisher_exact, style)
+            annotations.append(annotation)
+            annotation_line_counts.append(line_count)
+        _stack_annotations(annotations, annotation_line_counts, style.font_size)
     if len(column_labels) > MAX_CONTINGENCY_SERIES_COLORS:
         if style.series_colors:
             notes.append(
@@ -431,7 +451,7 @@ def compute_contingency_graph(
         )
     layout["margin"] = _layout_margins(
         style,
-        annotation_count=len(annotations),
+        annotation_line_count=sum(annotation_line_counts),
         title_line_count=len(title_lines),
         column_labels=column_labels,
     )

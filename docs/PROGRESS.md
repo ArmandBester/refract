@@ -2116,3 +2116,17 @@ panel and trace counts. Result views update their residual plot caption.
 - Review of `24f04d5`: clarified default-font wording in the earlier title
   PROGRESS bullet and docs, and removed a redundant line-length assertion from
   the font-size layout test.
+
+### Phase 4 — Contingency graph annotation wrapping
+
+- Contingency annotation text (chi-square, Fisher exact, and unavailable lines)
+  now wraps at word boundaries using the same font-scaled line limit as titles
+  (`max(1, round(60 * 14 / font_size))` characters, for example 23 at 36 px).
+  Each line is HTML-escaped. Annotations stack by wrapped line count, and the
+  top margin reserves room for the total wrapped annotation lines plus padding,
+  so large-font annotations do not clip at the sides or crowd the title or
+  plot.
+- Added a layout test at 36 px for wrapped chi-square and Fisher exact lines,
+  line-count shifts, and margin growth, and updated
+  `docs/graphs/contingency.md`. No frontend test runner exists in this project,
+  so the panel was not changed or checked in the browser.

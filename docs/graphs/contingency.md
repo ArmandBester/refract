@@ -148,6 +148,15 @@ to match `percent_base`; any other `y_axis_title` is used as given.
   height and font size for each title line, both with and without annotations,
   so wrapped titles do not clip at the top or overlap the annotations or plot
   area.
+- Annotation text (chi-square, Fisher exact, and unavailable lines) wraps at
+  word boundaries using the same font-scaled line limit as the title
+  (`max(1, round(60 * 14 / font_size))` characters, for example 23 at 36 px),
+  using `<br>` line breaks. Each line is HTML-escaped. Annotations stack in the
+  shared band above the plot with chi-square on top and Fisher exact below;
+  each annotation is shifted up by `round(1.45 * font_size)` px for every
+  wrapped annotation line below it. The top margin reserves room for the total
+  number of wrapped annotation lines plus padding, so large-font annotations
+  do not clip at the sides or crowd the title or plot.
 - When `show_chi_square` is true, the figure shows the Pearson chi-square
   statistic, df, and p-value as a plain text annotation above the plot area, on
   the left, in its own band below the title and above the plot. The values come
@@ -292,9 +301,10 @@ the request fails, an error is shown and the current panel state stays.
   bottom legend band, the annotation band below the title, stacked chi-square
   and Fisher exact annotations with extra top margin, top-margin growth for
   each wrapped title line (with and without annotations), font-size scaling of
-  title line width, padding, and margins, title line escaping, long title
-  words, unchanged titles within the line limit, and bottom-margin growth for a
-  wide legend with long column titles.
+  title line width, padding, and margins, annotation wrapping and line-count
+  stacking at a large font, title line escaping, long title words, unchanged
+  titles within the line limit, and bottom-margin growth for a wide legend
+  with long column titles.
 - **Unit tests:** `backend/tests/unit/test_contingency_graph.py` covers defaults,
   trace/layout contract, strict JSON, table sizes (1 row, 3 by 3, wide, blank
   cells), zero rows, all-zero counts, grouped/stacked/percent bar types, vertical

@@ -155,6 +155,40 @@ def test_contingency_graph_title_scales_with_font_size() -> None:
     assert large_annotated.figure.layout["margin"]["t"] > large.figure.layout["margin"]["t"]
 
 
+def test_contingency_graph_annotations_wrap_at_large_font() -> None:
+    data = _input([["Exposed", "20", "10"], ["Unexposed", "8", "22"]])
+    default = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(show_chi_square=True, show_fisher_exact=True),
+    )
+    chi_only = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(
+            show_chi_square=True,
+            style=ContingencyGraphStyle(font_size=36),
+        ),
+    )
+    large = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(
+            show_chi_square=True,
+            show_fisher_exact=True,
+            style=ContingencyGraphStyle(font_size=36),
+        ),
+    )
+
+    annotations = large.figure.layout["annotations"]
+    assert [item["text"] for item in annotations] == [
+        "Chi-square = 9.64286,<br>df = 1, p = 0.0019",
+        "Fisher exact<br>(two-sided) p = 0.0040",
+    ]
+    assert annotations[0]["y"] == annotations[1]["y"] == 1.02
+    assert annotations[0]["yshift"] == 104
+    assert "yshift" not in annotations[1]
+    assert large.figure.layout["margin"]["t"] > chi_only.figure.layout["margin"]["t"]
+    assert large.figure.layout["margin"]["t"] > default.figure.layout["margin"]["t"]
+
+
 def test_contingency_graph_long_title_escapes_lines_and_splits_long_words() -> None:
     data = _input([["Exposed", "20", "10"], ["Unexposed", "8", "22"]])
     special_title = "A very long contingency & <special> title that wraps across more than one line"
