@@ -301,14 +301,16 @@ the request fails, an error is shown and the current panel state stays.
   bottom legend band, the annotation band below the title, stacked chi-square
   and Fisher exact annotations with extra top margin, top-margin growth for
   each wrapped title line (with and without annotations), font-size scaling of
-  title line width, padding, and margins, annotation wrapping and line-count
-  stacking at a large font, a rendered-image layout check at 36 px for the long
-  title, wrapped annotations, bottom row labels, x-axis title, and legend, plus
-  a second check for a wide 8-row legend with long column titles. Both checks
-  verify separate text lines, no clipping at the image edges, and no overlap
-  with the plot. Also covers title line escaping, long title words, unchanged
-  titles within the line limit, and bottom-margin growth for a wide legend with
-  long column titles.
+  title line width, padding, and margins, and annotation wrapping and
+  line-count stacking at a large font. It also covers title line escaping, long
+  title words, unchanged titles within the line limit, and bottom-margin growth
+  for a wide legend with long column titles.
+- **Rendered layout tests:**
+  `backend/tests/unit/test_contingency_graph_rendering.py` adds rendered-image
+  checks at 36 px: one for the long title, wrapped annotations, bottom row
+  labels, x-axis title, and legend, plus one for a wide 8-row legend with long
+  column titles. Both checks verify separate text lines, no clipping at the
+  image edges, and no overlap with the plot.
 - **Unit tests:** `backend/tests/unit/test_contingency_graph.py` covers defaults,
   trace/layout contract, strict JSON, table sizes (1 row, 3 by 3, wide, blank
   cells), zero rows, all-zero counts, grouped/stacked/percent bar types, vertical

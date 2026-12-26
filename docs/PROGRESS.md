@@ -2157,3 +2157,5 @@ panel and trace counts. Result views update their residual plot caption.
   `docs/graphs/contingency.md`.
 - Review of `298dd65`: shared the PNG render setup between rendered tests and
   clarified the rendered-check docs wording.
+- Review of `d201b53`: split rendered-image test notes into their own docs
+  bullet and named the rendering test file.
