@@ -385,12 +385,10 @@ def table_to_cox_input(table: DataTable) -> CoxInput:
     columns: list[CoxColumn] = []
     for index, column in enumerate(table.columns):
         role = column.get("role")
-        group = column.get("group")
         columns.append(
             CoxColumn(
                 title=column_title(column, index),
                 role=role if isinstance(role, str) else "covariate",
-                group=group if isinstance(group, str) else None,
             )
         )
     return CoxInput(

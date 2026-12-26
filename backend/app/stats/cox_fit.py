@@ -23,25 +23,26 @@ class CoxFitResult:
     null_log_likelihood: float
 
 
+@dataclass(frozen=True)
+class _RiskSet:
+    time: float
+    deaths: np.ndarray
+    deaths_count: int
+    s0: float
+    s1: float
+    sx: np.ndarray
+    sd: np.ndarray
+    sxx: np.ndarray
+    sdd: np.ndarray
+    death_design: np.ndarray
+
+
 def _risk_sets(
     time: np.ndarray,
     event: np.ndarray,
     design: np.ndarray,
     weights: np.ndarray,
-) -> Iterator[
-    tuple[
-        float,
-        np.ndarray,
-        int,
-        float,
-        float,
-        np.ndarray,
-        np.ndarray,
-        np.ndarray,
-        np.ndarray,
-        np.ndarray,
-    ]
-]:
+) -> Iterator[_RiskSet]:
     """Yield per-event-time risk-set summaries shared by fit and PH test."""
     for current_time in sorted(set(float(value) for value in time[event == 1])):
         at_risk = time >= current_time
@@ -58,7 +59,18 @@ def _risk_sets(
             axis=0
         )
         death_design = design[deaths].sum(axis=0)
-        yield current_time, deaths, deaths_count, s0, s1, sx, sd, sxx, sdd, death_design
+        yield _RiskSet(
+            time=current_time,
+            deaths=deaths,
+            deaths_count=deaths_count,
+            s0=s0,
+            s1=s1,
+            sx=sx,
+            sd=sd,
+            sxx=sxx,
+            sdd=sdd,
+            death_design=death_design,
+        )
 
 
 def _terms(
@@ -74,28 +86,27 @@ def _terms(
     log_likelihood = 0.0
     gradient = np.zeros(n_coefficients, dtype=float)
     information = np.zeros((n_coefficients, n_coefficients), dtype=float)
-    for _current_time, deaths, deaths_count, s0, s1, sx, sd, sxx, sdd, death_design in _risk_sets(
-        time, event, design, weights
-    ):
+    for risk in _risk_sets(time, event, design, weights):
+        deaths = risk.deaths
         log_likelihood += float((design[deaths] @ beta).sum())
-        gradient += death_design
+        gradient += risk.death_design
         if ties == "efron":
-            for step in range(deaths_count):
-                fraction = step / deaths_count
-                denominator = s0 - fraction * s1
+            for step in range(risk.deaths_count):
+                fraction = step / risk.deaths_count
+                denominator = risk.s0 - fraction * risk.s1
                 if not math.isfinite(denominator) or denominator <= 0.0:
                     raise CoxFitError("Invalid Cox risk set.")
-                numerator = sx - fraction * sd
-                numerator2 = sxx - fraction * sdd
+                numerator = risk.sx - fraction * risk.sd
+                numerator2 = risk.sxx - fraction * risk.sdd
                 log_likelihood -= math.log(denominator)
                 mean = numerator / denominator
                 gradient -= mean
                 information += numerator2 / denominator - np.outer(mean, mean)
         else:
-            mean = sx / s0
-            log_likelihood -= deaths_count * math.log(s0)
-            gradient -= deaths_count * mean
-            information += deaths_count * (sxx / s0 - np.outer(mean, mean))
+            mean = risk.sx / risk.s0
+            log_likelihood -= risk.deaths_count * math.log(risk.s0)
+            gradient -= risk.deaths_count * mean
+            information += risk.deaths_count * (risk.sxx / risk.s0 - np.outer(mean, mean))
     return float(log_likelihood), gradient, information
 
 
@@ -200,25 +211,23 @@ def ph_test(
     i11 = np.zeros((n_coefficients, n_coefficients), dtype=float)
     i12 = np.zeros((n_coefficients, n_coefficients), dtype=float)
     i22 = np.zeros((n_coefficients, n_coefficients), dtype=float)
-    for current_time, _deaths, deaths_count, s0, s1, sx, sd, sxx, sdd, death_design in _risk_sets(
-        time, event, design, weights
-    ):
-        score = death_design.copy()
+    for risk in _risk_sets(time, event, design, weights):
+        score = risk.death_design.copy()
         covariance = np.zeros((n_coefficients, n_coefficients), dtype=float)
         if ties == "efron":
-            for step in range(deaths_count):
-                fraction = step / deaths_count
-                denominator = s0 - fraction * s1
-                numerator = sx - fraction * sd
-                numerator2 = sxx - fraction * sdd
+            for step in range(risk.deaths_count):
+                fraction = step / risk.deaths_count
+                denominator = risk.s0 - fraction * risk.s1
+                numerator = risk.sx - fraction * risk.sd
+                numerator2 = risk.sxx - fraction * risk.sdd
                 mean = numerator / denominator
                 score -= mean
                 covariance += numerator2 / denominator - np.outer(mean, mean)
         else:
-            mean = sx / s0
-            score -= deaths_count * mean
-            covariance += deaths_count * (sxx / s0 - np.outer(mean, mean))
-        g = gtime[current_time]
+            mean = risk.sx / risk.s0
+            score -= risk.deaths_count * mean
+            covariance += risk.deaths_count * (risk.sxx / risk.s0 - np.outer(mean, mean))
+        g = gtime[risk.time]
         u2 += g * score
         i11 += covariance
         i12 += g * covariance

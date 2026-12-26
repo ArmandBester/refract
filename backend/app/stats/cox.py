@@ -94,7 +94,6 @@ def _unavailable(
     n_events: int,
     n_excluded: int,
     notes: list[str],
-    ph_note: str = "The proportional-hazards test needs a fitted Cox model.",
 ) -> CoxResult:
     result = CoxResult(
         table_id=data.table_id,
@@ -107,7 +106,9 @@ def _unavailable(
         n_events=n_events,
         n_excluded=n_excluded,
         predictors=predictors,
-        ph_test=CoxPhTestResult(available=False, note=ph_note),
+        ph_test=CoxPhTestResult(
+            available=False, note="The proportional-hazards test needs a fitted Cox model."
+        ),
         notes=notes,
     )
     result.checks = build_cox_checks(result)
@@ -190,39 +191,27 @@ def compute_cox(data: CoxInput, params: CoxParams) -> CoxResult:
     n_subjects = len(used_rows)
     n_events = sum(used_row[1] for used_row in used_rows)
     n_excluded = total_rows - n_subjects
-    if not predictor_columns:
+
+    def unavailable(note: str) -> CoxResult:
         return _unavailable(
             data,
             params,
-            "Cox regression needs at least one group or covariate column.",
-            predictors=[],
-            n_subjects=len(base_rows),
-            n_events=sum(base_row[1] for base_row in base_rows),
-            n_excluded=total_rows - len(base_rows),
-            notes=notes,
-        )
-    if n_events == 0:
-        return _unavailable(
-            data,
-            params,
-            "Cox regression needs at least one event.",
+            note,
             predictors=predictors,
             n_subjects=n_subjects,
-            n_events=0,
+            n_events=n_events,
             n_excluded=n_excluded,
             notes=notes,
         )
+
+    if not predictor_columns:
+        return unavailable("Cox regression needs at least one group or covariate column.")
+    if n_events == 0:
+        return unavailable("Cox regression needs at least one event.")
     for predictor in predictors:
         if predictor.coding == "categorical" and len(predictor.levels) < 2:
-            return _unavailable(
-                data,
-                params,
-                "Cox regression needs each categorical predictor to have at least two levels.",
-                predictors=predictors,
-                n_subjects=n_subjects,
-                n_events=n_events,
-                n_excluded=n_excluded,
-                notes=notes,
+            return unavailable(
+                "Cox regression needs each categorical predictor to have at least two levels."
             )
 
     design_columns: list[np.ndarray] = []
@@ -272,16 +261,7 @@ def compute_cox(data: CoxInput, params: CoxParams) -> CoxResult:
     try:
         fit = fit_cox(design, time_array, event_array, params.ties)
     except CoxFitError:
-        return _unavailable(
-            data,
-            params,
-            "Cox regression could not be computed for these data.",
-            predictors=predictors,
-            n_subjects=n_subjects,
-            n_events=n_events,
-            n_excluded=n_excluded,
-            notes=notes,
-        )
+        return unavailable("Cox regression could not be computed for these data.")
 
     z_critical = float(stats.norm.ppf(1.0 - (1.0 - params.confidence_level) / 2.0))
     coefficients: list[CoxCoefficient] = []
@@ -295,30 +275,12 @@ def compute_cox(data: CoxInput, params: CoxParams) -> CoxResult:
             ci_lower = float(math.exp(beta - z_critical * standard_error))
             ci_upper = float(math.exp(beta + z_critical * standard_error))
         except OverflowError:
-            return _unavailable(
-                data,
-                params,
-                "Cox regression could not be computed for these data.",
-                predictors=predictors,
-                n_subjects=n_subjects,
-                n_events=n_events,
-                n_excluded=n_excluded,
-                notes=notes,
-            )
+            return unavailable("Cox regression could not be computed for these data.")
         if not all(
             math.isfinite(value)
             for value in (beta, standard_error, z_value, p_value, hazard_ratio, ci_lower, ci_upper)
         ):
-            return _unavailable(
-                data,
-                params,
-                "Cox regression could not be computed for these data.",
-                predictors=predictors,
-                n_subjects=n_subjects,
-                n_events=n_events,
-                n_excluded=n_excluded,
-                notes=notes,
-            )
+            return unavailable("Cox regression could not be computed for these data.")
         coefficients.append(
             CoxCoefficient(
                 term=term,
@@ -344,16 +306,7 @@ def compute_cox(data: CoxInput, params: CoxParams) -> CoxResult:
     if not all(
         math.isfinite(value) for value in (log_likelihood, null_log_likelihood, lr_statistic, lr_p)
     ):
-        return _unavailable(
-            data,
-            params,
-            "Cox regression could not be computed for these data.",
-            predictors=predictors,
-            n_subjects=n_subjects,
-            n_events=n_events,
-            n_excluded=n_excluded,
-            notes=notes,
-        )
+        return unavailable("Cox regression could not be computed for these data.")
 
     try:
         ph_terms, global_stat, global_df, global_p = ph_test(

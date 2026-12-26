@@ -16,7 +16,6 @@ class CoxInputError(ValueError):
 class CoxColumn(BaseModel):
     title: str
     role: str = "covariate"
-    group: str | None = None
 
 
 class CoxParams(BaseModel):

@@ -24,7 +24,7 @@ def build_cox_checks(result: CoxResult) -> list[AssumptionCheck]:
             AssumptionCheck(
                 name="Complete observations",
                 status="passed",
-                detail="Every row has a valid time, event, group, and covariate value.",
+                detail="Every row has a valid time, event, and covariate value.",
             )
         )
     if result.n_events == 0:
