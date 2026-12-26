@@ -59,9 +59,11 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 
 When `series_colors` is empty, every trace uses `style.color`. When it has fewer
 entries than count columns, colors repeat from the start of the list. A table
-with more than 50 count columns adds a plain-language note: the graph shows all
-columns, but only the first 50 can have their own series color, so later columns
-repeat colors.
+with more than 50 count columns adds a plain-language note and still shows all
+columns. If `series_colors` is set, the note says the color list covers only the
+first 50 count columns and later columns repeat colors. If `series_colors` is
+empty, the note says all columns show in one bar color and only the first 50 can
+have their own series color.
 
 ## Supported tables and figure
 
@@ -182,7 +184,8 @@ the request fails, an error is shown and the current panel state stays.
   (grouped and stacked stay automatic), label font colors on light and dark bar
   colors and backgrounds, zero-total rows and columns, hover expected counts
   and Pearson residuals (count and percent bars, zero-total tables), series
-  color repetition (including the note for more than 50 count columns),
+  color repetition (including the note for more than 50 count columns with and
+  without a color list),
   show-labels off, style application, HTML escaping, wrong table kind, and
   params validation.
 - **API tests:** `backend/tests/api/test_contingency_graphs.py` covers
@@ -205,6 +208,6 @@ the request fails, an error is shown and the current panel state stays.
   percent base is offered.
 - The style accepts at most 50 series colors. A table with more than 50 count
   columns still plots all columns, adds a note, and repeats colors after the
-  first 50.
+  first 50 when a color list is set.
 - Counts are parsed as whole numbers; very large counts may lose precision in
   downstream floating-point plotting.

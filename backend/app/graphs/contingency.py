@@ -105,12 +105,6 @@ def compute_contingency_graph(
     notes: list[str] = []
     if not row_labels:
         notes.append("The table has no rows to plot.")
-    if len(column_labels) > MAX_CONTINGENCY_SERIES_COLORS:
-        notes.append(
-            f"This table has {len(column_labels)} count columns. The graph shows all of them, "
-            f"but only the first {MAX_CONTINGENCY_SERIES_COLORS} can have their own series "
-            "color, so later columns repeat colors."
-        )
 
     expected: list[list[float]] | None = None
     residuals: list[list[float]] | None = None
@@ -131,6 +125,19 @@ def compute_contingency_graph(
     else:
         percent_rows = []
     style = params.style
+    if len(column_labels) > MAX_CONTINGENCY_SERIES_COLORS:
+        if style.series_colors:
+            notes.append(
+                f"This table has {len(column_labels)} count columns. The graph shows all of "
+                f"them, but the color list covers only the first {MAX_CONTINGENCY_SERIES_COLORS} "
+                "count columns, so later columns repeat colors."
+            )
+        else:
+            notes.append(
+                f"This table has {len(column_labels)} count columns. The graph shows all of "
+                f"them in one bar color. Only the first {MAX_CONTINGENCY_SERIES_COLORS} count "
+                "columns can have their own series color."
+            )
     colors = style.series_colors or [style.color]
     figure = go.Figure()
     if row_labels:

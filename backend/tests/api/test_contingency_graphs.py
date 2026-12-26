@@ -226,9 +226,10 @@ def test_contingency_graph_note_when_more_than_50_count_columns(app_factory) -> 
         assert response.status_code == 200
         result = response.json()
         assert len(result["figure"]["data"]) == 51
+        assert all(trace["marker"]["color"] == "#2f6f9f" for trace in result["figure"]["data"])
         assert result["notes"] == [
-            "This table has 51 count columns. The graph shows all of them, but only the first 50 "
-            "can have their own series color, so later columns repeat colors."
+            "This table has 51 count columns. The graph shows all of them in one bar color. "
+            "Only the first 50 count columns can have their own series color."
         ]
 
 

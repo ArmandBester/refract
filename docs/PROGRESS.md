@@ -1930,3 +1930,11 @@ panel and trace counts. Result views update their residual plot caption.
   series color, so later columns repeat colors. The 50-color limit now uses one
   shared constant in the style model and the graph builder. Updated the unit and
   API tests and `docs/graphs/contingency.md`.
+
+### Phase 4 — Contingency >50-column note wording
+
+- The note for more than 50 count columns now matches what the graph shows. With
+  `series_colors` set, it says the color list covers only the first 50 count
+  columns and later columns repeat colors. With no color list, it says all
+  columns show in one bar color and only the first 50 can have their own series
+  color. Updated the unit and API tests and `docs/graphs/contingency.md`.

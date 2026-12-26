@@ -120,17 +120,27 @@ def test_contingency_graph_note_for_more_than_50_count_columns() -> None:
     assert at_limit.notes == []
 
     over_limit_titles = [f"C{index}" for index in range(51)]
+    over_limit_data = _input([["A", *(["1"] * 51)]], titles=over_limit_titles)
     over_limit = compute_contingency_graph(
-        _input([["A", *(["1"] * 51)]], titles=over_limit_titles),
+        over_limit_data,
         ContingencyGraphParams(style=ContingencyGraphStyle(series_colors=["#aa0000", "#00aa00"])),
     )
     assert len(over_limit.figure.data) == 51
     assert over_limit.figure.data[50]["marker"]["color"] == "#aa0000"
     assert over_limit.notes == [
-        "This table has 51 count columns. The graph shows all of them, but only the first 50 "
-        "can have their own series color, so later columns repeat colors."
+        "This table has 51 count columns. The graph shows all of them, but the color list "
+        "covers only the first 50 count columns, so later columns repeat colors."
     ]
     json.dumps(over_limit.model_dump(), allow_nan=False)
+
+    one_color = compute_contingency_graph(over_limit_data, ContingencyGraphParams())
+    assert len(one_color.figure.data) == 51
+    assert all(trace["marker"]["color"] == "#2f6f9f" for trace in one_color.figure.data)
+    assert one_color.notes == [
+        "This table has 51 count columns. The graph shows all of them in one bar color. "
+        "Only the first 50 count columns can have their own series color."
+    ]
+    json.dumps(one_color.model_dump(), allow_nan=False)
 
 
 def test_contingency_graph_zero_rows_and_all_zero_counts() -> None:
