@@ -174,8 +174,10 @@ selector (**Vertical bars**, **Horizontal bars**), the bar-labels
 checkbox (shown as **Show count labels** for grouped and stacked bars and as
 **Show percentage labels** for 100% stacked bars), the **Show expected counts
 and residuals on hover** checkbox, the **Show chi-square test on graph**
-checkbox (with a **Use Yates continuity correction** checkbox shown when it is
-checked), the shared style controls, and a color picker
+checkbox (with a **Use Yates continuity correction (2 by 2 tables)** checkbox
+shown when it is checked and the table is 2 by 2; for larger tables a short
+note says the correction is off because the table is not 2 by 2), the shared
+style controls, and a color picker
 plus hex text field for each of the first 50 count columns (same as the shared style and XY per-series
 color controls; invalid hex text shows an error on submit and is not sent),
 applies and persists params on **Update graph**, renders the figure with
@@ -200,7 +202,9 @@ both orientations. **Options used** lists the percent base, the orientation,
 the label wording (`percentage labels` for percent bars, `count labels` for
 count bars) with labels on or off, the hover expected counts and residuals
 when that option is on, and the chi-square test (or `chi-square test
-(Yates-corrected)`) when that option is on.
+(Yates-corrected)` on a 2 by 2 table with Yates on) when that option is on.
+The panel submits `chi_square_yates_correction = false` for tables that are not
+2 by 2.
 **Reset style** resets the style draft and per-column colors; defaults persist
 when the user next clicks **Update graph**.
 **Reset to defaults** calls `DELETE /api/tables/{table_id}/graphs/contingency/settings`

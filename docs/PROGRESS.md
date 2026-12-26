@@ -1990,3 +1990,14 @@ panel and trace counts. Result views update their residual plot caption.
   `y_axis_title == "Count"` like the vertical rule, so custom category titles
   do not block the percent default and custom value titles are kept. Added a
   unit test for both cases.
+
+### Phase 4 — Contingency panel Yates checkbox for 2 by 2 tables only
+
+- The contingency graph panel now shows the **Use Yates continuity correction
+  (2 by 2 tables)** checkbox only when **Show chi-square test on graph** is on
+  and the table has 2 rows and 2 count columns. For larger tables, a short note
+  says the correction is off because the table is not 2 by 2. The panel submits
+  `chi_square_yates_correction = false` for those tables. The table page passes
+  the current row count into the panel so structure edits update it at once.
+  Updated `docs/graphs/contingency.md` and this log. No frontend test runner
+  exists in this project, so the wording was checked in the browser instead.

@@ -109,10 +109,12 @@ function initialSeriesColors(
 export default function ContingencyGraphPanel({
   tableId,
   revision,
+  rowCount,
   columnTitles,
 }: {
   tableId: number;
   revision: number;
+  rowCount: number;
   columnTitles: string[];
 }) {
   const settingsQuery = useQuery({
@@ -134,6 +136,7 @@ export default function ContingencyGraphPanel({
       key={tableId}
       tableId={tableId}
       revision={revision}
+      rowCount={rowCount}
       columnTitles={columnTitles}
       initialParams={settingsQuery.data?.params ?? DEFAULT_PARAMS}
       settingsLoadError={
@@ -148,12 +151,14 @@ export default function ContingencyGraphPanel({
 function ContingencyGraphPanelContent({
   tableId,
   revision,
+  rowCount,
   columnTitles,
   initialParams,
   settingsLoadError,
 }: {
   tableId: number;
   revision: number;
+  rowCount: number;
   columnTitles: string[];
   initialParams: ContingencyGraphParams;
   settingsLoadError: string | null;
@@ -198,6 +203,7 @@ function ContingencyGraphPanelContent({
     fallbackColor,
   );
   const seriesColorCount = Math.min(columnTitles.length, MAX_SERIES_COLORS);
+  const isTwoByTwo = rowCount === 2 && columnTitles.length === 2;
 
   const applyParams = (event: FormEvent) => {
     event.preventDefault();
@@ -224,7 +230,7 @@ function ContingencyGraphPanelContent({
       show_labels: showLabels,
       show_expected_residuals: showExpectedResiduals,
       show_chi_square: showChiSquare,
-      chi_square_yates_correction: chiSquareYates,
+      chi_square_yates_correction: isTwoByTwo ? chiSquareYates : false,
       style: {
         ...parsedStyle.style,
         series_colors: resolvedSeriesColors,
@@ -427,7 +433,7 @@ function ContingencyGraphPanelContent({
               Show chi-square test on graph
             </label>
           </div>
-          {showChiSquare && (
+          {showChiSquare && isTwoByTwo && (
             <div>
               <label
                 htmlFor="contingency-graph-chi-square-yates"
@@ -441,9 +447,15 @@ function ContingencyGraphPanelContent({
                     setChiSquareYates(event.target.checked)
                   }
                 />{" "}
-                Use Yates continuity correction
+                Use Yates continuity correction (2 by 2 tables)
               </label>
             </div>
+          )}
+          {showChiSquare && !isTwoByTwo && (
+            <p className="muted">
+              Yates continuity correction is off because this table is not 2 by
+              2.
+            </p>
           )}
         </div>
 
@@ -538,7 +550,7 @@ function ContingencyGraphPanelContent({
               ? ", expected counts and residuals on hover"
               : ""}
             {data.params.show_chi_square
-              ? data.params.chi_square_yates_correction
+              ? data.params.chi_square_yates_correction && isTwoByTwo
                 ? ", chi-square test (Yates-corrected)"
                 : ", chi-square test"
               : ""}

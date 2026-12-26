@@ -194,6 +194,7 @@ export default function TablePage() {
           <ContingencyGraphPanel
             tableId={table.id}
             revision={revision}
+            rowCount={currentRowCount}
             columnTitles={currentColumns
               .filter((column) => column.role === "value")
               .map((column, index) => column.title.trim() || `Column ${index + 1}`)}
