@@ -1938,3 +1938,12 @@ panel and trace counts. Result views update their residual plot caption.
   columns and later columns repeat colors. With no color list, it says all
   columns show in one bar color and only the first 50 can have their own series
   color. Updated the unit and API tests and `docs/graphs/contingency.md`.
+
+### Phase 4 — Contingency bar labels checkbox wording
+
+- The contingency graph panel checkbox now matches the selected graph type. It
+  says **Show count labels** for grouped and stacked bars and **Show percentage
+  labels** for 100% stacked bars. The **Options used** line uses the same wording.
+  Updated `docs/graphs/contingency.md` and this log. Checked in the browser on a
+  contingency table: grouped bars show **Show count labels**, and switching to
+  100% stacked bars changes it to **Show percentage labels**.

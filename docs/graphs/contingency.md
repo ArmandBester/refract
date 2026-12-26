@@ -135,9 +135,10 @@ plus:
 
 `ContingencyGraphPanel.tsx` renders above `ContingencyPanel` on Contingency table
 pages. It loads saved settings on mount, offers the graph-type selector
-(**Grouped bars**, **Stacked bars**, **100% stacked bars**), the count-labels
-checkbox, the **Show expected counts and residuals on hover** checkbox, the
-shared style controls, and a color picker plus hex text field for
+(**Grouped bars**, **Stacked bars**, **100% stacked bars**), the bar-labels
+checkbox (shown as **Show count labels** for grouped and stacked bars and as
+**Show percentage labels** for 100% stacked bars), the **Show expected counts
+and residuals on hover** checkbox, the shared style controls, and a color picker plus hex text field for
 each of the first 50 count columns (same as the shared style and XY per-series
 color controls; invalid hex text shows an error on submit and is not sent),
 applies and persists params on **Update graph**, renders the figure with
@@ -156,12 +157,13 @@ When the user switches to **100% stacked bars** and the y-axis title is still a
 default title, the panel changes the y-axis title draft to `Percent of row` or
 `Percent of column` to match the base (and back to `Count` when leaving that
 graph type); custom axis titles are kept. **Options used** lists the percent
-base for percent bars, and lists the hover expected counts and residuals when
-that option is on.
+base, the label wording (`percentage labels` for percent bars, `count labels`
+for count bars) with labels on or off, and the hover expected counts and
+residuals when that option is on.
 **Reset style** resets the style draft and per-column colors; defaults persist
 when the user next clicks **Update graph**.
 **Reset to defaults** calls `DELETE /api/tables/{table_id}/graphs/contingency/settings`
-to clear saved settings, then restores the default graph type, count labels,
+to clear saved settings, then restores the default graph type, bar labels,
 style draft, and per-column colors and re-renders the graph with defaults. If
 the request fails, an error is shown and the current panel state stays.
 

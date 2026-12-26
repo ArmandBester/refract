@@ -346,7 +346,9 @@ function ContingencyGraphPanelContent({
                 checked={showLabels}
                 onChange={(event) => setShowLabels(event.target.checked)}
               />{" "}
-              Show count labels
+              {graphType === "percent"
+                ? "Show percentage labels"
+                : "Show count labels"}
             </label>
           </div>
           <div>
@@ -443,7 +445,10 @@ function ContingencyGraphPanelContent({
             {data.params.graph_type === "percent"
               ? `, ${data.params.percent_base} percentages`
               : ""}
-            , count labels{" "}
+            ,{" "}
+            {data.params.graph_type === "percent"
+              ? "percentage labels"
+              : "count labels"}{" "}
             {data.params.show_labels ? "on" : "off"}
             {data.params.show_expected_residuals
               ? ", expected counts and residuals on hover"
