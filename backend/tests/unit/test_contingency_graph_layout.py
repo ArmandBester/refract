@@ -151,7 +151,6 @@ def test_contingency_graph_title_scales_with_font_size() -> None:
     assert large.figure.layout["title"]["text"] == (
         "A very long contingency<br>figure title that<br>stretches across the<br>top of the graph"
     )
-    assert all(len(line) <= 23 for line in large.figure.layout["title"]["text"].split("<br>"))
     assert large.figure.layout["margin"]["t"] > default.figure.layout["margin"]["t"]
     assert large_annotated.figure.layout["margin"]["t"] > large.figure.layout["margin"]["t"]
 

@@ -2095,14 +2095,14 @@ panel and trace counts. Result views update their residual plot caption.
 
 ### Phase 4 — Contingency graph title wrapping
 
-- Long contingency figure titles now wrap at word boundaries at 60 characters
-  per line with `<br>` line breaks. A single word longer than 60 characters is
-  split into 60-character chunks. Each line is HTML-escaped, short titles are
-  unchanged, and `params.style.title` keeps the full title. The title is
-  anchored at the top of the figure with 30 px top padding, and the top margin
-  grows by one title line height for each extra title line, both with and
-  without annotations, so wrapped titles do not overlap the annotations or
-  plot area.
+- At the default 14 px font size, long contingency figure titles wrap at word
+  boundaries at 60 characters per line with `<br>` line breaks. A single word
+  longer than 60 characters is split into 60-character chunks. Each line is
+  HTML-escaped, titles within the line limit are unchanged, and
+  `params.style.title` keeps the full title. The title is anchored at the top
+  of the figure with at least 30 px top padding, and the top margin grows by
+  one title line height for each extra title line, both with and without
+  annotations, so wrapped titles do not overlap the annotations or plot area.
 - Added a golden check using the R fixture counts with a long title, layout
   tests for title wrapping, top-margin growth, escaping, long words, and short
   titles, and updated `docs/graphs/contingency.md`. No frontend test runner
@@ -2113,3 +2113,6 @@ panel and trace counts. Result views update their residual plot caption.
   padding is `max(30, round(2.1 * font_size))` px, and the top margin uses the
   scaled title padding and font size. Added a 36 px font test and updated
   `docs/graphs/contingency.md`.
+- Review of `24f04d5`: clarified default-font wording in the earlier title
+  PROGRESS bullet and docs, and removed a redundant line-length assertion from
+  the font-size layout test.
