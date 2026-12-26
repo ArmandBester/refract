@@ -16,6 +16,7 @@ from app.graphs.contingency_models import (
     MAX_CONTINGENCY_SERIES_COLORS,
     ContingencyGraphParams,
     ContingencyGraphResult,
+    ContingencyGraphStyle,
     ContingencyPercentBase,
 )
 from app.graphs.models import GraphInputError
@@ -90,7 +91,7 @@ def _readable_text_color(background: str) -> str:
 
 def _chi_square_annotation(
     chi_square: ChiSquareResult,
-    style: Any,
+    style: ContingencyGraphStyle,
 ) -> dict[str, Any]:
     if (
         chi_square.available
@@ -287,17 +288,11 @@ def compute_contingency_graph(
         layout[value_axis]["tickmode"] = "array"
         layout[value_axis]["tickvals"] = [0, 20, 40, 60, 80, 100]
         layout[value_axis]["ticktext"] = ["0%", "20%", "40%", "60%", "80%", "100%"]
-        if is_horizontal:
-            if style.x_axis_title == "Rows":
-                default_x_title = (
-                    "Percent of row" if params.percent_base == "row" else "Percent of column"
-                )
-                layout["xaxis"]["title"]["text"] = escape_text(default_x_title)
-        elif style.y_axis_title == "Count":
-            default_y_title = (
+        if style.y_axis_title == "Count":
+            default_value_title = (
                 "Percent of row" if params.percent_base == "row" else "Percent of column"
             )
-            layout["yaxis"]["title"]["text"] = escape_text(default_y_title)
+            layout[value_axis]["title"]["text"] = escape_text(default_value_title)
     layout["barmode"] = "group" if params.graph_type == "grouped" else "stack"
     layout["showlegend"] = True
     layout["legend"] = {

@@ -576,6 +576,33 @@ def test_contingency_graph_horizontal_percent_bars() -> None:
     json.dumps(result.model_dump(), allow_nan=False)
 
 
+def test_contingency_graph_horizontal_percent_value_title_default() -> None:
+    data = _input([["Exposed", "20", "10"], ["Unexposed", "8", "22"]])
+    custom_category = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(
+            graph_type="percent",
+            orientation="horizontal",
+            percent_base="column",
+            style=ContingencyGraphStyle(x_axis_title="Exposure"),
+        ),
+    )
+    assert custom_category.figure.layout["xaxis"]["title"]["text"] == "Percent of column"
+    assert custom_category.figure.layout["yaxis"]["title"]["text"] == "Exposure"
+
+    custom_value = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(
+            graph_type="percent",
+            orientation="horizontal",
+            style=ContingencyGraphStyle(y_axis_title="Share of row"),
+        ),
+    )
+    assert custom_value.figure.layout["xaxis"]["title"]["text"] == "Share of row"
+    assert custom_value.figure.layout["yaxis"]["title"]["text"] == "Rows"
+    json.dumps(custom_value.model_dump(), allow_nan=False)
+
+
 def test_contingency_graph_horizontal_percent_titles_and_expected_hover() -> None:
     data = _input([["Exposed", "20", "10"], ["Unexposed", "8", "22"]])
     column_percent = compute_contingency_graph(

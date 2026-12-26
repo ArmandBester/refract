@@ -1986,3 +1986,7 @@ panel and trace counts. Result views update their residual plot caption.
 - Extended the R golden test (statistic, df, p-value, including Yates and
   unavailable cases), unit tests, and API tests. Updated
   `docs/graphs/contingency.md` and this log.
+- Fixed the horizontal percent default value-axis title rule to test
+  `y_axis_title == "Count"` like the vertical rule, so custom category titles
+  do not block the percent default and custom value titles are kept. Added a
+  unit test for both cases.

@@ -122,7 +122,20 @@ to match `percent_base`; any other `y_axis_title` is used as given.
   When `show_labels` is false, no label font colors are set. Hover text shows
   the row label, the column title, and the raw count; percent bars also show
   the row percentage.
-- When `show_chi_square` is true, the figure shows the Pearson chi-square statistic, df, and p-value as a plain text annotation above the plot area, on the left, in the same band as the legend. The values come from the existing contingency analysis (`compute_contingency` with `ContingencyParams(yates_correction=chi_square_yates_correction)`), so the graph uses the same Python code and number formatting as the analysis panel summary. With `chi_square_yates_correction` true, the annotation starts `Chi-square (Yates-corrected) =`; otherwise it starts `Chi-square =`. For a 2 by 2 table the test uses the Yates-corrected or uncorrected value as selected. If the test is not available, the annotation reads `Chi-square test: not available` and the notes list gives the reason. An empty table (no rows) has no annotation. The option works for grouped, stacked, and percent bars and both orientations, and affects only the figure annotation, not the bar heights.
+- When `show_chi_square` is true, the figure shows the Pearson chi-square
+  statistic, df, and p-value as a plain text annotation above the plot area, on
+  the left, in the same band as the legend. The values come from the existing
+  contingency analysis (`compute_contingency` with
+  `ContingencyParams(yates_correction=chi_square_yates_correction)`), so the
+  graph uses the same Python code and number formatting as the analysis panel
+  summary. With `chi_square_yates_correction` true, the annotation starts
+  `Chi-square (Yates-corrected) =`; otherwise it starts `Chi-square =`. For a
+  2 by 2 table the test uses the Yates-corrected or uncorrected value as
+  selected. If the test is not available, the annotation reads `Chi-square
+  test: not available` and the notes list gives the reason. An empty table (no
+  rows) has no annotation. The option works for grouped, stacked, and percent
+  bars and both orientations, and affects only the figure annotation, not the
+  bar heights.
 - When `show_expected_residuals` is true, hover text also shows the expected
   count `E_ij = R_i * C_j / N` and the Pearson residual
   `(O_ij - E_ij) / sqrt(E_ij)`, both computed in Python from the same helpers as

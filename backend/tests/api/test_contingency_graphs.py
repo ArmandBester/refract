@@ -276,6 +276,8 @@ def test_contingency_graph_shows_chi_square_on_figure(app_factory) -> None:
                 "chi_square_yates_correction": True,
             },
         ).json()
+        assert yates["chi_square"]["yates_correction"] is True
+        assert yates["chi_square"]["statistic"] == pytest.approx(8.102678571428571)
         assert yates["figure"]["layout"]["annotations"][0]["text"] == (
             "Chi-square (Yates-corrected) = 8.10268, df = 1, p = 0.0044"
         )
