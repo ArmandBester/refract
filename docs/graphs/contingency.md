@@ -42,7 +42,7 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `show_labels` | `true` | boolean | Show count values (grouped/stacked) or percentages (percent) on each bar |
 | `show_expected_residuals` | `false` | boolean | Add the expected count and Pearson residual to hover text |
 | `show_chi_square` | `false` | boolean | Show the chi-square statistic, df, and p-value on the figure |
-| `chi_square_yates_correction` | `false` | boolean | Use Yates continuity correction for chi-square; echoed for all graphs and used only when `show_chi_square` is true |
+| `chi_square_yates_correction` | `false` | boolean | Use Yates continuity correction for chi-square; echoed for all graphs and used only when `show_chi_square` is true and the table is 2 by 2 (larger tables stay uncorrected) |
 | `style` | see below | `ContingencyGraphStyle` | Explicit display style |
 
 `ContingencyGraphStyle` has all shared `GraphStyle` fields plus:
@@ -128,14 +128,17 @@ to match `percent_base`; any other `y_axis_title` is used as given.
   contingency analysis (`compute_contingency` with
   `ContingencyParams(yates_correction=chi_square_yates_correction)`), so the
   graph uses the same Python code and number formatting as the analysis panel
-  summary. With `chi_square_yates_correction` true, the annotation starts
-  `Chi-square (Yates-corrected) =`; otherwise it starts `Chi-square =`. For a
-  2 by 2 table the test uses the Yates-corrected or uncorrected value as
-  selected. If the test is not available, the annotation reads `Chi-square
-  test: not available` and the notes list gives the reason. An empty table (no
-  rows) has no annotation. The option works for grouped, stacked, and percent
-  bars and both orientations, and affects only the figure annotation, not the
-  bar heights.
+  summary. On a 2 by 2 table, the annotation starts `Chi-square
+  (Yates-corrected) =` when `chi_square_yates_correction` is true, using the
+  Yates-corrected value; otherwise it starts `Chi-square =` and uses the
+  uncorrected value. On tables larger than 2 by 2 the option does not apply:
+  the annotation starts `Chi-square =` and the statistic is uncorrected even
+  when the echoed value is true (the `chi_square.yates_correction` field still
+  echoes the request, as in the analysis result). If the test is not available,
+  the annotation reads `Chi-square test: not available` and the notes list gives
+  the reason. An empty table (no rows) has no annotation. The option works for
+  grouped, stacked, and percent bars and both orientations, and affects only
+  the figure annotation, not the bar heights.
 - When `show_expected_residuals` is true, hover text also shows the expected
   count `E_ij = R_i * C_j / N` and the Pearson residual
   `(O_ij - E_ij) / sqrt(E_ij)`, both computed in Python from the same helpers as
@@ -204,7 +207,11 @@ count bars) with labels on or off, the hover expected counts and residuals
 when that option is on, and the chi-square test (or `chi-square test
 (Yates-corrected)` on a 2 by 2 table with Yates on) when that option is on.
 The panel submits `chi_square_yates_correction = false` for tables that are not
-2 by 2.
+2 by 2. If saved settings contain `chi_square_yates_correction = true` for a
+table that is not 2 by 2 (for example after the table structure changes), the
+panel shows the note, the figure and **Options used** say `chi-square test`
+without `(Yates-corrected)`, and the next **Update graph** saves
+`chi_square_yates_correction = false`.
 **Reset style** resets the style draft and per-column colors; defaults persist
 when the user next clicks **Update graph**.
 **Reset to defaults** calls `DELETE /api/tables/{table_id}/graphs/contingency/settings`
@@ -235,17 +242,18 @@ the request fails, an error is shown and the current panel state stays.
   after a params dump and reload), the fixed percent y-axis range and ticks
   (grouped and stacked stay automatic), label font colors on light and dark bar
   colors and backgrounds, zero-total rows and columns, hover expected counts
-  and Pearson residuals (count and percent bars, zero-total tables), the
-  chi-square annotation (uncorrected, Yates-corrected, horizontal percent,
-  one-row, zero-total, and empty tables), series
+  and Pearson residuals (count and percent bars, zero-total tables),   the chi-square annotation (uncorrected, Yates-corrected, Yates label ignored
+  on non-2x2 tables, horizontal percent, one-row, zero-total, and empty
+  tables), series
   color repetition (including the note for more than 50 count columns with and
   without a color list),
   show-labels off, style application, HTML escaping, wrong table kind, and
   params validation.
 - **API tests:** `backend/tests/api/test_contingency_graphs.py` covers
   defaults/echo, explicit params/style/graph types, horizontal grouped and
-  percent bars, chi-square annotation and unavailable case, recomputation after
-  cell edits, percent default title after a
+  percent bars, chi-square annotation and unavailable case, saved Yates on a
+  non-2x2 table staying uncorrected, recomputation after cell edits, percent
+  default title after a
   settings save/load, percent value-axis range and ticks, label font colors,
   color reconciliation
   after count columns are added or removed, the note for more than 50 count

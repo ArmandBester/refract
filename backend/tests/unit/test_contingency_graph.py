@@ -693,6 +693,32 @@ def test_contingency_graph_chi_square_annotation_matches_analysis() -> None:
     json.dumps(yates.model_dump(), allow_nan=False)
 
 
+def test_contingency_graph_yates_label_only_on_2x2_tables() -> None:
+    data = _input(
+        [["A", "1", "2"], ["B", "3", "4"], ["C", "5", "6"]],
+        titles=["X", "Y"],
+    )
+    uncorrected = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(show_chi_square=True, chi_square_yates_correction=False),
+    )
+    yates = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(show_chi_square=True, chi_square_yates_correction=True),
+    )
+
+    assert yates.params.chi_square_yates_correction is True
+    assert yates.chi_square is not None
+    assert yates.chi_square.yates_correction is True
+    assert (
+        yates.figure.layout["annotations"][0]["text"]
+        == (uncorrected.figure.layout["annotations"][0]["text"])
+    )
+    assert yates.figure.layout["annotations"][0]["text"].startswith("Chi-square = ")
+    assert "Yates-corrected" not in yates.figure.layout["annotations"][0]["text"]
+    json.dumps(yates.model_dump(), allow_nan=False)
+
+
 def test_contingency_graph_chi_square_unavailable_cases() -> None:
     single_row_data = _input([["Only", "3", "4"]])
     single_row = compute_contingency_graph(

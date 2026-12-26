@@ -302,6 +302,43 @@ def test_contingency_graph_shows_chi_square_on_figure(app_factory) -> None:
         ]
 
 
+def test_contingency_graph_saved_yates_on_non_2x2_table_stays_uncorrected(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            name="Larger counts",
+            rows=[["A", "1", "2"], ["B", "3", "4"], ["C", "5", "6"]],
+        )
+        table_id = table["id"]
+        saved = client.put(
+            f"/api/tables/{table_id}/graphs/contingency/settings",
+            json={"show_chi_square": True, "chi_square_yates_correction": True},
+        )
+        assert saved.status_code == 200
+        reloaded = client.get(f"/api/tables/{table_id}/graphs/contingency/settings").json()
+        assert reloaded["params"]["chi_square_yates_correction"] is True
+
+        response = client.post(
+            f"/api/tables/{table_id}/graphs/contingency", json=reloaded["params"]
+        )
+        assert response.status_code == 200
+        result = response.json()
+        assert result["params"]["chi_square_yates_correction"] is True
+        assert result["chi_square"]["available"] is True
+        assert result["chi_square"]["yates_correction"] is True
+        text = result["figure"]["layout"]["annotations"][0]["text"]
+        assert text.startswith("Chi-square = ")
+        assert "Yates-corrected" not in text
+
+        uncorrected = client.post(
+            f"/api/tables/{table_id}/graphs/contingency",
+            json={**reloaded["params"], "chi_square_yates_correction": False},
+        ).json()
+        assert text == uncorrected["figure"]["layout"]["annotations"][0]["text"]
+
+
 def test_contingency_graph_note_when_more_than_50_count_columns(app_factory) -> None:
     with app_factory("single_user") as client:
         project_id = _create_project(client)

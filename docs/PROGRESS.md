@@ -2001,3 +2001,11 @@ panel and trace counts. Result views update their residual plot caption.
   the current row count into the panel so structure edits update it at once.
   Updated `docs/graphs/contingency.md` and this log. No frontend test runner
   exists in this project, so the wording was checked in the browser instead.
+- Review of `1471f48`: the graph chi-square annotation now says
+  `Chi-square (Yates-corrected)` only when the table is 2 by 2 (`df = 1`). A
+  requested or saved `chi_square_yates_correction = true` on a larger table is
+  still echoed, but the statistic and annotation stay uncorrected, matching
+  the panel note and **Options used** line; the next **Update graph** saves
+  `false`. Added unit and API tests for request and saved settings on a
+  non-2x2 table, and documented the saved-settings behavior in
+  `docs/graphs/contingency.md`.

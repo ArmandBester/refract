@@ -99,7 +99,11 @@ def _chi_square_annotation(
         and chi_square.df is not None
         and chi_square.p_value is not None
     ):
-        label = "Chi-square (Yates-corrected)" if chi_square.yates_correction else "Chi-square"
+        label = (
+            "Chi-square (Yates-corrected)"
+            if chi_square.yates_correction and chi_square.df == 1
+            else "Chi-square"
+        )
         text = (
             f"{label} = {format_statistic(chi_square.statistic)}, "
             f"df = {chi_square.df}, p = {format_p_value(chi_square.p_value)}"
