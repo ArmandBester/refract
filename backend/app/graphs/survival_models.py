@@ -37,6 +37,8 @@ class SurvivalGraphParams(BaseModel):
 
     show_confidence_bands: bool = False
     show_at_risk_table: bool = False
+    show_median_annotations: bool = False
+    show_log_rank_annotation: bool = False
     style: SurvivalGraphStyle = Field(default_factory=SurvivalGraphStyle)
 
 

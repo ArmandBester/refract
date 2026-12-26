@@ -72,6 +72,8 @@ def test_survival_graph_defaults_traces_and_censor_marks(app_factory) -> None:
         assert result["params"] == {
             "show_confidence_bands": False,
             "show_at_risk_table": False,
+            "show_median_annotations": False,
+            "show_log_rank_annotation": False,
             "style": {
                 "color": "#2f6f9f",
                 "background_color": "#ffffff",
@@ -187,6 +189,8 @@ def _survival_params_payload() -> dict:
     return {
         "show_confidence_bands": True,
         "show_at_risk_table": True,
+        "show_median_annotations": True,
+        "show_log_rank_annotation": True,
         "style": {
             "color": "#aa3300",
             "background_color": "#fafafa",

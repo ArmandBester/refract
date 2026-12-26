@@ -107,6 +107,15 @@ coordinates and censor marks against the R `survfit` fixture.
   `ci_upper` limits and are drawn as a shaded step band per group.
 - The at-risk table, when enabled, lists the number at risk for each group at
   each observed time.
+- Median annotations, when enabled, add one text annotation above the plot that
+  lists each group's `median_survival` from the analysis. A group whose median
+  is not reached shows `not reached`.
+- The log-rank annotation, when enabled, adds one text annotation above the plot
+  with the analysis `log_rank` statistic, degrees of freedom, and p-value. When
+  the test is not available, the annotation says so.
+- Annotations are placed at the top left in paper coordinates. When both are
+  shown, the median annotation sits above the log-rank annotation. The top
+  margin grows to fit the annotation lines.
 - The y axis is fixed from 0 to 1.02. The x axis starts at 0. Groups stay in
   first-seen order.
 - Group colors use `series_colors` in order and repeat when there are more
@@ -123,6 +132,8 @@ Graph parameters (`SurvivalGraphParams`):
 | `style.series_colors` | `[]` | At most 50 hex colors | Group colors in order; repeats after the list |
 | `show_confidence_bands` | `false` | boolean | Draw the Kaplan-Meier confidence limits as a shaded band around each curve |
 | `show_at_risk_table` | `false` | boolean | Draw an at-risk table below the plot |
+| `show_median_annotations` | `false` | boolean | Add a text annotation with each group's median survival time |
+| `show_log_rank_annotation` | `false` | boolean | Add a text annotation with the log-rank test statistic, df, and p-value |
 
 Other style fields (title, axis titles, colors, font, background) follow the
 shared graph style. The axis titles default to `Time` and `Survival

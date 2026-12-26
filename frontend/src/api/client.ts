@@ -2885,6 +2885,8 @@ export interface SurvivalGraphStyle extends GraphStyle {
 export interface SurvivalGraphParams {
   show_confidence_bands: boolean;
   show_at_risk_table: boolean;
+  show_median_annotations: boolean;
+  show_log_rank_annotation: boolean;
   style: SurvivalGraphStyle;
 }
 

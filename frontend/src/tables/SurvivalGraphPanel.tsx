@@ -32,6 +32,8 @@ const MAX_SERIES_COLORS = 50;
 const DEFAULT_PARAMS: SurvivalGraphParams = {
   show_confidence_bands: false,
   show_at_risk_table: false,
+  show_median_annotations: false,
+  show_log_rank_annotation: false,
   style: DEFAULT_SURVIVAL_STYLE,
 };
 
@@ -102,6 +104,12 @@ function SurvivalGraphPanelContent({
   const [showAtRiskTableDraft, setShowAtRiskTableDraft] = useState(
     initialParams.show_at_risk_table,
   );
+  const [showMedianAnnotationsDraft, setShowMedianAnnotationsDraft] = useState(
+    initialParams.show_median_annotations,
+  );
+  const [showLogRankAnnotationDraft, setShowLogRankAnnotationDraft] = useState(
+    initialParams.show_log_rank_annotation,
+  );
   const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
     styleToDraft(initialParams.style),
   );
@@ -152,6 +160,8 @@ function SurvivalGraphPanelContent({
     const nextParams: SurvivalGraphParams = {
       show_confidence_bands: showConfidenceBandsDraft,
       show_at_risk_table: showAtRiskTableDraft,
+      show_median_annotations: showMedianAnnotationsDraft,
+      show_log_rank_annotation: showLogRankAnnotationDraft,
       style: {
         ...parsedStyle.style,
         censor_tick_size: tickSize,
@@ -185,6 +195,8 @@ function SurvivalGraphPanelContent({
         setTickDraft(String(defaults.style.censor_tick_size));
         setShowConfidenceBandsDraft(defaults.show_confidence_bands);
         setShowAtRiskTableDraft(defaults.show_at_risk_table);
+        setShowMedianAnnotationsDraft(defaults.show_median_annotations);
+        setShowLogRankAnnotationDraft(defaults.show_log_rank_annotation);
         setStyleDraft(styleToDraft(defaults.style));
         setSeriesColors(defaults.style.series_colors);
         setApplied(defaults);
@@ -253,6 +265,24 @@ function SurvivalGraphPanelContent({
               type="checkbox"
               checked={showAtRiskTableDraft}
               onChange={(event) => setShowAtRiskTableDraft(event.target.checked)}
+            />
+          </div>
+          <div>
+            <label htmlFor="survival-graph-show-median">Median annotations</label>
+            <input
+              id="survival-graph-show-median"
+              type="checkbox"
+              checked={showMedianAnnotationsDraft}
+              onChange={(event) => setShowMedianAnnotationsDraft(event.target.checked)}
+            />
+          </div>
+          <div>
+            <label htmlFor="survival-graph-show-logrank">Log-rank annotation</label>
+            <input
+              id="survival-graph-show-logrank"
+              type="checkbox"
+              checked={showLogRankAnnotationDraft}
+              onChange={(event) => setShowLogRankAnnotationDraft(event.target.checked)}
             />
           </div>
           <div>

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import textwrap
 from typing import Any
 
 import plotly.graph_objects as go
@@ -17,6 +18,7 @@ from app.graphs.survival_models import (
     SurvivalGraphParams,
     SurvivalGraphResult,
 )
+from app.stats.survival import _format_p_value, _format_statistic
 from app.stats.survival_models import (
     KaplanMeierCurve,
     KaplanMeierPoint,
@@ -78,6 +80,60 @@ def _band_coordinates(
 
 def _at_risk_times(curves: list[KaplanMeierCurve]) -> list[float]:
     return sorted({point.time for curve in curves for point in curve.points})
+
+
+_LINE_HEIGHT_FACTOR = 1.45
+_ANNOTATION_MAX_CHARS = 60
+
+
+def _wrap_lines(text: str, max_chars: int) -> list[str]:
+    if len(text) <= max_chars:
+        return [text]
+    lines = textwrap.wrap(
+        text,
+        width=max_chars,
+        break_long_words=True,
+        break_on_hyphens=False,
+    )
+    return lines or [text]
+
+
+def _scaled_max_chars(font_size: float, reference_chars: int) -> int:
+    return max(1, round(reference_chars * 14.0 / font_size))
+
+
+def _escaped_lines(lines: list[str]) -> str:
+    return "<br>".join(escape_text(line) for line in lines)
+
+
+def _annotation_payload(text: str, style: Any) -> tuple[dict[str, Any], int]:
+
+    lines = _wrap_lines(text, _scaled_max_chars(style.font_size, _ANNOTATION_MAX_CHARS))
+    payload = {
+        "text": _escaped_lines(lines),
+        "xref": "paper",
+        "yref": "paper",
+        "x": 0.0,
+        "y": 1.02,
+        "xanchor": "left",
+        "yanchor": "bottom",
+        "showarrow": False,
+        "font": {"size": style.font_size},
+    }
+    return payload, len(lines)
+
+
+def _stack_annotations(
+    annotations: list[dict[str, Any]], line_counts: list[int], font_size: float
+) -> None:
+    if len(annotations) < 2:
+        return
+    line_height = round(font_size * _LINE_HEIGHT_FACTOR)
+    lines_below = 0
+    for annotation, line_count in reversed(list(zip(annotations, line_counts, strict=True))):
+        if lines_below:
+            annotation["yshift"] = lines_below * line_height
+        lines_below += line_count
 
 
 def compute_survival_graph(
@@ -197,11 +253,55 @@ def compute_survival_graph(
             )
         )
 
+    annotations: list[dict[str, Any]] = []
+    annotation_line_counts: list[int] = []
+    if analysis.curves and (params.show_median_annotations or params.show_log_rank_annotation):
+        if params.show_median_annotations:
+            parts: list[str] = []
+            for curve in analysis.curves:
+                if curve.median_survival is None:
+                    parts.append(f"{escape_text(curve.group)} = not reached")
+                else:
+                    parts.append(
+                        f"{escape_text(curve.group)} = {_format_statistic(curve.median_survival)}"
+                    )
+            text = "Median survival: " + ", ".join(parts)
+            annotation, line_count = _annotation_payload(text, style)
+            annotations.append(annotation)
+            annotation_line_counts.append(line_count)
+        if params.show_log_rank_annotation:
+            log_rank = analysis.log_rank
+            if (
+                log_rank.available
+                and log_rank.statistic is not None
+                and log_rank.df is not None
+                and log_rank.p_value is not None
+            ):
+                text = (
+                    f"Log-rank: \u03c7\u00b2 = "
+                    f"{_format_statistic(log_rank.statistic)}, "
+                    f"df = {log_rank.df}, "
+                    f"p = {_format_p_value(log_rank.p_value)}"
+                )
+            else:
+                text = "Log-rank test: not available"
+            annotation, line_count = _annotation_payload(text, style)
+            annotations.append(annotation)
+            annotation_line_counts.append(line_count)
+        _stack_annotations(annotations, annotation_line_counts, style.font_size)
+
     layout = continuous_layout(style, showlegend=bool(analysis.curves))
     layout["xaxis"]["rangemode"] = "tozero"
     layout["yaxis"]["range"] = [0.0, 1.02]
     if params.show_at_risk_table and analysis.curves:
         layout["yaxis"]["domain"] = [0.22, 1.0]
+    if annotations:
+        layout["annotations"] = annotations
+        total_lines = sum(annotation_line_counts)
+        layout["margin"]["t"] = max(
+            layout["margin"]["t"],
+            round(style.font_size * _LINE_HEIGHT_FACTOR * total_lines + 18),
+        )
     payload = serialize_figure(figure, layout)
     return SurvivalGraphResult(
         table_id=analysis.table_id,

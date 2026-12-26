@@ -8,7 +8,14 @@ import pytest
 from app.graphs.models import GraphInputError
 from app.graphs.survival import compute_survival_graph
 from app.graphs.survival_models import SurvivalGraphParams, SurvivalGraphStyle
-from app.stats.survival import SurvivalColumn, SurvivalInput, SurvivalParams, compute_survival
+from app.stats.survival import (
+    SurvivalColumn,
+    SurvivalInput,
+    SurvivalParams,
+    _format_p_value,
+    _format_statistic,
+    compute_survival,
+)
 
 
 def _analysis(
@@ -147,3 +154,50 @@ def test_survival_graph_style_validation_and_wrong_kind() -> None:
     )
     assert result.figure.layout["title"]["text"] == "A &amp; &lt;B&gt;"
     assert _curves(result)[0]["name"] == "A &amp; &lt;B&gt;"
+
+
+def test_survival_graph_median_and_log_rank_annotations() -> None:
+    analysis = _analysis(
+        [
+            ["1", "1", "A"],
+            ["2", "0", "A"],
+            ["3", "1", "A"],
+            ["1", "1", "B"],
+            ["2", "1", "B"],
+            ["4", "0", "B"],
+        ]
+    )
+    result = compute_survival_graph(
+        analysis,
+        SurvivalGraphParams(show_median_annotations=True, show_log_rank_annotation=True),
+    )
+    annotations = result.figure.layout["annotations"]
+    assert len(annotations) == 2
+    assert annotations[0]["text"] == "Median survival: A = 3, B = 2"
+    log_rank = analysis.log_rank
+    expected_log_rank = (
+        f"Log-rank: \u03c7\u00b2 = {_format_statistic(log_rank.statistic)}, "
+        f"df = {log_rank.df}, p = {_format_p_value(log_rank.p_value)}"
+    )
+    assert annotations[1]["text"] == expected_log_rank
+    assert annotations[0]["xref"] == "paper"
+    assert annotations[0]["y"] == 1.02
+    assert annotations[0].get("yshift", 0) > 0
+    assert all(annotation["showarrow"] is False for annotation in annotations)
+
+
+def test_survival_graph_annotations_absent_by_default() -> None:
+    analysis = _analysis([["1", "1", "A"], ["2", "1", "A"], ["3", "1", "B"], ["4", "1", "B"]])
+    result = compute_survival_graph(analysis, SurvivalGraphParams())
+    assert "annotations" not in result.figure.layout
+
+
+def test_survival_graph_median_not_reached_and_log_rank_unavailable() -> None:
+    analysis = _analysis([["1", "0", "A"]])
+    result = compute_survival_graph(
+        analysis,
+        SurvivalGraphParams(show_median_annotations=True, show_log_rank_annotation=True),
+    )
+    annotations = result.figure.layout["annotations"]
+    assert annotations[0]["text"] == "Median survival: A = not reached"
+    assert annotations[1]["text"] == "Log-rank test: not available"
