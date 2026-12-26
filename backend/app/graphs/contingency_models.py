@@ -15,9 +15,11 @@ __all__ = [
     "ContingencyGraphSettingsResult",
     "ContingencyGraphStyle",
     "ContingencyGraphType",
+    "ContingencyPercentBase",
 ]
 
 ContingencyGraphType = Literal["grouped", "stacked", "percent"]
+ContingencyPercentBase = Literal["row", "column"]
 
 
 class ContingencyGraphStyle(GraphStyle):
@@ -34,6 +36,7 @@ class ContingencyGraphParams(BaseModel):
     """Explicit options for the contingency count graph."""
 
     graph_type: ContingencyGraphType = "grouped"
+    percent_base: ContingencyPercentBase = "row"
     show_labels: bool = True
     style: ContingencyGraphStyle = Field(default_factory=ContingencyGraphStyle)
 

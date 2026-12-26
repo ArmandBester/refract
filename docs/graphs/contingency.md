@@ -37,7 +37,8 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | Parameter | Default | Constraints / choices | Meaning |
 | --- | --- | --- | --- |
 | `graph_type` | `"grouped"` | `grouped`, `stacked`, `percent` | Bar layout: grouped bars, stacked bars, or 100% stacked bars |
-| `show_labels` | `true` | boolean | Show count values (grouped/stacked) or row percentages (percent) on each bar |
+| `percent_base` | `"row"` | `row`, `column` | Denominator for `percent` bars: row totals or column totals; echoed for all graph types and used only by `percent` |
+| `show_labels` | `true` | boolean | Show count values (grouped/stacked) or percentages (percent) on each bar |
 | `style` | see below | `ContingencyGraphStyle` | Explicit display style |
 
 `ContingencyGraphStyle` has all shared `GraphStyle` fields plus:
@@ -73,12 +74,14 @@ entries than count columns, colors repeat from the start of the list.
 - `graph_type = "grouped"` draws grouped vertical bars with raw counts
   (`barmode = "group"`).
 - `graph_type = "stacked"` stacks raw counts in row order (`barmode = "stack"`).
-- `graph_type = "percent"` stacks row percentages (`barmode = "stack"`): each
-  bar value is `100 * count / row_total`. `result.counts` still holds the raw
-  counts. A row whose total is zero plots zero percentages and adds a note that
-  names the row. Percentages are formatted with 6 significant digits for labels
-  and hover text; the default y-axis title stays `Count`, so set the style
-  `y_axis_title` to label the percentage axis.
+- `graph_type = "percent"` stacks percentages (`barmode = "stack"`): each bar
+  value is `100 * count / row_total` when `percent_base = "row"`, or
+  `100 * count / column_total` when `percent_base = "column"`. `result.counts`
+  still holds the raw counts. A row (or column) whose total is zero plots zero
+  percentages and adds a note that names it. Percentages are formatted with 6
+  significant digits for labels and hover text; the backend default y-axis
+  title stays `Count`, so set the style `y_axis_title` to label the percentage
+  axis (the panel does this for its default titles; see Frontend).
 - When `show_labels` is true, grouped bars show raw counts outside the bar, and
   stacked/percent bars use Plotly `auto` text placement. Hover text shows the
   row label, the column title, and the raw count; percent bars also show the
@@ -113,10 +116,13 @@ of the submitted list, and **Options used** shows the number of current count
 columns when per-column colors are in use. The panel reads the current count
 columns from the table page state, which follows structure edits immediately,
 so added or removed columns and renamed count columns appear in the pickers
-before **Update graph** is clicked. When the
-user switches to **100% stacked bars** and the y-axis title is still `Count`, the
-panel changes the y-axis title draft to `Percent of row` (and back to `Count`
-when leaving that graph type); custom axis titles are kept.
+before **Update graph** is clicked. When **100% stacked bars** is selected, a
+**Percent base** selector offers **Row percentages** or **Column percentages**.
+When the user switches to **100% stacked bars** and the y-axis title is still a
+default title, the panel changes the y-axis title draft to `Percent of row` or
+`Percent of column` to match the base (and back to `Count` when leaving that
+graph type); custom axis titles are kept. **Options used** lists the percent
+base for percent bars.
 **Reset style** resets the style draft and per-column colors; defaults persist
 when the user next clicks **Update graph**.
 **Reset to defaults** calls `DELETE /api/tables/{table_id}/graphs/contingency/settings`
@@ -133,9 +139,10 @@ the request fails, an error is shown and the current panel state stays.
   checks stacked bar heights and row percentages against the R counts.
 - **Unit tests:** `backend/tests/unit/test_contingency_graph.py` covers defaults,
   trace/layout contract, strict JSON, table sizes (1 row, 3 by 3, wide, blank
-  cells), zero rows, all-zero counts, grouped/stacked/percent bar types,
-  zero-total percent rows, series color repetition, show-labels off, style
-  application, HTML escaping, wrong table kind, and params validation.
+  cells), zero rows, all-zero counts, grouped/stacked/percent bar types, row
+  and column percent bases, zero-total rows and columns, series color
+  repetition, show-labels off, style application, HTML escaping, wrong table
+  kind, and params validation.
 - **API tests:** `backend/tests/api/test_contingency_graphs.py` covers
   defaults/echo, explicit params/style/graph types, recomputation after cell
   edits, color reconciliation after count columns are added or removed,
@@ -149,6 +156,7 @@ the request fails, an error is shown and the current panel state stays.
 ### Known limitations and conventions
 
 - Bars are vertical only; there are no horizontal bars and no error bars.
-- Percent bars use row totals. Column percentages are not offered.
+- Percent bars use row or column totals selected by `percent_base`; no other
+  percent base is offered.
 - Counts are parsed as whole numbers; very large counts may lose precision in
   downstream floating-point plotting.

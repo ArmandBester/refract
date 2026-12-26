@@ -9,6 +9,7 @@ import {
   saveContingencyGraphSettings,
   type ContingencyGraphParams,
   type ContingencyGraphType,
+  type ContingencyPercentBase,
 } from "../api/client";
 import {
   DEFAULT_CONTINGENCY_STYLE,
@@ -24,6 +25,7 @@ import PlotlyChart from "./PlotlyChart";
 
 const DEFAULT_PARAMS: ContingencyGraphParams = {
   graph_type: "grouped",
+  percent_base: "row",
   show_labels: true,
   style: DEFAULT_CONTINGENCY_STYLE,
 };
@@ -34,8 +36,43 @@ const GRAPH_TYPES: { value: ContingencyGraphType; label: string }[] = [
   { value: "percent", label: "100% stacked bars" },
 ];
 
+const PERCENT_BASES: { value: ContingencyPercentBase; label: string }[] = [
+  { value: "row", label: "Row percentages" },
+  { value: "column", label: "Column percentages" },
+];
+
 function graphTypeLabel(value: ContingencyGraphType): string {
   return GRAPH_TYPES.find((option) => option.value === value)?.label ?? value;
+}
+
+function percentAxisTitle(base: ContingencyPercentBase): string {
+  return base === "column" ? "Percent of column" : "Percent of row";
+}
+
+function percentBaseLabel(value: ContingencyPercentBase): string {
+  return value === "column" ? "column percentages" : "row percentages";
+}
+
+const DEFAULT_AXIS_TITLES = [
+  "Count",
+  percentAxisTitle("row"),
+  percentAxisTitle("column"),
+];
+
+function syncAxisTitle(
+  draft: GraphStyleDraft,
+  graphType: ContingencyGraphType,
+  percentBase: ContingencyPercentBase,
+): GraphStyleDraft {
+  const expected =
+    graphType === "percent" ? percentAxisTitle(percentBase) : "Count";
+  if (
+    DEFAULT_AXIS_TITLES.includes(draft.y_axis_title) &&
+    draft.y_axis_title !== expected
+  ) {
+    return { ...draft, y_axis_title: expected };
+  }
+  return draft;
 }
 
 const SETTINGS_FALLBACK =
@@ -121,6 +158,7 @@ function ContingencyGraphPanelContent({
 }) {
   const queryClient = useQueryClient();
   const [graphType, setGraphType] = useState(initialParams.graph_type);
+  const [percentBase, setPercentBase] = useState(initialParams.percent_base);
   const [showLabels, setShowLabels] = useState(initialParams.show_labels);
   const [applied, setApplied] = useState<ContingencyGraphParams>(initialParams);
   const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
@@ -158,6 +196,7 @@ function ContingencyGraphPanelContent({
     }
     const nextParams: ContingencyGraphParams = {
       graph_type: graphType,
+      percent_base: percentBase,
       show_labels: showLabels,
       style: {
         ...parsedStyle.style,
@@ -183,15 +222,12 @@ function ContingencyGraphPanelContent({
 
   const changeGraphType = (next: ContingencyGraphType) => {
     setGraphType(next);
-    setStyleDraft((draft) => {
-      if (next === "percent" && draft.y_axis_title === "Count") {
-        return { ...draft, y_axis_title: "Percent of row" };
-      }
-      if (next !== "percent" && draft.y_axis_title === "Percent of row") {
-        return { ...draft, y_axis_title: "Count" };
-      }
-      return draft;
-    });
+    setStyleDraft((draft) => syncAxisTitle(draft, next, percentBase));
+  };
+
+  const changePercentBase = (next: ContingencyPercentBase) => {
+    setPercentBase(next);
+    setStyleDraft((draft) => syncAxisTitle(draft, "percent", next));
   };
 
   const resetToDefaults = () => {
@@ -202,6 +238,7 @@ function ContingencyGraphPanelContent({
       .then((cleared) => {
         const defaults = cleared.params;
         setGraphType(defaults.graph_type);
+        setPercentBase(defaults.percent_base);
         setShowLabels(defaults.show_labels);
         setStyleDraft(styleToDraft(defaults.style));
         setSeriesColors(initialSeriesColors(defaults.style, columnTitles));
@@ -224,7 +261,7 @@ function ContingencyGraphPanelContent({
       styleToDraft({
         ...DEFAULT_CONTINGENCY_STYLE,
         y_axis_title:
-          graphType === "percent" ? "Percent of row" : "Count",
+          graphType === "percent" ? percentAxisTitle(percentBase) : "Count",
       }),
     );
     setSeriesColors(initialSeriesColors(DEFAULT_CONTINGENCY_STYLE, columnTitles));
@@ -246,7 +283,7 @@ function ContingencyGraphPanelContent({
           <p className="muted">
             Built on the server from the current table. Each row is a category on
             the x-axis and each count column is one bar series. Bars show raw
-            counts, or row percentages for 100% stacked bars.
+            counts, or row or column percentages for 100% stacked bars.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Updating graph…</span>}
@@ -272,6 +309,26 @@ function ContingencyGraphPanelContent({
               ))}
             </select>
           </div>
+          {graphType === "percent" && (
+            <div>
+              <label htmlFor="contingency-graph-percent-base">Percent base</label>
+              <select
+                id="contingency-graph-percent-base"
+                value={percentBase}
+                onChange={(event) =>
+                  changePercentBase(
+                    event.target.value as ContingencyPercentBase,
+                  )
+                }
+              >
+                {PERCENT_BASES.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div>
             <label htmlFor="contingency-graph-labels" className="inline-check">
               <input
@@ -347,7 +404,11 @@ function ContingencyGraphPanelContent({
       {data && (
         <div className="graph-results">
           <p className="muted">
-            Options used: {graphTypeLabel(data.params.graph_type)}, count labels{" "}
+            Options used: {graphTypeLabel(data.params.graph_type)}
+            {data.params.graph_type === "percent"
+              ? `, ${percentBaseLabel(data.params.percent_base)}`
+              : ""}
+            , count labels{" "}
             {data.params.show_labels ? "on" : "off"},{" "}
             {data.params.style.series_colors.length > 0 && seriesColorCount > 0
               ? `per-column colors (${seriesColorCount})`

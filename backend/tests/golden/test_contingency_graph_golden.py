@@ -97,3 +97,18 @@ def test_contingency_graph_stacked_and_percent_match_r_golden() -> None:
                 ]
             ), label
         json.dumps(percent.model_dump(), allow_nan=False)
+
+        column_percent = compute_contingency_graph(
+            data, ContingencyGraphParams(graph_type="percent", percent_base="column")
+        )
+        assert column_percent.params.percent_base == "column", label
+        column_totals = [
+            sum(row[column_index] for row in counts)
+            for column_index in range(len(case["column_labels"]))
+        ]
+        for column_index, trace in enumerate(column_percent.figure.data):
+            total = column_totals[column_index]
+            assert trace["y"] == pytest.approx(
+                [(row[column_index] / total * 100) if total else 0.0 for row in counts]
+            ), label
+        json.dumps(column_percent.model_dump(), allow_nan=False)

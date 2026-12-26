@@ -1834,6 +1834,20 @@ panel and trace counts. Result views update their residual plot caption.
   changing state if the request fails. Extended the API clearing test to cover
   repeated clears and reading defaults after a clear; updated the graph doc.
 
+### Phase 4 — Contingency graph percent base (slice 81)
+
+- Added explicit echoed `percent_base` (`row` default, `column`) to
+  `ContingencyGraphParams`. For `graph_type = "percent"`, bar values are
+  `100 * count / row_total` or `100 * count / column_total` computed in Python;
+  zero-total rows or columns plot zero percentages with a note that names them.
+- Frontend adds a **Percent base** selector for 100% stacked bars, a matching
+  default y-axis title draft (`Percent of row` or `Percent of column`), the base
+  in "Options used", and resets the base with **Reset to defaults**.
+- Extended the R contingency golden test, unit tests, and API tests for column
+  percentages, zero-total columns, invalid `percent_base`, and settings
+  roundtrip. Updated `docs/graphs/contingency.md`, ADR 0005, and the contingency
+  stats doc; progress log updated.
+
 ### Phase 4 — Contingency count graph (slice 79)
 
 - Added grouped vertical count bars for Contingency tables: rows on the x-axis and

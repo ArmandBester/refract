@@ -39,6 +39,7 @@ def test_contingency_graph_defaults_traces_layout_and_json() -> None:
 
     assert result.params == params
     assert result.params.graph_type == "grouped"
+    assert result.params.percent_base == "row"
     assert result.params.show_labels is True
     assert result.params.style.color == "#2f6f9f"
     assert result.params.style.x_axis_title == "Rows"
@@ -180,6 +181,39 @@ def test_contingency_graph_percent_bars(params: dict[str, object], expected_perc
     json.dumps(result.model_dump(), allow_nan=False)
 
 
+def test_contingency_graph_percent_column_base() -> None:
+    data = _input([["Exposed", "20", "10"], ["Unexposed", "8", "22"]])
+    result = compute_contingency_graph(
+        data, ContingencyGraphParams(graph_type="percent", percent_base="column")
+    )
+
+    assert result.params.percent_base == "column"
+    traces = result.figure.data
+    assert traces[0]["y"] == pytest.approx([20 / 28 * 100, 8 / 28 * 100])
+    assert traces[1]["y"] == pytest.approx([10 / 32 * 100, 22 / 32 * 100])
+    assert traces[0]["text"] == ["71.4286%", "28.5714%"]
+    assert traces[1]["text"] == ["31.25%", "68.75%"]
+    assert traces[0]["customdata"] == [
+        ["Exposed", 20, "71.4286"],
+        ["Unexposed", 8, "28.5714"],
+    ]
+    assert result.figure.layout["barmode"] == "stack"
+    assert result.notes == []
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_contingency_graph_percent_zero_column_totals() -> None:
+    data = _input([["A", "0", "3"], ["B", "0", "8"]])
+    result = compute_contingency_graph(
+        data, ContingencyGraphParams(graph_type="percent", percent_base="column")
+    )
+
+    assert result.figure.data[0]["y"] == [0.0, 0.0]
+    assert result.figure.data[1]["y"] == pytest.approx([3 / 11 * 100, 8 / 11 * 100])
+    assert result.notes == ["Columns with a total of zero show zero percentages: Column 1."]
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
 def test_contingency_graph_percent_zero_row_totals() -> None:
     data = _input([["Zero", "0", "0"], ["One", "1", "1"]])
     result = compute_contingency_graph(data, ContingencyGraphParams(graph_type="percent"))
@@ -248,6 +282,7 @@ def test_contingency_graph_params_validation() -> None:
         {"style": {"series_colors": ["#112233"] * 51}},
         {"style": {"font_size": 1}},
         {"graph_type": "pie"},
+        {"percent_base": "diagonal"},
     ):
         with pytest.raises(ValidationError):
             ContingencyGraphParams.model_validate(payload)

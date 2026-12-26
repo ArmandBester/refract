@@ -76,6 +76,7 @@ def test_contingency_graph_defaults_echo_counts_and_traces(app_factory) -> None:
         assert result["kind"] == "contingency"
         assert result["params"] == {
             "graph_type": "grouped",
+            "percent_base": "row",
             "show_labels": True,
             "style": {
                 "color": "#2f6f9f",
@@ -152,12 +153,28 @@ def test_contingency_graph_explicit_params_and_recompute_after_edit(app_factory)
         assert percent.status_code == 200
         percent_result = percent.json()
         assert percent_result["params"]["graph_type"] == "percent"
+        assert percent_result["params"]["percent_base"] == "row"
         assert percent_result["figure"]["layout"]["barmode"] == "stack"
         assert percent_result["figure"]["data"][0]["y"] == pytest.approx(
             [30 / 40 * 100, 8 / 30 * 100]
         )
         assert percent_result["figure"]["data"][1]["y"] == pytest.approx(
             [10 / 40 * 100, 22 / 30 * 100]
+        )
+
+        column_percent = client.post(
+            f"/api/tables/{table['id']}/graphs/contingency",
+            json={"graph_type": "percent", "percent_base": "column"},
+        )
+        assert column_percent.status_code == 200
+        column_result = column_percent.json()
+        assert column_result["params"]["percent_base"] == "column"
+        assert column_result["figure"]["layout"]["barmode"] == "stack"
+        assert column_result["figure"]["data"][0]["y"] == pytest.approx(
+            [30 / 38 * 100, 8 / 38 * 100]
+        )
+        assert column_result["figure"]["data"][1]["y"] == pytest.approx(
+            [10 / 32 * 100, 22 / 32 * 100]
         )
 
 
@@ -243,6 +260,7 @@ def test_contingency_graph_validation_wrong_kind_and_missing_table(app_factory) 
             {"style": {"color": "red"}},
             {"style": {"series_colors": ["#112233"] * 51}},
             {"graph_type": "pie"},
+            {"percent_base": "diagonal"},
         ):
             response = client.post(f"/api/tables/{table['id']}/graphs/contingency", json=payload)
             assert response.status_code == 422, payload
@@ -306,6 +324,7 @@ def test_contingency_graph_export_matches_displayed_figure(app_factory, monkeypa
 def _contingency_params_payload() -> dict:
     return {
         "graph_type": "percent",
+        "percent_base": "column",
         "show_labels": False,
         "style": {
             "color": "#aa3300",

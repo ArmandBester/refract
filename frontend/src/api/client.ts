@@ -2655,9 +2655,11 @@ export interface ContingencyGraphStyle extends GraphStyle {
 }
 
 export type ContingencyGraphType = "grouped" | "stacked" | "percent";
+export type ContingencyPercentBase = "row" | "column";
 
 export interface ContingencyGraphParams {
   graph_type: ContingencyGraphType;
+  percent_base: ContingencyPercentBase;
   show_labels: boolean;
   style: ContingencyGraphStyle;
 }

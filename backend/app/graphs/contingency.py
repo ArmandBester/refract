@@ -15,6 +15,7 @@ from app.graphs.common import (
 from app.graphs.contingency_models import (
     ContingencyGraphParams,
     ContingencyGraphResult,
+    ContingencyPercentBase,
 )
 from app.graphs.models import GraphInputError
 from app.stats.contingency import parse_contingency_input
@@ -24,17 +25,35 @@ __all__ = ["compute_contingency_graph"]
 
 
 def _percentages(
-    counts: list[list[int]], row_labels: list[str], notes: list[str]
+    counts: list[list[int]],
+    labels: list[str],
+    base: ContingencyPercentBase,
+    notes: list[str],
 ) -> list[list[float]]:
-    zero_rows = [label for label, row in zip(row_labels, counts, strict=True) if sum(row) == 0]
-    if zero_rows:
+    if not counts:
+        return []
+    column_count = len(counts[0])
+    if base == "row":
+        totals = [sum(row) for row in counts]
+        percentages = [
+            [100.0 * count / total if total else 0.0 for count in row]
+            for row, total in zip(counts, totals, strict=True)
+        ]
+    else:
+        totals = [sum(row[column_index] for row in counts) for column_index in range(column_count)]
+        percentages = [
+            [
+                100.0 * row[column_index] / totals[column_index] if totals[column_index] else 0.0
+                for column_index in range(column_count)
+            ]
+            for row in counts
+        ]
+    zero_labels = [label for label, total in zip(labels, totals, strict=True) if total == 0]
+    if zero_labels:
+        noun = "Rows" if base == "row" else "Columns"
         notes.append(
-            "Rows with a total of zero show zero percentages: " + ", ".join(zero_rows) + "."
+            f"{noun} with a total of zero show zero percentages: " + ", ".join(zero_labels) + "."
         )
-    percentages: list[list[float]] = []
-    for row in counts:
-        total = sum(row)
-        percentages.append([100.0 * count / total if total else 0.0 for count in row])
     return percentages
 
 
@@ -50,7 +69,11 @@ def compute_contingency_graph(
     if not row_labels:
         notes.append("The table has no rows to plot.")
 
-    percent_rows = _percentages(counts, row_labels, notes) if params.graph_type == "percent" else []
+    if params.graph_type == "percent":
+        base_labels = row_labels if params.percent_base == "row" else column_labels
+        percent_rows = _percentages(counts, base_labels, params.percent_base, notes)
+    else:
+        percent_rows = []
     style = params.style
     colors = style.series_colors or [style.color]
     figure = go.Figure()
