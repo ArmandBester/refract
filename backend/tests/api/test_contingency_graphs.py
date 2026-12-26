@@ -78,6 +78,7 @@ def test_contingency_graph_defaults_echo_counts_and_traces(app_factory) -> None:
             "graph_type": "grouped",
             "percent_base": "row",
             "show_labels": True,
+            "show_expected_residuals": False,
             "style": {
                 "color": "#2f6f9f",
                 "background_color": "#ffffff",
@@ -111,6 +112,7 @@ def test_contingency_graph_explicit_params_and_recompute_after_edit(app_factory)
         payload = {
             "graph_type": "stacked",
             "show_labels": False,
+            "show_expected_residuals": True,
             "style": {
                 "color": "#112233",
                 "background_color": "#fafafa",
@@ -127,11 +129,18 @@ def test_contingency_graph_explicit_params_and_recompute_after_edit(app_factory)
         result = response.json()
         assert result["params"]["graph_type"] == "stacked"
         assert result["params"]["show_labels"] is False
+        assert result["params"]["show_expected_residuals"] is True
         assert result["params"]["style"]["series_colors"] == ["#aa3300", "#0033aa"]
         assert result["figure"]["layout"]["barmode"] == "stack"
         traces = result["figure"]["data"]
         assert [trace["marker"]["color"] for trace in traces] == ["#aa3300", "#0033aa"]
         assert all("text" not in trace for trace in traces)
+        assert traces[0]["customdata"] == [
+            ["Exposed", "14", "1.60357"],
+            ["Unexposed", "14", "-1.60357"],
+        ]
+        assert "Expected: %{customdata[1]}" in traces[0]["hovertemplate"]
+        assert "Pearson residual: %{customdata[2]}" in traces[0]["hovertemplate"]
         assert result["figure"]["layout"]["title"]["text"] == "Counts by exposure"
         assert result["figure"]["layout"]["paper_bgcolor"] == "#fafafa"
         assert result["figure"]["layout"]["xaxis"]["title"]["text"] == "Exposure"
@@ -145,6 +154,8 @@ def test_contingency_graph_explicit_params_and_recompute_after_edit(app_factory)
         updated = client.post(f"/api/tables/{table['id']}/graphs/contingency", json=payload).json()
         assert updated["counts"] == [[30, 10], [8, 22]]
         assert updated["figure"]["data"][0]["y"] == [30, 8]
+        assert updated["figure"]["data"][0]["customdata"][0][0] == "Exposed"
+        assert updated["figure"]["data"][0]["customdata"][0][1] != "14"
 
         percent = client.post(
             f"/api/tables/{table['id']}/graphs/contingency",
@@ -261,6 +272,7 @@ def test_contingency_graph_validation_wrong_kind_and_missing_table(app_factory) 
             {"style": {"series_colors": ["#112233"] * 51}},
             {"graph_type": "pie"},
             {"percent_base": "diagonal"},
+            {"show_expected_residuals": "maybe"},
         ):
             response = client.post(f"/api/tables/{table['id']}/graphs/contingency", json=payload)
             assert response.status_code == 422, payload
@@ -326,6 +338,7 @@ def _contingency_params_payload() -> dict:
         "graph_type": "percent",
         "percent_base": "column",
         "show_labels": False,
+        "show_expected_residuals": True,
         "style": {
             "color": "#aa3300",
             "background_color": "#fafafa",

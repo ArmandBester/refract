@@ -51,6 +51,16 @@ chi-square, Fisher exact, odds ratio, and relative risk are unavailable with
 plain-language notes. The same applies when the table has fewer than two rows or
 fewer than two count columns (chi-square degrees of freedom would be zero).
 
+When expected counts are available, the Pearson residual for each cell is:
+
+`r_ij = (O_ij - E_ij) / sqrt(E_ij)`
+
+These residuals match base R `residuals(chisq.test(counts), type = "pearson")`
+and are checked against R in the golden fixture
+(`backend/tests/golden/contingency/expected.json`). The contingency count graph
+can show expected counts and Pearson residuals in hover text when
+`show_expected_residuals` is true (`docs/graphs/contingency.md`).
+
 ## Pearson chi-square
 
 The statistic is:
@@ -118,4 +128,5 @@ unavailable.
 - The contingency count graph is documented in `docs/graphs/contingency.md`; it
   plots raw table counts (grouped or stacked) or percentages (100% stacked
   bars, `100 * count / row_total` or `100 * count / column_total` selected by
-  `percent_base`) and runs no statistical test.
+  `percent_base`), optionally shows expected counts and Pearson residuals in
+  hover text, and runs no statistical test.

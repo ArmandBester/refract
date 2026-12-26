@@ -27,6 +27,7 @@ const DEFAULT_PARAMS: ContingencyGraphParams = {
   graph_type: "grouped",
   percent_base: "row",
   show_labels: true,
+  show_expected_residuals: false,
   style: DEFAULT_CONTINGENCY_STYLE,
 };
 
@@ -152,6 +153,9 @@ function ContingencyGraphPanelContent({
   const [graphType, setGraphType] = useState(initialParams.graph_type);
   const [percentBase, setPercentBase] = useState(initialParams.percent_base);
   const [showLabels, setShowLabels] = useState(initialParams.show_labels);
+  const [showExpectedResiduals, setShowExpectedResiduals] = useState(
+    initialParams.show_expected_residuals,
+  );
   const [applied, setApplied] = useState<ContingencyGraphParams>(initialParams);
   const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
     styleToDraft(initialParams.style),
@@ -201,6 +205,7 @@ function ContingencyGraphPanelContent({
       graph_type: graphType,
       percent_base: percentBase,
       show_labels: showLabels,
+      show_expected_residuals: showExpectedResiduals,
       style: {
         ...parsedStyle.style,
         series_colors: resolvedSeriesColors,
@@ -243,6 +248,7 @@ function ContingencyGraphPanelContent({
         setGraphType(defaults.graph_type);
         setPercentBase(defaults.percent_base);
         setShowLabels(defaults.show_labels);
+        setShowExpectedResiduals(defaults.show_expected_residuals);
         setStyleDraft(styleToDraft(defaults.style));
         setSeriesColors(initialSeriesColors(defaults.style, columnTitles));
         setApplied(defaults);
@@ -343,6 +349,22 @@ function ContingencyGraphPanelContent({
               Show count labels
             </label>
           </div>
+          <div>
+            <label
+              htmlFor="contingency-graph-expected-residuals"
+              className="inline-check"
+            >
+              <input
+                id="contingency-graph-expected-residuals"
+                type="checkbox"
+                checked={showExpectedResiduals}
+                onChange={(event) =>
+                  setShowExpectedResiduals(event.target.checked)
+                }
+              />{" "}
+              Show expected counts and residuals on hover
+            </label>
+          </div>
         </div>
 
         <GraphStyleControls
@@ -422,7 +444,11 @@ function ContingencyGraphPanelContent({
               ? `, ${data.params.percent_base} percentages`
               : ""}
             , count labels{" "}
-            {data.params.show_labels ? "on" : "off"},{" "}
+            {data.params.show_labels ? "on" : "off"}
+            {data.params.show_expected_residuals
+              ? ", expected counts and residuals on hover"
+              : ""}
+            ,{" "}
             {data.params.style.series_colors.length > 0 && seriesColorCount > 0
               ? `per-column colors (${seriesColorCount})`
               : `bar color ${data.params.style.color}`}

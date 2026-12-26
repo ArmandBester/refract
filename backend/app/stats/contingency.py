@@ -79,6 +79,41 @@ def parse_contingency_input(
     return row_labels, column_labels, counts
 
 
+def expected_counts(counts: list[list[int]]) -> list[list[float]] | None:
+    """Expected counts R_i * C_j / N, or None when any row or column total is zero."""
+    if not counts:
+        return None
+    row_totals = [sum(row) for row in counts]
+    column_totals = [
+        sum(row[column_index] for row in counts) for column_index in range(len(counts[0]))
+    ]
+    grand_total = sum(row_totals)
+    if (
+        grand_total <= 0
+        or any(total <= 0 for total in row_totals)
+        or any(total <= 0 for total in column_totals)
+    ):
+        return None
+    return [
+        [
+            row_totals[row_index] * column_totals[column_index] / grand_total
+            for column_index in range(len(counts[0]))
+        ]
+        for row_index in range(len(counts))
+    ]
+
+
+def pearson_residuals(counts: list[list[int]], expected: list[list[float]]) -> list[list[float]]:
+    """Pearson residuals (O - E) / sqrt(E), matching base R residuals(chisq.test())."""
+    return [
+        [
+            (count - expected_value) / math.sqrt(expected_value)
+            for count, expected_value in zip(row, expected_row, strict=True)
+        ]
+        for row, expected_row in zip(counts, expected, strict=True)
+    ]
+
+
 def _unavailable_chi(note: str, yates_correction: bool) -> ChiSquareResult:
     return ChiSquareResult(available=False, yates_correction=yates_correction, note=note)
 
@@ -299,13 +334,7 @@ def compute_contingency(data: ContingencyInput, params: ContingencyParams) -> Co
         and all(total > 0 for total in column_totals)
     )
     if positive_totals:
-        expected: list[list[float]] | None = [
-            [
-                row_totals[row_index] * column_totals[column_index] / grand_total
-                for column_index in range(len(column_labels))
-            ]
-            for row_index in range(len(counts))
-        ]
+        expected = expected_counts(counts)
         chi_square = _chi_square(counts, params)
         fisher_exact = _fisher_exact(counts)
         odds_ratio = _effect_estimate(
@@ -352,5 +381,7 @@ __all__ = [
     "ContingencyParams",
     "ContingencyResult",
     "compute_contingency",
+    "expected_counts",
     "parse_contingency_input",
+    "pearson_residuals",
 ]

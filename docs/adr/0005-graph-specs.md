@@ -39,7 +39,8 @@ and Grouped table graphs.
     and the effect threshold draws reference lines only; p = 0 is plotted at the
     finite `-log10` floor of 300 with a note.
   - `ContingencyGraphParams` for Contingency tables (`graph_type` in `grouped`,
-    `stacked`, `percent`; `percent_base` in `row`, `column`; `show_labels`; and
+    `stacked`, `percent`; `percent_base` in `row`, `column`; `show_labels`;
+    `show_expected_residuals`; and
     nested `ContingencyGraphStyle` with
     `"Rows"`/`"Count"` axis-title defaults and an optional `series_colors` list
     of at most 50 hex colors that repeats for extra count columns; an empty list

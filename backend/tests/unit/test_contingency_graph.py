@@ -41,6 +41,7 @@ def test_contingency_graph_defaults_traces_layout_and_json() -> None:
     assert result.params.graph_type == "grouped"
     assert result.params.percent_base == "row"
     assert result.params.show_labels is True
+    assert result.params.show_expected_residuals is False
     assert result.params.style.color == "#2f6f9f"
     assert result.params.style.x_axis_title == "Rows"
     assert result.params.style.y_axis_title == "Count"
@@ -265,6 +266,71 @@ def test_contingency_graph_colors_labels_and_escaping() -> None:
     json.dumps(result.model_dump(), allow_nan=False)
 
 
+def test_contingency_graph_expected_residuals_hover() -> None:
+    data = _input([["Exposed", "20", "10"], ["Unexposed", "8", "22"]])
+    params = ContingencyGraphParams(show_expected_residuals=True)
+    result = compute_contingency_graph(data, params)
+
+    assert result.params.show_expected_residuals is True
+    assert result.notes == []
+    traces = result.figure.data
+    assert traces[0]["customdata"] == [
+        ["Exposed", "14", "1.60357"],
+        ["Unexposed", "14", "-1.60357"],
+    ]
+    assert traces[1]["customdata"] == [
+        ["Exposed", "16", "-1.5"],
+        ["Unexposed", "16", "1.5"],
+    ]
+    assert traces[0]["hovertemplate"] == (
+        "%{customdata[0]}<br>Column 1: %{y}<br>Expected: %{customdata[1]}"
+        "<br>Pearson residual: %{customdata[2]}<extra></extra>"
+    )
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_contingency_graph_expected_residuals_hover_percent() -> None:
+    data = _input([["Exposed", "20", "10"], ["Unexposed", "8", "22"]])
+    params = ContingencyGraphParams(graph_type="percent", show_expected_residuals=True)
+    result = compute_contingency_graph(data, params)
+
+    traces = result.figure.data
+    assert traces[0]["customdata"] == [
+        ["Exposed", 20, "66.6667", "14", "1.60357"],
+        ["Unexposed", 8, "26.6667", "14", "-1.60357"],
+    ]
+    assert traces[1]["customdata"] == [
+        ["Exposed", 10, "33.3333", "16", "-1.5"],
+        ["Unexposed", 22, "73.3333", "16", "1.5"],
+    ]
+    assert traces[0]["hovertemplate"] == (
+        "%{customdata[0]}<br>Column 1: %{customdata[2]}% (%{customdata[1]})"
+        "<br>Expected: %{customdata[3]}"
+        "<br>Pearson residual: %{customdata[4]}<extra></extra>"
+    )
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_contingency_graph_expected_residuals_unavailable_with_zero_total() -> None:
+    data = _input([["Zero", "0", "0"], ["One", "1", "3"]])
+    params = ContingencyGraphParams(show_expected_residuals=True)
+    result = compute_contingency_graph(data, params)
+
+    assert result.notes == [
+        "Expected counts and Pearson residuals are not available because "
+        "a row or column total is zero."
+    ]
+    assert result.figure.data[0]["customdata"] == [
+        ["Zero", "not available", "not available"],
+        ["One", "not available", "not available"],
+    ]
+    json.dumps(result.model_dump(), allow_nan=False)
+
+    empty = compute_contingency_graph(_input([]), params)
+    assert empty.notes == ["The table has no rows to plot."]
+    assert empty.figure.data == []
+
+
 def test_contingency_graph_rejects_wrong_table_kind() -> None:
     data = _input([["A", "1", "2"]], kind="column")
     with pytest.raises(GraphInputError, match="Contingency table analysis"):
@@ -283,6 +349,7 @@ def test_contingency_graph_params_validation() -> None:
         {"style": {"font_size": 1}},
         {"graph_type": "pie"},
         {"percent_base": "diagonal"},
+        {"show_expected_residuals": "maybe"},
     ):
         with pytest.raises(ValidationError):
             ContingencyGraphParams.model_validate(payload)

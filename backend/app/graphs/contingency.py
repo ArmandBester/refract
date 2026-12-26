@@ -18,7 +18,11 @@ from app.graphs.contingency_models import (
     ContingencyPercentBase,
 )
 from app.graphs.models import GraphInputError
-from app.stats.contingency import parse_contingency_input
+from app.stats.contingency import (
+    expected_counts,
+    parse_contingency_input,
+    pearson_residuals,
+)
 from app.stats.contingency_models import ContingencyInput, ContingencyInputError
 
 __all__ = ["compute_contingency_graph"]
@@ -57,6 +61,20 @@ def _percentages(
     return percentages
 
 
+def _hover_stats_text(
+    expected: list[list[float]] | None,
+    residuals: list[list[float]] | None,
+    row_index: int,
+    column_index: int,
+) -> tuple[str, str]:
+    if expected is None or residuals is None:
+        return "not available", "not available"
+    return (
+        format_number(expected[row_index][column_index]),
+        format_number(residuals[row_index][column_index]),
+    )
+
+
 def compute_contingency_graph(
     data: ContingencyInput, params: ContingencyGraphParams
 ) -> ContingencyGraphResult:
@@ -68,6 +86,18 @@ def compute_contingency_graph(
     notes: list[str] = []
     if not row_labels:
         notes.append("The table has no rows to plot.")
+
+    expected: list[list[float]] | None = None
+    residuals: list[list[float]] | None = None
+    if params.show_expected_residuals and row_labels:
+        expected = expected_counts(counts)
+        if expected is None:
+            notes.append(
+                "Expected counts and Pearson residuals are not available because "
+                "a row or column total is zero."
+            )
+        else:
+            residuals = pearson_residuals(counts, expected)
 
     is_percent = params.graph_type == "percent"
     if is_percent:
@@ -92,6 +122,7 @@ def compute_contingency_graph(
                 "customdata": escaped_rows,
                 "hovertemplate": f"%{{customdata}}<br>{escaped_column}: %{{y}}<extra></extra>",
             }
+            percent_texts: list[str] = []
             if is_percent:
                 percentages = [row[column_index] for row in percent_rows]
                 percent_texts = [format_number(value) for value in percentages]
@@ -109,6 +140,36 @@ def compute_contingency_graph(
                 trace_labels = [f"{text}%" for text in percent_texts]
             else:
                 trace_labels = [str(count) for count in column_counts]
+            if params.show_expected_residuals:
+                hover_stats = [
+                    _hover_stats_text(expected, residuals, row_index, column_index)
+                    for row_index in range(len(row_labels))
+                ]
+                if is_percent:
+                    trace_args["customdata"] = [
+                        [escaped_row, count, text, expected_text, residual_text]
+                        for escaped_row, count, text, (expected_text, residual_text) in zip(
+                            escaped_rows, column_counts, percent_texts, hover_stats, strict=True
+                        )
+                    ]
+                    trace_args["hovertemplate"] = (
+                        f"%{{customdata[0]}}<br>{escaped_column}: "
+                        "%{customdata[2]}% (%{customdata[1]})"
+                        "<br>Expected: %{customdata[3]}"
+                        "<br>Pearson residual: %{customdata[4]}<extra></extra>"
+                    )
+                else:
+                    trace_args["customdata"] = [
+                        [escaped_row, expected_text, residual_text]
+                        for escaped_row, (expected_text, residual_text) in zip(
+                            escaped_rows, hover_stats, strict=True
+                        )
+                    ]
+                    trace_args["hovertemplate"] = (
+                        f"%{{customdata[0]}}<br>{escaped_column}: %{{y}}"
+                        "<br>Expected: %{customdata[1]}"
+                        "<br>Pearson residual: %{customdata[2]}<extra></extra>"
+                    )
             if params.show_labels:
                 trace_args["text"] = trace_labels
                 if params.graph_type == "grouped":

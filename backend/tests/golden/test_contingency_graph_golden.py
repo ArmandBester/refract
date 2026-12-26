@@ -112,3 +112,37 @@ def test_contingency_graph_stacked_and_percent_match_r_golden() -> None:
                 [(row[column_index] / total * 100) if total else 0.0 for row in counts]
             ), label
         json.dumps(column_percent.model_dump(), allow_nan=False)
+
+
+def test_contingency_graph_expected_and_residuals_match_r_golden() -> None:
+    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+
+    for case in expected["cases"]:
+        data = _input(case["input_file"])
+        label = case["name"]
+        result = compute_contingency_graph(
+            data, ContingencyGraphParams(show_expected_residuals=True)
+        )
+        for column_index, trace in enumerate(result.figure.data):
+            for row_index, item in enumerate(trace["customdata"]):
+                assert item[0] == html.escape(case["row_labels"][row_index]), label
+                expected_value = (
+                    None if case["expected"] is None else case["expected"][row_index][column_index]
+                )
+                residual_value = (
+                    None
+                    if case["pearson_residuals"] is None
+                    else case["pearson_residuals"][row_index][column_index]
+                )
+                if expected_value is None or residual_value is None:
+                    assert item[1:] == ["not available", "not available"], label
+                else:
+                    assert float(item[1]) == pytest.approx(expected_value, rel=1e-5), label
+                    assert float(item[2]) == pytest.approx(residual_value, rel=1e-5, abs=1e-12), (
+                        label
+                    )
+        if case["expected"] is None:
+            assert result.notes, label
+        else:
+            assert result.notes == [], label
+        json.dumps(result.model_dump(), allow_nan=False)

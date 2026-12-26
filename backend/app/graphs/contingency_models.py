@@ -38,6 +38,7 @@ class ContingencyGraphParams(BaseModel):
     graph_type: ContingencyGraphType = "grouped"
     percent_base: ContingencyPercentBase = "row"
     show_labels: bool = True
+    show_expected_residuals: bool = False
     style: ContingencyGraphStyle = Field(default_factory=ContingencyGraphStyle)
 
 

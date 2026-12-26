@@ -148,10 +148,26 @@ relative_risk_result <- function(counts, confidence_level) {
   )
 }
 
+expected_and_residuals <- function(counts) {
+  if (has_empty_total(counts)) {
+    return(list(expected = NULL, pearson_residuals = NULL))
+  }
+  test <- suppressWarnings(chisq.test(counts))
+  expected <- unname(test$expected)
+  residuals <- unname(residuals(test, type = "pearson"))
+  list(
+    expected = lapply(seq_len(nrow(counts)), function(i) as.list(as.numeric(expected[i, ]))),
+    pearson_residuals = lapply(seq_len(nrow(counts)), function(i) {
+      as.list(as.numeric(residuals[i, ]))
+    })
+  )
+}
+
 make_case <- function(name, file_name, alpha = 0.05, yates_correction = FALSE,
                       confidence_level = 0.95) {
   input <- read_table(file_name)
   counts <- input$counts
+  hover <- expected_and_residuals(counts)
   list(
     name = name,
     input_file = file_name,
@@ -160,6 +176,8 @@ make_case <- function(name, file_name, alpha = 0.05, yates_correction = FALSE,
     row_labels = as.list(input$row_labels),
     column_labels = as.list(input$column_labels),
     counts = lapply(seq_len(nrow(counts)), function(i) as.list(as.integer(counts[i, ]))),
+    expected = hover$expected,
+    pearson_residuals = hover$pearson_residuals,
     chi_square = chi_square_result(counts, yates_correction),
     fisher_exact = fisher_result(counts),
     odds_ratio = odds_ratio_result(counts, confidence_level),

@@ -39,6 +39,7 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `graph_type` | `"grouped"` | `grouped`, `stacked`, `percent` | Bar layout: grouped bars, stacked bars, or 100% stacked bars |
 | `percent_base` | `"row"` | `row`, `column` | Denominator for `percent` bars: row totals or column totals; echoed for all graph types and used only by `percent` |
 | `show_labels` | `true` | boolean | Show count values (grouped/stacked) or percentages (percent) on each bar |
+| `show_expected_residuals` | `false` | boolean | Add the expected count and Pearson residual to hover text |
 | `style` | see below | `ContingencyGraphStyle` | Explicit display style |
 
 `ContingencyGraphStyle` has all shared `GraphStyle` fields plus:
@@ -86,6 +87,19 @@ entries than count columns, colors repeat from the start of the list.
   stacked/percent bars use Plotly `auto` text placement. Hover text shows the
   row label, the column title, and the raw count; percent bars also show the
   row percentage.
+- When `show_expected_residuals` is true, hover text also shows the expected
+  count `E_ij = R_i * C_j / N` and the Pearson residual
+  `(O_ij - E_ij) / sqrt(E_ij)`, both computed in Python from the same helpers as
+  the contingency analysis and formatted with 6 significant digits. This works
+  for grouped, stacked, and percent bars; percent hover still shows the
+  percentage and raw count. If a row or column total is zero, the expected
+  count and residual are undefined: hover shows `not available` for both and a
+  note says why. This option only adds hover text; it runs no statistical test.
+- **Reference:** the expected counts and Pearson residuals match base R
+  `chisq.test(counts)$expected` and `residuals(chisq.test(counts), type =
+  "pearson")`. The committed golden fixture
+  (`backend/tests/golden/contingency/expected.json`) stores both matrices for
+  each case.
 - Figures use `plotly.graph_objects` and strict serialization via
   `serialize_figure`; titles, axis titles, row labels, and column titles are
   HTML-escaped. The layout uses the explicit style and `template: {}`.
@@ -106,7 +120,8 @@ plus:
 `ContingencyGraphPanel.tsx` renders above `ContingencyPanel` on Contingency table
 pages. It loads saved settings on mount, offers the graph-type selector
 (**Grouped bars**, **Stacked bars**, **100% stacked bars**), the count-labels
-checkbox, the shared style controls, and a color picker plus hex text field for
+checkbox, the **Show expected counts and residuals on hover** checkbox, the
+shared style controls, and a color picker plus hex text field for
 each of the first 50 count columns (same as the shared style and XY per-series
 color controls; invalid hex text shows an error on submit and is not sent),
 applies and persists params on **Update graph**, renders the figure with
@@ -125,7 +140,8 @@ When the user switches to **100% stacked bars** and the y-axis title is still a
 default title, the panel changes the y-axis title draft to `Percent of row` or
 `Percent of column` to match the base (and back to `Count` when leaving that
 graph type); custom axis titles are kept. **Options used** lists the percent
-base for percent bars.
+base for percent bars, and lists the hover expected counts and residuals when
+that option is on.
 **Reset style** resets the style draft and per-column colors; defaults persist
 when the user next clicks **Update graph**.
 **Reset to defaults** calls `DELETE /api/tables/{table_id}/graphs/contingency/settings`
@@ -139,13 +155,17 @@ the request fails, an error is shown and the current panel state stays.
   committed R contingency fixture counts (`backend/tests/golden/contingency/`) to
   check row/column labels, parsed counts, trace names, x positions, bar heights,
   bar labels, x tick labels, and the y-axis default title. The same fixture also
-  checks stacked bar heights and row percentages against the R counts.
+  checks stacked bar heights and row percentages against the R counts, and
+  checks hover expected counts and Pearson residuals against the R
+  `chisq.test` expected values and Pearson residuals (including the zero-total
+  case that shows `not available`).
 - **Unit tests:** `backend/tests/unit/test_contingency_graph.py` covers defaults,
   trace/layout contract, strict JSON, table sizes (1 row, 3 by 3, wide, blank
   cells), zero rows, all-zero counts, grouped/stacked/percent bar types, row
-  and column percent bases, zero-total rows and columns, series color
-  repetition, show-labels off, style application, HTML escaping, wrong table
-  kind, and params validation.
+  and column percent bases, zero-total rows and columns, hover expected counts
+  and Pearson residuals (count and percent bars, zero-total tables), series
+  color repetition, show-labels off, style application, HTML escaping, wrong
+  table kind, and params validation.
 - **API tests:** `backend/tests/api/test_contingency_graphs.py` covers
   defaults/echo, explicit params/style/graph types, recomputation after cell
   edits, color reconciliation after count columns are added or removed,

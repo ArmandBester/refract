@@ -1879,3 +1879,22 @@ panel and trace counts. Result views update their residual plot caption.
   matching the shared style color and XY per-series controls. Invalid hex text
   shows a form error on submit and is not sent, like the XY per-series controls.
   Updated `docs/graphs/contingency.md` and this log.
+
+### Phase 4 — Contingency graph hover expected counts and residuals (slice 82)
+
+- Added explicit echoed `show_expected_residuals` (default `false`) to
+  `ContingencyGraphParams`. When true, hover text shows the expected count
+  `R_i * C_j / N` and the Pearson residual `(O_ij - E_ij) / sqrt(E_ij)` for
+  grouped, stacked, and percent bars, formatted with 6 significant digits.
+  These values come from shared Python helpers (`expected_counts`,
+  `pearson_residuals` in `app/stats/contingency.py`) that the contingency
+  analysis also uses. When a row or column total is zero, hover shows
+  `not available` and a note explains why. The graph runs no statistical test.
+- Extended the R golden generator and committed fixture with expected counts
+  and Pearson residuals from `chisq.test()` and `residuals(..., type =
+  "pearson")`; added golden, unit, and API tests for the hover option.
+- Frontend adds a **Show expected counts and residuals on hover** checkbox to
+  `ContingencyGraphPanel.tsx`, includes the option in **Options used**, and
+  restores the default with **Reset to defaults**. Updated
+  `docs/graphs/contingency.md`, `docs/stats/contingency.md`, ADR 0005, and
+  this log.
