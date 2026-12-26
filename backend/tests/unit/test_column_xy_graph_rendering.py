@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from app.graphs.models import (
     ColumnGraphInput,
@@ -27,7 +28,7 @@ _RENDER_HEIGHT = 700
 _LARGE_FONT = 36.0
 
 
-def _column_result() -> ColumnGraphResult:
+def _column_result(font_size: float = _LARGE_FONT) -> ColumnGraphResult:
     rows = [[str(10 + index), str(12 + index)] for index in range(12)]
     return build_column_graph(
         ColumnGraphInput(
@@ -42,7 +43,7 @@ def _column_result() -> ColumnGraphResult:
             show_labels=False,
             style=GraphStyle(
                 title="Counts",
-                font_size=_LARGE_FONT,
+                font_size=font_size,
                 x_axis_title="Groups",
                 y_axis_title="Response",
             ),
@@ -121,6 +122,13 @@ def test_rendered_column_graph_large_font_layout_does_not_clip_or_overlap() -> N
     _assert_top_band(result, image, expected_runs=1)
     assert_bottom_layout(image, expected_runs=2, check_legend_gaps=False)
     assert_left_axis_labels(image)
+
+
+@pytest.mark.parametrize("font_size", [15.0, 16.0, 48.0])
+def test_rendered_column_graph_bottom_margin_does_not_clip_at_font_sizes(font_size: float) -> None:
+    result = _column_result(font_size)
+    image = render_figure(result.figure, width=_RENDER_WIDTH, height=_RENDER_HEIGHT)
+    assert_bottom_layout(image, expected_runs=2, check_legend_gaps=False)
 
 
 def test_rendered_column_histogram_large_font_layout_does_not_clip_or_overlap() -> None:
