@@ -106,8 +106,9 @@ plus:
 `ContingencyGraphPanel.tsx` renders above `ContingencyPanel` on Contingency table
 pages. It loads saved settings on mount, offers the graph-type selector
 (**Grouped bars**, **Stacked bars**, **100% stacked bars**), the count-labels
-checkbox, the shared style controls, and a color picker for each of the first 50
-count columns,
+checkbox, the shared style controls, and a color picker plus hex text field for
+each of the first 50 count columns (same as the shared style and XY per-series
+color controls),
 applies and persists params on **Update graph**, renders the figure with
 `PlotlyChart`, and exports through `GraphExportControls`.
 The per-column color list always matches the current count columns: added columns

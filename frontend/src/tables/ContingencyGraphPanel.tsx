@@ -363,6 +363,16 @@ function ContingencyGraphPanelContent({
                           updateSeriesColor(index, event.target.value)
                         }
                       />
+                      <input
+                        type="text"
+                        aria-label={`${title} color hex value`}
+                        value={color}
+                        maxLength={7}
+                        spellCheck={false}
+                        onChange={(event) =>
+                          updateSeriesColor(index, event.target.value)
+                        }
+                      />
                     </div>
                   </div>
                 );

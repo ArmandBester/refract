@@ -1872,3 +1872,9 @@ panel and trace counts. Result views update their residual plot caption.
   tests (defaults/echo, recompute, errors, settings, owner scoping, export same
   figure). Added `docs/graphs/contingency.md`; updated ADR 0005/0006/0007,
   `docs/graphs/export.md`, `docs/stats/contingency.md`, and this log.
+
+### Phase 4 — Contingency panel color hex fields
+
+- Added a hex text field beside each contingency panel per-column color picker,
+  matching the shared style color and XY per-series controls. Updated
+  `docs/graphs/contingency.md` and this log.
