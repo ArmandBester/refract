@@ -363,6 +363,26 @@ def test_contingency_graph_shows_fisher_exact_on_figure(app_factory) -> None:
             "Fisher exact test is not available: Fisher exact test requires a 2 by 2 table."
         ]
 
+        saved = client.put(
+            f"/api/tables/{larger['id']}/graphs/contingency/settings",
+            json={"show_fisher_exact": True},
+        )
+        assert saved.status_code == 200
+        reloaded = client.get(f"/api/tables/{larger['id']}/graphs/contingency/settings").json()
+        assert reloaded["params"]["show_fisher_exact"] is True
+        saved_result = client.post(
+            f"/api/tables/{larger['id']}/graphs/contingency",
+            json=reloaded["params"],
+        ).json()
+        assert saved_result["params"]["show_fisher_exact"] is True
+        assert saved_result["fisher_exact"]["available"] is False
+        assert saved_result["figure"]["layout"]["annotations"][0]["text"] == (
+            "Fisher exact test: not available"
+        )
+        assert saved_result["notes"] == [
+            "Fisher exact test is not available: Fisher exact test requires a 2 by 2 table."
+        ]
+
 
 def test_contingency_graph_saved_yates_on_non_2x2_table_stays_uncorrected(app_factory) -> None:
     with app_factory("single_user") as client:

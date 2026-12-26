@@ -234,15 +234,15 @@ when that option is on, the chi-square test (or `chi-square test
 (Yates-corrected)` on a 2 by 2 table with Yates on) when that option is on, and
 `Fisher exact test` when Fisher exact is on and the table is 2 by 2. The panel
 submits `chi_square_yates_correction = false` and `show_fisher_exact = false`
-for tables that are not 2 by 2. If saved settings contain `chi_square_yates_correction = true` for a
-table that is not 2 by 2 (for example after the table structure changes), the
-panel shows the note, the figure and **Options used** say `chi-square test`
-without `(Yates-corrected)`, and the next **Update graph** saves
-`chi_square_yates_correction = false`. If saved settings contain
-`show_fisher_exact = true` for a table that is not 2 by 2, the figure says
-`Fisher exact test: not available`, **Options used** says `Fisher exact test
-(not available)`, and the next **Update graph** saves `show_fisher_exact =
-false`.
+for tables that are not 2 by 2. If saved settings contain
+`chi_square_yates_correction = true` for a table that is not 2 by 2 (for
+example after the table structure changes), the panel shows the note, the
+figure and **Options used** say `chi-square test` without `(Yates-corrected)`,
+and the next **Update graph** saves `chi_square_yates_correction = false`. If
+saved settings contain `show_fisher_exact = true` for a table that is not 2 by
+2, the figure says `Fisher exact test: not available`, **Options used** says
+`Fisher exact test (not available)`, and the next **Update graph** saves
+`show_fisher_exact = false`.
 **Reset style** resets the style draft and per-column colors; defaults persist
 when the user next clicks **Update graph**.
 **Reset to defaults** calls `DELETE /api/tables/{table_id}/graphs/contingency/settings`

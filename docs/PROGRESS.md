@@ -2073,3 +2073,5 @@ panel and trace counts. Result views update their residual plot caption.
   echo, both annotations, and non-2x2 unavailability. Updated
   `docs/graphs/contingency.md`. No frontend test runner exists in this project,
   so the wording was not checked in the browser.
+- Review of `469b5bd`: added an API test for saved `show_fisher_exact = true`
+  settings on a non-2x2 table and rewrapped the saved-settings docs paragraph.
