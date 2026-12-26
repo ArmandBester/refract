@@ -44,7 +44,9 @@ _LEGEND_CHAR_WIDTH_FACTOR = 0.6
 _LEGEND_ENTRY_PADDING_PX = 34.0
 _LINE_HEIGHT_FACTOR = 1.45
 _TITLE_LINE_HEIGHT_FACTOR = 1.9
-_TITLE_TOP_PADDING_PX = 30
+_TITLE_TOP_PADDING_FACTOR = 2.1
+_TITLE_MIN_TOP_PADDING_PX = 30
+_TITLE_REFERENCE_FONT_SIZE = 14.0
 _BASE_BOTTOM_MARGIN = 75
 _LEGEND_BOTTOM_OVERHEAD_PX = 72.0
 _ROW_LABEL_MAX_CHARS = 20
@@ -80,16 +82,22 @@ def _layout_margins(
     """Reserve top room for wrapped title lines and annotations, and bottom room for the legend."""
     line_height = style.font_size * _LINE_HEIGHT_FACTOR
     title_line_height = style.font_size * _TITLE_LINE_HEIGHT_FACTOR
+    title_padding = _title_top_padding(style.font_size)
     if title_line_count:
-        top = 55.0 + (title_line_count - 1) * title_line_height
+        if title_line_count == 1:
+            title_bottom = title_padding + style.font_size
+            top = max(55.0, title_bottom + 10.0)
+        else:
+            title_bottom = (
+                title_padding / 2.0 + (title_line_count - 1) * title_line_height + style.font_size
+            )
+            top = title_padding + (title_line_count - 1) * title_line_height + 25.0
+        if annotation_count:
+            top = max(top, title_bottom + annotation_count * line_height + 15.0)
     else:
         top = 30.0
-    if annotation_count:
-        annotation_band = annotation_count * line_height + 12.0
-        if title_line_count:
-            top = max(top, 12.0 + title_line_count * title_line_height + annotation_band)
-        else:
-            top = max(top, annotation_band + 6.0)
+        if annotation_count:
+            top = max(top, annotation_count * line_height + 18.0)
     rows = _expected_legend_rows(column_labels, style.font_size)
     bottom = max(
         float(_BASE_BOTTOM_MARGIN),
@@ -147,6 +155,14 @@ def _readable_text_color(background: str) -> str:
     contrast_black = (luminance + 0.05) / 0.05
     contrast_white = 1.05 / (luminance + 0.05)
     return "#000000" if contrast_black >= contrast_white else "#ffffff"
+
+
+def _title_top_padding(font_size: float) -> int:
+    return max(_TITLE_MIN_TOP_PADDING_PX, round(font_size * _TITLE_TOP_PADDING_FACTOR))
+
+
+def _title_max_chars(font_size: float) -> int:
+    return max(1, round(_TITLE_MAX_CHARS * _TITLE_REFERENCE_FONT_SIZE / font_size))
 
 
 def _wrap_lines(text: str, max_chars: int) -> list[str]:
@@ -279,7 +295,7 @@ def compute_contingency_graph(
     else:
         percent_rows = []
     style = params.style
-    title_lines = _wrap_lines(style.title, _TITLE_MAX_CHARS) if style.title else []
+    title_lines = _wrap_lines(style.title, _title_max_chars(style.font_size)) if style.title else []
     chi_square: ChiSquareResult | None = None
     fisher_exact: FisherExactResult | None = None
     annotations: list[dict[str, Any]] = []
@@ -410,7 +426,7 @@ def compute_contingency_graph(
                 "yref": "container",
                 "y": 1.0,
                 "yanchor": "top",
-                "pad": {"t": _TITLE_TOP_PADDING_PX},
+                "pad": {"t": _title_top_padding(style.font_size)},
             }
         )
     layout["margin"] = _layout_margins(

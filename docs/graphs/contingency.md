@@ -136,14 +136,18 @@ to match `percent_base`; any other `y_axis_title` is used as given.
   long column titles do not cover the plot. The top margin reserves room for
   the figure title lines and for the chi-square and Fisher exact annotations
   when they are shown.
-- Long figure titles wrap at word boundaries at 60 characters per line, using
-  `<br>` line breaks. A single word longer than 60 characters is split into
-  60-character chunks. Each line is HTML-escaped. Short titles are unchanged,
-  and `params.style.title` keeps the full title. The figure title is anchored
-  at the top of the figure (`yref = "container"`, `y = 1.0`, `yanchor =
-  "top"`) with 30 px top padding. The top margin grows by one title line height
-  for each extra title line, both with and without annotations, so wrapped
-  titles do not overlap the annotations or plot area.
+- Long figure titles wrap at word boundaries, using `<br>` line breaks. The
+  line limit is 60 characters at the default 14 px font size and scales with
+  the font size as `max(1, round(60 * 14 / font_size))` characters, for example
+  23 characters at 36 px, so large-font titles do not clip at the sides. A
+  single word longer than the line limit is split into chunks of that limit.
+  Each line is HTML-escaped. Short titles are unchanged, and `params.style.title`
+  keeps the full title. The figure title is anchored at the top of the figure
+  (`yref = "container"`, `y = 1.0`, `yanchor = "top"`) with top padding
+  `max(30, round(2.1 * font_size))` px. The top margin grows with the title line
+  height and font size for each title line, both with and without annotations,
+  so wrapped titles do not clip at the top or overlap the annotations or plot
+  area.
 - When `show_chi_square` is true, the figure shows the Pearson chi-square
   statistic, df, and p-value as a plain text annotation above the plot area, on
   the left, in its own band below the title and above the plot. The values come
@@ -287,9 +291,10 @@ the request fails, an error is shown and the current panel state stays.
 - **Layout tests:** `backend/tests/unit/test_contingency_graph_layout.py` covers the
   bottom legend band, the annotation band below the title, stacked chi-square
   and Fisher exact annotations with extra top margin, top-margin growth for
-  each wrapped title line (with and without annotations), title line escaping,
-  long title words, unchanged short titles, and bottom-margin growth for a wide
-  legend with long column titles.
+  each wrapped title line (with and without annotations), font-size scaling of
+  title line width, padding, and margins, title line escaping, long title
+  words, unchanged short titles, and bottom-margin growth for a wide legend
+  with long column titles.
 - **Unit tests:** `backend/tests/unit/test_contingency_graph.py` covers defaults,
   trace/layout contract, strict JSON, table sizes (1 row, 3 by 3, wide, blank
   cells), zero rows, all-zero counts, grouped/stacked/percent bar types, vertical
@@ -305,8 +310,9 @@ the request fails, an error is shown and the current panel state stays.
   the Fisher exact annotation (2x2, both annotations stacked on
   horizontal percent bars, non-2x2, zero-total, one-row, and empty tables),
   row label wrapping (both axes, long words, line escaping, and hover text),
-  title wrapping and top-margin growth, series color repetition (including the
-  note for more than 50 count columns with and without a color list),
+  title wrapping and top-margin growth (including font-size scaling), series
+  color repetition (including the note for more than 50 count columns with and
+  without a color list),
   show-labels off, style application, HTML escaping, wrong table kind, and
   params validation.
 - **API tests:** `backend/tests/api/test_contingency_graphs.py` covers

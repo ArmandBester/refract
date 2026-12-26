@@ -2108,3 +2108,8 @@ panel and trace counts. Result views update their residual plot caption.
   titles, and updated `docs/graphs/contingency.md`. No frontend test runner
   exists in this project, so the panel was not changed or checked in the
   browser.
+- Made title wrapping width and top spacing scale with the font size. The line
+  limit is `max(1, round(60 * 14 / font_size))` characters, the title top
+  padding is `max(30, round(2.1 * font_size))` px, and the top margin uses the
+  scaled title padding and font size. Added a 36 px font test and updated
+  `docs/graphs/contingency.md`.

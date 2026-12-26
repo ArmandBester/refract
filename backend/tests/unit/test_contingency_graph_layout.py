@@ -127,6 +127,35 @@ def test_contingency_graph_long_title_wraps_and_grows_top_margin() -> None:
     )
 
 
+def test_contingency_graph_title_scales_with_font_size() -> None:
+    data = _input([["Exposed", "20", "10"], ["Unexposed", "8", "22"]])
+    long_title = "A very long contingency figure title that stretches across the top of the graph"
+    default = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(style=ContingencyGraphStyle(title=long_title)),
+    )
+    large = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(style=ContingencyGraphStyle(title=long_title, font_size=36)),
+    )
+    large_annotated = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(
+            show_chi_square=True,
+            show_fisher_exact=True,
+            style=ContingencyGraphStyle(title=long_title, font_size=36),
+        ),
+    )
+
+    assert large.figure.layout["title"]["pad"] == {"t": 76}
+    assert large.figure.layout["title"]["text"] == (
+        "A very long contingency<br>figure title that<br>stretches across the<br>top of the graph"
+    )
+    assert all(len(line) <= 23 for line in large.figure.layout["title"]["text"].split("<br>"))
+    assert large.figure.layout["margin"]["t"] > default.figure.layout["margin"]["t"]
+    assert large_annotated.figure.layout["margin"]["t"] > large.figure.layout["margin"]["t"]
+
+
 def test_contingency_graph_long_title_escapes_lines_and_splits_long_words() -> None:
     data = _input([["Exposed", "20", "10"], ["Unexposed", "8", "22"]])
     special_title = "A very long contingency & <special> title that wraps across more than one line"
