@@ -1876,5 +1876,6 @@ panel and trace counts. Result views update their residual plot caption.
 ### Phase 4 — Contingency panel color hex fields
 
 - Added a hex text field beside each contingency panel per-column color picker,
-  matching the shared style color and XY per-series controls. Updated
-  `docs/graphs/contingency.md` and this log.
+  matching the shared style color and XY per-series controls. Invalid hex text
+  shows a form error on submit and is not sent, like the XY per-series controls.
+  Updated `docs/graphs/contingency.md` and this log.

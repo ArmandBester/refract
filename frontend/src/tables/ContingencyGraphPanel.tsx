@@ -186,6 +186,17 @@ function ContingencyGraphPanelContent({
       setFormError(parsedStyle.error);
       return;
     }
+    const invalidColorIndex = resolvedSeriesColors.findIndex(
+      (color) => !isValidHexColor(color),
+    );
+    if (invalidColorIndex >= 0) {
+      const title =
+        columnTitles[invalidColorIndex] ?? `Column ${invalidColorIndex + 1}`;
+      setFormError(
+        `${title} color must be a six-digit hex color like #2f6f9f.`,
+      );
+      return;
+    }
     const nextParams: ContingencyGraphParams = {
       graph_type: graphType,
       percent_base: percentBase,
