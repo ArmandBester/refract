@@ -37,6 +37,57 @@ from app.stats.contingency_models import (
 
 __all__ = ["compute_contingency_graph"]
 
+_LEGEND_ESTIMATE_WIDTH_PX = 600.0
+_LEGEND_CHAR_WIDTH_FACTOR = 0.6
+_LEGEND_ENTRY_PADDING_PX = 34.0
+_ROW_HEIGHT_FACTOR = 1.45
+_BASE_BOTTOM_MARGIN = 75
+_LEGEND_BOTTOM_OVERHEAD_PX = 72.0
+
+
+def _expected_legend_rows(labels: list[str], font_size: float) -> int:
+    """Estimate wrapped horizontal legend rows for a conservative width."""
+    if not labels:
+        return 0
+    available = _LEGEND_ESTIMATE_WIDTH_PX
+    char_width = font_size * _LEGEND_CHAR_WIDTH_FACTOR
+    rows = 1
+    used = 0.0
+    for label in labels:
+        entry_width = min(
+            float(len(label)) * char_width + _LEGEND_ENTRY_PADDING_PX,
+            available,
+        )
+        if used > 0.0 and used + entry_width > available:
+            rows += 1
+            used = entry_width
+        else:
+            used += entry_width
+    return rows
+
+
+def _layout_margins(
+    style: ContingencyGraphStyle,
+    *,
+    has_annotation: bool,
+    column_labels: list[str],
+) -> dict[str, int]:
+    """Reserve top room for title and annotation, and bottom room for the legend."""
+    line_height = style.font_size * _ROW_HEIGHT_FACTOR
+    top = 30.0 if not style.title else 55.0
+    if has_annotation:
+        annotation_band = line_height + 12.0
+        if style.title:
+            top = max(top, 12.0 + line_height + annotation_band)
+        else:
+            top = max(top, annotation_band + 6.0)
+    rows = _expected_legend_rows(column_labels, style.font_size)
+    bottom = max(
+        float(_BASE_BOTTOM_MARGIN),
+        _LEGEND_BOTTOM_OVERHEAD_PX + rows * line_height,
+    )
+    return {"l": 70, "r": 30, "t": round(top), "b": round(bottom)}
+
 
 def _percentages(
     counts: list[list[int]],
@@ -282,6 +333,21 @@ def compute_contingency_graph(
                     }
             figure.add_trace(go.Bar(**trace_args))
     layout = category_layout(style, row_labels, annotations=annotations)
+    layout["margin"] = _layout_margins(
+        style,
+        has_annotation=bool(annotations),
+        column_labels=column_labels,
+    )
+    layout["legend"] = {
+        "orientation": "h",
+        "traceorder": "normal",
+        "yanchor": "bottom",
+        "y": 0.0,
+        "xanchor": "center",
+        "x": 0.5,
+        "xref": "container",
+        "yref": "container",
+    }
     value_axis = "xaxis" if is_horizontal else "yaxis"
     if is_horizontal:
         x_axis, y_axis = layout["yaxis"], layout["xaxis"]
@@ -299,14 +365,6 @@ def compute_contingency_graph(
             layout[value_axis]["title"]["text"] = escape_text(default_value_title)
     layout["barmode"] = "group" if params.graph_type == "grouped" else "stack"
     layout["showlegend"] = True
-    layout["legend"] = {
-        "orientation": "h",
-        "traceorder": "normal",
-        "yanchor": "bottom",
-        "y": 1.02,
-        "xanchor": "right",
-        "x": 1,
-    }
     payload = serialize_figure(figure, layout)
     return ContingencyGraphResult(
         table_id=data.table_id,

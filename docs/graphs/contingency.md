@@ -122,9 +122,15 @@ to match `percent_base`; any other `y_axis_title` is used as given.
   When `show_labels` is false, no label font colors are set. Hover text shows
   the row label, the column title, and the raw count; percent bars also show
   the row percentage.
+- The legend is centered below the plot area in its own horizontal band
+  (`xref = "container"`, `yref = "container"`, `y = 0`). The bottom margin
+  grows with the estimated number of wrapped legend rows, so wide legends and
+  long column titles do not cover the plot. The figure title is at the top, and
+  the top margin grows for the chi-square annotation band and for the title
+  band.
 - When `show_chi_square` is true, the figure shows the Pearson chi-square
   statistic, df, and p-value as a plain text annotation above the plot area, on
-  the left, in the same band as the legend. The values come from the existing
+  the left, in its own band below the title and above the plot. The values come from the existing
   contingency analysis (`compute_contingency` with
   `ContingencyParams(yates_correction=chi_square_yates_correction)`), so the
   graph uses the same Python code and number formatting as the analysis panel
@@ -233,6 +239,10 @@ the request fails, an error is shown and the current panel state stays.
   case that shows `not available`), and checks the figure chi-square
   annotation against the R `chisq.test` statistic, df, and p-value for each
   fixture case, including the Yates-corrected cases and the unavailable case.
+- **Layout tests:** `backend/tests/unit/test_contingency_graph_layout.py` covers the
+  bottom legend band, the annotation band below the title, top-margin growth for
+  a long title, and bottom-margin growth for a wide legend with long column
+  titles.
 - **Unit tests:** `backend/tests/unit/test_contingency_graph.py` covers defaults,
   trace/layout contract, strict JSON, table sizes (1 row, 3 by 3, wide, blank
   cells), zero rows, all-zero counts, grouped/stacked/percent bar types, vertical

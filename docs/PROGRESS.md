@@ -2029,3 +2029,18 @@ panel and trace counts. Result views update their residual plot caption.
   panel checkbox label, since the checkbox only shows for 2 by 2 tables, and
   added an API test for a saved contingency analysis on a non-2x2 table with
   `yates_correction = true`.
+
+### Phase 4 — Contingency graph annotation and legend layout
+
+- Moved the contingency graph legend to a centered horizontal band below the
+  plot area (`xref`/`yref` `container`, `y = 0`) so it no longer shares the top
+  band with the chi-square annotation or the title. The bottom margin grows
+  with the estimated number of wrapped legend rows, which fixes overlap for
+  wide legends and long column titles. The top margin grows for the title band
+  and the annotation band, which keeps long titles clear of the chi-square
+  annotation.
+- Added layout tests in
+  `backend/tests/unit/test_contingency_graph_layout.py` and updated
+  `docs/graphs/contingency.md`. Verified rendered PNGs for a wide 8-column
+  legend with a long title and for a 20-column legend. The panel frontend was
+  not changed.
