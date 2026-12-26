@@ -43,9 +43,12 @@ _LEGEND_ESTIMATE_WIDTH_PX = 600.0
 _LEGEND_CHAR_WIDTH_FACTOR = 0.6
 _LEGEND_ENTRY_PADDING_PX = 34.0
 _LINE_HEIGHT_FACTOR = 1.45
+_TITLE_LINE_HEIGHT_FACTOR = 1.9
+_TITLE_TOP_PADDING_PX = 30
 _BASE_BOTTOM_MARGIN = 75
 _LEGEND_BOTTOM_OVERHEAD_PX = 72.0
 _ROW_LABEL_MAX_CHARS = 20
+_TITLE_MAX_CHARS = 60
 
 
 def _expected_legend_rows(labels: list[str], font_size: float) -> int:
@@ -71,15 +74,20 @@ def _layout_margins(
     style: ContingencyGraphStyle,
     *,
     annotation_count: int,
+    title_line_count: int,
     column_labels: list[str],
 ) -> dict[str, int]:
-    """Reserve top room for title and annotations, and bottom room for the legend."""
+    """Reserve top room for wrapped title lines and annotations, and bottom room for the legend."""
     line_height = style.font_size * _LINE_HEIGHT_FACTOR
-    top = 30.0 if not style.title else 55.0
+    title_line_height = style.font_size * _TITLE_LINE_HEIGHT_FACTOR
+    if title_line_count:
+        top = 55.0 + (title_line_count - 1) * title_line_height
+    else:
+        top = 30.0
     if annotation_count:
         annotation_band = annotation_count * line_height + 12.0
-        if style.title:
-            top = max(top, 12.0 + line_height + annotation_band)
+        if title_line_count:
+            top = max(top, 12.0 + title_line_count * title_line_height + annotation_band)
         else:
             top = max(top, annotation_band + 6.0)
     rows = _expected_legend_rows(column_labels, style.font_size)
@@ -141,17 +149,26 @@ def _readable_text_color(background: str) -> str:
     return "#000000" if contrast_black >= contrast_white else "#ffffff"
 
 
-def _wrapped_ticktext(label: str) -> str:
-    """Wrap a long row label at word boundaries and escape each line."""
-    if len(label) <= _ROW_LABEL_MAX_CHARS:
-        return escape_text(label)
+def _wrap_lines(text: str, max_chars: int) -> list[str]:
+    """Wrap text at word boundaries, splitting long words and keeping short text intact."""
+    if len(text) <= max_chars:
+        return [text]
     lines = textwrap.wrap(
-        label,
-        width=_ROW_LABEL_MAX_CHARS,
+        text,
+        width=max_chars,
         break_long_words=True,
         break_on_hyphens=False,
     )
-    return "<br>".join(escape_text(line) for line in lines or [label])
+    return lines or [text]
+
+
+def _escaped_lines(lines: list[str]) -> str:
+    return "<br>".join(escape_text(line) for line in lines)
+
+
+def _wrapped_ticktext(label: str) -> str:
+    """Wrap a long row label at word boundaries and escape each line."""
+    return _escaped_lines(_wrap_lines(label, _ROW_LABEL_MAX_CHARS))
 
 
 def _annotation_payload(text: str, style: ContingencyGraphStyle) -> dict[str, Any]:
@@ -262,6 +279,7 @@ def compute_contingency_graph(
     else:
         percent_rows = []
     style = params.style
+    title_lines = _wrap_lines(style.title, _TITLE_MAX_CHARS) if style.title else []
     chi_square: ChiSquareResult | None = None
     fisher_exact: FisherExactResult | None = None
     annotations: list[dict[str, Any]] = []
@@ -385,9 +403,20 @@ def compute_contingency_graph(
                     }
             figure.add_trace(go.Bar(**trace_args))
     layout = category_layout(style, row_labels, annotations=annotations)
+    if title_lines:
+        layout["title"]["text"] = _escaped_lines(title_lines)
+        layout["title"].update(
+            {
+                "yref": "container",
+                "y": 1.0,
+                "yanchor": "top",
+                "pad": {"t": _TITLE_TOP_PADDING_PX},
+            }
+        )
     layout["margin"] = _layout_margins(
         style,
         annotation_count=len(annotations),
+        title_line_count=len(title_lines),
         column_labels=column_labels,
     )
     layout["legend"] = {

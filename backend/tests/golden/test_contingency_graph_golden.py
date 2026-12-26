@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from app.graphs.contingency import compute_contingency_graph
-from app.graphs.contingency_models import ContingencyGraphParams
+from app.graphs.contingency_models import ContingencyGraphParams, ContingencyGraphStyle
 from app.stats.contingency import format_p_value, format_statistic
 from app.stats.contingency_models import ContingencyColumn, ContingencyInput
 
@@ -254,6 +254,26 @@ def test_contingency_graph_long_row_labels_wrap_on_both_axes() -> None:
     assert horizontal.row_labels == labels
     assert horizontal.figure.layout["yaxis"]["ticktext"] == expected
     json.dumps(horizontal.model_dump(), allow_nan=False)
+
+
+def test_contingency_graph_long_title_wraps_with_r_fixture_counts() -> None:
+    data = _input("input_2x2.csv")
+    title = "A very long contingency figure title that stretches across the top of the graph"
+    short = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(style=ContingencyGraphStyle(title="Counts")),
+    )
+    wrapped = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(style=ContingencyGraphStyle(title=title)),
+    )
+
+    assert wrapped.params.style.title == title
+    assert wrapped.figure.layout["title"]["text"] == (
+        "A very long contingency figure title that stretches across<br>the top of the graph"
+    )
+    assert wrapped.figure.layout["margin"]["t"] > short.figure.layout["margin"]["t"]
+    json.dumps(wrapped.model_dump(), allow_nan=False)
 
 
 def test_contingency_graph_fisher_exact_matches_r_golden() -> None:

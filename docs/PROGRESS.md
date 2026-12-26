@@ -2092,3 +2092,19 @@ panel and trace counts. Result views update their residual plot caption.
 - Review of `8c9caad`: kept short row labels fully unchanged even when they
   contain tabs or newlines, added a test for short labels with whitespace and
   escaping, and rewrapped the validation docs.
+
+### Phase 4 — Contingency graph title wrapping
+
+- Long contingency figure titles now wrap at word boundaries at 60 characters
+  per line with `<br>` line breaks. A single word longer than 60 characters is
+  split into 60-character chunks. Each line is HTML-escaped, short titles are
+  unchanged, and `params.style.title` keeps the full title. The title is
+  anchored at the top of the figure with 30 px top padding, and the top margin
+  grows by one title line height for each extra title line, both with and
+  without annotations, so wrapped titles do not overlap the annotations or
+  plot area.
+- Added a golden check using the R fixture counts with a long title, layout
+  tests for title wrapping, top-margin growth, escaping, long words, and short
+  titles, and updated `docs/graphs/contingency.md`. No frontend test runner
+  exists in this project, so the panel was not changed or checked in the
+  browser.

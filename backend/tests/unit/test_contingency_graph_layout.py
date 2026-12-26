@@ -68,7 +68,89 @@ def test_contingency_graph_wide_legend_and_long_titles_get_room() -> None:
     assert layout["margin"]["b"] > narrow.figure.layout["margin"]["b"]
     assert layout["margin"]["t"] > narrow.figure.layout["margin"]["t"]
     assert layout["margin"]["t"] >= 60
-    assert layout["title"]["text"] == long_title
+    assert layout["title"]["text"] == (
+        "A very long contingency figure title that stretches across<br>the top of the graph"
+    )
+
+
+def test_contingency_graph_long_title_wraps_and_grows_top_margin() -> None:
+    data = _input([["Exposed", "20", "10"], ["Unexposed", "8", "22"]])
+    short_title = "Counts"
+    long_title = "A very long contingency figure title that stretches across the top of the graph"
+    longer_title = long_title + " and keeps going for a third line with extra words"
+
+    short = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(style=ContingencyGraphStyle(title=short_title)),
+    )
+    long = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(style=ContingencyGraphStyle(title=long_title)),
+    )
+    longer = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(style=ContingencyGraphStyle(title=longer_title)),
+    )
+
+    assert short.figure.layout["title"]["text"] == short_title
+    assert short.figure.layout["title"]["yref"] == "container"
+    assert short.figure.layout["title"]["y"] == 1.0
+    assert short.figure.layout["title"]["yanchor"] == "top"
+    assert short.figure.layout["title"]["pad"] == {"t": 30}
+    assert long.figure.layout["title"]["text"] == (
+        "A very long contingency figure title that stretches across<br>the top of the graph"
+    )
+    assert longer.figure.layout["title"]["text"] == (
+        "A very long contingency figure title that stretches across<br>"
+        "the top of the graph and keeps going for a third line with<br>"
+        "extra words"
+    )
+    assert long.figure.layout["margin"]["t"] > short.figure.layout["margin"]["t"]
+    assert longer.figure.layout["margin"]["t"] > long.figure.layout["margin"]["t"]
+
+    annotated_short = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(
+            show_chi_square=True,
+            style=ContingencyGraphStyle(title=short_title),
+        ),
+    )
+    annotated_long = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(
+            show_chi_square=True,
+            style=ContingencyGraphStyle(title=long_title),
+        ),
+    )
+    assert (
+        annotated_long.figure.layout["margin"]["t"] > annotated_short.figure.layout["margin"]["t"]
+    )
+
+
+def test_contingency_graph_long_title_escapes_lines_and_splits_long_words() -> None:
+    data = _input([["Exposed", "20", "10"], ["Unexposed", "8", "22"]])
+    special_title = "A very long contingency & <special> title that wraps across more than one line"
+    special = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(style=ContingencyGraphStyle(title=special_title)),
+    )
+    assert special.figure.layout["title"]["text"] == (
+        "A very long contingency &amp; &lt;special&gt; title that wraps across<br>"
+        "more than one line"
+    )
+
+    long_word = "X" * 75
+    split = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(style=ContingencyGraphStyle(title=long_word)),
+    )
+    assert split.figure.layout["title"]["text"] == f"{'X' * 60}<br>{'X' * 15}"
+
+    short_spaces = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(style=ContingencyGraphStyle(title="Short\tTitle")),
+    )
+    assert short_spaces.figure.layout["title"]["text"] == "Short\tTitle"
 
 
 def test_contingency_graph_two_annotations_stack_with_extra_top_room() -> None:

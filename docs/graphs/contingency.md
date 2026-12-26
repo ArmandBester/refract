@@ -134,8 +134,16 @@ to match `percent_base`; any other `y_axis_title` is used as given.
   (`xref = "container"`, `yref = "container"`, `y = 0`). The bottom margin
   grows with the estimated number of wrapped legend rows, so wide legends and
   long column titles do not cover the plot. The top margin reserves room for
-  the figure title and for the chi-square and Fisher exact annotations when
-  they are shown.
+  the figure title lines and for the chi-square and Fisher exact annotations
+  when they are shown.
+- Long figure titles wrap at word boundaries at 60 characters per line, using
+  `<br>` line breaks. A single word longer than 60 characters is split into
+  60-character chunks. Each line is HTML-escaped. Short titles are unchanged,
+  and `params.style.title` keeps the full title. The figure title is anchored
+  at the top of the figure (`yref = "container"`, `y = 1.0`, `yanchor =
+  "top"`) with 30 px top padding. The top margin grows by one title line height
+  for each extra title line, both with and without annotations, so wrapped
+  titles do not overlap the annotations or plot area.
 - When `show_chi_square` is true, the figure shows the Pearson chi-square
   statistic, df, and p-value as a plain text annotation above the plot area, on
   the left, in its own band below the title and above the plot. The values come
@@ -263,8 +271,9 @@ the request fails, an error is shown and the current panel state stays.
   committed R contingency fixture counts (`backend/tests/golden/contingency/`) to
   check row/column labels, parsed counts, trace names, x positions, bar heights,
   bar labels, x tick labels, and the y-axis default title, and checks long row
-  label wrapping on both the vertical x-axis and horizontal y-axis. The same
-  fixture also checks horizontal bar positions and horizontal percent bars
+  label wrapping on both the vertical x-axis and horizontal y-axis and checks
+  long title wrapping and top-margin growth. The same fixture also checks
+  horizontal bar positions and horizontal percent bars
   against the R counts, stacked bar heights and row percentages against the R
   counts, plus the percent value-axis range and percent ticks, label font
   colors, and checks hover expected counts and Pearson residuals against the R
@@ -277,9 +286,10 @@ the request fails, an error is shown and the current panel state stays.
   show `not available`.
 - **Layout tests:** `backend/tests/unit/test_contingency_graph_layout.py` covers the
   bottom legend band, the annotation band below the title, stacked chi-square
-  and Fisher exact annotations with extra top margin, top-margin growth for a
-  long title, and bottom-margin growth for a wide legend with long column
-  titles.
+  and Fisher exact annotations with extra top margin, top-margin growth for
+  each wrapped title line (with and without annotations), title line escaping,
+  long title words, unchanged short titles, and bottom-margin growth for a wide
+  legend with long column titles.
 - **Unit tests:** `backend/tests/unit/test_contingency_graph.py` covers defaults,
   trace/layout contract, strict JSON, table sizes (1 row, 3 by 3, wide, blank
   cells), zero rows, all-zero counts, grouped/stacked/percent bar types, vertical
@@ -295,8 +305,8 @@ the request fails, an error is shown and the current panel state stays.
   the Fisher exact annotation (2x2, both annotations stacked on
   horizontal percent bars, non-2x2, zero-total, one-row, and empty tables),
   row label wrapping (both axes, long words, line escaping, and hover text),
-  series color repetition (including the note for more than 50 count columns with and
-  without a color list),
+  title wrapping and top-margin growth, series color repetition (including the
+  note for more than 50 count columns with and without a color list),
   show-labels off, style application, HTML escaping, wrong table kind, and
   params validation.
 - **API tests:** `backend/tests/api/test_contingency_graphs.py` covers
