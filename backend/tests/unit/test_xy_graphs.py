@@ -573,6 +573,21 @@ def test_nonlinear_custom_graph_reports_evaluation_failure() -> None:
     assert result.notes == ["No series could be plotted for this graph."]
 
 
+def test_nonlinear_custom_graph_accepts_interpolation_y() -> None:
+    result = run_xy(
+        [("X", "x"), ("Y", "y")],
+        _custom_rows(),
+        graph_type="nonlinear",
+        equation="custom",
+        custom_equation=CUSTOM_LINE,
+        initial_values={"a": 0.0, "b": 1.0},
+        interpolation_y=[7.0],
+    )
+    assert result.params.interpolation_y == [7.0]
+    assert result.series[0].available is True
+    assert any(trace.get("name") == "Interpolated Y = 7" for trace in result.figure.data)
+
+
 def test_nonlinear_custom_graph_validates_options() -> None:
     valid = XyGraphParams(
         graph_type="nonlinear",
