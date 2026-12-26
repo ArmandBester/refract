@@ -304,8 +304,9 @@ the request fails, an error is shown and the current panel state stays.
   title line width, padding, and margins, annotation wrapping and line-count
   stacking at a large font, a rendered-image check at 36 px with a long wrapped
   title, wrapped annotations, bottom row labels, the x-axis title, and the
-  legend that verifies separate text lines, no clipping at the image edges, and
-  no overlap with the plot, title line escaping, long title words, unchanged
+  legend, plus a second check with a wide 8-row legend and long column titles,
+  that verify separate text lines, no clipping at the image edges, and no
+  overlap with the plot, title line escaping, long title words, unchanged
   titles within the line limit, and bottom-margin growth for a wide legend with
   long column titles.
 - **Unit tests:** `backend/tests/unit/test_contingency_graph.py` covers defaults,

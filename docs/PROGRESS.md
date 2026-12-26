@@ -2151,3 +2151,7 @@ panel and trace counts. Result views update their residual plot caption.
   do not clip at the bottom. Updated `docs/graphs/contingency.md`.
 - Review of `169c874`: renamed the rendered layout test to match its full
   top-and-bottom coverage.
+- Extended the rendered-image layout check to a wide 8-row legend with long
+  column titles at 36 px. It verifies 10 separate bottom text bands, clearance
+  below the axis, and side and bottom image edges. Updated
+  `docs/graphs/contingency.md`.

@@ -12,6 +12,7 @@ from app.stats.contingency_models import ContingencyColumn, ContingencyInput
 
 _RENDER_WIDTH = 900
 _RENDER_HEIGHT = 800
+_WIDE_LEGEND_HEIGHT = 1000
 
 
 def _input() -> ContingencyInput:
@@ -26,6 +27,21 @@ def _input() -> ContingencyInput:
         kind="contingency",
         columns=columns,
         rows=[["Exposed", "20", "10"], ["Unexposed", "8", "22"]],
+    )
+
+
+def _wide_legend_input() -> ContingencyInput:
+    columns = [ContingencyColumn(title="Row", role="label")]
+    columns.extend(
+        ContingencyColumn(title=f"Very long count column title {index}", role="value")
+        for index in range(1, 9)
+    )
+    return ContingencyInput(
+        table_id=79,
+        table_name="Counts",
+        kind="contingency",
+        columns=columns,
+        rows=[["Exposed", *["20"] * 8], ["Unexposed", *["8"] * 8]],
     )
 
 
@@ -123,6 +139,33 @@ def _neutral_mask(image: np.ndarray, *, max_brightness: int) -> np.ndarray:
     return (pixels.max(axis=2) - pixels.min(axis=2) < 20) & (pixels.mean(axis=2) < max_brightness)
 
 
+def _assert_bottom_layout(image: np.ndarray, *, expected_runs: int) -> None:
+    axis_mask = _neutral_mask(image, max_brightness=200)
+    axis_row = int(np.argmax(axis_mask.sum(axis=1)))
+    groups: list[tuple[int, int]] = []
+    for column in np.flatnonzero(axis_mask[axis_row]):
+        x = int(column)
+        if groups and x == groups[-1][1] + 1:
+            groups[-1] = (groups[-1][0], x)
+        else:
+            groups.append((x, x))
+    plot_left, plot_right = max(groups, key=lambda group: group[1] - group[0])
+
+    neutral_text = _neutral_mask(image, max_brightness=128)
+    bottom_mask = neutral_text.copy()
+    bottom_mask[: axis_row + 1, :] = False
+    bottom_mask[:, :plot_left] = False
+    bottom_mask[:, plot_right + 1 :] = False
+    bottom_runs = _row_runs(bottom_mask)
+    assert len(bottom_runs) == expected_runs
+    assert bottom_runs[0][0] >= axis_row + 4
+    assert bottom_runs[-1][1] <= image.shape[0] - 5
+    bottom_band = neutral_text[bottom_runs[0][0] : bottom_runs[-1][1] + 1]
+    bottom_columns = np.flatnonzero(bottom_band.any(axis=0))
+    assert int(bottom_columns.min()) >= 4
+    assert int(bottom_columns.max()) <= image.shape[1] - 5
+
+
 def test_dark_text_runs_treat_transparent_rgba_as_background() -> None:
     image = np.zeros((1, 2, 4), dtype=np.uint8)
     image[0, 1] = [0, 0, 0, 255]
@@ -171,28 +214,24 @@ def test_rendered_large_font_layout_does_not_clip_or_overlap() -> None:
     assert int(columns.min()) >= 4
     assert int(columns.max()) <= _RENDER_WIDTH - 5
     assert runs[-1][1] <= top_margin - 4
+    _assert_bottom_layout(image, expected_runs=3)
 
-    axis_mask = _neutral_mask(image, max_brightness=200)
-    axis_row = int(np.argmax(axis_mask.sum(axis=1)))
-    groups: list[tuple[int, int]] = []
-    for column in np.flatnonzero(axis_mask[axis_row]):
-        x = int(column)
-        if groups and x == groups[-1][1] + 1:
-            groups[-1] = (groups[-1][0], x)
-        else:
-            groups.append((x, x))
-    plot_left, plot_right = max(groups, key=lambda group: group[1] - group[0])
 
-    neutral_text = _neutral_mask(image, max_brightness=128)
-    bottom_mask = neutral_text.copy()
-    bottom_mask[: axis_row + 1, :] = False
-    bottom_mask[:, :plot_left] = False
-    bottom_mask[:, plot_right + 1 :] = False
-    bottom_runs = _row_runs(bottom_mask)
-    assert len(bottom_runs) == 3
-    assert bottom_runs[0][0] >= axis_row + 4
-    assert bottom_runs[-1][1] <= _RENDER_HEIGHT - 5
-    bottom_band = neutral_text[bottom_runs[0][0] : bottom_runs[-1][1] + 1]
-    bottom_columns = np.flatnonzero(bottom_band.any(axis=0))
-    assert int(bottom_columns.min()) >= 4
-    assert int(bottom_columns.max()) <= _RENDER_WIDTH - 5
+def test_rendered_wide_multi_row_legend_does_not_clip_or_overlap() -> None:
+    result = compute_contingency_graph(
+        _wide_legend_input(),
+        ContingencyGraphParams(style=ContingencyGraphStyle(font_size=36)),
+    )
+    figure = go.Figure(data=result.figure.data, layout=result.figure.layout)
+    png = pio.to_image(
+        figure,
+        format="png",
+        width=_RENDER_WIDTH,
+        height=_WIDE_LEGEND_HEIGHT,
+        scale=1,
+        validate=True,
+    )
+    image = _decode_png(bytes(png))
+    assert image.shape[:2] == (_WIDE_LEGEND_HEIGHT, _RENDER_WIDTH)
+    # Row labels, x-axis title, and one row for each of the 8 long legend labels.
+    _assert_bottom_layout(image, expected_runs=10)
