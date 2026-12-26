@@ -30,6 +30,8 @@ const DEFAULT_PARAMS: ContingencyGraphParams = {
   percent_base: "row",
   show_labels: true,
   show_expected_residuals: false,
+  show_chi_square: false,
+  chi_square_yates_correction: false,
   style: DEFAULT_CONTINGENCY_STYLE,
 };
 
@@ -164,6 +166,12 @@ function ContingencyGraphPanelContent({
   const [showExpectedResiduals, setShowExpectedResiduals] = useState(
     initialParams.show_expected_residuals,
   );
+  const [showChiSquare, setShowChiSquare] = useState(
+    initialParams.show_chi_square,
+  );
+  const [chiSquareYates, setChiSquareYates] = useState(
+    initialParams.chi_square_yates_correction,
+  );
   const [applied, setApplied] = useState<ContingencyGraphParams>(initialParams);
   const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
     styleToDraft(initialParams.style),
@@ -215,6 +223,8 @@ function ContingencyGraphPanelContent({
       percent_base: percentBase,
       show_labels: showLabels,
       show_expected_residuals: showExpectedResiduals,
+      show_chi_square: showChiSquare,
+      chi_square_yates_correction: chiSquareYates,
       style: {
         ...parsedStyle.style,
         series_colors: resolvedSeriesColors,
@@ -263,6 +273,8 @@ function ContingencyGraphPanelContent({
         setPercentBase(defaults.percent_base);
         setShowLabels(defaults.show_labels);
         setShowExpectedResiduals(defaults.show_expected_residuals);
+        setShowChiSquare(defaults.show_chi_square);
+        setChiSquareYates(defaults.chi_square_yates_correction);
         setStyleDraft(styleToDraft(defaults.style));
         setSeriesColors(initialSeriesColors(defaults.style, columnTitles));
         setApplied(defaults);
@@ -307,7 +319,8 @@ function ContingencyGraphPanelContent({
             Built on the server from the current table. Each row is a category on
             the x-axis (or y-axis for horizontal bars) and each count column is
             one bar series. Bars show raw counts, or row or column percentages
-            for 100% stacked bars.
+            for 100% stacked bars. The optional chi-square test result comes from
+            the same Python analysis as the contingency analysis panel.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Updating graph…</span>}
@@ -400,6 +413,38 @@ function ContingencyGraphPanelContent({
               Show expected counts and residuals on hover
             </label>
           </div>
+          <div>
+            <label
+              htmlFor="contingency-graph-chi-square"
+              className="inline-check"
+            >
+              <input
+                id="contingency-graph-chi-square"
+                type="checkbox"
+                checked={showChiSquare}
+                onChange={(event) => setShowChiSquare(event.target.checked)}
+              />{" "}
+              Show chi-square test on graph
+            </label>
+          </div>
+          {showChiSquare && (
+            <div>
+              <label
+                htmlFor="contingency-graph-chi-square-yates"
+                className="inline-check"
+              >
+                <input
+                  id="contingency-graph-chi-square-yates"
+                  type="checkbox"
+                  checked={chiSquareYates}
+                  onChange={(event) =>
+                    setChiSquareYates(event.target.checked)
+                  }
+                />{" "}
+                Use Yates continuity correction
+              </label>
+            </div>
+          )}
         </div>
 
         <GraphStyleControls
@@ -491,6 +536,11 @@ function ContingencyGraphPanelContent({
             {data.params.show_labels ? "on" : "off"}
             {data.params.show_expected_residuals
               ? ", expected counts and residuals on hover"
+              : ""}
+            {data.params.show_chi_square
+              ? data.params.chi_square_yates_correction
+                ? ", chi-square test (Yates-corrected)"
+                : ", chi-square test"
               : ""}
             ,{" "}
             {data.params.style.series_colors.length > 0 && seriesColorCount > 0

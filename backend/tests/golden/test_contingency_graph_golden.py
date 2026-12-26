@@ -9,6 +9,7 @@ import pytest
 
 from app.graphs.contingency import compute_contingency_graph
 from app.graphs.contingency_models import ContingencyGraphParams
+from app.stats.contingency import format_p_value, format_statistic
 from app.stats.contingency_models import ContingencyColumn, ContingencyInput
 
 GOLDEN_DIR = Path(__file__).parent / "contingency"
@@ -193,6 +194,42 @@ def test_contingency_graph_horizontal_matches_r_golden() -> None:
             ), label
             assert trace["y"] == positions, label
         json.dumps(horizontal_percent.model_dump(), allow_nan=False)
+
+
+def test_contingency_graph_chi_square_matches_r_golden() -> None:
+    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+
+    for case in expected["cases"]:
+        data = _input(case["input_file"])
+        label = case["name"]
+        yates = bool(case["params"]["yates_correction"])
+        result = compute_contingency_graph(
+            data,
+            ContingencyGraphParams(show_chi_square=True, chi_square_yates_correction=yates),
+        )
+        expected_chi = case["chi_square"]
+        assert result.chi_square is not None, label
+        if not expected_chi["available"]:
+            assert result.chi_square.available is False, label
+            assert result.figure.layout["annotations"][0]["text"] == (
+                "Chi-square test: not available"
+            ), label
+        else:
+            assert result.chi_square.available is True, label
+            assert result.chi_square.df == expected_chi["df"], label
+            assert result.chi_square.statistic == pytest.approx(
+                expected_chi["statistic"], rel=1e-5
+            ), label
+            assert result.chi_square.p_value == pytest.approx(
+                expected_chi["p_value"], rel=1e-5, abs=1e-12
+            ), label
+            name = "Chi-square (Yates-corrected)" if yates else "Chi-square"
+            assert result.figure.layout["annotations"][0]["text"] == (
+                f"{name} = {format_statistic(expected_chi['statistic'])}, "
+                f"df = {expected_chi['df']}, "
+                f"p = {format_p_value(expected_chi['p_value'])}"
+            ), label
+        json.dumps(result.model_dump(), allow_nan=False)
 
 
 def test_contingency_graph_expected_and_residuals_match_r_golden() -> None:

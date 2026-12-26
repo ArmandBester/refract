@@ -189,7 +189,7 @@ def _effect_estimate(
     )
 
 
-def _format_number(value: float | None, digits: int = 6) -> str:
+def format_statistic(value: float | None, digits: int = 6) -> str:
     if value is None or not math.isfinite(value):
         return "not available"
     if value == 0.0:
@@ -199,7 +199,7 @@ def _format_number(value: float | None, digits: int = 6) -> str:
     return f"{value:.{digits}g}"
 
 
-def _format_p(value: float | None) -> str:
+def format_p_value(value: float | None) -> str:
     if value is None or not math.isfinite(value):
         return "not available"
     if value < 0.0001:
@@ -282,13 +282,13 @@ def _build_summary(result: ContingencyResult) -> str:
         )
         parts.append(
             f"Chi-square test ({yates_text}, df = {chi.df}): "
-            f"chi-square = {_format_number(chi.statistic)}, "
-            f"p = {_format_p(chi.p_value)}; {decision}"
+            f"chi-square = {format_statistic(chi.statistic)}, "
+            f"p = {format_p_value(chi.p_value)}; {decision}"
         )
     else:
         parts.append(f"Chi-square test is not available: {chi.note}")
     if result.fisher_exact.available and result.fisher_exact.p_value is not None:
-        parts.append(f"Fisher exact two-sided p = {_format_p(result.fisher_exact.p_value)}.")
+        parts.append(f"Fisher exact two-sided p = {format_p_value(result.fisher_exact.p_value)}.")
     elif rows == 2 and columns == 2:
         parts.append(f"Fisher exact test is not available: {result.fisher_exact.note}")
     else:
@@ -297,22 +297,22 @@ def _build_summary(result: ContingencyResult) -> str:
             "for tables larger than 2 by 2."
         )
     if rows == 2 and columns == 2:
-        confidence_percent = _format_number(result.params.confidence_level * 100.0)
+        confidence_percent = format_statistic(result.params.confidence_level * 100.0)
         odds = result.odds_ratio
         risk = result.relative_risk
         if odds.available and odds.estimate is not None:
             parts.append(
-                f"Sample odds ratio = {_format_number(odds.estimate)} "
-                f"({confidence_percent}% CI {_format_number(odds.ci_lower)} to "
-                f"{_format_number(odds.ci_upper)})."
+                f"Sample odds ratio = {format_statistic(odds.estimate)} "
+                f"({confidence_percent}% CI {format_statistic(odds.ci_lower)} to "
+                f"{format_statistic(odds.ci_upper)})."
             )
         else:
             parts.append(f"Odds ratio is not available: {odds.note}")
         if risk.available and risk.estimate is not None:
             parts.append(
-                f"Relative risk = {_format_number(risk.estimate)} "
-                f"({confidence_percent}% CI {_format_number(risk.ci_lower)} to "
-                f"{_format_number(risk.ci_upper)})."
+                f"Relative risk = {format_statistic(risk.estimate)} "
+                f"({confidence_percent}% CI {format_statistic(risk.ci_lower)} to "
+                f"{format_statistic(risk.ci_upper)})."
             )
         else:
             parts.append(f"Relative risk is not available: {risk.note}")
@@ -382,6 +382,8 @@ __all__ = [
     "ContingencyResult",
     "compute_contingency",
     "expected_counts",
+    "format_p_value",
+    "format_statistic",
     "parse_contingency_input",
     "pearson_residuals",
 ]

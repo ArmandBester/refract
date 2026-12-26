@@ -20,11 +20,19 @@ from app.graphs.contingency_models import (
 )
 from app.graphs.models import GraphInputError
 from app.stats.contingency import (
+    compute_contingency,
     expected_counts,
+    format_p_value,
+    format_statistic,
     parse_contingency_input,
     pearson_residuals,
 )
-from app.stats.contingency_models import ContingencyInput, ContingencyInputError
+from app.stats.contingency_models import (
+    ChiSquareResult,
+    ContingencyInput,
+    ContingencyInputError,
+    ContingencyParams,
+)
 
 __all__ = ["compute_contingency_graph"]
 
@@ -80,6 +88,36 @@ def _readable_text_color(background: str) -> str:
     return "#000000" if contrast_black >= contrast_white else "#ffffff"
 
 
+def _chi_square_annotation(
+    chi_square: ChiSquareResult,
+    style: Any,
+) -> dict[str, Any]:
+    if (
+        chi_square.available
+        and chi_square.statistic is not None
+        and chi_square.df is not None
+        and chi_square.p_value is not None
+    ):
+        label = "Chi-square (Yates-corrected)" if chi_square.yates_correction else "Chi-square"
+        text = (
+            f"{label} = {format_statistic(chi_square.statistic)}, "
+            f"df = {chi_square.df}, p = {format_p_value(chi_square.p_value)}"
+        )
+    else:
+        text = "Chi-square test: not available"
+    return {
+        "text": escape_text(text),
+        "xref": "paper",
+        "yref": "paper",
+        "x": 0.0,
+        "y": 1.02,
+        "xanchor": "left",
+        "yanchor": "bottom",
+        "showarrow": False,
+        "font": {"size": style.font_size},
+    }
+
+
 def _hover_stats_text(
     expected: list[list[float]] | None,
     residuals: list[list[float]] | None,
@@ -125,6 +163,16 @@ def compute_contingency_graph(
     else:
         percent_rows = []
     style = params.style
+    chi_square: ChiSquareResult | None = None
+    annotations: list[dict[str, Any]] = []
+    if params.show_chi_square and row_labels:
+        chi_square = compute_contingency(
+            data,
+            ContingencyParams(yates_correction=params.chi_square_yates_correction),
+        ).chi_square
+        if not chi_square.available:
+            notes.append(f"Chi-square test is not available: {chi_square.note}")
+        annotations.append(_chi_square_annotation(chi_square, style))
     if len(column_labels) > MAX_CONTINGENCY_SERIES_COLORS:
         if style.series_colors:
             notes.append(
@@ -228,7 +276,7 @@ def compute_contingency_graph(
                         "color": _readable_text_color(style.background_color)
                     }
             figure.add_trace(go.Bar(**trace_args))
-    layout = category_layout(style, row_labels)
+    layout = category_layout(style, row_labels, annotations=annotations)
     value_axis = "xaxis" if is_horizontal else "yaxis"
     if is_horizontal:
         x_axis, y_axis = layout["yaxis"], layout["xaxis"]
@@ -270,5 +318,6 @@ def compute_contingency_graph(
         row_labels=row_labels,
         column_labels=column_labels,
         counts=counts,
+        chi_square=chi_square,
         notes=notes,
     )

@@ -2664,6 +2664,8 @@ export interface ContingencyGraphParams {
   percent_base: ContingencyPercentBase;
   show_labels: boolean;
   show_expected_residuals: boolean;
+  show_chi_square: boolean;
+  chi_square_yates_correction: boolean;
   style: ContingencyGraphStyle;
 }
 

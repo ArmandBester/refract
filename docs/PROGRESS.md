@@ -1965,3 +1965,24 @@ panel and trace counts. Result views update their residual plot caption.
   value-axis title default the same way as before.
 - Extended the golden, unit, and API tests. Updated `docs/graphs/contingency.md`
   and this log.
+
+### Phase 4 — Contingency graph chi-square annotation
+
+- Added explicit echoed `show_chi_square` (default `false`) and
+  `chi_square_yates_correction` (default `false`) to `ContingencyGraphParams`.
+  When `show_chi_square` is true, the figure shows the Pearson chi-square
+  statistic, df, and p-value as a text annotation above the plot on the left.
+  The values come from the existing `compute_contingency` analysis with the
+  selected Yates correction, and `ContingencyGraphResult.chi_square` echoes that
+  analysis result. When the test is not available, the annotation reads
+  `Chi-square test: not available` and the notes list gives the reason. An empty
+  table adds no annotation. The graph runs no separate statistical code.
+- Made the analysis number and p-value formatters public (`format_statistic`,
+  `format_p_value` in `app/stats/contingency.py`) so the graph and the analysis
+  summary format numbers the same way.
+- Frontend adds **Show chi-square test on graph** and, when checked, **Use Yates
+  continuity correction** checkboxes, includes the option in **Options used**,
+  and restores the defaults with **Reset to defaults**.
+- Extended the R golden test (statistic, df, p-value, including Yates and
+  unavailable cases), unit tests, and API tests. Updated
+  `docs/graphs/contingency.md` and this log.

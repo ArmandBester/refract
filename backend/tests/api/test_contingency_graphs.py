@@ -80,6 +80,8 @@ def test_contingency_graph_defaults_echo_counts_and_traces(app_factory) -> None:
             "percent_base": "row",
             "show_labels": True,
             "show_expected_residuals": False,
+            "show_chi_square": False,
+            "chi_square_yates_correction": False,
             "style": {
                 "color": "#2f6f9f",
                 "background_color": "#ffffff",
@@ -245,6 +247,59 @@ def test_contingency_graph_explicit_params_and_recompute_after_edit(app_factory)
         )
 
 
+def test_contingency_graph_shows_chi_square_on_figure(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id)
+        response = client.post(
+            f"/api/tables/{table['id']}/graphs/contingency",
+            json={"show_chi_square": True},
+        )
+        assert response.status_code == 200
+        result = response.json()
+        assert result["params"]["show_chi_square"] is True
+        assert result["params"]["chi_square_yates_correction"] is False
+        assert result["chi_square"]["available"] is True
+        assert result["chi_square"]["df"] == 1
+        assert result["chi_square"]["statistic"] == pytest.approx(9.642857142857142)
+        assert result["chi_square"]["p_value"] == pytest.approx(0.00190089325044667)
+        annotations = result["figure"]["layout"]["annotations"]
+        assert [item["text"] for item in annotations] == [
+            "Chi-square = 9.64286, df = 1, p = 0.0019"
+        ]
+        assert result["notes"] == []
+
+        yates = client.post(
+            f"/api/tables/{table['id']}/graphs/contingency",
+            json={
+                "show_chi_square": True,
+                "chi_square_yates_correction": True,
+            },
+        ).json()
+        assert yates["figure"]["layout"]["annotations"][0]["text"] == (
+            "Chi-square (Yates-corrected) = 8.10268, df = 1, p = 0.0044"
+        )
+
+        one_row = _create_table(
+            client,
+            project_id,
+            name="One row counts",
+            rows=[["Only", "3", "4"]],
+        )
+        unavailable = client.post(
+            f"/api/tables/{one_row['id']}/graphs/contingency",
+            json={"show_chi_square": True},
+        ).json()
+        assert unavailable["chi_square"]["available"] is False
+        assert unavailable["figure"]["layout"]["annotations"][0]["text"] == (
+            "Chi-square test: not available"
+        )
+        assert unavailable["notes"] == [
+            "Chi-square test is not available: Chi-square test requires at least two rows "
+            "and two columns."
+        ]
+
+
 def test_contingency_graph_note_when_more_than_50_count_columns(app_factory) -> None:
     with app_factory("single_user") as client:
         project_id = _create_project(client)
@@ -374,6 +429,8 @@ def test_contingency_graph_validation_wrong_kind_and_missing_table(app_factory) 
             {"orientation": "diagonal"},
             {"percent_base": "diagonal"},
             {"show_expected_residuals": "maybe"},
+            {"show_chi_square": "maybe"},
+            {"chi_square_yates_correction": "maybe"},
         ):
             response = client.post(f"/api/tables/{table['id']}/graphs/contingency", json=payload)
             assert response.status_code == 422, payload
@@ -441,6 +498,8 @@ def _contingency_params_payload() -> dict:
         "percent_base": "column",
         "show_labels": False,
         "show_expected_residuals": True,
+        "show_chi_square": True,
+        "chi_square_yates_correction": False,
         "style": {
             "color": "#aa3300",
             "background_color": "#fafafa",

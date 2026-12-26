@@ -41,6 +41,8 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `percent_base` | `"row"` | `row`, `column` | Denominator for `percent` bars: row totals or column totals; echoed for all graph types and used only by `percent` |
 | `show_labels` | `true` | boolean | Show count values (grouped/stacked) or percentages (percent) on each bar |
 | `show_expected_residuals` | `false` | boolean | Add the expected count and Pearson residual to hover text |
+| `show_chi_square` | `false` | boolean | Show the chi-square statistic, df, and p-value on the figure |
+| `chi_square_yates_correction` | `false` | boolean | Use Yates continuity correction for chi-square; echoed for all graphs and used only when `show_chi_square` is true |
 | `style` | see below | `ContingencyGraphStyle` | Explicit display style |
 
 `ContingencyGraphStyle` has all shared `GraphStyle` fields plus:
@@ -120,6 +122,7 @@ to match `percent_base`; any other `y_axis_title` is used as given.
   When `show_labels` is false, no label font colors are set. Hover text shows
   the row label, the column title, and the raw count; percent bars also show
   the row percentage.
+- When `show_chi_square` is true, the figure shows the Pearson chi-square statistic, df, and p-value as a plain text annotation above the plot area, on the left, in the same band as the legend. The values come from the existing contingency analysis (`compute_contingency` with `ContingencyParams(yates_correction=chi_square_yates_correction)`), so the graph uses the same Python code and number formatting as the analysis panel summary. With `chi_square_yates_correction` true, the annotation starts `Chi-square (Yates-corrected) =`; otherwise it starts `Chi-square =`. For a 2 by 2 table the test uses the Yates-corrected or uncorrected value as selected. If the test is not available, the annotation reads `Chi-square test: not available` and the notes list gives the reason. An empty table (no rows) has no annotation. The option works for grouped, stacked, and percent bars and both orientations, and affects only the figure annotation, not the bar heights.
 - When `show_expected_residuals` is true, hover text also shows the expected
   count `E_ij = R_i * C_j / N` and the Pearson residual
   `(O_ij - E_ij) / sqrt(E_ij)`, both computed in Python from the same helpers as
@@ -146,6 +149,7 @@ plus:
 - `row_labels`: resolved row labels.
 - `column_labels`: resolved count column titles.
 - `counts`: parsed counts by row and count column.
+- `chi_square`: the `ChiSquareResult` from the contingency analysis when `show_chi_square` is true and the table has rows, else `null`.
 - `notes`: table-level notes.
 
 ## Frontend
@@ -156,7 +160,9 @@ pages. It loads saved settings on mount, offers the graph-type selector
 selector (**Vertical bars**, **Horizontal bars**), the bar-labels
 checkbox (shown as **Show count labels** for grouped and stacked bars and as
 **Show percentage labels** for 100% stacked bars), the **Show expected counts
-and residuals on hover** checkbox, the shared style controls, and a color picker
+and residuals on hover** checkbox, the **Show chi-square test on graph**
+checkbox (with a **Use Yates continuity correction** checkbox shown when it is
+checked), the shared style controls, and a color picker
 plus hex text field for each of the first 50 count columns (same as the shared style and XY per-series
 color controls; invalid hex text shows an error on submit and is not sent),
 applies and persists params on **Update graph**, renders the figure with
@@ -179,8 +185,9 @@ fields **Category axis title** (`x_axis_title`, default `Rows`) and **Value
 axis title** (`y_axis_title`, default `Count`) so they keep the same meaning in
 both orientations. **Options used** lists the percent base, the orientation,
 the label wording (`percentage labels` for percent bars, `count labels` for
-count bars) with labels on or off, and the hover expected counts and residuals
-when that option is on.
+count bars) with labels on or off, the hover expected counts and residuals
+when that option is on, and the chi-square test (or `chi-square test
+(Yates-corrected)`) when that option is on.
 **Reset style** resets the style draft and per-column colors; defaults persist
 when the user next clicks **Update graph**.
 **Reset to defaults** calls `DELETE /api/tables/{table_id}/graphs/contingency/settings`
@@ -199,7 +206,9 @@ the request fails, an error is shown and the current panel state stays.
   the percent value-axis range and percent ticks, label font colors, and
   checks hover expected counts and Pearson residuals against the R
   `chisq.test` expected values and Pearson residuals (including the zero-total
-  case that shows `not available`).
+  case that shows `not available`), and checks the figure chi-square
+  annotation against the R `chisq.test` statistic, df, and p-value for each
+  fixture case, including the Yates-corrected cases and the unavailable case.
 - **Unit tests:** `backend/tests/unit/test_contingency_graph.py` covers defaults,
   trace/layout contract, strict JSON, table sizes (1 row, 3 by 3, wide, blank
   cells), zero rows, all-zero counts, grouped/stacked/percent bar types, vertical
@@ -209,14 +218,17 @@ the request fails, an error is shown and the current panel state stays.
   after a params dump and reload), the fixed percent y-axis range and ticks
   (grouped and stacked stay automatic), label font colors on light and dark bar
   colors and backgrounds, zero-total rows and columns, hover expected counts
-  and Pearson residuals (count and percent bars, zero-total tables), series
+  and Pearson residuals (count and percent bars, zero-total tables), the
+  chi-square annotation (uncorrected, Yates-corrected, horizontal percent,
+  one-row, zero-total, and empty tables), series
   color repetition (including the note for more than 50 count columns with and
   without a color list),
   show-labels off, style application, HTML escaping, wrong table kind, and
   params validation.
 - **API tests:** `backend/tests/api/test_contingency_graphs.py` covers
   defaults/echo, explicit params/style/graph types, horizontal grouped and
-  percent bars, recomputation after cell edits, percent default title after a
+  percent bars, chi-square annotation and unavailable case, recomputation after
+  cell edits, percent default title after a
   settings save/load, percent value-axis range and ticks, label font colors,
   color reconciliation
   after count columns are added or removed, the note for more than 50 count

@@ -11,7 +11,12 @@ from app.graphs.contingency_models import (
     ContingencyGraphStyle,
 )
 from app.graphs.models import GraphInputError
-from app.stats.contingency_models import ContingencyColumn, ContingencyInput
+from app.stats.contingency import compute_contingency
+from app.stats.contingency_models import (
+    ContingencyColumn,
+    ContingencyInput,
+    ContingencyParams,
+)
 
 
 def _input(
@@ -42,6 +47,10 @@ def test_contingency_graph_defaults_traces_layout_and_json() -> None:
     assert result.params.percent_base == "row"
     assert result.params.show_labels is True
     assert result.params.show_expected_residuals is False
+    assert result.params.show_chi_square is False
+    assert result.params.chi_square_yates_correction is False
+    assert result.chi_square is None
+    assert "annotations" not in result.figure.layout
     assert result.params.style.color == "#2f6f9f"
     assert result.params.style.x_axis_title == "Rows"
     assert result.params.style.y_axis_title == "Count"
@@ -621,6 +630,71 @@ def test_contingency_graph_horizontal_percent_titles_and_expected_hover() -> Non
     json.dumps(empty.model_dump(), allow_nan=False)
 
 
+def test_contingency_graph_chi_square_annotation_matches_analysis() -> None:
+    data = _input([["Exposed", "20", "10"], ["Unexposed", "8", "22"]])
+    expected = compute_contingency(data, ContingencyParams()).chi_square
+    result = compute_contingency_graph(data, ContingencyGraphParams(show_chi_square=True))
+
+    assert result.params.show_chi_square is True
+    assert result.params.chi_square_yates_correction is False
+    assert result.chi_square == expected
+    annotations = result.figure.layout["annotations"]
+    assert len(annotations) == 1
+    assert annotations[0]["text"] == "Chi-square = 9.64286, df = 1, p = 0.0019"
+    assert annotations[0]["xref"] == "paper"
+    assert annotations[0]["yref"] == "paper"
+    assert annotations[0]["showarrow"] is False
+    assert annotations[0]["font"] == {"size": 14.0}
+    assert result.notes == []
+    json.dumps(result.model_dump(), allow_nan=False)
+
+    yates = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(
+            graph_type="percent",
+            orientation="horizontal",
+            show_chi_square=True,
+            chi_square_yates_correction=True,
+        ),
+    )
+    yates_expected = compute_contingency(data, ContingencyParams(yates_correction=True)).chi_square
+    assert yates.params.chi_square_yates_correction is True
+    assert yates.chi_square == yates_expected
+    assert yates.figure.layout["annotations"][0]["text"] == (
+        "Chi-square (Yates-corrected) = 8.10268, df = 1, p = 0.0044"
+    )
+    json.dumps(yates.model_dump(), allow_nan=False)
+
+
+def test_contingency_graph_chi_square_unavailable_cases() -> None:
+    single_row_data = _input([["Only", "3", "4"]])
+    single_row = compute_contingency_graph(
+        single_row_data, ContingencyGraphParams(show_chi_square=True)
+    )
+    assert single_row.chi_square is not None
+    assert single_row.chi_square.available is False
+    assert single_row.figure.layout["annotations"][0]["text"] == ("Chi-square test: not available")
+    assert single_row.notes == [
+        "Chi-square test is not available: Chi-square test requires at least two rows and "
+        "two columns."
+    ]
+
+    zero_data = _input([["Zero", "0", "0"], ["One", "1", "3"]])
+    zero = compute_contingency_graph(zero_data, ContingencyGraphParams(show_chi_square=True))
+    assert zero.chi_square is not None
+    assert zero.chi_square.available is False
+    assert zero.figure.layout["annotations"][0]["text"] == "Chi-square test: not available"
+    assert zero.notes == [
+        "Chi-square test is not available: Every row and column needs a positive total."
+    ]
+    json.dumps(zero.model_dump(), allow_nan=False)
+
+    empty = compute_contingency_graph(_input([]), ContingencyGraphParams(show_chi_square=True))
+    assert empty.chi_square is None
+    assert empty.notes == ["The table has no rows to plot."]
+    assert "annotations" not in empty.figure.layout
+
+
 def test_contingency_graph_rejects_wrong_table_kind() -> None:
     data = _input([["A", "1", "2"]], kind="column")
     with pytest.raises(GraphInputError, match="Contingency table analysis"):
@@ -641,6 +715,8 @@ def test_contingency_graph_params_validation() -> None:
         {"orientation": "diagonal"},
         {"percent_base": "diagonal"},
         {"show_expected_residuals": "maybe"},
+        {"show_chi_square": "maybe"},
+        {"chi_square_yates_correction": "maybe"},
     ):
         with pytest.raises(ValidationError):
             ContingencyGraphParams.model_validate(payload)
