@@ -52,7 +52,7 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `font_size` | `14.0` | `6 <= x <= 72` | Figure font size |
 | `title` | `""` | max 200 characters | Figure title |
 | `x_axis_title` | `"Rows"` | max 200 characters | X-axis title |
-| `y_axis_title` | `"Count"` | max 200 characters | Y-axis title |
+| `y_axis_title` | `"Count"` | max 200 characters | Y-axis title; when omitted on a percent graph, the figure uses `Percent of row` or `Percent of column` to match `percent_base` |
 | `point_shape` | `"circle"` | shared style field | Not used by bar traces |
 | `point_size` | `9.0` | `1 <= x <= 50` | Not used by bar traces |
 | `series_colors` | `[]` | up to 50 six-digit hex colors | Ordered color per count column |
@@ -80,9 +80,12 @@ entries than count columns, colors repeat from the start of the list.
   `100 * count / column_total` when `percent_base = "column"`. `result.counts`
   still holds the raw counts. A row (or column) whose total is zero plots zero
   percentages and adds a note that names it. Percentages are formatted with 6
-  significant digits for labels and hover text; the backend default y-axis
-  title stays `Count`, so set the style `y_axis_title` to label the percentage
-  axis (the panel does this for its default titles; see Frontend).
+  significant digits for labels and hover text. When the style omits
+  `y_axis_title`, a percent graph uses the y-axis title `Percent of row` or
+  `Percent of column` to match `percent_base`; an explicit `y_axis_title`
+  (including `Count`) is always used as given, and the echoed `params.style`
+  still shows the style that was sent. The panel also sets the same default
+  titles for its draft style (see Frontend).
 - When `show_labels` is true, grouped bars show raw counts outside the bar, and
   stacked/percent bars use Plotly `auto` text placement. Hover text shows the
   row label, the column title, and the raw count; percent bars also show the
@@ -162,7 +165,8 @@ the request fails, an error is shown and the current panel state stays.
 - **Unit tests:** `backend/tests/unit/test_contingency_graph.py` covers defaults,
   trace/layout contract, strict JSON, table sizes (1 row, 3 by 3, wide, blank
   cells), zero rows, all-zero counts, grouped/stacked/percent bar types, row
-  and column percent bases, zero-total rows and columns, hover expected counts
+  and column percent bases, percent default and explicit y-axis titles,
+  zero-total rows and columns, hover expected counts
   and Pearson residuals (count and percent bars, zero-total tables), series
   color repetition, show-labels off, style application, HTML escaping, wrong
   table kind, and params validation.

@@ -166,6 +166,7 @@ def test_contingency_graph_explicit_params_and_recompute_after_edit(app_factory)
         assert percent_result["params"]["graph_type"] == "percent"
         assert percent_result["params"]["percent_base"] == "row"
         assert percent_result["figure"]["layout"]["barmode"] == "stack"
+        assert percent_result["figure"]["layout"]["yaxis"]["title"]["text"] == "Percent of row"
         assert percent_result["figure"]["data"][0]["y"] == pytest.approx(
             [30 / 40 * 100, 8 / 30 * 100]
         )
@@ -181,6 +182,7 @@ def test_contingency_graph_explicit_params_and_recompute_after_edit(app_factory)
         column_result = column_percent.json()
         assert column_result["params"]["percent_base"] == "column"
         assert column_result["figure"]["layout"]["barmode"] == "stack"
+        assert column_result["figure"]["layout"]["yaxis"]["title"]["text"] == "Percent of column"
         assert column_result["figure"]["data"][0]["y"] == pytest.approx(
             [30 / 38 * 100, 8 / 38 * 100]
         )

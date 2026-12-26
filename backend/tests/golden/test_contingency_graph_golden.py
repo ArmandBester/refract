@@ -88,6 +88,7 @@ def test_contingency_graph_stacked_and_percent_match_r_golden() -> None:
         percent = compute_contingency_graph(data, ContingencyGraphParams(graph_type="percent"))
         assert percent.params.graph_type == "percent", label
         assert percent.figure.layout["barmode"] == "stack", label
+        assert percent.figure.layout["yaxis"]["title"]["text"] == "Percent of row", label
         totals = [sum(row) for row in counts]
         for column_index, trace in enumerate(percent.figure.data):
             assert trace["y"] == pytest.approx(
@@ -102,6 +103,7 @@ def test_contingency_graph_stacked_and_percent_match_r_golden() -> None:
             data, ContingencyGraphParams(graph_type="percent", percent_base="column")
         )
         assert column_percent.params.percent_base == "column", label
+        assert column_percent.figure.layout["yaxis"]["title"]["text"] == "Percent of column", label
         column_totals = [
             sum(row[column_index] for row in counts)
             for column_index in range(len(case["column_labels"]))

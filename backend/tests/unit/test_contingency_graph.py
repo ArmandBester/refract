@@ -177,7 +177,7 @@ def test_contingency_graph_percent_bars(params: dict[str, object], expected_perc
     else:
         assert all("text" not in trace for trace in traces)
     assert result.figure.layout["barmode"] == "stack"
-    assert result.figure.layout["yaxis"]["title"]["text"] == "Count"
+    assert result.figure.layout["yaxis"]["title"]["text"] == "Percent of row"
     assert result.notes == []
     json.dumps(result.model_dump(), allow_nan=False)
 
@@ -189,6 +189,7 @@ def test_contingency_graph_percent_column_base() -> None:
     )
 
     assert result.params.percent_base == "column"
+    assert result.figure.layout["yaxis"]["title"]["text"] == "Percent of column"
     traces = result.figure.data
     assert traces[0]["y"] == pytest.approx([20 / 28 * 100, 8 / 28 * 100])
     assert traces[1]["y"] == pytest.approx([10 / 32 * 100, 22 / 32 * 100])
@@ -224,6 +225,44 @@ def test_contingency_graph_percent_zero_row_totals() -> None:
     assert result.notes == ["Rows with a total of zero show zero percentages: Zero."]
     assert result.figure.layout["barmode"] == "stack"
     json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_contingency_graph_percent_y_axis_title_default_and_explicit() -> None:
+    data = _input([["Exposed", "20", "10"], ["Unexposed", "8", "22"]])
+    explicit = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(
+            graph_type="percent",
+            style=ContingencyGraphStyle(y_axis_title="Share of row"),
+        ),
+    )
+    assert explicit.figure.layout["yaxis"]["title"]["text"] == "Share of row"
+
+    explicit_count = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(
+            graph_type="percent",
+            style=ContingencyGraphStyle(y_axis_title="Count"),
+        ),
+    )
+    assert explicit_count.figure.layout["yaxis"]["title"]["text"] == "Count"
+
+    styled_without_title = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(
+            graph_type="percent",
+            percent_base="column",
+            style=ContingencyGraphStyle(color="#112233"),
+        ),
+    )
+    assert styled_without_title.figure.layout["yaxis"]["title"]["text"] == "Percent of column"
+    json.dumps(styled_without_title.model_dump(), allow_nan=False)
+
+    grouped = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(graph_type="grouped", style=ContingencyGraphStyle(color="#112233")),
+    )
+    assert grouped.figure.layout["yaxis"]["title"]["text"] == "Count"
 
 
 def test_contingency_graph_colors_labels_and_escaping() -> None:
