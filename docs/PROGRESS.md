@@ -2170,3 +2170,5 @@ panel and trace counts. Result views update their residual plot caption.
   added a 36 px rendered test with a long wrapped row label. Bottom labels now
   must stay inside the plot area and not touch adjacent labels. Updated
   `docs/graphs/contingency.md`.
+- Review of `beda3f4`: confirmed the side-by-side gap checks and long wrapped
+  row-label test; no code changes needed.
