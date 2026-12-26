@@ -39,11 +39,13 @@ and Grouped table graphs.
     and the effect threshold draws reference lines only; p = 0 is plotted at the
     finite `-log10` floor of 300 with a note.
   - `SurvivalGraphParams` for Survival tables (nested `SurvivalGraphStyle` with
-    `Time`/`Survival probability` axis-title defaults, explicit `line_width`,
-    `censor_tick_size`, and `series_colors` that repeat for extra groups). The graph plots one explicit step curve per group from the
-    validated survival analysis and short vertical censor ticks at
-    `(time, S(time))` for points with censored subjects. The y axis is fixed from
-    0 to 1.02. Confidence bands and an at-risk table are not included yet.
+    `Time`/    `Survival probability` axis-title defaults, explicit `line_width`,
+    `censor_tick_size`, `series_colors` that repeat for extra groups,
+    `show_confidence_bands`, and `show_at_risk_table`). The graph plots one
+    explicit step curve per group from the validated survival analysis, short
+    vertical censor ticks at `(time, S(time))` for points with censored subjects,
+    optional confidence bands from the Kaplan-Meier confidence limits, and an
+    optional at-risk table. The y axis is fixed from 0 to 1.02.
   - `ContingencyGraphParams` for Contingency tables (`graph_type` in `grouped`,
     `stacked`, `percent`; `percent_base` in `row`, `column`; `show_labels`;
     `show_expected_residuals`; and

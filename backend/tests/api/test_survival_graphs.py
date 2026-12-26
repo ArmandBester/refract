@@ -70,6 +70,8 @@ def test_survival_graph_defaults_traces_and_censor_marks(app_factory) -> None:
         assert result["table_name"] == "Times"
         assert result["kind"] == "survival"
         assert result["params"] == {
+            "show_confidence_bands": False,
+            "show_at_risk_table": False,
             "style": {
                 "color": "#2f6f9f",
                 "background_color": "#ffffff",
@@ -183,6 +185,8 @@ def test_survival_graph_validation_wrong_kind_and_owner_scoping(app_factory) -> 
 
 def _survival_params_payload() -> dict:
     return {
+        "show_confidence_bands": True,
+        "show_at_risk_table": True,
         "style": {
             "color": "#aa3300",
             "background_color": "#fafafa",

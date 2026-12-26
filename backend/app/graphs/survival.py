@@ -2,15 +2,26 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import plotly.graph_objects as go
 
-from app.graphs.common import continuous_layout, escape_text, serialize_figure
+from app.graphs.common import (
+    continuous_layout,
+    escape_text,
+    rgba,
+    serialize_figure,
+)
 from app.graphs.survival_models import (
     MAX_SURVIVAL_SERIES_COLORS,
     SurvivalGraphParams,
     SurvivalGraphResult,
 )
-from app.stats.survival_models import KaplanMeierPoint, SurvivalResult
+from app.stats.survival_models import (
+    KaplanMeierCurve,
+    KaplanMeierPoint,
+    SurvivalResult,
+)
 
 __all__ = ["compute_survival_graph"]
 
@@ -44,10 +55,39 @@ def _censor_coordinates(
     return xs, ys
 
 
+def _band_coordinates(
+    points: list[KaplanMeierPoint], *, upper: bool
+) -> tuple[list[float], list[float | None]]:
+    xs: list[float] = []
+    ys: list[float | None] = []
+    previous: float | None = 1.0
+    for point in points:
+        value = point.ci_upper if upper else point.ci_lower
+        if value is None:
+            xs.extend([point.time, point.time])
+            ys.extend([None, None])
+            previous = None
+            continue
+        if previous is None:
+            previous = value
+        xs.extend([point.time, point.time])
+        ys.extend([previous, value])
+        previous = value
+    return xs, ys
+
+
+def _at_risk_times(curves: list[KaplanMeierCurve]) -> list[float]:
+    times: set[float] = set()
+    for curve in curves:
+        for point in curve.points:
+            times.add(point.time)
+    return sorted(times)
+
+
 def compute_survival_graph(
     analysis: SurvivalResult, params: SurvivalGraphParams
 ) -> SurvivalGraphResult:
-    """Build step curves and censor tick marks from validated survival results."""
+    """Build step curves, optional bands, censor ticks, and an at-risk table."""
     style = params.style
     notes = list(analysis.notes)
     if not analysis.curves:
@@ -82,6 +122,38 @@ def compute_survival_graph(
                 hovertemplate="Time %{x}<br>Survival %{y:.4f}<extra></extra>",
             )
         )
+
+    if params.show_confidence_bands:
+        for index, curve in enumerate(analysis.curves):
+            color = colors[index % len(colors)]
+            fill_color = rgba(color, 0.15)
+            upper_xs, upper_ys = _band_coordinates(curve.points, upper=True)
+            lower_xs, lower_ys = _band_coordinates(curve.points, upper=False)
+            figure.add_trace(
+                go.Scatter(
+                    x=upper_xs,
+                    y=upper_ys,
+                    mode="lines",
+                    name=f"{escape_text(curve.group)} upper",
+                    showlegend=False,
+                    hoverinfo="skip",
+                    line={"color": color, "width": 0},
+                )
+            )
+            figure.add_trace(
+                go.Scatter(
+                    x=lower_xs,
+                    y=lower_ys,
+                    mode="lines",
+                    name=f"{escape_text(curve.group)} lower",
+                    showlegend=False,
+                    hoverinfo="skip",
+                    line={"color": color, "width": 0},
+                    fill="tonexty",
+                    fillcolor=fill_color,
+                )
+            )
+
     for index, curve in enumerate(analysis.curves):
         if not any(point.censored > 0 for point in curve.points):
             continue
@@ -99,9 +171,33 @@ def compute_survival_graph(
             )
         )
 
+    if params.show_at_risk_table:
+        times = _at_risk_times(analysis.curves)
+        header = ["Time"] + [escape_text(curve.group) for curve in analysis.curves]
+        values: list[list[Any]] = [[time for time in times]]
+        for curve in analysis.curves:
+            by_time = {point.time: point.n_at_risk for point in curve.points}
+            last = curve.subjects
+            column: list[int] = []
+            for time in times:
+                if time in by_time:
+                    last = by_time[time]
+                column.append(last)
+            values.append(column)
+        figure.add_trace(
+            go.Table(
+                name="At risk",
+                header={"values": header},
+                cells={"values": values},
+                domain={"x": [0.0, 1.0], "y": [0.0, 0.18]},
+            )
+        )
+
     layout = continuous_layout(style, showlegend=bool(analysis.curves))
     layout["xaxis"]["rangemode"] = "tozero"
     layout["yaxis"]["range"] = [0.0, 1.02]
+    if params.show_at_risk_table:
+        layout["yaxis"]["domain"] = [0.22, 1.0]
     payload = serialize_figure(figure, layout)
     return SurvivalGraphResult(
         table_id=analysis.table_id,

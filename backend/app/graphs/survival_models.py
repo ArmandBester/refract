@@ -35,6 +35,8 @@ class SurvivalGraphStyle(GraphStyle):
 class SurvivalGraphParams(BaseModel):
     """Explicit options for a Kaplan-Meier graph built from survival curves."""
 
+    show_confidence_bands: bool = False
+    show_at_risk_table: bool = False
     style: SurvivalGraphStyle = Field(default_factory=SurvivalGraphStyle)
 
 

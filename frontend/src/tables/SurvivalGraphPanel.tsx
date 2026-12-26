@@ -30,6 +30,8 @@ const SETTINGS_RESET_FALLBACK =
 const MAX_SERIES_COLORS = 50;
 
 const DEFAULT_PARAMS: SurvivalGraphParams = {
+  show_confidence_bands: false,
+  show_at_risk_table: false,
   style: DEFAULT_SURVIVAL_STYLE,
 };
 
@@ -94,6 +96,12 @@ function SurvivalGraphPanelContent({
   const [tickDraft, setTickDraft] = useState(
     String(initialParams.style.censor_tick_size),
   );
+  const [showConfidenceBandsDraft, setShowConfidenceBandsDraft] = useState(
+    initialParams.show_confidence_bands,
+  );
+  const [showAtRiskTableDraft, setShowAtRiskTableDraft] = useState(
+    initialParams.show_at_risk_table,
+  );
   const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
     styleToDraft(initialParams.style),
   );
@@ -142,6 +150,8 @@ function SurvivalGraphPanelContent({
       return;
     }
     const nextParams: SurvivalGraphParams = {
+      show_confidence_bands: showConfidenceBandsDraft,
+      show_at_risk_table: showAtRiskTableDraft,
       style: {
         ...parsedStyle.style,
         censor_tick_size: tickSize,
@@ -173,6 +183,8 @@ function SurvivalGraphPanelContent({
       .then((cleared) => {
         const defaults = cleared.params;
         setTickDraft(String(defaults.style.censor_tick_size));
+        setShowConfidenceBandsDraft(defaults.show_confidence_bands);
+        setShowAtRiskTableDraft(defaults.show_at_risk_table);
         setStyleDraft(styleToDraft(defaults.style));
         setSeriesColors(defaults.style.series_colors);
         setApplied(defaults);
@@ -223,6 +235,26 @@ function SurvivalGraphPanelContent({
 
       <form onSubmit={applyParams}>
         <div className="table-form-row descriptive-controls">
+          <div>
+            <label htmlFor="survival-graph-show-bands">Confidence bands</label>
+            <input
+              id="survival-graph-show-bands"
+              type="checkbox"
+              checked={showConfidenceBandsDraft}
+              onChange={(event) =>
+                setShowConfidenceBandsDraft(event.target.checked)
+              }
+            />
+          </div>
+          <div>
+            <label htmlFor="survival-graph-show-at-risk">At-risk table</label>
+            <input
+              id="survival-graph-show-at-risk"
+              type="checkbox"
+              checked={showAtRiskTableDraft}
+              onChange={(event) => setShowAtRiskTableDraft(event.target.checked)}
+            />
+          </div>
           <div>
             <label htmlFor="survival-graph-tick-size">Censor tick size</label>
             <input

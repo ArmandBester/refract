@@ -103,6 +103,10 @@ coordinates and censor marks against the R `survfit` fixture.
   `(time, S(time))` for each point with `censored > 0`. Their half-height is
   `censor_tick_size` in survival units. Ticks are clipped to the range 0 to 1.
 - Censor mark traces are not shown in the legend. They have no hover text.
+- Confidence bands, when enabled, reuse each Kaplan-Meier point's `ci_lower` and
+  `ci_upper` limits and are drawn as a shaded step band per group.
+- The at-risk table, when enabled, lists the number at risk for each group at
+  each observed time.
 - The y axis is fixed from 0 to 1.02. The x axis starts at 0. Groups stay in
   first-seen order.
 - Group colors use `series_colors` in order and repeat when there are more
@@ -117,11 +121,13 @@ Graph parameters (`SurvivalGraphParams`):
 | `style.line_width` | `2.0` | `0.5` to `10` | Curve and censor tick line width |
 | `style.censor_tick_size` | `0.02` | `> 0` to `0.2` | Half-height of a censor tick in survival units |
 | `style.series_colors` | `[]` | At most 50 hex colors | Group colors in order; repeats after the list |
+| `show_confidence_bands` | `false` | boolean | Draw the Kaplan-Meier confidence limits as a shaded band around each curve |
+| `show_at_risk_table` | `false` | boolean | Draw an at-risk table below the plot |
 
 Other style fields (title, axis titles, colors, font, background) follow the
 shared graph style. The axis titles default to `Time` and `Survival
-probability`. The graph does not expose a confidence level because confidence
-bands are not shown.
+probability`. The graph does not expose a confidence level; confidence bands
+reuse the survival analysis confidence level.
 
 ## Diagnostics and checks
 
@@ -134,8 +140,9 @@ bands are not shown.
 ## Known differences
 
 - Rows with time `0` are excluded with a note; R `survfit` includes them.
-- The Kaplan-Meier graph shows step curves and censor marks only. Confidence
-  bands and an at-risk table are not included yet.
+- The Kaplan-Meier graph can show step curves, censor marks, optional confidence
+  bands from the existing Kaplan-Meier confidence limits, and an optional
+  at-risk table.
 - The log-rank trend test uses `survdiff` observed, expected, and covariance
   values with explicit group scores; R `survdiff` has no direct trend option.
 - Cox proportional hazards is a separate analysis; see `docs/stats/cox.md`.
