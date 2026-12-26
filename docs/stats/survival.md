@@ -66,6 +66,40 @@ with `g - 1` degrees of freedom and a chi-square p-value. The test is
 unavailable when there is only one group, when no events occur, or when the
 covariance matrix is singular. It never reports a negative statistic.
 
+## Kaplan-Meier graph
+
+`compute_survival_graph` builds the figure in Python from the validated survival
+result. It has no separate statistical formulas: the curve points are the same
+Kaplan-Meier values above, and the golden graph test compares the step
+coordinates and censor marks against the R `survfit` fixture.
+
+- Each group is one step curve. The path starts at time 0 with survival 1, then
+  moves horizontally to each observed time and vertically to that time's
+  survival value.
+- Censor marks are short vertical ticks centered on the curve at
+  `(time, S(time))` for each point with `censored > 0`. Their half-height is
+  `censor_tick_size` in survival units. Ticks are clipped to the range 0 to 1.
+- Censor mark traces are not shown in the legend. They have no hover text.
+- The y axis is fixed from 0 to 1.02. The x axis starts at 0. Groups stay in
+  first-seen order.
+- Group colors use `series_colors` in order and repeat when there are more
+  groups than colors. An empty list uses `style.color` for every group.
+- Notes from the analysis (missing rows, time 0) are copied to the graph result.
+  An empty table adds a note that there are no rows to plot.
+
+Graph parameters (`SurvivalGraphParams`):
+
+| Parameter | Default | Constraints | Meaning |
+| --- | --- | --- | --- |
+| `confidence_level` | `0.95` | `0 < x < 1` | Confidence level for the underlying survival analysis |
+| `style.line_width` | `2.0` | `0.5` to `10` | Curve and censor tick line width |
+| `style.censor_tick_size` | `0.02` | `> 0` to `0.2` | Half-height of a censor tick in survival units |
+| `style.series_colors` | `[]` | At most 50 hex colors | Group colors in order; repeats after the list |
+
+Other style fields (title, axis titles, colors, font, background) follow the
+shared graph style. The axis titles default to `Time` and `Survival
+probability`.
+
 ## Diagnostics and checks
 
 - Numeric data: time values are non-negative and event values are 0 or 1.
@@ -77,13 +111,17 @@ covariance matrix is singular. It never reports a negative statistic.
 ## Known differences
 
 - Rows with time `0` are excluded with a note; R `survfit` includes them.
-- Survival curves are returned as tables only. A Kaplan-Meier graph with censor
-  marks is a follow-up slice.
+- The Kaplan-Meier graph shows step curves and censor marks only. Confidence
+  bands and an at-risk table are not included yet.
 - The log-rank test for trend (`survdiff` trend form) is a follow-up slice.
 - Cox proportional hazards is not included yet.
 
 ## API
 
-`POST /api/tables/{table_id}/analyses/survival`
+- `POST /api/tables/{table_id}/analyses/survival`
+- `POST /api/tables/{table_id}/graphs/survival`
+- `POST /api/tables/{table_id}/graphs/survival/export`
+- `GET`, `PUT`, `DELETE /api/tables/{table_id}/graphs/survival/settings`
 
-Backend modules: `app/stats/survival.py` and `app/stats/survival_models.py`.
+Backend modules: `app/stats/survival.py`, `app/stats/survival_models.py`,
+`app/graphs/survival.py`, and `app/graphs/survival_models.py`.

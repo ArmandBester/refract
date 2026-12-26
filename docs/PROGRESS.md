@@ -2253,5 +2253,25 @@ panel and trace counts. Result views update their residual plot caption.
   by `generate.R` with R survival 3.8.13), golden tests against R, unit tests,
   and API tests for validation, analysis, owner scoping, saved analyses, and
   async jobs. Documented formulas, references, and limits in
-  `docs/stats/survival.md`. A Kaplan-Meier graph with censor marks, the
-  log-rank trend test, and Cox proportional hazards remain follow-up slices.
+  `docs/stats/survival.md`. The log-rank trend test and Cox proportional hazards
+  remain follow-up slices.
+
+### Phase 4 — Survival tables: Kaplan-Meier graph with censor marks
+
+- Added `app.graphs.survival` and `survival_models`: `SurvivalGraphParams`
+  with explicit `confidence_level` and `SurvivalGraphStyle` (title, axis titles,
+  fonts, background, line width, censor tick size, and repeating group colors).
+  The pure builder emits explicit step curves per group and short vertical
+  censor tick traces at `(time, S(time))`, with the y axis from 0 to 1.02.
+- Added `POST /api/tables/{table_id}/graphs/survival` plus export and settings
+  endpoints. The service runs the survival analysis through `AnalysisExecutor`
+  and passes the validated result to the builder. Wrong table kinds return 422
+  and unowned tables return 404.
+- Added frontend `SurvivalGraphPanel` with confidence level, censor tick size,
+  shared style controls, per-group colors, export, and saved settings. The
+  panel sits above the survival analysis panel on Survival tables.
+- Added golden graph tests against the existing R `survfit` fixture (step
+  coordinates and censor marks), unit tests, and API tests for defaults, style,
+  recomputation after edits, validation, settings, export, and owner scoping.
+  Updated `docs/stats/survival.md` and ADR 0005. Confidence bands and an
+  at-risk table remain follow-up work.

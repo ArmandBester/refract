@@ -21,6 +21,7 @@ import GraphPanel from "./GraphPanel";
 import GroupedGraphPanel from "./GroupedGraphPanel";
 import ContingencyGraphPanel from "./ContingencyGraphPanel";
 import ContingencyPanel from "./ContingencyPanel";
+import SurvivalGraphPanel from "./SurvivalGraphPanel";
 import SurvivalPanel from "./SurvivalPanel";
 import KruskalWallisPanel from "./KruskalWallisPanel";
 import MultipleTTestPanel from "./MultipleTTestPanel";
@@ -210,7 +211,10 @@ export default function TablePage() {
           />
         </>
       ) : table.kind === "survival" ? (
-        <SurvivalPanel tableId={table.id} revision={revision} />
+        <>
+          <SurvivalGraphPanel tableId={table.id} revision={revision} />
+          <SurvivalPanel tableId={table.id} revision={revision} />
+        </>
       ) : (
         <>
           <GroupedGraphPanel tableId={table.id} revision={revision} />

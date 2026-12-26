@@ -21,6 +21,7 @@ from app.api import (
     health,
     projects,
     saved_analyses,
+    survival_graphs,
     tables,
 )
 from app.core.config import Settings
@@ -103,6 +104,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(analysis_jobs.router)
     app.include_router(graphs.router)
     app.include_router(contingency_graphs.router)
+    app.include_router(survival_graphs.router)
     app.include_router(exports.router)
     app.include_router(saved_analyses.router)
 

@@ -3,6 +3,7 @@ import {
   type ContingencyGraphStyle,
   type GraphPointShape,
   type GraphStyle,
+  type SurvivalGraphStyle,
   type VolcanoGraphStyle,
   type XyGraphStyle,
   type XySeriesStyle,
@@ -56,6 +57,15 @@ export const DEFAULT_CONTINGENCY_STYLE: ContingencyGraphStyle = {
   ...BASE_STYLE,
   x_axis_title: "Rows",
   y_axis_title: "Count",
+  series_colors: [],
+};
+
+export const DEFAULT_SURVIVAL_STYLE: SurvivalGraphStyle = {
+  ...BASE_STYLE,
+  x_axis_title: "Time",
+  y_axis_title: "Survival probability",
+  line_width: 2,
+  censor_tick_size: 0.02,
   series_colors: [],
 };
 
@@ -187,6 +197,26 @@ export function parseXyGraphStyleDraft(
   }
   return {
     style: { ...base.style, line_width: lineWidth, series_styles: [] },
+    error: null,
+  };
+}
+
+export function parseSurvivalGraphStyleDraft(
+  draft: GraphStyleDraft,
+): StyleParseResult<SurvivalGraphStyle> {
+  const base = parseBaseStyleDraft(draft);
+  if (base.error !== null) return base;
+  const lineWidth = parseNumber(draft.line_width, 0.5, 10);
+  if (lineWidth === null) {
+    return { style: null, error: "Line width must be between 0.5 and 10." };
+  }
+  return {
+    style: {
+      ...base.style,
+      line_width: lineWidth,
+      censor_tick_size: DEFAULT_SURVIVAL_STYLE.censor_tick_size,
+      series_colors: [],
+    },
     error: null,
   };
 }

@@ -2782,6 +2782,53 @@ export function computeContingencyGraph(
   );
 }
 
+export interface SurvivalGraphStyle extends GraphStyle {
+  line_width: number;
+  censor_tick_size: number;
+  series_colors: string[];
+}
+
+export interface SurvivalGraphParams {
+  confidence_level: number;
+  style: SurvivalGraphStyle;
+}
+
+export interface SurvivalGraphGroupResult {
+  group: string;
+  subjects: number;
+  events: number;
+  censored: number;
+}
+
+export interface SurvivalGraphResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: SurvivalGraphParams;
+  figure: FigurePayload;
+  groups: SurvivalGraphGroupResult[];
+  notes: string[];
+}
+
+export interface SurvivalGraphSettingsResult {
+  table_id: number;
+  params: SurvivalGraphParams;
+  saved: boolean;
+}
+
+export function computeSurvivalGraph(
+  tableId: number | string,
+  params: SurvivalGraphParams,
+): Promise<SurvivalGraphResult> {
+  return apiFetch<SurvivalGraphResult>(
+    `/api/tables/${tableId}/graphs/survival`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
 export type GraphExportFormat = "png" | "svg" | "pdf";
 
 export interface GraphExportParams {
@@ -2924,6 +2971,21 @@ export function exportContingencyGraph(
 ): Promise<GraphExportFile> {
   return apiFetchFile(
     `/api/tables/${tableId}/graphs/contingency/export`,
+    {
+      method: "POST",
+      body: JSON.stringify({ graph, export: exportParams }),
+    },
+    `graph.${exportParams.format}`,
+  );
+}
+
+export function exportSurvivalGraph(
+  tableId: number | string,
+  graph: SurvivalGraphParams,
+  exportParams: GraphExportParams,
+): Promise<GraphExportFile> {
+  return apiFetchFile(
+    `/api/tables/${tableId}/graphs/survival/export`,
     {
       method: "POST",
       body: JSON.stringify({ graph, export: exportParams }),
@@ -3149,6 +3211,33 @@ export function clearContingencyGraphSettings(
 ): Promise<ContingencyGraphSettingsResult> {
   return apiFetch<ContingencyGraphSettingsResult>(
     `/api/tables/${tableId}/graphs/contingency/settings`,
+    { method: "DELETE" },
+  );
+}
+
+export function getSurvivalGraphSettings(
+  tableId: number | string,
+): Promise<SurvivalGraphSettingsResult> {
+  return apiFetch<SurvivalGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/survival/settings`,
+  );
+}
+
+export function saveSurvivalGraphSettings(
+  tableId: number | string,
+  params: SurvivalGraphParams,
+): Promise<SurvivalGraphSettingsResult> {
+  return apiFetch<SurvivalGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/survival/settings`,
+    { method: "PUT", body: JSON.stringify(params) },
+  );
+}
+
+export function clearSurvivalGraphSettings(
+  tableId: number | string,
+): Promise<SurvivalGraphSettingsResult> {
+  return apiFetch<SurvivalGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/survival/settings`,
     { method: "DELETE" },
   );
 }
