@@ -2197,3 +2197,9 @@ panel and trace counts. Result views update their residual plot caption.
   graph (title, legend, and axis labels). Updated `docs/graphs/column.md`,
   `docs/graphs/xy.md`, `docs/graphs/contingency.md`, and this log.
 - No frontend files changed; browser rendering was not viewed.
+- Changed the large-font column bar fixture x-axis title to `Groups` so the
+  rendered check catches bottom clipping from descenders. Scaled the shared
+  bottom margin with the font size (`max(75, round(5 * font_size))` px), which
+  keeps x-axis titles clear of the bottom edge at large fonts and leaves the
+  default 14 px layout unchanged. Updated `docs/graphs/column.md` and
+  `docs/graphs/xy.md`.

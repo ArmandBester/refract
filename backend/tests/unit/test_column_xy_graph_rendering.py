@@ -43,7 +43,7 @@ def _column_result() -> ColumnGraphResult:
             style=GraphStyle(
                 title="Counts",
                 font_size=_LARGE_FONT,
-                x_axis_title="Treatment",
+                x_axis_title="Groups",
                 y_axis_title="Response",
             ),
         ),

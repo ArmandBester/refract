@@ -161,9 +161,10 @@ returned `figure.data` and `figure.layout` are strict JSON with no `NaN`/`Infini
 background colors, font, centered title when non-empty, x/y axis titles, and
 `template: {}` (the wire layout keeps an empty template rather than Plotly's large
 default template). The title is anchored at the top of the figure with font-scaled top
-padding and top margin. When the legend is shown, the top margin adds room for one
-horizontal legend row so the legend does not overlap the title. User-supplied titles,
-axis titles, column titles, and hover text are HTML-escaped. No statistics are
+padding and top margin, and the bottom margin scales with the font size so x-axis
+titles with descenders do not clip. When the legend is shown, the top margin adds room
+for one horizontal legend row so the legend does not overlap the title. User-supplied
+titles, axis titles, column titles, and hover text are HTML-escaped. No statistics are
 computed in TypeScript or by Plotly.js.
 
 The frontend `XyGraphPanel.tsx` posts the explicit params through TanStack Query on
