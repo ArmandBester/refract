@@ -45,10 +45,8 @@ def validate_columns(kind: TableKind, columns: list[dict[str, Any]]) -> None:
         if len(columns) < 3:
             raise TableValidationError("Contingency tables need at least two count columns")
     elif kind == "survival":
-        valid_layout = len(columns) in (2, 3) and roles[0] == "time" and roles[1] == "event"
-        if valid_layout and len(columns) == 3 and roles[2] != "group":
-            valid_layout = False
-        if not valid_layout:
+        expected = ["time", "event", "group"][: len(roles)]
+        if len(columns) not in (2, 3) or roles != expected:
             raise TableValidationError(
                 "Survival tables need a time column first, an event column second, "
                 "and an optional group column third"
@@ -114,10 +112,8 @@ def _validate_survival_value(role: object, value: str | None, row_index: int) ->
     if role == "time":
         try:
             parsed = float(text)
-        except ValueError as exc:
-            raise TableValidationError(
-                f"Time in row {row_index + 1} must be a non-negative number"
-            ) from exc
+        except ValueError:
+            parsed = math.nan
         if not math.isfinite(parsed) or parsed < 0.0:
             raise TableValidationError(f"Time in row {row_index + 1} must be a non-negative number")
     elif role == "event" and text not in {"0", "1"}:
@@ -128,7 +124,7 @@ def _validate_survival_value(role: object, value: str | None, row_index: int) ->
 
 def _validate_survival_rows(columns: list[dict[str, Any]], rows: list[list[str | None]]) -> None:
     for row_index, row in enumerate(rows):
-        for column_index, column in enumerate(columns):
+        for column_index, column in enumerate(columns[:2]):
             value = row[column_index] if column_index < len(row) else None
             _validate_survival_value(column.get("role"), value, row_index)
 

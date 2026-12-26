@@ -12,6 +12,11 @@ function errorMessage(error: unknown): string {
   return "Survival analysis could not be computed.";
 }
 
+function parseUnitInterval(text: string): number | null {
+  const value = Number(text);
+  return Number.isFinite(value) && value > 0 && value < 1 ? value : null;
+}
+
 export default function SurvivalPanel({
   tableId,
   revision,
@@ -31,13 +36,13 @@ export default function SurvivalPanel({
 
   const applyParams = (event: FormEvent) => {
     event.preventDefault();
-    const alpha = Number(draftAlpha);
-    if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) {
+    const alpha = parseUnitInterval(draftAlpha);
+    if (alpha === null) {
       setFormError("Alpha must be between 0 and 1 (exclusive).");
       return;
     }
-    const confidence = Number(draftConfidence);
-    if (!Number.isFinite(confidence) || confidence <= 0 || confidence >= 1) {
+    const confidence = parseUnitInterval(draftConfidence);
+    if (confidence === null) {
       setFormError("Confidence level must be between 0 and 1 (exclusive).");
       return;
     }

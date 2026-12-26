@@ -59,7 +59,7 @@ class KaplanMeierCurve(BaseModel):
     median_survival: float | None = None
     median_ci_lower: float | None = None
     median_ci_upper: float | None = None
-    rmst: float | None = None
+    rmst: float
     points: list[KaplanMeierPoint] = Field(default_factory=list)
 
 
@@ -67,7 +67,7 @@ class LogRankGroup(BaseModel):
     group: str
     subjects: int
     events: int
-    expected_events: float | None = None
+    expected_events: float
 
 
 class LogRankResult(BaseModel):

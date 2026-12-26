@@ -425,7 +425,7 @@ export interface KaplanMeierCurve {
   median_survival: number | null;
   median_ci_lower: number | null;
   median_ci_upper: number | null;
-  rmst: number | null;
+  rmst: number;
   points: KaplanMeierPoint[];
 }
 
@@ -433,7 +433,7 @@ export interface LogRankGroup {
   group: string;
   subjects: number;
   events: number;
-  expected_events: number | null;
+  expected_events: number;
 }
 
 export interface LogRankResult {

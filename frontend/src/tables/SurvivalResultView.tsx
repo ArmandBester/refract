@@ -1,5 +1,16 @@
+import type { ReactNode } from "react";
+
 import type { SurvivalResult } from "../api/client";
 import { checkStatusLabel, formatNumber, formatP } from "./nonlinearComparisonFormat";
+
+function Stat({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
 
 export default function SurvivalResultView({ result }: { result: SurvivalResult }) {
   const params = result.params;
@@ -17,30 +28,12 @@ export default function SurvivalResultView({ result }: { result: SurvivalResult 
       <div>
         <h3>Data summary</h3>
         <dl className="stat-grid">
-          <div>
-            <dt>Subjects</dt>
-            <dd>{rows.subjects}</dd>
-          </div>
-          <div>
-            <dt>Groups</dt>
-            <dd>{rows.groups}</dd>
-          </div>
-          <div>
-            <dt>Events</dt>
-            <dd>{rows.events}</dd>
-          </div>
-          <div>
-            <dt>Censored</dt>
-            <dd>{rows.censored}</dd>
-          </div>
-          <div>
-            <dt>Missing rows</dt>
-            <dd>{rows.missing_rows}</dd>
-          </div>
-          <div>
-            <dt>Zero-time rows excluded</dt>
-            <dd>{rows.zero_time_rows}</dd>
-          </div>
+          <Stat label="Subjects">{rows.subjects}</Stat>
+          <Stat label="Groups">{rows.groups}</Stat>
+          <Stat label="Events">{rows.events}</Stat>
+          <Stat label="Censored">{rows.censored}</Stat>
+          <Stat label="Missing rows">{rows.missing_rows}</Stat>
+          <Stat label="Zero-time rows excluded">{rows.zero_time_rows}</Stat>
         </dl>
         {result.notes.length > 0 && (
           <ul className="muted">
@@ -77,22 +70,12 @@ export default function SurvivalResultView({ result }: { result: SurvivalResult 
         {logRank.available ? (
           <>
             <dl className="stat-grid">
-              <div>
-                <dt>Statistic</dt>
-                <dd>{formatNumber(logRank.statistic)}</dd>
-              </div>
-              <div>
-                <dt>df</dt>
-                <dd>{formatNumber(logRank.df)}</dd>
-              </div>
-              <div>
-                <dt>p-value</dt>
-                <dd>{formatP(logRank.p_value)}</dd>
-              </div>
-              <div>
-                <dt>Decision at alpha</dt>
-                <dd>{rejected ? "reject equal survival" : "do not reject equal survival"}</dd>
-              </div>
+              <Stat label="Statistic">{formatNumber(logRank.statistic)}</Stat>
+              <Stat label="df">{formatNumber(logRank.df)}</Stat>
+              <Stat label="p-value">{formatP(logRank.p_value)}</Stat>
+              <Stat label="Decision at alpha">
+                {rejected ? "reject equal survival" : "do not reject equal survival"}
+              </Stat>
             </dl>
             <div className="table-scroll">
               <table className="data-table">
@@ -118,9 +101,7 @@ export default function SurvivalResultView({ result }: { result: SurvivalResult 
             </div>
           </>
         ) : (
-          <p className="muted">
-            Not available{logRank.note ? `: ${logRank.note}` : "."}
-          </p>
+          <p className="muted">Not available{logRank.note ? `: ${logRank.note}` : "."}</p>
         )}
       </div>
 
@@ -128,34 +109,13 @@ export default function SurvivalResultView({ result }: { result: SurvivalResult 
         <div key={curve.group}>
           <h3>Kaplan-Meier curve: {curve.group}</h3>
           <dl className="stat-grid">
-            <div>
-              <dt>Subjects</dt>
-              <dd>{curve.subjects}</dd>
-            </div>
-            <div>
-              <dt>Events</dt>
-              <dd>{curve.events}</dd>
-            </div>
-            <div>
-              <dt>Censored</dt>
-              <dd>{curve.censored}</dd>
-            </div>
-            <div>
-              <dt>Median survival</dt>
-              <dd>{formatNumber(curve.median_survival)}</dd>
-            </div>
-            <div>
-              <dt>Median CI lower</dt>
-              <dd>{formatNumber(curve.median_ci_lower)}</dd>
-            </div>
-            <div>
-              <dt>Median CI upper</dt>
-              <dd>{formatNumber(curve.median_ci_upper)}</dd>
-            </div>
-            <div>
-              <dt>RMST</dt>
-              <dd>{formatNumber(curve.rmst)}</dd>
-            </div>
+            <Stat label="Subjects">{curve.subjects}</Stat>
+            <Stat label="Events">{curve.events}</Stat>
+            <Stat label="Censored">{curve.censored}</Stat>
+            <Stat label="Median survival">{formatNumber(curve.median_survival)}</Stat>
+            <Stat label="Median CI lower">{formatNumber(curve.median_ci_lower)}</Stat>
+            <Stat label="Median CI upper">{formatNumber(curve.median_ci_upper)}</Stat>
+            <Stat label="RMST">{formatNumber(curve.rmst)}</Stat>
           </dl>
           <div className="table-scroll">
             <table className="data-table">

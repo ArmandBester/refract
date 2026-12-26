@@ -33,21 +33,23 @@ from app.stats.survival_models import (
 _TOLERANCE = math.sqrt(float(np.finfo(float).eps))
 
 
-def _parse_columns(columns: list[SurvivalColumn]) -> tuple[int, int, int | None]:
+def _group_index(columns: list[SurvivalColumn]) -> int | None:
     roles = [column.role for column in columns]
-    valid = len(columns) in (2, 3) and roles[0] == "time" and roles[1] == "event"
-    if valid and len(columns) == 3 and roles[2] != "group":
-        valid = False
-    if not valid:
+    expected = ["time", "event", "group"][: len(roles)]
+    if len(columns) not in (2, 3) or roles != expected:
         raise SurvivalInputError(
             "The first column must be time, the second must be event, "
             "and the optional third column must be group."
         )
-    return 0, 1, 2 if len(columns) == 3 else None
+    return 2 if len(columns) == 3 else None
 
 
-def _parse_time(raw: str | None, row_index: int) -> float:
-    text = "" if raw is None else raw.strip()
+def _cell_text(row: list[str | None], index: int) -> str:
+    value = row[index] if index < len(row) else None
+    return "" if value is None else value.strip()
+
+
+def _parse_time(text: str, row_index: int) -> float:
     try:
         value = float(text)
     except ValueError as exc:
@@ -59,8 +61,7 @@ def _parse_time(raw: str | None, row_index: int) -> float:
     return value
 
 
-def _parse_event(raw: str | None, row_index: int) -> int:
-    text = "" if raw is None else raw.strip()
+def _parse_event(text: str, row_index: int) -> int:
     if text not in {"0", "1"}:
         raise SurvivalInputError(f"Event in row {row_index + 1} must be 0 (censored) or 1 (event).")
     return int(text)
@@ -72,30 +73,24 @@ def parse_survival_input(
     """Return used (time, event, group) rows and missing, zero-time, total row counts."""
     if data.kind != "survival":
         raise SurvivalInputError("Survival analysis is supported for Survival tables.")
-    time_index, event_index, group_index = _parse_columns(data.columns)
+    group_index = _group_index(data.columns)
 
     observations: list[tuple[float, int, str]] = []
     missing_rows = 0
     zero_time_rows = 0
     for row_index, row in enumerate(data.rows):
-        time_raw = row[time_index] if time_index < len(row) else None
-        event_raw = row[event_index] if event_index < len(row) else None
-        time_text = "" if time_raw is None else time_raw.strip()
-        event_text = "" if event_raw is None else event_raw.strip()
+        time_text = _cell_text(row, 0)
+        event_text = _cell_text(row, 1)
         if time_text == "" or event_text == "":
             missing_rows += 1
             continue
-        time = _parse_time(time_raw, row_index)
-        event = _parse_event(event_raw, row_index)
-        group = "All"
-        if group_index is not None:
-            group_raw = row[group_index] if group_index < len(row) else None
-            if group_raw is not None and group_raw.strip() != "":
-                group = group_raw.strip()
+        time = _parse_time(time_text, row_index)
+        event = _parse_event(event_text, row_index)
+        group = _cell_text(row, group_index) if group_index is not None else ""
         if time == 0.0:
             zero_time_rows += 1
             continue
-        observations.append((time, event, group))
+        observations.append((time, event, group or "All"))
     return observations, missing_rows, zero_time_rows, len(data.rows)
 
 
@@ -116,6 +111,17 @@ def _quantile_time(times: list[float], values: list[float | None]) -> float | No
     return first_time
 
 
+def _time_counts(
+    observations: list[tuple[float, int]],
+) -> tuple[dict[float, int], dict[float, int]]:
+    events: dict[float, int] = {}
+    censored: dict[float, int] = {}
+    for time, event in observations:
+        counts = events if event == 1 else censored
+        counts[time] = counts.get(time, 0) + 1
+    return events, censored
+
+
 def _kaplan_meier(
     group: str,
     observations: list[tuple[float, int]],
@@ -124,22 +130,21 @@ def _kaplan_meier(
     confidence_level: float,
 ) -> KaplanMeierCurve:
     subjects = len(observations)
-    events_total = sum(event for _time, event in observations)
-    times = sorted({time for time, _event in observations})
+    event_counts, censored_counts = _time_counts(observations)
+    events_total = sum(event_counts.values())
+    times = sorted(set(event_counts) | set(censored_counts))
     z = float(stats.norm.ppf(1.0 - (1.0 - confidence_level) / 2.0))
 
     points: list[KaplanMeierPoint] = []
     survival = 1.0
     greenwood_sum = 0.0
     greenwood_infinite = False
+    at_risk_count = subjects
     for time in times:
-        n_at_risk = sum(1 for observed_time, _event in observations if observed_time >= time)
-        events = sum(
-            1 for observed_time, event in observations if observed_time == time and event == 1
-        )
-        censored = sum(
-            1 for observed_time, event in observations if observed_time == time and event == 0
-        )
+        n_at_risk = at_risk_count
+        events = event_counts.get(time, 0)
+        censored = censored_counts.get(time, 0)
+        at_risk_count -= events + censored
         if events > 0:
             survival *= 1.0 - events / n_at_risk
             remaining = n_at_risk - events
@@ -204,31 +209,31 @@ def _log_rank(
     curves: list[KaplanMeierCurve],
     grouped: list[tuple[str, list[tuple[float, int]]]],
 ) -> LogRankResult:
+    def unavailable(note: str) -> LogRankResult:
+        return LogRankResult(available=False, note=note)
+
     if len(curves) < 2:
-        return LogRankResult(available=False, note="The log-rank test needs at least two groups.")
-    total_events = sum(curve.events for curve in curves)
-    if total_events == 0:
-        return LogRankResult(available=False, note="The log-rank test needs at least one event.")
+        return unavailable("The log-rank test needs at least two groups.")
+    if sum(curve.events for curve in curves) == 0:
+        return unavailable("The log-rank test needs at least one event.")
 
     num_groups = len(curves)
+    counts = [_time_counts(rows) for _group, rows in grouped]
+    at_risk = [len(rows) for _group, rows in grouped]
     observed = np.zeros(num_groups, dtype=float)
     expected = np.zeros(num_groups, dtype=float)
     variance = np.zeros((num_groups, num_groups), dtype=float)
-    event_times = sorted({time for _group, rows in grouped for time, event in rows if event == 1})
-    for time in event_times:
-        at_risk = [
-            sum(1 for observed_time, _event in rows if observed_time >= time)
-            for _group, rows in grouped
-        ]
-        events = [
-            sum(1 for observed_time, event in rows if observed_time == time and event == 1)
-            for _group, rows in grouped
-        ]
-        total_at_risk = sum(at_risk)
+    times = sorted({time for _group, rows in grouped for time, _event in rows})
+    for time in times:
+        events = [event_counts.get(time, 0) for event_counts, _ in counts]
+        risk_now = at_risk[:]
+        for index, (event_counts, censored_counts) in enumerate(counts):
+            at_risk[index] -= event_counts.get(time, 0) + censored_counts.get(time, 0)
         total_events_at_time = sum(events)
-        if total_at_risk == 0 or total_events_at_time == 0:
+        if total_events_at_time == 0:
             continue
-        proportions = np.asarray(at_risk, dtype=float) / total_at_risk
+        total_at_risk = sum(risk_now)
+        proportions = np.asarray(risk_now, dtype=float) / total_at_risk
         observed += np.asarray(events, dtype=float)
         expected += total_events_at_time * proportions
         if total_at_risk > 1:
@@ -236,9 +241,6 @@ def _log_rank(
                 total_events_at_time * (total_at_risk - total_events_at_time) / (total_at_risk - 1)
             )
             variance += factor * (np.diag(proportions) - np.outer(proportions, proportions))
-
-    def unavailable(note: str) -> LogRankResult:
-        return LogRankResult(available=False, note=note)
 
     diff = (observed - expected)[:-1]
     covariance = variance[:-1, :-1]
@@ -426,7 +428,7 @@ def compute_survival(data: SurvivalInput, params: SurvivalParams) -> SurvivalRes
     ]
     log_rank = _log_rank(curves, grouped)
 
-    events = sum(1 for _time, event, _group in observations if event == 1)
+    events = sum(curve.events for curve in curves)
     result = SurvivalResult(
         table_id=data.table_id,
         table_name=data.table_name,
