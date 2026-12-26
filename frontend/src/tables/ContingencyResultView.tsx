@@ -48,6 +48,9 @@ export default function ContingencyResultView({
   const params = result.params;
   const chi = result.chi_square;
   const fisher = result.fisher_exact;
+  const isTwoByTwo =
+    result.counts.length === 2 && (result.counts[0]?.length ?? 0) === 2;
+  const yatesOn = params.yates_correction && isTwoByTwo;
   const rejected = chi.available && chi.p_value !== null && chi.p_value <= params.alpha;
   const confidencePercent = formatNumber(params.confidence_level * 100, 4);
 
@@ -55,8 +58,9 @@ export default function ContingencyResultView({
     <div className="descriptive-results">
       <p className="muted">
         Options used: alpha {params.alpha}, Yates correction{" "}
-        {params.yates_correction ? "on" : "off"}, confidence level{" "}
-        {params.confidence_level}.
+        {yatesOn ? "on" : "off"}, confidence level{
+          params.confidence_level
+        }.
       </p>
 
       <div>
@@ -140,7 +144,7 @@ export default function ContingencyResultView({
               </div>
               <div>
                 <dt>Yates correction</dt>
-                <dd>{chi.yates_correction ? "yes" : "no"}</dd>
+                <dd>{chi.yates_correction && isTwoByTwo ? "yes" : "no"}</dd>
               </div>
               <div>
                 <dt>Decision at alpha</dt>

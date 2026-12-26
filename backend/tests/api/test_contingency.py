@@ -218,6 +218,28 @@ def test_contingency_endpoint_defaults_and_explicit_params(app_factory) -> None:
         assert recomputed.status_code == 200
         assert recomputed.json()["counts"] == [[2, 10], [8, 22]]
 
+        large_rows = [
+            ["Low", "10", "20"],
+            ["Mid", "15", "25"],
+            ["High", "8", "12"],
+        ]
+        large = _create_table(client, project_id, rows=large_rows)
+        large_uncorrected = client.post(f"/api/tables/{large['id']}/analyses/contingency")
+        assert large_uncorrected.status_code == 200, large_uncorrected.text
+        large_yates = client.post(
+            f"/api/tables/{large['id']}/analyses/contingency",
+            json={"yates_correction": True},
+        )
+        assert large_yates.status_code == 200, large_yates.text
+        large_yates_result = large_yates.json()
+        assert large_yates_result["params"]["yates_correction"] is True
+        assert large_yates_result["chi_square"]["yates_correction"] is True
+        assert large_yates_result["chi_square"]["statistic"] == pytest.approx(
+            large_uncorrected.json()["chi_square"]["statistic"]
+        )
+        assert "Yates" not in large_yates_result["summary"]
+        assert "uncorrected" in large_yates_result["summary"]
+
         column = client.post(
             f"/api/projects/{project_id}/tables",
             json={"name": "Columns", "kind": "column"},

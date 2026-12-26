@@ -96,6 +96,9 @@ export default function TablePage() {
     structure?.tableId === table.id ? structure.rowCount : table.rows.length;
   const xColumnCount = currentColumns.filter((column) => column.role === "x").length;
   const yColumnCount = currentColumns.filter((column) => column.role === "y").length;
+  const contingencyColumnTitles = currentColumns
+    .filter((column) => column.role === "value")
+    .map((column, index) => column.title.trim() || `Column ${index + 1}`);
 
   return (
     <div className="stack">
@@ -195,11 +198,14 @@ export default function TablePage() {
             tableId={table.id}
             revision={revision}
             rowCount={currentRowCount}
-            columnTitles={currentColumns
-              .filter((column) => column.role === "value")
-              .map((column, index) => column.title.trim() || `Column ${index + 1}`)}
+            columnTitles={contingencyColumnTitles}
           />
-          <ContingencyPanel tableId={table.id} revision={revision} />
+          <ContingencyPanel
+            tableId={table.id}
+            revision={revision}
+            rowCount={currentRowCount}
+            columnCount={contingencyColumnTitles.length}
+          />
         </>
       ) : (
         <>

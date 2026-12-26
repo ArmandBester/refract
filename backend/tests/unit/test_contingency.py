@@ -120,6 +120,23 @@ def test_contingency_yates_correction_reduces_statistic() -> None:
     assert corrected.chi_square.df == 1
 
 
+def test_contingency_non_2x2_yates_request_stays_uncorrected_in_result() -> None:
+    rows = [["Low", "10", "20"], ["Mid", "15", "25"], ["High", "8", "12"]]
+    uncorrected = compute_contingency(_input(rows), ContingencyParams())
+    requested = compute_contingency(_input(rows), ContingencyParams(yates_correction=True))
+    assert requested.params.yates_correction is True
+    assert requested.chi_square.yates_correction is True
+    assert requested.chi_square.statistic == pytest.approx(uncorrected.chi_square.statistic)
+    assert "Yates" not in requested.summary
+    assert "uncorrected" in requested.summary
+
+    two_by_two = compute_contingency(
+        _input([["Group 1", "4", "1"], ["Group 2", "1", "4"]]),
+        ContingencyParams(yates_correction=True),
+    )
+    assert "with Yates correction" in two_by_two.summary
+
+
 def test_contingency_zero_cell_keeps_fisher_but_drops_effect_sizes() -> None:
     result = compute_contingency(
         _input([["Group 1", "5", "0"], ["Group 2", "2", "4"]]),

@@ -76,7 +76,8 @@ correction, matching base R `chisq.test(correct = TRUE)`:
 
 The correction is applied only to 2 by 2 tables. For larger tables the option is
 echoed in `chi_square.yates_correction` but does not change the statistic,
-matching base R.
+matching base R. The summary also calls the chi-square test `uncorrected` on
+larger tables, even when `yates_correction` is true.
 
 ## Fisher exact test
 
@@ -119,7 +120,22 @@ Checks cover valid count cells, expected counts (warning when any expected count
 is below 5), and whether the table is 2 by 2. The plain-language summary reports
 the chi-square decision at `alpha`, the Fisher exact p-value when available, and
 the effect estimates with confidence intervals or the reason they are
-unavailable.
+unavailable. The summary names Yates correction only for a 2 by 2 table with
+`yates_correction = true`; on larger tables it reports the chi-square test as
+uncorrected.
+
+## Frontend
+
+`ContingencyPanel.tsx` shows the **Yates correction** checkbox only for tables
+with 2 rows and 2 count columns. For larger tables it hides the checkbox and
+shows the note `Yates continuity correction is off because this table is not 2
+by 2.` The panel submits `yates_correction = false` for those tables. The table
+page passes the current row count and count-column count into the panel, so
+structure edits update the checkbox at once. `ContingencyResultView.tsx` shows
+`Yates correction on` in **Options used** and `Yates correction: yes` in the
+chi-square grid only for a 2 by 2 table with correction on; a saved or
+requested `yates_correction = true` on a larger table is echoed in the result
+but shown as off/no, matching the uncorrected statistic.
 
 ## Limits
 

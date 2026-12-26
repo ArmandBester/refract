@@ -269,7 +269,12 @@ def _build_summary(result: ContingencyResult) -> str:
     parts: list[str] = []
     chi = result.chi_square
     alpha = result.params.alpha
-    yates_text = "with Yates correction" if result.params.yates_correction else "uncorrected"
+    is_two_by_two = rows == 2 and columns == 2
+    yates_text = (
+        "with Yates correction"
+        if is_two_by_two and result.params.yates_correction
+        else "uncorrected"
+    )
     if chi.available and chi.p_value is not None and chi.statistic is not None:
         rejected = chi.p_value <= alpha
         decision = (

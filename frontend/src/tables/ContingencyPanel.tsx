@@ -23,15 +23,20 @@ function errorMessage(error: unknown): string {
 export default function ContingencyPanel({
   tableId,
   revision,
+  rowCount,
+  columnCount,
 }: {
   tableId: number;
   revision: number;
+  rowCount: number;
+  columnCount: number;
 }) {
   const [draftAlpha, setDraftAlpha] = useState("0.05");
   const [draftYates, setDraftYates] = useState(false);
   const [draftConfidence, setDraftConfidence] = useState("0.95");
   const [applied, setApplied] = useState<ContingencyParams>(DEFAULT_PARAMS);
   const [formError, setFormError] = useState<string | null>(null);
+  const isTwoByTwo = rowCount === 2 && columnCount === 2;
 
   const resultQuery = useQuery({
     queryKey: ["contingency", tableId, revision, applied],
@@ -51,7 +56,11 @@ export default function ContingencyPanel({
       return;
     }
     setFormError(null);
-    setApplied({ alpha, yates_correction: draftYates, confidence_level: confidence });
+    setApplied({
+      alpha,
+      yates_correction: isTwoByTwo ? draftYates : false,
+      confidence_level: confidence,
+    });
   };
 
   return (
@@ -94,17 +103,25 @@ export default function ContingencyPanel({
             onChange={(event) => setDraftConfidence(event.target.value)}
           />
         </div>
-        <div>
-          <label htmlFor="contingency-yates">
-            <input
-              id="contingency-yates"
-              type="checkbox"
-              checked={draftYates}
-              onChange={(event) => setDraftYates(event.target.checked)}
-            />{" "}
-            Yates correction (2 by 2 only)
-          </label>
-        </div>
+        {isTwoByTwo && (
+          <div>
+            <label htmlFor="contingency-yates">
+              <input
+                id="contingency-yates"
+                type="checkbox"
+                checked={draftYates}
+                onChange={(event) => setDraftYates(event.target.checked)}
+              />{" "}
+              Yates correction (2 by 2 only)
+            </label>
+          </div>
+        )}
+        {!isTwoByTwo && (
+          <p className="muted">
+            Yates continuity correction is off because this table is not 2 by
+            2.
+          </p>
+        )}
         <button type="submit">Recalculate</button>
       </form>
 

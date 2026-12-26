@@ -2009,3 +2009,19 @@ panel and trace counts. Result views update their residual plot caption.
   `false`. Added unit and API tests for request and saved settings on a
   non-2x2 table, and documented the saved-settings behavior in
   `docs/graphs/contingency.md`.
+
+### Phase 4 — Contingency analysis panel Yates behavior on non-2x2 tables
+
+- The contingency analysis panel now shows the **Yates correction** checkbox
+  only for tables with 2 rows and 2 count columns. For larger tables it hides
+  the checkbox and shows the note `Yates continuity correction is off because
+  this table is not 2 by 2.` The panel submits `yates_correction = false` for
+  those tables. The table page passes the current row count and count-column
+  count into the panel.
+- The analysis summary now says `with Yates correction` only for a 2 by 2
+  table with `yates_correction = true`; larger tables say `uncorrected`, even
+  when the request echoes true. The result view shows Yates correction on/yes
+  only for a 2 by 2 table, so saved or requested true on a larger table is
+  shown as off/no. Added unit and API tests and updated
+  `docs/stats/contingency.md`. No frontend test runner exists in this project,
+  so the wording was not checked in the browser.
