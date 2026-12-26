@@ -91,6 +91,13 @@ to match `percent_base`; any other `y_axis_title` is used as given.
   bars and on the y-axis for horizontal bars. There is one bar trace per count
   column, in column order, named with the escaped column title. The legend
   lists the count columns in column order (`traceorder = "normal"`).
+- Long row labels on the category axis wrap at word boundaries at 20
+  characters per line, using `<br>` line breaks, for both vertical bars
+  (x-axis) and horizontal bars (y-axis). A single word longer than 20
+  characters is split into 20-character chunks. Each line is HTML-escaped. The
+  category axis keeps `automargin = True` so wrapped labels get room. Short
+  labels are unchanged. Wrapping changes only the axis tick label: `row_labels`,
+  hover text, and other result fields keep the full label.
 - `orientation = "vertical"` (default) draws vertical bars
   (`orientation = "v"`). `orientation = "horizontal"` draws horizontal bars
   (`orientation = "h"`) with counts on the x-axis and rows on the y-axis.
@@ -255,9 +262,10 @@ the request fails, an error is shown and the current panel state stays.
 - **Golden test:** `backend/tests/golden/test_contingency_graph_golden.py` uses the
   committed R contingency fixture counts (`backend/tests/golden/contingency/`) to
   check row/column labels, parsed counts, trace names, x positions, bar heights,
-  bar labels, x tick labels, and the y-axis default title. The same fixture also
-  checks horizontal bar positions and horizontal percent bars against the R
-  counts, stacked bar heights and row percentages against the R counts, plus
+  bar labels, x tick labels, and the y-axis default title, and checks long row
+  label wrapping on both the vertical x-axis and horizontal y-axis. The same
+  fixture also checks horizontal bar positions and horizontal percent bars
+  against the R counts, stacked bar heights and row percentages against the R counts, plus
   the percent value-axis range and percent ticks, label font colors, and
   checks hover expected counts and Pearson residuals against the R
   `chisq.test` expected values and Pearson residuals (including the zero-total
@@ -285,6 +293,7 @@ the request fails, an error is shown and the current panel state stays.
   on non-2x2 tables, horizontal percent, one-row, zero-total, and empty
   tables), the Fisher exact annotation (2x2, both annotations stacked on
   horizontal percent bars, non-2x2, zero-total, one-row, and empty tables),
+  row label wrapping (both axes, long words, line escaping, and hover text),
   series color repetition (including the note for more than 50 count columns with and
   without a color list),
   show-labels off, style application, HTML escaping, wrong table kind, and

@@ -21,8 +21,14 @@ def _load_table(file_name: str) -> tuple[list[str], list[list[str]]]:
     return rows[0], rows[1:]
 
 
-def _input(file_name: str) -> ContingencyInput:
+def _input(
+    file_name: str,
+    *,
+    row_labels: list[str] | None = None,
+) -> ContingencyInput:
     header, rows = _load_table(file_name)
+    if row_labels is not None:
+        rows = [[label, *row[1:]] for label, row in zip(row_labels, rows, strict=True)]
     columns = [ContingencyColumn(title=header[0], role="label")]
     columns.extend(ContingencyColumn(title=title, role="value") for title in header[1:])
     return ContingencyInput(
@@ -230,6 +236,24 @@ def test_contingency_graph_chi_square_matches_r_golden() -> None:
                 f"p = {format_p_value(expected_chi['p_value'])}"
             ), label
         json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_contingency_graph_long_row_labels_wrap_on_both_axes() -> None:
+    labels = ["Very long treatment group label", "Short control"]
+    data = _input("input_2x2.csv", row_labels=labels)
+    expected = ["Very long treatment<br>group label", "Short control"]
+
+    vertical = compute_contingency_graph(data, ContingencyGraphParams())
+    assert vertical.row_labels == labels
+    assert vertical.figure.layout["xaxis"]["ticktext"] == expected
+
+    horizontal = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(orientation="horizontal"),
+    )
+    assert horizontal.row_labels == labels
+    assert horizontal.figure.layout["yaxis"]["ticktext"] == expected
+    json.dumps(horizontal.model_dump(), allow_nan=False)
 
 
 def test_contingency_graph_fisher_exact_matches_r_golden() -> None:

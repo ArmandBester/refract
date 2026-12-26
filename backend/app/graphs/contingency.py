@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import textwrap
 from typing import Any
 
 import plotly.graph_objects as go
@@ -44,6 +45,7 @@ _LEGEND_ENTRY_PADDING_PX = 34.0
 _LINE_HEIGHT_FACTOR = 1.45
 _BASE_BOTTOM_MARGIN = 75
 _LEGEND_BOTTOM_OVERHEAD_PX = 72.0
+_ROW_LABEL_MAX_CHARS = 20
 
 
 def _expected_legend_rows(labels: list[str], font_size: float) -> int:
@@ -137,6 +139,17 @@ def _readable_text_color(background: str) -> str:
     contrast_black = (luminance + 0.05) / 0.05
     contrast_white = 1.05 / (luminance + 0.05)
     return "#000000" if contrast_black >= contrast_white else "#ffffff"
+
+
+def _wrapped_ticktext(label: str) -> str:
+    """Wrap a row label at word boundaries and escape each line."""
+    lines = textwrap.wrap(
+        label,
+        width=_ROW_LABEL_MAX_CHARS,
+        break_long_words=True,
+        break_on_hyphens=False,
+    )
+    return "<br>".join(escape_text(line) for line in lines or [label])
 
 
 def _annotation_payload(text: str, style: ContingencyGraphStyle) -> dict[str, Any]:
@@ -390,6 +403,8 @@ def compute_contingency_graph(
         x_axis, y_axis = layout["yaxis"], layout["xaxis"]
         layout["xaxis"] = x_axis
         layout["yaxis"] = y_axis
+    category_axis = "yaxis" if is_horizontal else "xaxis"
+    layout[category_axis]["ticktext"] = [_wrapped_ticktext(label) for label in row_labels]
     if is_percent:
         layout[value_axis]["range"] = [0, 100]
         layout[value_axis]["tickmode"] = "array"

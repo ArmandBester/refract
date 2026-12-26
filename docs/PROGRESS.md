@@ -2075,3 +2075,17 @@ panel and trace counts. Result views update their residual plot caption.
   so the wording was not checked in the browser.
 - Review of `469b5bd`: added an API test for saved `show_fisher_exact = true`
   settings on a non-2x2 table and rewrapped the saved-settings docs paragraph.
+
+### Phase 4 — Contingency graph long row label wrapping
+
+- Long contingency row labels on the category axis now wrap at word boundaries
+  at 20 characters per line with `<br>` line breaks. This applies to both
+  vertical bars (x-axis) and horizontal bars (y-axis). A single word longer
+  than 20 characters is split into 20-character chunks. Each line is
+  HTML-escaped, and short labels are unchanged. `row_labels`, hover text, and
+  other result fields keep the full label.
+- Added a golden check using the R fixture counts with long row labels on both
+  axes, and unit tests for both orientations, long words, line escaping, hover
+  text, and `automargin`. Updated `docs/graphs/contingency.md`. No frontend test
+  runner exists in this project, so the panel was not changed or checked in the
+  browser.
