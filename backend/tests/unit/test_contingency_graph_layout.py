@@ -71,6 +71,35 @@ def test_contingency_graph_wide_legend_and_long_titles_get_room() -> None:
     assert layout["title"]["text"] == long_title
 
 
+def test_contingency_graph_two_annotations_stack_with_extra_top_room() -> None:
+    data = _input([["Exposed", "20", "10"], ["Unexposed", "8", "22"]])
+    single = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(show_chi_square=True),
+    )
+    both = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(show_chi_square=True, show_fisher_exact=True),
+    )
+    titled = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(
+            show_chi_square=True,
+            show_fisher_exact=True,
+            style=ContingencyGraphStyle(title="Counts"),
+        ),
+    )
+
+    annotations = both.figure.layout["annotations"]
+    assert len(annotations) == 2
+    assert annotations[0]["yshift"] > 0
+    assert "yshift" not in annotations[1]
+    assert annotations[0]["y"] == annotations[1]["y"] == 1.02
+    assert both.figure.layout["margin"]["t"] > single.figure.layout["margin"]["t"]
+    assert both.figure.layout["legend"]["y"] == 0.0
+    assert titled.figure.layout["margin"]["t"] >= 80
+
+
 def test_contingency_graph_annotation_band_below_title() -> None:
     data = _input([["Exposed", "20", "10"], ["Unexposed", "8", "22"]])
     no_title = compute_contingency_graph(

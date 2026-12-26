@@ -2046,3 +2046,30 @@ panel and trace counts. Result views update their residual plot caption.
   not changed.
 - Review of `02e6f58`: rewrapped and clarified the layout docs, and removed an
   unreachable empty-legend branch from the legend row estimate.
+
+### Phase 4 — Contingency graph Fisher exact annotation
+
+- Added explicit echoed `show_fisher_exact` (default `false`) to
+  `ContingencyGraphParams` and `fisher_exact` to `ContingencyGraphResult`. When
+  `show_fisher_exact` is true and the table has rows, the graph reuses the
+  existing contingency analysis to get the Fisher exact two-sided result and
+  shows `Fisher exact (two-sided) p = ...` above the plot on the left. Tables
+  that are not 2 by 2, or 2 by 2 tables with a zero row or column total, show
+  `Fisher exact test: not available` and add the reason to the notes. An empty
+  table has no annotation.
+- When both `show_chi_square` and `show_fisher_exact` are true, the annotations
+  stack in the shared upper band with chi-square on the top line and Fisher
+  exact below it; the top margin grows for both lines. The legend band is
+  unchanged.
+- Frontend adds **Show Fisher exact p-value on graph** only for 2 by 2 tables,
+  shows a note for larger tables, includes the test in **Options used**, resets
+  it with **Reset to defaults**, and submits `show_fisher_exact = false` for
+  non-2x2 tables. Saved settings with `show_fisher_exact = true` on a non-2x2
+  table show the unavailable annotation and save `false` on the next **Update
+  graph**.
+- Added an R golden test for Fisher exact annotations across all contingency
+  fixture cases, unit tests (2x2 match, stacked annotations, unavailable and
+  empty cases), a layout test for two stacked annotations, and API tests for
+  echo, both annotations, and non-2x2 unavailability. Updated
+  `docs/graphs/contingency.md`. No frontend test runner exists in this project,
+  so the wording was not checked in the browser.

@@ -43,6 +43,7 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `show_expected_residuals` | `false` | boolean | Add the expected count and Pearson residual to hover text |
 | `show_chi_square` | `false` | boolean | Show the chi-square statistic, df, and p-value on the figure |
 | `chi_square_yates_correction` | `false` | boolean | Use Yates continuity correction for chi-square; echoed for all graphs and used only when `show_chi_square` is true and the table is 2 by 2 (larger tables stay uncorrected) |
+| `show_fisher_exact` | `false` | boolean | Show the Fisher exact two-sided p-value on the figure; echoed for all graphs and used only for 2 by 2 tables (other tables show `not available` with a note) |
 | `style` | see below | `ContingencyGraphStyle` | Explicit display style |
 
 `ContingencyGraphStyle` has all shared `GraphStyle` fields plus:
@@ -126,7 +127,8 @@ to match `percent_base`; any other `y_axis_title` is used as given.
   (`xref = "container"`, `yref = "container"`, `y = 0`). The bottom margin
   grows with the estimated number of wrapped legend rows, so wide legends and
   long column titles do not cover the plot. The top margin reserves room for
-  the figure title and for the chi-square annotation when it is shown.
+  the figure title and for the chi-square and Fisher exact annotations when
+  they are shown.
 - When `show_chi_square` is true, the figure shows the Pearson chi-square
   statistic, df, and p-value as a plain text annotation above the plot area, on
   the left, in its own band below the title and above the plot. The values come
@@ -142,6 +144,22 @@ to match `percent_base`; any other `y_axis_title` is used as given.
   echoes the request, as in the analysis result). If the test is not available,
   the annotation reads `Chi-square test: not available` and the notes list gives
   the reason. An empty table (no rows) has no annotation. The option works for
+  grouped, stacked, and percent bars and both orientations, and affects only
+  the figure annotation, not the bar heights.
+- When `show_fisher_exact` is true, the figure shows the Fisher exact two-sided
+  p-value as a plain text annotation above the plot area, on the left, formatted
+  as `Fisher exact (two-sided) p = ...` with the same p-value formatting as the
+  analysis summary. The value comes from the existing contingency analysis
+  (`compute_contingency`), so the graph runs no separate statistical code. On a
+  2 by 2 table, the annotation shows the Fisher exact p-value. On tables that
+  are not 2 by 2, or 2 by 2 tables with a zero row or column total, the test is
+  unavailable: the annotation reads `Fisher exact test: not available` and the
+  notes list gives the reason. The `fisher_exact` result field echoes the
+  analysis result when `show_fisher_exact` is true and the table has rows, else
+  `null`. An empty table (no rows) has no annotation. When both
+  `show_chi_square` and `show_fisher_exact` are true, the annotations stack in
+  the same band above the plot with chi-square on the top line and Fisher exact
+  below it, and the top margin grows for both lines. The option works for
   grouped, stacked, and percent bars and both orientations, and affects only
   the figure annotation, not the bar heights.
 - When `show_expected_residuals` is true, hover text also shows the expected
@@ -171,6 +189,7 @@ plus:
 - `column_labels`: resolved count column titles.
 - `counts`: parsed counts by row and count column.
 - `chi_square`: the `ChiSquareResult` from the contingency analysis when `show_chi_square` is true and the table has rows, else `null`.
+- `fisher_exact`: the `FisherExactResult` from the contingency analysis when `show_fisher_exact` is true and the table has rows, else `null`.
 - `notes`: table-level notes.
 
 ## Frontend
@@ -184,8 +203,10 @@ checkbox (shown as **Show count labels** for grouped and stacked bars and as
 and residuals on hover** checkbox, the **Show chi-square test on graph**
 checkbox (with a **Use Yates continuity correction (2 by 2 tables)** checkbox
 shown when it is checked and the table is 2 by 2; for larger tables a short
-note says the correction is off because the table is not 2 by 2), the shared
-style controls, and a color picker
+note says the correction is off because the table is not 2 by 2), the **Show
+Fisher exact p-value on graph** checkbox (shown only for 2 by 2 tables; larger
+tables show a short note that Fisher exact is available only for 2 by 2
+tables), the shared style controls, and a color picker
 plus hex text field for each of the first 50 count columns (same as the shared style and XY per-series
 color controls; invalid hex text shows an error on submit and is not sent),
 applies and persists params on **Update graph**, renders the figure with
@@ -209,14 +230,19 @@ axis title** (`y_axis_title`, default `Count`) so they keep the same meaning in
 both orientations. **Options used** lists the percent base, the orientation,
 the label wording (`percentage labels` for percent bars, `count labels` for
 count bars) with labels on or off, the hover expected counts and residuals
-when that option is on, and the chi-square test (or `chi-square test
-(Yates-corrected)` on a 2 by 2 table with Yates on) when that option is on.
-The panel submits `chi_square_yates_correction = false` for tables that are not
-2 by 2. If saved settings contain `chi_square_yates_correction = true` for a
+when that option is on, the chi-square test (or `chi-square test
+(Yates-corrected)` on a 2 by 2 table with Yates on) when that option is on, and
+`Fisher exact test` when Fisher exact is on and the table is 2 by 2. The panel
+submits `chi_square_yates_correction = false` and `show_fisher_exact = false`
+for tables that are not 2 by 2. If saved settings contain `chi_square_yates_correction = true` for a
 table that is not 2 by 2 (for example after the table structure changes), the
 panel shows the note, the figure and **Options used** say `chi-square test`
 without `(Yates-corrected)`, and the next **Update graph** saves
-`chi_square_yates_correction = false`.
+`chi_square_yates_correction = false`. If saved settings contain
+`show_fisher_exact = true` for a table that is not 2 by 2, the figure says
+`Fisher exact test: not available`, **Options used** says `Fisher exact test
+(not available)`, and the next **Update graph** saves `show_fisher_exact =
+false`.
 **Reset style** resets the style draft and per-column colors; defaults persist
 when the user next clicks **Update graph**.
 **Reset to defaults** calls `DELETE /api/tables/{table_id}/graphs/contingency/settings`
@@ -235,12 +261,16 @@ the request fails, an error is shown and the current panel state stays.
   the percent value-axis range and percent ticks, label font colors, and
   checks hover expected counts and Pearson residuals against the R
   `chisq.test` expected values and Pearson residuals (including the zero-total
-  case that shows `not available`), and checks the figure chi-square
-  annotation against the R `chisq.test` statistic, df, and p-value for each
-  fixture case, including the Yates-corrected cases and the unavailable case.
+  case that shows `not available`), checks the figure chi-square annotation
+  against the R `chisq.test` statistic, df, and p-value for each fixture case,
+  including the Yates-corrected cases and the unavailable case, and checks the
+  figure Fisher exact annotation against the R `fisher.test` two-sided
+  p-values for each fixture case, including non-2x2 and zero-total cases that
+  show `not available`.
 - **Layout tests:** `backend/tests/unit/test_contingency_graph_layout.py` covers the
-  bottom legend band, the annotation band below the title, top-margin growth for
-  a long title, and bottom-margin growth for a wide legend with long column
+  bottom legend band, the annotation band below the title, stacked chi-square
+  and Fisher exact annotations with extra top margin, top-margin growth for a
+  long title, and bottom-margin growth for a wide legend with long column
   titles.
 - **Unit tests:** `backend/tests/unit/test_contingency_graph.py` covers defaults,
   trace/layout contract, strict JSON, table sizes (1 row, 3 by 3, wide, blank
@@ -253,14 +283,16 @@ the request fails, an error is shown and the current panel state stays.
   colors and backgrounds, zero-total rows and columns, hover expected counts
   and Pearson residuals (count and percent bars, zero-total tables),   the chi-square annotation (uncorrected, Yates-corrected, Yates label ignored
   on non-2x2 tables, horizontal percent, one-row, zero-total, and empty
-  tables), series
-  color repetition (including the note for more than 50 count columns with and
+  tables), the Fisher exact annotation (2x2, both annotations stacked on
+  horizontal percent bars, non-2x2, zero-total, one-row, and empty tables),
+  series color repetition (including the note for more than 50 count columns with and
   without a color list),
   show-labels off, style application, HTML escaping, wrong table kind, and
   params validation.
 - **API tests:** `backend/tests/api/test_contingency_graphs.py` covers
   defaults/echo, explicit params/style/graph types, horizontal grouped and
-  percent bars, chi-square annotation and unavailable case, saved Yates on a
+  percent bars, chi-square annotation and unavailable case, Fisher exact
+  annotation and unavailable case, both annotations stacked, saved Yates on a
   non-2x2 table staying uncorrected, recomputation after cell edits, percent
   default title after a
   settings save/load, percent value-axis range and ticks, label font colors,

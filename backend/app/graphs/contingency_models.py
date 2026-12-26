@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field
 
 from app.graphs.models import FigurePayload, GraphExportParams, GraphStyle, HexColor
-from app.stats.contingency_models import ChiSquareResult
+from app.stats.contingency_models import ChiSquareResult, FisherExactResult
 
 __all__ = [
     "ContingencyGraphExportRequest",
@@ -47,6 +47,7 @@ class ContingencyGraphParams(BaseModel):
     show_expected_residuals: bool = False
     show_chi_square: bool = False
     chi_square_yates_correction: bool = False
+    show_fisher_exact: bool = False
     style: ContingencyGraphStyle = Field(default_factory=ContingencyGraphStyle)
 
 
@@ -71,4 +72,5 @@ class ContingencyGraphResult(BaseModel):
     column_labels: list[str]
     counts: list[list[int]]
     chi_square: ChiSquareResult | None = None
+    fisher_exact: FisherExactResult | None = None
     notes: list[str] = Field(default_factory=list)

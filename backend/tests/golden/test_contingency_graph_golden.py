@@ -232,6 +232,37 @@ def test_contingency_graph_chi_square_matches_r_golden() -> None:
         json.dumps(result.model_dump(), allow_nan=False)
 
 
+def test_contingency_graph_fisher_exact_matches_r_golden() -> None:
+    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+
+    for case in expected["cases"]:
+        data = _input(case["input_file"])
+        label = case["name"]
+        result = compute_contingency_graph(
+            data,
+            ContingencyGraphParams(show_fisher_exact=True),
+        )
+        expected_fisher = case["fisher_exact"]
+        assert result.params.show_fisher_exact is True, label
+        assert result.fisher_exact is not None, label
+        assert result.fisher_exact.available is expected_fisher["available"], label
+        annotation_text = result.figure.layout["annotations"][0]["text"]
+        if expected_fisher["available"]:
+            assert result.fisher_exact.p_value == pytest.approx(
+                expected_fisher["p_value"], rel=1e-5, abs=1e-12
+            ), label
+            assert annotation_text == (
+                f"Fisher exact (two-sided) p = {format_p_value(expected_fisher['p_value'])}"
+            ), label
+            assert result.notes == [], label
+        else:
+            assert annotation_text == "Fisher exact test: not available", label
+            assert result.notes == [
+                f"Fisher exact test is not available: {expected_fisher['note']}"
+            ], label
+        json.dumps(result.model_dump(), allow_nan=False)
+
+
 def test_contingency_graph_expected_and_residuals_match_r_golden() -> None:
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
 

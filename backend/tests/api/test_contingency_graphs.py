@@ -82,6 +82,7 @@ def test_contingency_graph_defaults_echo_counts_and_traces(app_factory) -> None:
             "show_expected_residuals": False,
             "show_chi_square": False,
             "chi_square_yates_correction": False,
+            "show_fisher_exact": False,
             "style": {
                 "color": "#2f6f9f",
                 "background_color": "#ffffff",
@@ -302,6 +303,67 @@ def test_contingency_graph_shows_chi_square_on_figure(app_factory) -> None:
         ]
 
 
+def test_contingency_graph_shows_fisher_exact_on_figure(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id)
+        response = client.post(
+            f"/api/tables/{table['id']}/graphs/contingency",
+            json={"show_fisher_exact": True},
+        )
+        assert response.status_code == 200
+        result = response.json()
+        assert result["params"]["show_fisher_exact"] is True
+        assert result["params"]["show_chi_square"] is False
+        assert result["chi_square"] is None
+        assert result["fisher_exact"]["available"] is True
+        assert result["fisher_exact"]["p_value"] == pytest.approx(0.004025455501528382)
+        annotations = result["figure"]["layout"]["annotations"]
+        assert [item["text"] for item in annotations] == ["Fisher exact (two-sided) p = 0.0040"]
+        assert result["notes"] == []
+
+        both = client.post(
+            f"/api/tables/{table['id']}/graphs/contingency",
+            json={"show_chi_square": True, "show_fisher_exact": True},
+        )
+        assert both.status_code == 200
+        both_result = both.json()
+        both_annotations = both_result["figure"]["layout"]["annotations"]
+        assert [item["text"] for item in both_annotations] == [
+            "Chi-square = 9.64286, df = 1, p = 0.0019",
+            "Fisher exact (two-sided) p = 0.0040",
+        ]
+        assert both_result["chi_square"]["available"] is True
+        assert both_result["fisher_exact"]["available"] is True
+        assert both_annotations[0]["yshift"] > 0
+        assert both_annotations[1]["y"] == 1.02
+        assert (
+            both_result["figure"]["layout"]["margin"]["t"]
+            > result["figure"]["layout"]["margin"]["t"]
+        )
+
+        larger = _create_table(
+            client,
+            project_id,
+            name="Larger counts",
+            rows=[["A", "1", "2"], ["B", "3", "4"], ["C", "5", "6"]],
+        )
+        unavailable = client.post(
+            f"/api/tables/{larger['id']}/graphs/contingency",
+            json={"show_fisher_exact": True},
+        )
+        assert unavailable.status_code == 200
+        unavailable_result = unavailable.json()
+        assert unavailable_result["params"]["show_fisher_exact"] is True
+        assert unavailable_result["fisher_exact"]["available"] is False
+        assert unavailable_result["figure"]["layout"]["annotations"][0]["text"] == (
+            "Fisher exact test: not available"
+        )
+        assert unavailable_result["notes"] == [
+            "Fisher exact test is not available: Fisher exact test requires a 2 by 2 table."
+        ]
+
+
 def test_contingency_graph_saved_yates_on_non_2x2_table_stays_uncorrected(app_factory) -> None:
     with app_factory("single_user") as client:
         project_id = _create_project(client)
@@ -470,6 +532,7 @@ def test_contingency_graph_validation_wrong_kind_and_missing_table(app_factory) 
             {"show_expected_residuals": "maybe"},
             {"show_chi_square": "maybe"},
             {"chi_square_yates_correction": "maybe"},
+            {"show_fisher_exact": "maybe"},
         ):
             response = client.post(f"/api/tables/{table['id']}/graphs/contingency", json=payload)
             assert response.status_code == 422, payload
@@ -539,6 +602,7 @@ def _contingency_params_payload() -> dict:
         "show_expected_residuals": True,
         "show_chi_square": True,
         "chi_square_yates_correction": False,
+        "show_fisher_exact": True,
         "style": {
             "color": "#aa3300",
             "background_color": "#fafafa",

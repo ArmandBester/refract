@@ -2666,6 +2666,7 @@ export interface ContingencyGraphParams {
   show_expected_residuals: boolean;
   show_chi_square: boolean;
   chi_square_yates_correction: boolean;
+  show_fisher_exact: boolean;
   style: ContingencyGraphStyle;
 }
 

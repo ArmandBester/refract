@@ -49,7 +49,9 @@ def test_contingency_graph_defaults_traces_layout_and_json() -> None:
     assert result.params.show_expected_residuals is False
     assert result.params.show_chi_square is False
     assert result.params.chi_square_yates_correction is False
+    assert result.params.show_fisher_exact is False
     assert result.chi_square is None
+    assert result.fisher_exact is None
     assert "annotations" not in result.figure.layout
     assert result.params.style.color == "#2f6f9f"
     assert result.params.style.x_axis_title == "Rows"
@@ -770,6 +772,7 @@ def test_contingency_graph_params_validation() -> None:
         {"show_expected_residuals": "maybe"},
         {"show_chi_square": "maybe"},
         {"chi_square_yates_correction": "maybe"},
+        {"show_fisher_exact": "maybe"},
     ):
         with pytest.raises(ValidationError):
             ContingencyGraphParams.model_validate(payload)

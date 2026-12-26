@@ -32,6 +32,7 @@ const DEFAULT_PARAMS: ContingencyGraphParams = {
   show_expected_residuals: false,
   show_chi_square: false,
   chi_square_yates_correction: false,
+  show_fisher_exact: false,
   style: DEFAULT_CONTINGENCY_STYLE,
 };
 
@@ -177,6 +178,9 @@ function ContingencyGraphPanelContent({
   const [chiSquareYates, setChiSquareYates] = useState(
     initialParams.chi_square_yates_correction,
   );
+  const [showFisherExact, setShowFisherExact] = useState(
+    initialParams.show_fisher_exact,
+  );
   const [applied, setApplied] = useState<ContingencyGraphParams>(initialParams);
   const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
     styleToDraft(initialParams.style),
@@ -231,6 +235,7 @@ function ContingencyGraphPanelContent({
       show_expected_residuals: showExpectedResiduals,
       show_chi_square: showChiSquare,
       chi_square_yates_correction: isTwoByTwo ? chiSquareYates : false,
+      show_fisher_exact: isTwoByTwo ? showFisherExact : false,
       style: {
         ...parsedStyle.style,
         series_colors: resolvedSeriesColors,
@@ -281,6 +286,7 @@ function ContingencyGraphPanelContent({
         setShowExpectedResiduals(defaults.show_expected_residuals);
         setShowChiSquare(defaults.show_chi_square);
         setChiSquareYates(defaults.chi_square_yates_correction);
+        setShowFisherExact(defaults.show_fisher_exact);
         setStyleDraft(styleToDraft(defaults.style));
         setSeriesColors(initialSeriesColors(defaults.style, columnTitles));
         setApplied(defaults);
@@ -325,8 +331,9 @@ function ContingencyGraphPanelContent({
             Built on the server from the current table. Each row is a category on
             the x-axis (or y-axis for horizontal bars) and each count column is
             one bar series. Bars show raw counts, or row or column percentages
-            for 100% stacked bars. The optional chi-square test result comes from
-            the same Python analysis as the contingency analysis panel.
+            for 100% stacked bars. The optional chi-square and Fisher exact test
+            results come from the same Python analysis as the contingency
+            analysis panel.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Updating graph…</span>}
@@ -457,6 +464,27 @@ function ContingencyGraphPanelContent({
               2.
             </p>
           )}
+          {isTwoByTwo && (
+            <div>
+              <label
+                htmlFor="contingency-graph-fisher-exact"
+                className="inline-check"
+              >
+                <input
+                  id="contingency-graph-fisher-exact"
+                  type="checkbox"
+                  checked={showFisherExact}
+                  onChange={(event) => setShowFisherExact(event.target.checked)}
+                />{" "}
+                Show Fisher exact p-value on graph
+              </label>
+            </div>
+          )}
+          {!isTwoByTwo && (
+            <p className="muted">
+              Fisher exact test is available only for 2 by 2 tables.
+            </p>
+          )}
         </div>
 
         <GraphStyleControls
@@ -553,6 +581,11 @@ function ContingencyGraphPanelContent({
               ? data.params.chi_square_yates_correction && isTwoByTwo
                 ? ", chi-square test (Yates-corrected)"
                 : ", chi-square test"
+              : ""}
+            {data.params.show_fisher_exact
+              ? isTwoByTwo
+                ? ", Fisher exact test"
+                : ", Fisher exact test (not available)"
               : ""}
             ,{" "}
             {data.params.style.series_colors.length > 0 && seriesColorCount > 0

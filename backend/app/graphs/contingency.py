@@ -33,6 +33,7 @@ from app.stats.contingency_models import (
     ContingencyInput,
     ContingencyInputError,
     ContingencyParams,
+    FisherExactResult,
 )
 
 __all__ = ["compute_contingency_graph"]
@@ -40,7 +41,7 @@ __all__ = ["compute_contingency_graph"]
 _LEGEND_ESTIMATE_WIDTH_PX = 600.0
 _LEGEND_CHAR_WIDTH_FACTOR = 0.6
 _LEGEND_ENTRY_PADDING_PX = 34.0
-_ROW_HEIGHT_FACTOR = 1.45
+_LINE_HEIGHT_FACTOR = 1.45
 _BASE_BOTTOM_MARGIN = 75
 _LEGEND_BOTTOM_OVERHEAD_PX = 72.0
 
@@ -67,14 +68,14 @@ def _expected_legend_rows(labels: list[str], font_size: float) -> int:
 def _layout_margins(
     style: ContingencyGraphStyle,
     *,
-    has_annotation: bool,
+    annotation_count: int,
     column_labels: list[str],
 ) -> dict[str, int]:
-    """Reserve top room for title and annotation, and bottom room for the legend."""
-    line_height = style.font_size * _ROW_HEIGHT_FACTOR
+    """Reserve top room for title and annotations, and bottom room for the legend."""
+    line_height = style.font_size * _LINE_HEIGHT_FACTOR
     top = 30.0 if not style.title else 55.0
-    if has_annotation:
-        annotation_band = line_height + 12.0
+    if annotation_count:
+        annotation_band = annotation_count * line_height + 12.0
         if style.title:
             top = max(top, 12.0 + line_height + annotation_band)
         else:
@@ -138,6 +139,20 @@ def _readable_text_color(background: str) -> str:
     return "#000000" if contrast_black >= contrast_white else "#ffffff"
 
 
+def _annotation_payload(text: str, style: ContingencyGraphStyle) -> dict[str, Any]:
+    return {
+        "text": escape_text(text),
+        "xref": "paper",
+        "yref": "paper",
+        "x": 0.0,
+        "y": 1.02,
+        "xanchor": "left",
+        "yanchor": "bottom",
+        "showarrow": False,
+        "font": {"size": style.font_size},
+    }
+
+
 def _chi_square_annotation(
     chi_square: ChiSquareResult,
     style: ContingencyGraphStyle,
@@ -159,17 +174,32 @@ def _chi_square_annotation(
         )
     else:
         text = "Chi-square test: not available"
-    return {
-        "text": escape_text(text),
-        "xref": "paper",
-        "yref": "paper",
-        "x": 0.0,
-        "y": 1.02,
-        "xanchor": "left",
-        "yanchor": "bottom",
-        "showarrow": False,
-        "font": {"size": style.font_size},
-    }
+    return _annotation_payload(text, style)
+
+
+def _fisher_exact_annotation(
+    fisher_exact: FisherExactResult,
+    style: ContingencyGraphStyle,
+) -> dict[str, Any]:
+    if fisher_exact.available and fisher_exact.p_value is not None:
+        text = f"Fisher exact (two-sided) p = {format_p_value(fisher_exact.p_value)}"
+    else:
+        text = "Fisher exact test: not available"
+    return _annotation_payload(text, style)
+
+
+def _stack_annotations(
+    annotations: list[dict[str, Any]],
+    font_size: float,
+) -> None:
+    """Stack annotations top to bottom in the shared band above the plot."""
+    if len(annotations) < 2:
+        return
+    line_height = round(font_size * _LINE_HEIGHT_FACTOR)
+    for index, annotation in enumerate(annotations):
+        shift = (len(annotations) - 1 - index) * line_height
+        if shift:
+            annotation["yshift"] = shift
 
 
 def _hover_stats_text(
@@ -218,15 +248,24 @@ def compute_contingency_graph(
         percent_rows = []
     style = params.style
     chi_square: ChiSquareResult | None = None
+    fisher_exact: FisherExactResult | None = None
     annotations: list[dict[str, Any]] = []
-    if params.show_chi_square and row_labels:
-        chi_square = compute_contingency(
+    if row_labels and (params.show_chi_square or params.show_fisher_exact):
+        analysis = compute_contingency(
             data,
             ContingencyParams(yates_correction=params.chi_square_yates_correction),
-        ).chi_square
-        if not chi_square.available:
-            notes.append(f"Chi-square test is not available: {chi_square.note}")
-        annotations.append(_chi_square_annotation(chi_square, style))
+        )
+        if params.show_chi_square:
+            chi_square = analysis.chi_square
+            if not chi_square.available:
+                notes.append(f"Chi-square test is not available: {chi_square.note}")
+            annotations.append(_chi_square_annotation(chi_square, style))
+        if params.show_fisher_exact:
+            fisher_exact = analysis.fisher_exact
+            if not fisher_exact.available:
+                notes.append(f"Fisher exact test is not available: {fisher_exact.note}")
+            annotations.append(_fisher_exact_annotation(fisher_exact, style))
+        _stack_annotations(annotations, style.font_size)
     if len(column_labels) > MAX_CONTINGENCY_SERIES_COLORS:
         if style.series_colors:
             notes.append(
@@ -333,7 +372,7 @@ def compute_contingency_graph(
     layout = category_layout(style, row_labels, annotations=annotations)
     layout["margin"] = _layout_margins(
         style,
-        has_annotation=bool(annotations),
+        annotation_count=len(annotations),
         column_labels=column_labels,
     )
     layout["legend"] = {
@@ -374,5 +413,6 @@ def compute_contingency_graph(
         column_labels=column_labels,
         counts=counts,
         chi_square=chi_square,
+        fisher_exact=fisher_exact,
         notes=notes,
     )
