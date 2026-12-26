@@ -83,14 +83,18 @@ def _validate_contingency_value(value: str | None, row_index: int, column_index:
         )
 
 
-def _validate_contingency_rows(columns: list[dict[str, Any]], rows: list[list[str | None]]) -> None:
-    if columns and columns[0].get("role") != "label":
-        return
+def _validate_contingency_rows(column_count: int, rows: list[list[str | None]]) -> None:
     for row_index, row in enumerate(rows):
-        if len(row) != len(columns):
-            continue
-        for column_index in range(1, len(columns)):
+        for column_index in range(1, column_count):
             _validate_contingency_value(row[column_index], row_index, column_index)
+
+
+def _import_role(kind: TableKind, index: int) -> str:
+    if kind == "xy":
+        return "x" if index == 0 else "y"
+    if kind == "contingency" and index == 0:
+        return "label"
+    return "value"
 
 
 def list_tables(db: Session, project_id: int) -> list[DataTable]:
@@ -155,22 +159,14 @@ def import_table(
     columns = [
         {
             "title": title,
-            "role": (
-                "x"
-                if (payload.kind == "xy" and index == 0)
-                else (
-                    "y"
-                    if payload.kind == "xy"
-                    else ("label" if (payload.kind == "contingency" and index == 0) else "value")
-                )
-            ),
+            "role": _import_role(payload.kind, index),
             "group": None,
         }
         for index, title in enumerate(titles)
     ]
     validate_columns(payload.kind, columns)
     if payload.kind == "contingency":
-        _validate_contingency_rows(columns, rows)
+        _validate_contingency_rows(len(columns), rows)
     table = DataTable(
         project_id=project.id,
         name=payload.name,
@@ -210,7 +206,7 @@ def update_table(db: Session, table: DataTable, payload: TableUpdate) -> DataTab
                     f"Row {row_index + 1} has {len(row)} cells; expected {width}"
                 )
         if kind == "contingency":
-            _validate_contingency_rows(table.columns, payload.rows)
+            _validate_contingency_rows(width, payload.rows)
         table.rows = [list(row) for row in payload.rows]
 
     db.commit()

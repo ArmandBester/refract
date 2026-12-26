@@ -1,24 +1,9 @@
-import type {
-  AssumptionCheck,
-  ContingencyResult,
-  EffectEstimate,
-} from "../api/client";
-
-function formatNumber(value: number | null | undefined, digits = 6): string {
-  if (value === null || value === undefined) return "—";
-  if (!Number.isFinite(value)) return String(value);
-  return Number(value.toPrecision(digits)).toString();
-}
-
-function formatP(value: number | null | undefined): string {
-  if (value === null || value === undefined) return "—";
-  if (value !== 0 && Math.abs(value) < 0.0001) return value.toExponential(3);
-  return formatNumber(value, 4);
-}
-
-function checkStatusLabel(status: AssumptionCheck["status"]): string {
-  return status === "not_applicable" ? "not applicable" : status;
-}
+import type { ContingencyResult, EffectEstimate } from "../api/client";
+import {
+  checkStatusLabel,
+  formatNumber,
+  formatP,
+} from "./nonlinearComparisonFormat";
 
 function EffectBlock({ title, effect }: { title: string; effect: EffectEstimate }) {
   return (

@@ -91,15 +91,7 @@ def _unavailable_effect(note: str) -> EffectEstimate:
     return EffectEstimate(available=False, note=note)
 
 
-def _chi_square(
-    counts: list[list[int]],
-    expected: list[list[float]] | None,
-    params: ContingencyParams,
-) -> ChiSquareResult:
-    if expected is None:
-        return _unavailable_chi(
-            "Every row and column needs a positive total.", params.yates_correction
-        )
+def _chi_square(counts: list[list[int]], params: ContingencyParams) -> ChiSquareResult:
     if len(counts) < 2 or len(counts[0]) < 2:
         return _unavailable_chi(
             "Chi-square test requires at least two rows and two columns.",
@@ -306,15 +298,29 @@ def compute_contingency(data: ContingencyInput, params: ContingencyParams) -> Co
         and all(total > 0 for total in row_totals)
         and all(total > 0 for total in column_totals)
     )
-    expected: list[list[float]] | None = None
     if positive_totals:
-        expected = [
+        expected: list[list[float]] | None = [
             [
                 row_totals[row_index] * column_totals[column_index] / grand_total
                 for column_index in range(len(column_labels))
             ]
             for row_index in range(len(counts))
         ]
+        chi_square = _chi_square(counts, params)
+        fisher_exact = _fisher_exact(counts)
+        odds_ratio = _effect_estimate(
+            counts, kind="odds_ratio", confidence_level=params.confidence_level
+        )
+        relative_risk = _effect_estimate(
+            counts, kind="relative_risk", confidence_level=params.confidence_level
+        )
+    else:
+        expected = None
+        note = "Every row and column needs a positive total."
+        chi_square = _unavailable_chi(note, params.yates_correction)
+        fisher_exact = _unavailable_fisher(note)
+        odds_ratio = _unavailable_effect(note)
+        relative_risk = _unavailable_effect(note)
     result = ContingencyResult(
         table_id=data.table_id,
         table_name=data.table_name,
@@ -327,21 +333,13 @@ def compute_contingency(data: ContingencyInput, params: ContingencyParams) -> Co
         column_totals=column_totals,
         grand_total=grand_total,
         expected=expected,
-        chi_square=_chi_square(counts, expected, params),
-        fisher_exact=_fisher_exact(counts),
-        odds_ratio=_effect_estimate(
-            counts, kind="odds_ratio", confidence_level=params.confidence_level
-        ),
-        relative_risk=_effect_estimate(
-            counts, kind="relative_risk", confidence_level=params.confidence_level
-        ),
+        chi_square=chi_square,
+        fisher_exact=fisher_exact,
+        odds_ratio=odds_ratio,
+        relative_risk=relative_risk,
         checks=[],
         summary="",
     )
-    if not positive_totals:
-        result.fisher_exact = _unavailable_fisher("Every row and column needs a positive total.")
-        result.odds_ratio = _unavailable_effect("Every row and column needs a positive total.")
-        result.relative_risk = _unavailable_effect("Every row and column needs a positive total.")
     result.checks = _build_checks(result)
     result.summary = _build_summary(result)
     return result
