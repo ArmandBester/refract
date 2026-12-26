@@ -2176,3 +2176,5 @@ panel and trace counts. Result views update their residual plot caption.
   inches and 144 dpi (1440 by 1296 px). The top, bottom, y-axis, and bar-label
   pixel checks scale their edge and gap thresholds with the export DPI and run
   against the exported PNG. Updated `docs/graphs/contingency.md`.
+- Review of `3c87f59`: confirmed the export PNG layout test and scale-aware
+  helpers; no code changes needed.
