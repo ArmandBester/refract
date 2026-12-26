@@ -134,7 +134,7 @@ def test_dark_text_runs_treat_transparent_rgba_as_background() -> None:
     assert mask[0, 1]
 
 
-def test_rendered_large_font_title_and_annotations_do_not_clip_or_overlap() -> None:
+def test_rendered_large_font_layout_does_not_clip_or_overlap() -> None:
     title = "A very long contingency figure title that stretches across the top of the graph"
     result = compute_contingency_graph(
         _input(),

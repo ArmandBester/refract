@@ -2149,3 +2149,5 @@ panel and trace counts. Result views update their residual plot caption.
   title, and the legend at 36 px. It finds the x-axis line, checks that the
   three bottom text bands stay separate, clear the axis and image edges, and
   do not clip at the bottom. Updated `docs/graphs/contingency.md`.
+- Review of `169c874`: renamed the rendered layout test to match its full
+  top-and-bottom coverage.
