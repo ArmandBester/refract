@@ -69,7 +69,8 @@ def compute_contingency_graph(
     if not row_labels:
         notes.append("The table has no rows to plot.")
 
-    if params.graph_type == "percent":
+    is_percent = params.graph_type == "percent"
+    if is_percent:
         base_labels = row_labels if params.percent_base == "row" else column_labels
         percent_rows = _percentages(counts, base_labels, params.percent_base, notes)
     else:
@@ -91,7 +92,7 @@ def compute_contingency_graph(
                 "customdata": escaped_rows,
                 "hovertemplate": f"%{{customdata}}<br>{escaped_column}: %{{y}}<extra></extra>",
             }
-            if params.graph_type == "percent":
+            if is_percent:
                 percentages = [row[column_index] for row in percent_rows]
                 percent_texts = [format_number(value) for value in percentages]
                 trace_args["y"] = percentages

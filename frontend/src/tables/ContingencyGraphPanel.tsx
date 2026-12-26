@@ -49,15 +49,7 @@ function percentAxisTitle(base: ContingencyPercentBase): string {
   return base === "column" ? "Percent of column" : "Percent of row";
 }
 
-function percentBaseLabel(value: ContingencyPercentBase): string {
-  return value === "column" ? "column percentages" : "row percentages";
-}
-
-const DEFAULT_AXIS_TITLES = [
-  "Count",
-  percentAxisTitle("row"),
-  percentAxisTitle("column"),
-];
+const DEFAULT_AXIS_TITLES = ["Count", "Percent of row", "Percent of column"];
 
 function syncAxisTitle(
   draft: GraphStyleDraft,
@@ -67,12 +59,12 @@ function syncAxisTitle(
   const expected =
     graphType === "percent" ? percentAxisTitle(percentBase) : "Count";
   if (
-    DEFAULT_AXIS_TITLES.includes(draft.y_axis_title) &&
-    draft.y_axis_title !== expected
+    draft.y_axis_title === expected ||
+    !DEFAULT_AXIS_TITLES.includes(draft.y_axis_title)
   ) {
-    return { ...draft, y_axis_title: expected };
+    return draft;
   }
-  return draft;
+  return { ...draft, y_axis_title: expected };
 }
 
 const SETTINGS_FALLBACK =
@@ -406,7 +398,7 @@ function ContingencyGraphPanelContent({
           <p className="muted">
             Options used: {graphTypeLabel(data.params.graph_type)}
             {data.params.graph_type === "percent"
-              ? `, ${percentBaseLabel(data.params.percent_base)}`
+              ? `, ${data.params.percent_base} percentages`
               : ""}
             , count labels{" "}
             {data.params.show_labels ? "on" : "off"},{" "}
