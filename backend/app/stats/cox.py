@@ -46,7 +46,15 @@ def _parse_event(text: str, row_index: int) -> int:
 
 
 def _predictor_columns(columns: list[CoxColumn]) -> list[tuple[int, str, str]]:
+    if len(columns) < 2:
+        raise CoxInputError(
+            "Survival tables need the first column as time and the second column as event."
+        )
     roles = [column.role for column in columns]
+    if roles[0] != "time" or roles[1] != "event":
+        raise CoxInputError(
+            "Survival tables need the first column as time and the second column as event."
+        )
     group_seen = False
     predictors: list[tuple[int, str, str]] = []
     for index in range(2, len(columns)):
@@ -63,10 +71,6 @@ def _predictor_columns(columns: list[CoxColumn]) -> list[tuple[int, str, str]]:
                 "and only group or covariate columns after the event column."
             )
         predictors.append((index, role, columns[index].title))
-    if len(columns) < 2 or roles[0] != "time" or roles[1] != "event":
-        raise CoxInputError(
-            "Survival tables need the first column as time and the second column as event."
-        )
     return predictors
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 import numpy as np
@@ -22,20 +23,27 @@ class CoxFitResult:
     null_log_likelihood: float
 
 
-def _terms(
-    beta: np.ndarray,
-    design: np.ndarray,
+def _risk_sets(
     time: np.ndarray,
     event: np.ndarray,
-    ties: str,
-) -> tuple[float, np.ndarray, np.ndarray]:
-    n_coefficients = design.shape[1]
-    eta = design @ beta
-    weights = np.exp(eta)
-    log_likelihood = 0.0
-    gradient = np.zeros(n_coefficients, dtype=float)
-    information = np.zeros((n_coefficients, n_coefficients), dtype=float)
-    for current_time in sorted(set(time[event == 1])):
+    design: np.ndarray,
+    weights: np.ndarray,
+) -> Iterator[
+    tuple[
+        float,
+        np.ndarray,
+        int,
+        float,
+        float,
+        np.ndarray,
+        np.ndarray,
+        np.ndarray,
+        np.ndarray,
+        np.ndarray,
+    ]
+]:
+    """Yield per-event-time risk-set summaries shared by fit and PH test."""
+    for current_time in sorted(set(float(value) for value in time[event == 1])):
         at_risk = time >= current_time
         deaths = (time == current_time) & (event == 1)
         deaths_count = int(deaths.sum())
@@ -49,8 +57,28 @@ def _terms(
         sdd = (weights[deaths, None, None] * design[deaths, :, None] * design[deaths, None, :]).sum(
             axis=0
         )
-        log_likelihood += float(eta[deaths].sum())
-        gradient += design[deaths].sum(axis=0)
+        death_design = design[deaths].sum(axis=0)
+        yield current_time, deaths, deaths_count, s0, s1, sx, sd, sxx, sdd, death_design
+
+
+def _terms(
+    beta: np.ndarray,
+    design: np.ndarray,
+    time: np.ndarray,
+    event: np.ndarray,
+    ties: str,
+) -> tuple[float, np.ndarray, np.ndarray]:
+    n_coefficients = design.shape[1]
+    eta = design @ beta
+    weights = np.exp(eta)
+    log_likelihood = 0.0
+    gradient = np.zeros(n_coefficients, dtype=float)
+    information = np.zeros((n_coefficients, n_coefficients), dtype=float)
+    for _current_time, deaths, deaths_count, s0, s1, sx, sd, sxx, sdd, death_design in _risk_sets(
+        time, event, design, weights
+    ):
+        log_likelihood += float((design[deaths] @ beta).sum())
+        gradient += death_design
         if ties == "efron":
             for step in range(deaths_count):
                 fraction = step / deaths_count
@@ -172,21 +200,10 @@ def ph_test(
     i11 = np.zeros((n_coefficients, n_coefficients), dtype=float)
     i12 = np.zeros((n_coefficients, n_coefficients), dtype=float)
     i22 = np.zeros((n_coefficients, n_coefficients), dtype=float)
-    for current_time in sorted(set(float(value) for value in time[event == 1])):
-        at_risk = time >= current_time
-        deaths = (time == current_time) & (event == 1)
-        deaths_count = int(deaths.sum())
-        s0 = float(weights[at_risk].sum())
-        s1 = float(weights[deaths].sum())
-        sx = (weights[at_risk, None] * design[at_risk]).sum(axis=0)
-        sd = (weights[deaths, None] * design[deaths]).sum(axis=0)
-        sxx = (
-            weights[at_risk, None, None] * design[at_risk, :, None] * design[at_risk, None, :]
-        ).sum(axis=0)
-        sdd = (weights[deaths, None, None] * design[deaths, :, None] * design[deaths, None, :]).sum(
-            axis=0
-        )
-        score = design[deaths].sum(axis=0)
+    for current_time, _deaths, deaths_count, s0, s1, sx, sd, sxx, sdd, death_design in _risk_sets(
+        time, event, design, weights
+    ):
+        score = death_design.copy()
         covariance = np.zeros((n_coefficients, n_coefficients), dtype=float)
         if ties == "efron":
             for step in range(deaths_count):
