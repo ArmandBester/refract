@@ -72,6 +72,11 @@ function defaultColumn(kind: TableKind, index: number): ColumnSpec {
     if (index === 0) return { title: "Row", role: "label", group: null };
     return { title: `Column ${index}`, role: "value", group: null };
   }
+  if (kind === "survival") {
+    if (index === 0) return { title: "Time", role: "time", group: null };
+    if (index === 1) return { title: "Event", role: "event", group: null };
+    return { title: "Group", role: "group", group: null };
+  }
   return { title: `Column ${index + 1}`, role: "value", group: null };
 }
 
@@ -98,6 +103,17 @@ function columnsValid(kind: TableKind, columns: ColumnSpec[]): string | null {
     }
     if (columns.length < 3) {
       return "Contingency tables need at least two count columns.";
+    }
+  }
+  if (kind === "survival") {
+    if (columns.length < 2 || columns.length > 3) {
+      return "Survival tables need a time column, an event column, and an optional group column.";
+    }
+    if (columns[0]?.role !== "time" || columns[1]?.role !== "event") {
+      return "Survival tables need the time column first and the event column second.";
+    }
+    if (columns.length === 3 && columns[2]?.role !== "group") {
+      return "Only the third survival column may be the group column.";
     }
   }
   return null;

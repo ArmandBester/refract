@@ -2231,3 +2231,27 @@ panel and trace counts. Result views update their residual plot caption.
 - Added regression tests in `backend/tests/unit/test_repeated_measures_mixed_model.py`
   that treat `RuntimeWarning` as an error for zero, constant, single-row, tiny,
   huge, and ordinary inputs. Updated `docs/stats/repeated-measures-mixed-model.md`.
+
+### Phase 4 — Survival tables: Kaplan-Meier and log-rank
+
+- Added table kind `survival` with a time column first (`role` = `time`), an
+  event column second (`event`), and an optional group column third (`group`).
+  New tables default to `Time`, `Event`, `Group` and ten rows. Negative or
+  non-numeric times and events other than 0 or 1 return HTTP 422 on table
+  create/update, cell updates, and CSV import; blank cells are allowed.
+- Added `app.stats.survival` and `survival_models`: Kaplan-Meier curves with
+  number at risk, events, censored counts, Greenwood standard errors, log
+  confidence intervals, medians with confidence limits, and restricted mean
+  survival time to the largest observed time; log-rank test for two or more
+  groups. Blank groups join `All`; rows with time 0 are excluded with a note.
+  Explicit `alpha` and `confidence_level` are echoed in results.
+- Added `POST /api/tables/{table_id}/analyses/survival`, registered the
+  `survival` analysis key for saved analyses and async jobs, and added the
+  frontend `SurvivalPanel` and `SurvivalResultView` on survival tables plus
+  Survival options for table create and CSV import.
+- Added R golden fixture `backend/tests/golden/survival/` (ten cases, generated
+  by `generate.R` with R survival 3.8.13), golden tests against R, unit tests,
+  and API tests for validation, analysis, owner scoping, saved analyses, and
+  async jobs. Documented formulas, references, and limits in
+  `docs/stats/survival.md`. A Kaplan-Meier graph with censor marks, the
+  log-rank trend test, and Cox proportional hazards remain follow-up slices.

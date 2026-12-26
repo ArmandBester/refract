@@ -43,6 +43,7 @@ from app.stats.repeated_measures_simple_effects import RepeatedMeasuresSimpleEff
 from app.stats.repeated_measures_two_way_anova import RepeatedMeasuresTwoWayAnovaParams
 from app.stats.rout import RoutParams
 from app.stats.simple_linear_regression_models import SimpleLinearRegressionParams
+from app.stats.survival import SurvivalParams
 from app.stats.tamhane_t2 import TamhaneT2Params
 from app.stats.trend_test import TrendTestParams
 from app.stats.tukey_hsd import TukeyHsdParams
@@ -73,6 +74,12 @@ ANALYSIS_SPECS: dict[str, AnalysisSpec] = {
         "Contingency table analysis",
         ContingencyParams,
         analysis_service.contingency_table,
+    ),
+    "survival": AnalysisSpec(
+        "survival",
+        "Survival analysis",
+        SurvivalParams,
+        analysis_service.survival_table,
     ),
     "rout": AnalysisSpec("rout", "ROUT outlier detection", RoutParams, analysis_service.rout_table),
     "two-group": AnalysisSpec(

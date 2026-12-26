@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from sqlalchemy import select
@@ -43,6 +44,15 @@ def validate_columns(kind: TableKind, columns: list[dict[str, Any]]) -> None:
             )
         if len(columns) < 3:
             raise TableValidationError("Contingency tables need at least two count columns")
+    elif kind == "survival":
+        valid_layout = len(columns) in (2, 3) and roles[0] == "time" and roles[1] == "event"
+        if valid_layout and len(columns) == 3 and roles[2] != "group":
+            valid_layout = False
+        if not valid_layout:
+            raise TableValidationError(
+                "Survival tables need a time column first, an event column second, "
+                "and an optional group column third"
+            )
     elif any(role != "value" for role in roles):
         raise TableValidationError("Column and grouped tables only allow value columns")
 
@@ -63,6 +73,12 @@ def default_columns(kind: TableKind) -> list[dict[str, Any]]:
             {"title": "Row", "role": "label", "group": None},
             {"title": "Column 1", "role": "value", "group": None},
             {"title": "Column 2", "role": "value", "group": None},
+        ]
+    if kind == "survival":
+        return [
+            {"title": "Time", "role": "time", "group": None},
+            {"title": "Event", "role": "event", "group": None},
+            {"title": "Group", "role": "group", "group": None},
         ]
     return [
         {"title": "Column 1", "role": "value", "group": None},
@@ -89,11 +105,41 @@ def _validate_contingency_rows(column_count: int, rows: list[list[str | None]]) 
             _validate_contingency_value(row[column_index], row_index, column_index)
 
 
+def _validate_survival_value(role: object, value: str | None, row_index: int) -> None:
+    if value is None:
+        return
+    text = value.strip()
+    if text == "":
+        return
+    if role == "time":
+        try:
+            parsed = float(text)
+        except ValueError as exc:
+            raise TableValidationError(
+                f"Time in row {row_index + 1} must be a non-negative number"
+            ) from exc
+        if not math.isfinite(parsed) or parsed < 0.0:
+            raise TableValidationError(f"Time in row {row_index + 1} must be a non-negative number")
+    elif role == "event" and text not in {"0", "1"}:
+        raise TableValidationError(
+            f"Event in row {row_index + 1} must be 0 (censored) or 1 (event)"
+        )
+
+
+def _validate_survival_rows(columns: list[dict[str, Any]], rows: list[list[str | None]]) -> None:
+    for row_index, row in enumerate(rows):
+        for column_index, column in enumerate(columns):
+            value = row[column_index] if column_index < len(row) else None
+            _validate_survival_value(column.get("role"), value, row_index)
+
+
 def _import_role(kind: TableKind, index: int) -> str:
     if kind == "xy":
         return "x" if index == 0 else "y"
     if kind == "contingency" and index == 0:
         return "label"
+    if kind == "survival":
+        return ("time", "event", "group")[min(index, 2)]
     return "value"
 
 
@@ -167,6 +213,8 @@ def import_table(
     validate_columns(payload.kind, columns)
     if payload.kind == "contingency":
         _validate_contingency_rows(len(columns), rows)
+    if payload.kind == "survival":
+        _validate_survival_rows(columns, rows)
     table = DataTable(
         project_id=project.id,
         name=payload.name,
@@ -207,6 +255,8 @@ def update_table(db: Session, table: DataTable, payload: TableUpdate) -> DataTab
                 )
         if kind == "contingency":
             _validate_contingency_rows(width, payload.rows)
+        if kind == "survival":
+            _validate_survival_rows(table.columns, payload.rows)
         table.rows = [list(row) for row in payload.rows]
 
     db.commit()
@@ -227,6 +277,9 @@ def apply_cell_updates(db: Session, table: DataTable, updates: list[CellUpdate])
             )
         if contingency and table.columns[update.col].get("role") != "label":
             _validate_contingency_value(update.value, update.row, update.col)
+        if table.kind == "survival":
+            role = table.columns[update.col].get("role")
+            _validate_survival_value(role, update.value, update.row)
         new_rows[update.row][update.col] = update.value
     table.rows = new_rows
     db.commit()

@@ -21,6 +21,7 @@ import GraphPanel from "./GraphPanel";
 import GroupedGraphPanel from "./GroupedGraphPanel";
 import ContingencyGraphPanel from "./ContingencyGraphPanel";
 import ContingencyPanel from "./ContingencyPanel";
+import SurvivalPanel from "./SurvivalPanel";
 import KruskalWallisPanel from "./KruskalWallisPanel";
 import MultipleTTestPanel from "./MultipleTTestPanel";
 import OneSamplePanel from "./OneSamplePanel";
@@ -50,6 +51,7 @@ const KIND_LABELS = {
   xy: "XY",
   grouped: "Grouped",
   contingency: "Contingency",
+  survival: "Survival",
 } as const;
 
 function errorMessage(error: unknown): string {
@@ -207,6 +209,8 @@ export default function TablePage() {
             columnCount={contingencyColumnTitles.length}
           />
         </>
+      ) : table.kind === "survival" ? (
+        <SurvivalPanel tableId={table.id} revision={revision} />
       ) : (
         <>
           <GroupedGraphPanel tableId={table.id} revision={revision} />

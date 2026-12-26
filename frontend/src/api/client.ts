@@ -24,8 +24,15 @@ export interface Project {
   updated_at: string;
 }
 
-export type TableKind = "column" | "xy" | "grouped" | "contingency";
-export type ColumnRole = "x" | "y" | "value" | "label";
+export type TableKind = "column" | "xy" | "grouped" | "contingency" | "survival";
+export type ColumnRole =
+  | "x"
+  | "y"
+  | "value"
+  | "label"
+  | "time"
+  | "event"
+  | "group";
 export type DelimiterChoice = "auto" | "," | "\t" | ";";
 
 export interface ColumnSpec {
@@ -382,6 +389,80 @@ export function computeContingency(
   params: ContingencyParams,
 ): Promise<ContingencyResult> {
   return runAnalysisJob<ContingencyResult>(tableId, "contingency", params);
+}
+
+export interface SurvivalParams {
+  alpha: number;
+  confidence_level: number;
+}
+
+export interface SurvivalRows {
+  total_rows: number;
+  subjects: number;
+  groups: number;
+  events: number;
+  censored: number;
+  missing_rows: number;
+  zero_time_rows: number;
+}
+
+export interface KaplanMeierPoint {
+  time: number;
+  n_at_risk: number;
+  events: number;
+  censored: number;
+  survival: number;
+  standard_error: number | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+}
+
+export interface KaplanMeierCurve {
+  group: string;
+  subjects: number;
+  events: number;
+  censored: number;
+  median_survival: number | null;
+  median_ci_lower: number | null;
+  median_ci_upper: number | null;
+  rmst: number | null;
+  points: KaplanMeierPoint[];
+}
+
+export interface LogRankGroup {
+  group: string;
+  subjects: number;
+  events: number;
+  expected_events: number | null;
+}
+
+export interface LogRankResult {
+  available: boolean;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  groups: LogRankGroup[];
+  note: string | null;
+}
+
+export interface SurvivalResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: SurvivalParams;
+  rows: SurvivalRows;
+  curves: KaplanMeierCurve[];
+  log_rank: LogRankResult;
+  notes: string[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeSurvival(
+  tableId: number | string,
+  params: SurvivalParams,
+): Promise<SurvivalResult> {
+  return runAnalysisJob<SurvivalResult>(tableId, "survival", params);
 }
 
 export type OneSampleTest = "t" | "wilcoxon";

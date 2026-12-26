@@ -30,6 +30,7 @@ import type {
   RepeatedMeasuresTwoWayAnovaResult,
   RoutResult,
   SimpleLinearRegressionResult,
+  SurvivalResult,
   TamhaneT2Result,
   TrendTestResult,
   TukeyHsdResult,
@@ -65,6 +66,7 @@ import RepeatedMeasuresSimpleEffectsResultView from "./RepeatedMeasuresSimpleEff
 import RepeatedMeasuresTwoWayAnovaResultView from "./RepeatedMeasuresTwoWayAnovaResultView";
 import RoutResultView from "./RoutResultView";
 import SimpleLinearRegressionResultView from "./SimpleLinearRegressionResultView";
+import SurvivalResultView from "./SurvivalResultView";
 import TamhaneT2ResultView from "./TamhaneT2ResultView";
 import TrendTestResultView from "./TrendTestResultView";
 import TukeyHsdResultView from "./TukeyHsdResultView";
@@ -75,6 +77,7 @@ const VIEWS: Record<string, (result: unknown) => ReactNode> = {
   descriptive: (result) => <DescriptiveResultView result={result as DescriptiveResult} />,
   "one-sample": (result) => <OneSampleResultView result={result as OneSampleResult} />,
   contingency: (result) => <ContingencyResultView result={result as ContingencyResult} />,
+  survival: (result) => <SurvivalResultView result={result as SurvivalResult} />,
   rout: (result) => <RoutResultView result={result as RoutResult} />,
   "two-group": (result) => <TwoGroupResultView result={result as TwoGroupResult} />,
   "multiple-t-tests": (result) => (

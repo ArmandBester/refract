@@ -39,6 +39,7 @@ EXPECTED_KEYS = {
     "holm-sidak",
     "dunnett-t3",
     "contingency",
+    "survival",
 }
 
 

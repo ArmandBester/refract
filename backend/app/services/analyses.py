@@ -218,6 +218,13 @@ from app.stats.simple_linear_regression_models import (
     SimpleLinearRegressionParams,
     SimpleLinearRegressionResult,
 )
+from app.stats.survival import (
+    SurvivalColumn,
+    SurvivalInput,
+    SurvivalParams,
+    SurvivalResult,
+    compute_survival,
+)
 from app.stats.tamhane_t2 import (
     TamhaneT2Column,
     TamhaneT2Input,
@@ -339,6 +346,32 @@ def table_to_contingency_input(table: DataTable) -> ContingencyInput:
 def contingency_table(table: DataTable, params: ContingencyParams) -> ContingencyResult:
     """Run the contingency table analysis on a table snapshot."""
     return compute_contingency(table_to_contingency_input(table), params)
+
+
+def table_to_survival_input(table: DataTable) -> SurvivalInput:
+    columns: list[SurvivalColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            SurvivalColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return SurvivalInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def survival_table(table: DataTable, params: SurvivalParams) -> SurvivalResult:
+    """Run the survival analysis on a table snapshot."""
+    return compute_survival(table_to_survival_input(table), params)
 
 
 def table_to_multiple_t_input(table: DataTable) -> MultipleTInput:
@@ -1164,6 +1197,8 @@ __all__ = [
     "ColumnStats",
     "contingency_table",
     "describe_table",
+    "survival_table",
+    "table_to_survival_input",
     "dunn_posthoc_table",
     "dunnett_table",
     "friedman_table",

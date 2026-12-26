@@ -130,6 +130,10 @@ from app.stats.simple_linear_regression_models import (
     SimpleLinearRegressionParams,
     SimpleLinearRegressionResult,
 )
+from app.stats.survival import (
+    SurvivalParams,
+    SurvivalResult,
+)
 from app.stats.tamhane_t2 import (
     TamhaneT2Params,
     TamhaneT2Result,
@@ -214,6 +218,22 @@ def contingency_analysis(
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else ContingencyParams()
     return _run_analysis(db, executor, table, "contingency", resolved, ContingencyResult)
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/survival",
+    response_model=SurvivalResult,
+)
+def survival_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    executor: AnalysisExecutorDep,
+    params: SurvivalParams | None = Body(default=None),
+) -> SurvivalResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else SurvivalParams()
+    return _run_analysis(db, executor, table, "survival", resolved, SurvivalResult)
 
 
 @router.post(
