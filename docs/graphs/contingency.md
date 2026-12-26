@@ -138,8 +138,8 @@ pages. It loads saved settings on mount, offers the graph-type selector
 (**Grouped bars**, **Stacked bars**, **100% stacked bars**), the bar-labels
 checkbox (shown as **Show count labels** for grouped and stacked bars and as
 **Show percentage labels** for 100% stacked bars), the **Show expected counts
-and residuals on hover** checkbox, the shared style controls, and a color picker plus hex text field for
-each of the first 50 count columns (same as the shared style and XY per-series
+and residuals on hover** checkbox, the shared style controls, and a color picker
+plus hex text field for each of the first 50 count columns (same as the shared style and XY per-series
 color controls; invalid hex text shows an error on submit and is not sent),
 applies and persists params on **Update graph**, renders the figure with
 `PlotlyChart`, and exports through `GraphExportControls`.
