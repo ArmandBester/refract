@@ -62,6 +62,12 @@ export default function NonlinearParameterComparisonPanel({
     equation === "custom" ? customParameterNamesFromDraft(customParametersDraft) : null;
   const parameters = customNames ?? nonlinearParameterNames(equation);
 
+  const applyParametersDraft = (next: string) => {
+    setCustomParametersDraft(next);
+    const names = customParameterNamesFromDraft(next);
+    setParameter((current) => (names.includes(current) ? current : names[0] ?? ""));
+  };
+
   const resultQuery = useQuery({
     queryKey: ["nonlinear-parameter-comparison", tableId, revision, applied],
     queryFn: () => computeNonlinearParameterComparison(tableId, applied),
@@ -213,14 +219,9 @@ export default function NonlinearParameterComparisonPanel({
             idPrefix="np-compare"
             onSelect={(saved) => {
               setCustomExpression(saved.expression);
-              setCustomParametersDraft(saved.parameters.join(", "));
+              applyParametersDraft(saved.parameters.join(", "));
               setConstraintDrafts({});
               setInitialValues({});
-              setParameter((current) =>
-                saved.parameters.includes(current)
-                  ? current
-                  : saved.parameters[0] ?? "",
-              );
             }}
           />
           <XyCustomEquationFields
@@ -228,13 +229,7 @@ export default function NonlinearParameterComparisonPanel({
             expression={customExpression}
             onExpressionChange={setCustomExpression}
             parametersDraft={customParametersDraft}
-            onParametersChange={(next) => {
-              setCustomParametersDraft(next);
-              const names = customParameterNamesFromDraft(next);
-              setParameter((current) =>
-                names.includes(current) ? current : names[0] ?? "",
-              );
-            }}
+            onParametersChange={applyParametersDraft}
           />
         </>
       )}

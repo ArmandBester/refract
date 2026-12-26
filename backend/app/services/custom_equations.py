@@ -11,6 +11,7 @@ from app.stats.nonlinear_regression_custom import CustomEquation
 
 MAX_SAVED_CUSTOM_EQUATIONS = 50
 MAX_NAME_LENGTH = 120
+DUPLICATE_NAME_DETAIL = "A saved custom equation with this name already exists in the project."
 
 
 class SavedCustomEquationError(ValueError):
@@ -57,6 +58,16 @@ def _name_taken(
     return db.scalar(stmt) is not None
 
 
+def _commit(db: Session, equation: SavedCustomEquation) -> SavedCustomEquation:
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise SavedCustomEquationConflict(DUPLICATE_NAME_DETAIL) from exc
+    db.refresh(equation)
+    return equation
+
+
 def list_saved_custom_equations(db: Session, project_id: int) -> list[SavedCustomEquation]:
     return list(
         db.scalars(
@@ -96,9 +107,7 @@ def create_saved_custom_equation(
         )
     name = _clean_name(payload.name)
     if _name_taken(db, project.id, name):
-        raise SavedCustomEquationConflict(
-            "A saved custom equation with this name already exists in the project."
-        )
+        raise SavedCustomEquationConflict(DUPLICATE_NAME_DETAIL)
     expression, parameters = _clean_equation(payload.expression, payload.parameters)
     equation = SavedCustomEquation(
         project_id=project.id,
@@ -107,15 +116,7 @@ def create_saved_custom_equation(
         parameters=parameters,
     )
     db.add(equation)
-    try:
-        db.commit()
-    except IntegrityError as exc:
-        db.rollback()
-        raise SavedCustomEquationConflict(
-            "A saved custom equation with this name already exists in the project."
-        ) from exc
-    db.refresh(equation)
-    return equation
+    return _commit(db, equation)
 
 
 def update_saved_custom_equation(
@@ -125,29 +126,15 @@ def update_saved_custom_equation(
 ) -> SavedCustomEquation:
     name = _clean_name(payload.name) if payload.name is not None else equation.name
     if _name_taken(db, equation.project_id, name, exclude_id=equation.id):
-        raise SavedCustomEquationConflict(
-            "A saved custom equation with this name already exists in the project."
-        )
-    expression = equation.expression
-    parameters = list(equation.parameters)
-    if payload.expression is not None:
-        expression = payload.expression
-    if payload.parameters is not None:
-        parameters = payload.parameters
+        raise SavedCustomEquationConflict(DUPLICATE_NAME_DETAIL)
+    expression = payload.expression if payload.expression is not None else equation.expression
+    parameters = payload.parameters if payload.parameters is not None else list(equation.parameters)
     if payload.expression is not None or payload.parameters is not None:
         expression, parameters = _clean_equation(expression, parameters)
     equation.name = name
     equation.expression = expression
     equation.parameters = parameters
-    try:
-        db.commit()
-    except IntegrityError as exc:
-        db.rollback()
-        raise SavedCustomEquationConflict(
-            "A saved custom equation with this name already exists in the project."
-        ) from exc
-    db.refresh(equation)
-    return equation
+    return _commit(db, equation)
 
 
 def delete_saved_custom_equation(db: Session, equation: SavedCustomEquation) -> None:
