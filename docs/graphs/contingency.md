@@ -144,10 +144,10 @@ to match `percent_base`; any other `y_axis_title` is used as given.
   Each line is HTML-escaped. Titles within the line limit are unchanged, and
   `params.style.title` keeps the full title. The figure title is anchored at
   the top of the figure (`yref = "container"`, `y = 1.0`, `yanchor = "top"`)
-  with top padding `max(30, round(2.1 * font_size))` px. The top margin grows with the title line
-  height and font size for each title line, both with and without annotations,
-  so wrapped titles do not clip at the top or overlap the annotations or plot
-  area.
+  with top padding `max(30, round(2.1 * font_size))` px. The top margin
+  grows with the title line height and font size for each title line, both
+  with and without annotations, so wrapped titles do not clip at the top or
+  overlap the annotations or plot area.
 - Annotation text (chi-square, Fisher exact, and unavailable lines) wraps at
   word boundaries using the same font-scaled line limit as the title
   (`max(1, round(60 * 14 / font_size))` characters, for example 23 at 36 px),
