@@ -2207,3 +2207,14 @@ panel and trace counts. Result views update their residual plot caption.
   159 px, giving 11 px bottom clearance instead of 32 px. The `Groups` fixture
   clips at the earlier 75 px margin, so it still catches the bug. Updated the
   formula in this log.
+- Added `backend/tests/unit/test_graph_layout_matrix.py`: browser and PNG export
+  layout checks for Column, XY, Grouped, Volcano, and Contingency graphs at 15,
+  16, and 48 px fonts. Browser checks load the backend figure JSON with the local
+  Plotly.js bundle in headless Chrome and inspect screenshot pixels, avoiding
+  line-box padding that differs from visible text. Shared checks run top, bottom,
+  and left-axis assertions for Column, XY, Grouped, and Contingency; Volcano uses
+  edge-clearance bounds because wrapped legend rows and rotated tick labels make
+  fixed text-run counts brittle. Updated the shared axis-line detector to find
+  the bottom-most full-width line and added a left-axis bounds check for the
+  matrix while keeping the stricter left-axis block checks for existing tests.
+  No new dependency was added.

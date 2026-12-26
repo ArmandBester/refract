@@ -315,7 +315,8 @@ the request fails, an error is shown and the current panel state stays.
   `render_graph_export` at 10 by 9 inches and 144 dpi (1440 by 1296 px). The
   checks verify separate text lines, side-by-side gaps within a row, no
   clipping at the image or plot edges, and no overlap with the plot or with
-  each other.
+  each other. `backend/tests/unit/test_graph_layout_matrix.py` also checks
+  Contingency browser screenshots and exported PNGs at 15, 16, and 48 px.
 - **Unit tests:** `backend/tests/unit/test_contingency_graph.py` covers defaults,
   trace/layout contract, strict JSON, table sizes (1 row, 3 by 3, wide, blank
   cells), zero rows, all-zero counts, grouped/stacked/percent bar types, vertical

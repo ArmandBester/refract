@@ -280,8 +280,9 @@ are computed in TypeScript or by Plotly.js.
   (including an x-axis title with a descender), and the histogram legend for clipping,
   overlap, and side-by-side text gaps.
 - **Not numerically validated:** violin density curves (display only, deterministic
-  SciPy KDE behavior covered by unit tests); style/layout rendering in a real browser
-  has not been screenshot-tested in this environment.
+  SciPy KDE behavior covered by unit tests). Browser screenshot and exported PNG layout
+  checks for Column bar graphs at 15, 16, and 48 px fonts live in
+  `backend/tests/unit/test_graph_layout_matrix.py`.
 
 ### Known limitations and conventions
 

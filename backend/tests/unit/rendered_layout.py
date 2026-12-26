@@ -121,21 +121,17 @@ def column_blocks(columns: np.ndarray, *, max_gap: int) -> list[tuple[int, int]]
 
 
 def axis_geometry(image: np.ndarray) -> tuple[int, int, int]:
-    axis_mask = neutral_mask(image, max_brightness=200)
-    axis_row = int(np.argmax(axis_mask.sum(axis=1)))
-    row_blocks = column_blocks(np.flatnonzero(axis_mask[axis_row]), max_gap=0)
-    plot_left, plot_right = max(row_blocks, key=lambda block: block[1] - block[0])
-    if plot_right - plot_left >= image.shape[1] * 0.5:
-        return axis_row, plot_left, plot_right
-    grid_mask = neutral_mask(image, max_brightness=250)
-    for row in range(image.shape[0] - 1, -1, -1):
-        blocks = column_blocks(np.flatnonzero(grid_mask[row]), max_gap=0)
-        if not blocks:
-            continue
-        block = max(blocks, key=lambda item: item[1] - item[0])
-        if block[1] - block[0] >= image.shape[1] * 0.5:
-            return row, block[0], block[1]
-    return axis_row, plot_left, plot_right
+    for max_brightness in (200, 250):
+        mask = neutral_mask(image, max_brightness=max_brightness)
+        for row in range(image.shape[0] - 1, -1, -1):
+            columns = np.flatnonzero(mask[row])
+            if len(columns) == 0:
+                continue
+            blocks = column_blocks(columns, max_gap=0)
+            block = max(blocks, key=lambda item: item[1] - item[0])
+            if block[1] - block[0] >= image.shape[1] * 0.5:
+                return row, block[0], block[1]
+    return image.shape[0] - 1, 0, image.shape[1] - 1
 
 
 def render_figure(
@@ -246,3 +242,30 @@ def assert_left_axis_labels(image: np.ndarray, *, pixel_scale: float = 1.0) -> N
     assert len(left_blocks) == 2
     assert left_blocks[1][0] - left_blocks[0][1] - 1 >= edge
     assert left_blocks[1][1] <= plot_left - edge
+
+
+def assert_left_axis_bounds(image: np.ndarray, *, pixel_scale: float = 1.0) -> None:
+    edge = scaled_px(4, pixel_scale)
+    bottom_edge = scaled_px(5, pixel_scale)
+    plot_gap = scaled_px(2, pixel_scale)
+    _, plot_left, _ = axis_geometry(image)
+    neutral_text = neutral_mask(image, max_brightness=128)
+    left_mask = neutral_text.copy()
+    left_mask[:, plot_left:] = False
+    left_rows, left_columns = np.nonzero(left_mask)
+    assert len(left_rows) > 0
+    assert int(left_rows.min()) >= edge
+    assert int(left_rows.max()) <= image.shape[0] - bottom_edge
+    assert int(left_columns.min()) >= edge
+    assert int(left_columns.max()) <= plot_left - plot_gap
+
+
+def assert_text_within_edges(image: np.ndarray, *, pixel_scale: float = 1.0) -> None:
+    edge = scaled_px(5, pixel_scale)
+    text_mask = neutral_mask(image, max_brightness=128)
+    rows, columns = np.nonzero(text_mask)
+    assert len(rows) > 0
+    assert int(rows.min()) >= edge
+    assert int(rows.max()) <= image.shape[0] - 1 - edge
+    assert int(columns.min()) >= edge
+    assert int(columns.max()) <= image.shape[1] - 1 - edge

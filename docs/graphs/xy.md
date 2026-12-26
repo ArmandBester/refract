@@ -201,8 +201,9 @@ hidden and only the notes are shown.
   uses the shared helpers in `backend/tests/unit/rendered_layout.py` to render a
   two-series scatter figure at 36 px. It checks the title, legend entries, x/y axis
   titles and tick labels for clipping, overlap, and side-by-side text gaps.
-- **Not validated in a browser:** Plotly.js rendering/layout is not screenshot-tested
-  in this environment.
+- **Browser and export layout matrix:** `backend/tests/unit/test_graph_layout_matrix.py`
+  checks Plotly.js browser screenshots and exported PNGs for XY scatter graphs at 15,
+  16, and 48 px fonts, along with Column, Grouped, Volcano, and Contingency graphs.
 
 ### Known limitations and conventions
 
