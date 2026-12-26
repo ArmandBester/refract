@@ -94,14 +94,15 @@ def _decode_png(png: bytes) -> np.ndarray:
     return np.stack(rows).astype(np.uint8).reshape(height, width, channels)
 
 
-def _dark_text_runs(image: np.ndarray, *, top: int) -> tuple[list[tuple[int, int]], np.ndarray]:
-    pixels = image[:top].astype(np.int32)
+def _composite_rgb(image: np.ndarray) -> np.ndarray:
+    pixels = image.astype(np.int32)
     if pixels.shape[2] == 4:
         alpha = pixels[:, :, 3:4]
-        gray = (pixels[:, :, :3] * alpha + 255 * (255 - alpha)) // 255
-    else:
-        gray = pixels[:, :, :3]
-    mask = gray.mean(axis=2) < 128
+        return (pixels[:, :, :3] * alpha + 255 * (255 - alpha)) // 255
+    return pixels[:, :, :3]
+
+
+def _row_runs(mask: np.ndarray) -> list[tuple[int, int]]:
     runs: list[tuple[int, int]] = []
     for row in np.flatnonzero(mask.any(axis=1)):
         y = int(row)
@@ -109,7 +110,17 @@ def _dark_text_runs(image: np.ndarray, *, top: int) -> tuple[list[tuple[int, int
             runs[-1] = (runs[-1][0], y)
         else:
             runs.append((y, y))
-    return runs, mask
+    return runs
+
+
+def _dark_text_runs(image: np.ndarray, *, top: int) -> tuple[list[tuple[int, int]], np.ndarray]:
+    mask = _composite_rgb(image[:top]).mean(axis=2) < 128
+    return _row_runs(mask), mask
+
+
+def _neutral_mask(image: np.ndarray, *, max_brightness: int) -> np.ndarray:
+    pixels = _composite_rgb(image)
+    return (pixels.max(axis=2) - pixels.min(axis=2) < 20) & (pixels.mean(axis=2) < max_brightness)
 
 
 def test_dark_text_runs_treat_transparent_rgba_as_background() -> None:
@@ -160,3 +171,28 @@ def test_rendered_large_font_title_and_annotations_do_not_clip_or_overlap() -> N
     assert int(columns.min()) >= 4
     assert int(columns.max()) <= _RENDER_WIDTH - 5
     assert runs[-1][1] <= top_margin - 4
+
+    axis_mask = _neutral_mask(image, max_brightness=200)
+    axis_row = int(np.argmax(axis_mask.sum(axis=1)))
+    groups: list[tuple[int, int]] = []
+    for column in np.flatnonzero(axis_mask[axis_row]):
+        x = int(column)
+        if groups and x == groups[-1][1] + 1:
+            groups[-1] = (groups[-1][0], x)
+        else:
+            groups.append((x, x))
+    plot_left, plot_right = max(groups, key=lambda group: group[1] - group[0])
+
+    neutral_text = _neutral_mask(image, max_brightness=128)
+    bottom_mask = neutral_text.copy()
+    bottom_mask[: axis_row + 1, :] = False
+    bottom_mask[:, :plot_left] = False
+    bottom_mask[:, plot_right + 1 :] = False
+    bottom_runs = _row_runs(bottom_mask)
+    assert len(bottom_runs) == 3
+    assert bottom_runs[0][0] >= axis_row + 4
+    assert bottom_runs[-1][1] <= _RENDER_HEIGHT - 5
+    bottom_band = neutral_text[bottom_runs[0][0] : bottom_runs[-1][1] + 1]
+    bottom_columns = np.flatnonzero(bottom_band.any(axis=0))
+    assert int(bottom_columns.min()) >= 4
+    assert int(bottom_columns.max()) <= _RENDER_WIDTH - 5

@@ -2145,3 +2145,7 @@ panel and trace counts. Result views update their residual plot caption.
 - Treated transparent RGBA pixels as white background in the dark-text mask,
   so a transparent background cannot look like dark text. Added a helper test
   for transparent pixels.
+- Extended the rendered-image check to cover bottom row labels, the x-axis
+  title, and the legend at 36 px. It finds the x-axis line, checks that the
+  three bottom text bands stay separate, clear the axis and image edges, and
+  do not clip at the bottom. Updated `docs/graphs/contingency.md`.
