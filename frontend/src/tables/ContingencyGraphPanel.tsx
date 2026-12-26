@@ -204,18 +204,20 @@ function ContingencyGraphPanelContent({
                   <label htmlFor={`contingency-series-color-${index}`}>
                     {title}
                   </label>
-                  <input
-                    id={`contingency-series-color-${index}`}
-                    type="color"
-                    value={
-                      isValidHexColor(seriesColors[index] ?? "")
-                        ? seriesColors[index]
-                        : "#000000"
-                    }
-                    onChange={(event) =>
-                      updateSeriesColor(index, event.target.value)
-                    }
-                  />
+                  <div className="color-input-row">
+                    <input
+                      id={`contingency-series-color-${index}`}
+                      type="color"
+                      value={
+                        isValidHexColor(seriesColors[index] ?? "")
+                          ? seriesColors[index]
+                          : "#000000"
+                      }
+                      onChange={(event) =>
+                        updateSeriesColor(index, event.target.value)
+                      }
+                    />
+                  </div>
                 </div>
               ))}
           </div>
@@ -237,8 +239,11 @@ function ContingencyGraphPanelContent({
         <div className="graph-results">
           <p className="muted">
             Options used: grouped count bars, count labels{" "}
-            {data.params.show_labels ? "on" : "off"}, bar color{" "}
-            {data.params.style.color}.
+            {data.params.show_labels ? "on" : "off"},{" "}
+            {data.params.style.series_colors.length > 0
+              ? `per-column colors (${data.params.style.series_colors.length})`
+              : `bar color ${data.params.style.color}`}
+            .
           </p>
           <PlotlyChart figure={data.figure} />
           <GraphExportControls
