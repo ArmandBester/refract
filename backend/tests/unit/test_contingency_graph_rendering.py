@@ -95,7 +95,13 @@ def _decode_png(png: bytes) -> np.ndarray:
 
 
 def _dark_text_runs(image: np.ndarray, *, top: int) -> tuple[list[tuple[int, int]], np.ndarray]:
-    mask = image[:top, :, :3].mean(axis=2) < 128
+    pixels = image[:top].astype(np.int32)
+    if pixels.shape[2] == 4:
+        alpha = pixels[:, :, 3:4]
+        gray = (pixels[:, :, :3] * alpha + 255 * (255 - alpha)) // 255
+    else:
+        gray = pixels[:, :, :3]
+    mask = gray.mean(axis=2) < 128
     runs: list[tuple[int, int]] = []
     for row in np.flatnonzero(mask.any(axis=1)):
         y = int(row)
@@ -104,6 +110,17 @@ def _dark_text_runs(image: np.ndarray, *, top: int) -> tuple[list[tuple[int, int
         else:
             runs.append((y, y))
     return runs, mask
+
+
+def test_dark_text_runs_treat_transparent_rgba_as_background() -> None:
+    image = np.zeros((1, 2, 4), dtype=np.uint8)
+    image[0, 1] = [0, 0, 0, 255]
+
+    runs, mask = _dark_text_runs(image, top=1)
+
+    assert runs == [(0, 0)]
+    assert not mask[0, 0]
+    assert mask[0, 1]
 
 
 def test_rendered_large_font_title_and_annotations_do_not_clip_or_overlap() -> None:

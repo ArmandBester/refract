@@ -2142,3 +2142,6 @@ panel and trace counts. Result views update their residual plot caption.
   above the plot area. Updated `docs/graphs/contingency.md`.
 - Review of `4b05d5c`: checked only the rendered image width and height so
   valid RGB and RGBA renders both pass.
+- Treated transparent RGBA pixels as white background in the dark-text mask,
+  so a transparent background cannot look like dark text. Added a helper test
+  for transparent pixels.
