@@ -76,6 +76,7 @@ def test_contingency_graph_defaults_echo_counts_and_traces(app_factory) -> None:
         assert result["kind"] == "contingency"
         assert result["params"] == {
             "graph_type": "grouped",
+            "orientation": "vertical",
             "percent_base": "row",
             "show_labels": True,
             "show_expected_residuals": False,
@@ -102,8 +103,26 @@ def test_contingency_graph_defaults_echo_counts_and_traces(app_factory) -> None:
         assert [trace["marker"]["color"] for trace in traces] == ["#2f6f9f", "#2f6f9f"]
         assert result["figure"]["layout"]["xaxis"]["ticktext"] == ["Exposed", "Unexposed"]
         assert result["figure"]["layout"]["yaxis"]["title"]["text"] == "Count"
+        assert all(trace["orientation"] == "v" for trace in traces)
         assert all(trace["outsidetextfont"] == {"color": "#000000"} for trace in traces)
         assert "NaN" not in response.text
+
+        horizontal = client.post(
+            f"/api/tables/{table['id']}/graphs/contingency",
+            json={"orientation": "horizontal"},
+        )
+        assert horizontal.status_code == 200
+        horizontal_result = horizontal.json()
+        assert horizontal_result["params"]["orientation"] == "horizontal"
+        horizontal_traces = horizontal_result["figure"]["data"]
+        assert all(trace["orientation"] == "h" for trace in horizontal_traces)
+        assert [trace["x"] for trace in horizontal_traces] == [[20, 8], [10, 22]]
+        assert [trace["y"] for trace in horizontal_traces] == [[0.0, 1.0], [0.0, 1.0]]
+        horizontal_layout = horizontal_result["figure"]["layout"]
+        assert horizontal_layout["yaxis"]["ticktext"] == ["Exposed", "Unexposed"]
+        assert horizontal_layout["yaxis"]["title"]["text"] == "Rows"
+        assert horizontal_layout["xaxis"]["title"]["text"] == "Count"
+        assert "range" not in horizontal_layout["xaxis"]
 
 
 def test_contingency_graph_explicit_params_and_recompute_after_edit(app_factory) -> None:
@@ -165,6 +184,7 @@ def test_contingency_graph_explicit_params_and_recompute_after_edit(app_factory)
         assert percent.status_code == 200
         percent_result = percent.json()
         assert percent_result["params"]["graph_type"] == "percent"
+        assert percent_result["params"]["orientation"] == "vertical"
         assert percent_result["params"]["percent_base"] == "row"
         assert percent_result["figure"]["layout"]["barmode"] == "stack"
         percent_yaxis = percent_result["figure"]["layout"]["yaxis"]
@@ -206,6 +226,22 @@ def test_contingency_graph_explicit_params_and_recompute_after_edit(app_factory)
         )
         assert column_result["figure"]["data"][1]["y"] == pytest.approx(
             [10 / 32 * 100, 22 / 32 * 100]
+        )
+
+        horizontal_percent = client.post(
+            f"/api/tables/{table['id']}/graphs/contingency",
+            json={"graph_type": "percent", "orientation": "horizontal"},
+        )
+        assert horizontal_percent.status_code == 200
+        horizontal_percent_result = horizontal_percent.json()
+        assert horizontal_percent_result["params"]["orientation"] == "horizontal"
+        horizontal_percent_layout = horizontal_percent_result["figure"]["layout"]
+        assert horizontal_percent_layout["xaxis"]["title"]["text"] == "Percent of row"
+        assert horizontal_percent_layout["xaxis"]["range"] == [0, 100]
+        assert horizontal_percent_layout["yaxis"]["ticktext"] == ["Exposed", "Unexposed"]
+        assert horizontal_percent_layout["yaxis"]["title"]["text"] == "Rows"
+        assert horizontal_percent_result["figure"]["data"][0]["x"] == pytest.approx(
+            [30 / 40 * 100, 8 / 30 * 100]
         )
 
 
@@ -335,6 +371,7 @@ def test_contingency_graph_validation_wrong_kind_and_missing_table(app_factory) 
             {"style": {"color": "red"}},
             {"style": {"series_colors": ["#112233"] * 51}},
             {"graph_type": "pie"},
+            {"orientation": "diagonal"},
             {"percent_base": "diagonal"},
             {"show_expected_residuals": "maybe"},
         ):
@@ -400,6 +437,7 @@ def test_contingency_graph_export_matches_displayed_figure(app_factory, monkeypa
 def _contingency_params_payload() -> dict:
     return {
         "graph_type": "percent",
+        "orientation": "horizontal",
         "percent_base": "column",
         "show_labels": False,
         "show_expected_residuals": True,

@@ -37,6 +37,7 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | Parameter | Default | Constraints / choices | Meaning |
 | --- | --- | --- | --- |
 | `graph_type` | `"grouped"` | `grouped`, `stacked`, `percent` | Bar layout: grouped bars, stacked bars, or 100% stacked bars |
+| `orientation` | `"vertical"` | `vertical`, `horizontal` | Bar direction: vertical bars with rows on the x-axis, or horizontal bars with rows on the y-axis |
 | `percent_base` | `"row"` | `row`, `column` | Denominator for `percent` bars: row totals or column totals; echoed for all graph types and used only by `percent` |
 | `show_labels` | `true` | boolean | Show count values (grouped/stacked) or percentages (percent) on each bar |
 | `show_expected_residuals` | `false` | boolean | Add the expected count and Pearson residual to hover text |
@@ -51,8 +52,8 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `font_family` | `system-ui, -apple-system, "Segoe UI", sans-serif` | max 200 characters | Figure font |
 | `font_size` | `14.0` | `6 <= x <= 72` | Figure font size |
 | `title` | `""` | max 200 characters | Figure title |
-| `x_axis_title` | `"Rows"` | max 200 characters | X-axis title |
-| `y_axis_title` | `"Count"` | max 200 characters | Y-axis title; on a percent graph, the default value `Count` is shown as `Percent of row` or `Percent of column` to match `percent_base` |
+| `x_axis_title` | `"Rows"` | max 200 characters | Category-axis title (row labels; shown on the x-axis for vertical bars and the y-axis for horizontal bars) |
+| `y_axis_title` | `"Count"` | max 200 characters | Value-axis title (counts or percentages; shown on the y-axis for vertical bars and the x-axis for horizontal bars) |
 | `point_shape` | `"circle"` | shared style field | Not used by bar traces |
 | `point_size` | `9.0` | `1 <= x <= 50` | Not used by bar traces |
 | `series_colors` | `[]` | up to 50 six-digit hex colors | Ordered color per count column |
@@ -65,6 +66,15 @@ first 50 count columns and later columns repeat colors. If `series_colors` is
 empty, the note says all columns show in one bar color and only the first 50 can
 have their own series color.
 
+The axis title fields have the same meaning in both orientations:
+`x_axis_title` (default `Rows`) is the category-axis title for the row labels,
+and `y_axis_title` (default `Count`) is the value-axis title for counts or
+percentages. For vertical bars the category axis is the x-axis and the value
+axis is the y-axis; for horizontal bars the category axis is the y-axis and the
+value axis is the x-axis. On a percent graph, when `y_axis_title` has the
+default value `Count`, the figure shows `Percent of row` or `Percent of column`
+to match `percent_base`; any other `y_axis_title` is used as given.
+
 ## Supported tables and figure
 
 - All valid Contingency tables: at least two count columns and one or more rows.
@@ -74,10 +84,16 @@ have their own series color.
   note `The table has no rows to plot.`
 - Blank count cells count as zero and plot zero-height bars. A table whose counts
   are all zero plots with no extra note.
-- Each table row is one category on the x-axis, in table order. There is one
-  bar trace per count column, in column order, named with the   escaped column title. The legend lists the count columns in column order
-  (`traceorder = "normal"`).
-- `graph_type = "grouped"` draws grouped vertical bars with raw counts
+- Each table row is one category, in table order: on the x-axis for vertical
+  bars and on the y-axis for horizontal bars. There is one bar trace per count
+  column, in column order, named with the escaped column title. The legend
+  lists the count columns in column order (`traceorder = "normal"`).
+- `orientation = "vertical"` (default) draws vertical bars
+  (`orientation = "v"`). `orientation = "horizontal"` draws horizontal bars
+  (`orientation = "h"`) with counts on the x-axis and rows on the y-axis.
+  Grouped, stacked, and percent layout, colors, labels, hover text, and notes
+  are the same in both orientations; only the axis positions and titles move.
+- `graph_type = "grouped"` draws grouped bars with raw counts
   (`barmode = "group"`).
 - `graph_type = "stacked"` stacks raw counts in row order (`barmode = "stack"`).
 - `graph_type = "percent"` stacks percentages (`barmode = "stack"`): each bar
@@ -89,11 +105,12 @@ have their own series color.
   `style.y_axis_title` is the default `Count`, the figure uses `Percent of row`
   or `Percent of column` to match `percent_base`; any other `y_axis_title` is
   used as given. The echoed `params.style` still shows the style that was sent,
-  so the result is the same after a settings save and load. The percent
-  y-axis is fixed to the range 0 to 100 with ticks at 0%, 20%, 40%, 60%, 80%,
-  and 100%. Grouped and stacked count graphs keep the automatic y-axis range
-  and no fixed ticks. The panel applies the same default-title rule to its
-  draft style (see Frontend).
+  so the result is the same after a settings save and load. The percent value
+  axis (y-axis for vertical bars, x-axis for horizontal bars) is fixed to the
+  range 0 to 100 with ticks at 0%, 20%, 40%, 60%, 80%, and 100%. Grouped and
+  stacked count graphs keep the automatic value-axis range and no fixed ticks.
+  The panel applies the same default-title rule to its draft style (see
+  Frontend).
 - When `show_labels` is true, grouped bars show raw counts outside the bar, and
   stacked/percent bars use Plotly `auto` text placement. Label color uses the
   higher WCAG 2 contrast ratio with black or white: labels inside stacked and
@@ -135,7 +152,8 @@ plus:
 
 `ContingencyGraphPanel.tsx` renders above `ContingencyPanel` on Contingency table
 pages. It loads saved settings on mount, offers the graph-type selector
-(**Grouped bars**, **Stacked bars**, **100% stacked bars**), the bar-labels
+(**Grouped bars**, **Stacked bars**, **100% stacked bars**), the orientation
+selector (**Vertical bars**, **Horizontal bars**), the bar-labels
 checkbox (shown as **Show count labels** for grouped and stacked bars and as
 **Show percentage labels** for 100% stacked bars), the **Show expected counts
 and residuals on hover** checkbox, the shared style controls, and a color picker
@@ -153,13 +171,16 @@ columns from the table page state, which follows structure edits immediately,
 so added or removed columns and renamed count columns appear in the pickers
 before **Update graph** is clicked. When **100% stacked bars** is selected, a
 **Percent base** selector offers **Row percentages** or **Column percentages**.
-When the user switches to **100% stacked bars** and the y-axis title is still a
-default title, the panel changes the y-axis title draft to `Percent of row` or
-`Percent of column` to match the base (and back to `Count` when leaving that
-graph type); custom axis titles are kept. **Options used** lists the percent
-base, the label wording (`percentage labels` for percent bars, `count labels`
-for count bars) with labels on or off, and the hover expected counts and
-residuals when that option is on.
+When the user switches to **100% stacked bars** and the **Value axis title**
+field still has the default `Count`, the panel changes it to `Percent of row`
+or `Percent of column` to match the base (and back to `Count` when leaving
+that graph type); custom axis titles are kept. The panel labels the two title
+fields **Category axis title** (`x_axis_title`, default `Rows`) and **Value
+axis title** (`y_axis_title`, default `Count`) so they keep the same meaning in
+both orientations. **Options used** lists the percent base, the orientation,
+the label wording (`percentage labels` for percent bars, `count labels` for
+count bars) with labels on or off, and the hover expected counts and residuals
+when that option is on.
 **Reset style** resets the style draft and per-column colors; defaults persist
 when the user next clicks **Update graph**.
 **Reset to defaults** calls `DELETE /api/tables/{table_id}/graphs/contingency/settings`
@@ -173,15 +194,18 @@ the request fails, an error is shown and the current panel state stays.
   committed R contingency fixture counts (`backend/tests/golden/contingency/`) to
   check row/column labels, parsed counts, trace names, x positions, bar heights,
   bar labels, x tick labels, and the y-axis default title. The same fixture also
-  checks stacked bar heights and row percentages against the R counts, plus
-  the percent y-axis range and percent ticks, label font colors, and
+  checks horizontal bar positions and horizontal percent bars against the R
+  counts, stacked bar heights and row percentages against the R counts, plus
+  the percent value-axis range and percent ticks, label font colors, and
   checks hover expected counts and Pearson residuals against the R
   `chisq.test` expected values and Pearson residuals (including the zero-total
   case that shows `not available`).
 - **Unit tests:** `backend/tests/unit/test_contingency_graph.py` covers defaults,
   trace/layout contract, strict JSON, table sizes (1 row, 3 by 3, wide, blank
-  cells), zero rows, all-zero counts, grouped/stacked/percent bar types, row
-  and column percent bases, percent default and custom y-axis titles (including
+  cells), zero rows, all-zero counts, grouped/stacked/percent bar types, vertical
+  and horizontal orientations (grouped, stacked, percent, axis titles, hover,
+  and empty table), row and column percent bases, percent default and custom
+  y-axis titles (including
   after a params dump and reload), the fixed percent y-axis range and ticks
   (grouped and stacked stay automatic), label font colors on light and dark bar
   colors and backgrounds, zero-total rows and columns, hover expected counts
@@ -191,9 +215,10 @@ the request fails, an error is shown and the current panel state stays.
   show-labels off, style application, HTML escaping, wrong table kind, and
   params validation.
 - **API tests:** `backend/tests/api/test_contingency_graphs.py` covers
-  defaults/echo, explicit params/style/graph types, recomputation after cell
-  edits, percent default title after a settings save/load, percent y-axis
-  range and ticks, label font colors, color reconciliation
+  defaults/echo, explicit params/style/graph types, horizontal grouped and
+  percent bars, recomputation after cell edits, percent default title after a
+  settings save/load, percent value-axis range and ticks, label font colors,
+  color reconciliation
   after count columns are added or removed, the note for more than 50 count
   columns, legend trace order, validation and wrong-kind 422s, 404s, export
   contract and filename,
@@ -205,7 +230,7 @@ the request fails, an error is shown and the current panel state stays.
 
 ### Known limitations and conventions
 
-- Bars are vertical only; there are no horizontal bars and no error bars.
+- Bars have no error bars.
 - Percent bars use row or column totals selected by `percent_base`; no other
   percent base is offered.
 - The style accepts at most 50 series colors. A table with more than 50 count

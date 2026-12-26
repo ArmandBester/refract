@@ -481,6 +481,146 @@ def test_contingency_graph_expected_residuals_unavailable_with_zero_total() -> N
     assert empty.figure.data == []
 
 
+def test_contingency_graph_default_orientation_is_vertical() -> None:
+    data = _input([["Exposed", "20", "10"], ["Unexposed", "8", "22"]])
+    result = compute_contingency_graph(data, ContingencyGraphParams())
+    assert result.params.orientation == "vertical"
+    assert all(trace["orientation"] == "v" for trace in result.figure.data)
+    assert all(trace["x"] == [0.0, 1.0] for trace in result.figure.data)
+    assert [trace["y"] for trace in result.figure.data] == [[20, 8], [10, 22]]
+    assert result.figure.layout["xaxis"]["ticktext"] == ["Exposed", "Unexposed"]
+    assert result.figure.layout["xaxis"]["title"]["text"] == "Rows"
+    assert result.figure.layout["yaxis"]["title"]["text"] == "Count"
+
+
+def test_contingency_graph_horizontal_grouped_bars() -> None:
+    data = _input([["Exposed", "20", "10"], ["Unexposed", "8", "22"]])
+    params = ContingencyGraphParams(orientation="horizontal")
+    result = compute_contingency_graph(data, params)
+
+    assert result.params.orientation == "horizontal"
+    assert result.counts == [[20, 10], [8, 22]]
+    traces = result.figure.data
+    assert all(trace["orientation"] == "h" for trace in traces)
+    assert [trace["x"] for trace in traces] == [[20, 8], [10, 22]]
+    assert [trace["y"] for trace in traces] == [[0.0, 1.0], [0.0, 1.0]]
+    assert [trace["text"] for trace in traces] == [["20", "8"], ["10", "22"]]
+    assert all(trace["textposition"] == "outside" for trace in traces)
+    assert all(trace["outsidetextfont"] == {"color": "#000000"} for trace in traces)
+    assert all("insidetextfont" not in trace for trace in traces)
+    assert traces[0]["hovertemplate"] == ("%{customdata}<br>Column 1: %{x}<extra></extra>")
+
+    layout = result.figure.layout
+    assert layout["barmode"] == "group"
+    assert layout["yaxis"]["tickvals"] == [0.0, 1.0]
+    assert layout["yaxis"]["ticktext"] == ["Exposed", "Unexposed"]
+    assert layout["yaxis"]["range"] == [-0.6, 1.6]
+    assert layout["yaxis"]["title"]["text"] == "Rows"
+    assert layout["xaxis"]["title"]["text"] == "Count"
+    assert "range" not in layout["xaxis"]
+    assert "tickvals" not in layout["xaxis"]
+    assert result.notes == []
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_contingency_graph_horizontal_stacked_bars() -> None:
+    data = _input([["Exposed", "20", "10"], ["Unexposed", "8", "22"]])
+    params = ContingencyGraphParams(graph_type="stacked", orientation="horizontal")
+    result = compute_contingency_graph(data, params)
+
+    traces = result.figure.data
+    assert all(trace["orientation"] == "h" for trace in traces)
+    assert [trace["x"] for trace in traces] == [[20, 8], [10, 22]]
+    assert [trace["y"] for trace in traces] == [[0.0, 1.0], [0.0, 1.0]]
+    assert all(trace["textposition"] == "auto" for trace in traces)
+    assert all(trace["insidetextfont"] == {"color": "#ffffff"} for trace in traces)
+    assert result.figure.layout["barmode"] == "stack"
+    assert result.figure.layout["yaxis"]["ticktext"] == ["Exposed", "Unexposed"]
+    assert result.figure.layout["yaxis"]["title"]["text"] == "Rows"
+    assert result.figure.layout["xaxis"]["title"]["text"] == "Count"
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_contingency_graph_horizontal_percent_bars() -> None:
+    data = _input([["Exposed", "20", "10"], ["Unexposed", "1", "3"]])
+    params = ContingencyGraphParams(graph_type="percent", orientation="horizontal")
+    result = compute_contingency_graph(data, params)
+
+    traces = result.figure.data
+    assert all(trace["orientation"] == "h" for trace in traces)
+    assert traces[0]["x"] == pytest.approx([20 / 30 * 100, 25.0])
+    assert traces[1]["x"] == pytest.approx([10 / 30 * 100, 75.0])
+    assert traces[0]["text"] == ["66.6667%", "25%"]
+    assert traces[0]["hovertemplate"] == (
+        "%{customdata[0]}<br>Column 1: %{customdata[2]}% (%{customdata[1]})<extra></extra>"
+    )
+    layout = result.figure.layout
+    assert layout["barmode"] == "stack"
+    assert layout["yaxis"]["ticktext"] == ["Exposed", "Unexposed"]
+    assert layout["yaxis"]["title"]["text"] == "Rows"
+    xaxis = layout["xaxis"]
+    assert xaxis["title"]["text"] == "Percent of row"
+    assert xaxis["range"] == [0, 100]
+    assert xaxis["tickvals"] == [0, 20, 40, 60, 80, 100]
+    assert xaxis["ticktext"] == ["0%", "20%", "40%", "60%", "80%", "100%"]
+    assert layout["yaxis"]["range"] == [-0.6, 1.6]
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_contingency_graph_horizontal_percent_titles_and_expected_hover() -> None:
+    data = _input([["Exposed", "20", "10"], ["Unexposed", "8", "22"]])
+    column_percent = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(
+            graph_type="percent",
+            orientation="horizontal",
+            percent_base="column",
+            show_expected_residuals=True,
+        ),
+    )
+    assert column_percent.figure.layout["xaxis"]["title"]["text"] == "Percent of column"
+    assert column_percent.figure.layout["xaxis"]["range"] == [0, 100]
+    assert column_percent.figure.layout["yaxis"]["title"]["text"] == "Rows"
+    first = column_percent.figure.data[0]
+    assert first["customdata"][0] == ["Exposed", 20, "71.4286", "14", "1.60357"]
+    assert first["hovertemplate"] == (
+        "%{customdata[0]}<br>Column 1: %{customdata[2]}% (%{customdata[1]})"
+        "<br>Expected: %{customdata[3]}"
+        "<br>Pearson residual: %{customdata[4]}<extra></extra>"
+    )
+
+    custom = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(
+            orientation="horizontal",
+            style=ContingencyGraphStyle(
+                x_axis_title="People",
+                y_axis_title="Exposure",
+            ),
+        ),
+    )
+    assert custom.figure.layout["xaxis"]["title"]["text"] == "Exposure"
+    assert custom.figure.layout["yaxis"]["title"]["text"] == "People"
+    json.dumps(custom.model_dump(), allow_nan=False)
+
+    count_hover = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(orientation="horizontal", show_expected_residuals=True),
+    )
+    assert count_hover.figure.data[0]["hovertemplate"] == (
+        "%{customdata[0]}<br>Column 1: %{x}"
+        "<br>Expected: %{customdata[1]}"
+        "<br>Pearson residual: %{customdata[2]}<extra></extra>"
+    )
+
+    empty = compute_contingency_graph(_input([]), ContingencyGraphParams(orientation="horizontal"))
+    assert empty.figure.data == []
+    assert empty.notes == ["The table has no rows to plot."]
+    assert empty.figure.layout["yaxis"]["title"]["text"] == "Rows"
+    assert empty.figure.layout["xaxis"]["title"]["text"] == "Count"
+    json.dumps(empty.model_dump(), allow_nan=False)
+
+
 def test_contingency_graph_rejects_wrong_table_kind() -> None:
     data = _input([["A", "1", "2"]], kind="column")
     with pytest.raises(GraphInputError, match="Contingency table analysis"):
@@ -498,6 +638,7 @@ def test_contingency_graph_params_validation() -> None:
         {"style": {"series_colors": ["#112233"] * 51}},
         {"style": {"font_size": 1}},
         {"graph_type": "pie"},
+        {"orientation": "diagonal"},
         {"percent_base": "diagonal"},
         {"show_expected_residuals": "maybe"},
     ):

@@ -11,6 +11,7 @@ from app.graphs.models import FigurePayload, GraphExportParams, GraphStyle, HexC
 __all__ = [
     "ContingencyGraphExportRequest",
     "ContingencyGraphParams",
+    "ContingencyGraphOrientation",
     "ContingencyGraphResult",
     "ContingencyGraphSettingsResult",
     "ContingencyGraphStyle",
@@ -22,6 +23,7 @@ __all__ = [
 MAX_CONTINGENCY_SERIES_COLORS = 50
 ContingencyGraphType = Literal["grouped", "stacked", "percent"]
 ContingencyPercentBase = Literal["row", "column"]
+ContingencyGraphOrientation = Literal["vertical", "horizontal"]
 
 
 class ContingencyGraphStyle(GraphStyle):
@@ -38,6 +40,7 @@ class ContingencyGraphParams(BaseModel):
     """Explicit options for the contingency count graph."""
 
     graph_type: ContingencyGraphType = "grouped"
+    orientation: ContingencyGraphOrientation = "vertical"
     percent_base: ContingencyPercentBase = "row"
     show_labels: bool = True
     show_expected_residuals: bool = False

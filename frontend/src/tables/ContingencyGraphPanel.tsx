@@ -7,6 +7,7 @@ import {
   exportContingencyGraph,
   getContingencyGraphSettings,
   saveContingencyGraphSettings,
+  type ContingencyGraphOrientation,
   type ContingencyGraphParams,
   type ContingencyGraphType,
   type ContingencyPercentBase,
@@ -25,6 +26,7 @@ import PlotlyChart from "./PlotlyChart";
 
 const DEFAULT_PARAMS: ContingencyGraphParams = {
   graph_type: "grouped",
+  orientation: "vertical",
   percent_base: "row",
   show_labels: true,
   show_expected_residuals: false,
@@ -40,6 +42,11 @@ const GRAPH_TYPES: { value: ContingencyGraphType; label: string }[] = [
 const PERCENT_BASES: { value: ContingencyPercentBase; label: string }[] = [
   { value: "row", label: "Row percentages" },
   { value: "column", label: "Column percentages" },
+];
+
+const ORIENTATIONS: { value: ContingencyGraphOrientation; label: string }[] = [
+  { value: "vertical", label: "Vertical bars" },
+  { value: "horizontal", label: "Horizontal bars" },
 ];
 
 function graphTypeLabel(value: ContingencyGraphType): string {
@@ -151,6 +158,7 @@ function ContingencyGraphPanelContent({
 }) {
   const queryClient = useQueryClient();
   const [graphType, setGraphType] = useState(initialParams.graph_type);
+  const [orientation, setOrientation] = useState(initialParams.orientation);
   const [percentBase, setPercentBase] = useState(initialParams.percent_base);
   const [showLabels, setShowLabels] = useState(initialParams.show_labels);
   const [showExpectedResiduals, setShowExpectedResiduals] = useState(
@@ -203,6 +211,7 @@ function ContingencyGraphPanelContent({
     }
     const nextParams: ContingencyGraphParams = {
       graph_type: graphType,
+      orientation,
       percent_base: percentBase,
       show_labels: showLabels,
       show_expected_residuals: showExpectedResiduals,
@@ -233,6 +242,10 @@ function ContingencyGraphPanelContent({
     setStyleDraft((draft) => syncAxisTitle(draft, next, percentBase));
   };
 
+  const changeOrientation = (next: ContingencyGraphOrientation) => {
+    setOrientation(next);
+  };
+
   const changePercentBase = (next: ContingencyPercentBase) => {
     setPercentBase(next);
     setStyleDraft((draft) => syncAxisTitle(draft, "percent", next));
@@ -246,6 +259,7 @@ function ContingencyGraphPanelContent({
       .then((cleared) => {
         const defaults = cleared.params;
         setGraphType(defaults.graph_type);
+        setOrientation(defaults.orientation);
         setPercentBase(defaults.percent_base);
         setShowLabels(defaults.show_labels);
         setShowExpectedResiduals(defaults.show_expected_residuals);
@@ -291,8 +305,9 @@ function ContingencyGraphPanelContent({
           <h2>Contingency count graph</h2>
           <p className="muted">
             Built on the server from the current table. Each row is a category on
-            the x-axis and each count column is one bar series. Bars show raw
-            counts, or row or column percentages for 100% stacked bars.
+            the x-axis (or y-axis for horizontal bars) and each count column is
+            one bar series. Bars show raw counts, or row or column percentages
+            for 100% stacked bars.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Updating graph…</span>}
@@ -312,6 +327,24 @@ function ContingencyGraphPanelContent({
               }
             >
               {GRAPH_TYPES.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="contingency-graph-orientation">Orientation</label>
+            <select
+              id="contingency-graph-orientation"
+              value={orientation}
+              onChange={(event) =>
+                changeOrientation(
+                  event.target.value as ContingencyGraphOrientation,
+                )
+              }
+            >
+              {ORIENTATIONS.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
@@ -375,6 +408,8 @@ function ContingencyGraphPanelContent({
           onChange={setStyleDraft}
           onReset={resetStyle}
           showPointControls={false}
+          xTitleLabel="Category axis title"
+          yTitleLabel="Value axis title"
         />
 
         <fieldset className="graph-style-controls">
@@ -441,7 +476,11 @@ function ContingencyGraphPanelContent({
       {data && (
         <div className="graph-results">
           <p className="muted">
-            Options used: {graphTypeLabel(data.params.graph_type)}
+            Options used: {graphTypeLabel(data.params.graph_type)},
+            {" "}
+            {data.params.orientation === "horizontal"
+              ? "horizontal bars"
+              : "vertical bars"}
             {data.params.graph_type === "percent"
               ? `, ${data.params.percent_base} percentages`
               : ""}

@@ -139,6 +139,7 @@ def compute_contingency_graph(
                 "columns can have their own series color."
             )
     colors = style.series_colors or [style.color]
+    is_horizontal = params.orientation == "horizontal"
     figure = go.Figure()
     if row_labels:
         positions = [float(index) for index in range(len(row_labels))]
@@ -148,18 +149,26 @@ def compute_contingency_graph(
             column_counts = [row[column_index] for row in counts]
             bar_color = colors[column_index % len(colors)]
             trace_args: dict[str, Any] = {
-                "x": positions,
-                "y": column_counts,
+                "orientation": "h" if is_horizontal else "v",
                 "name": escaped_column,
                 "marker": {"color": bar_color},
-                "customdata": escaped_rows,
                 "hovertemplate": f"%{{customdata}}<br>{escaped_column}: %{{y}}<extra></extra>",
             }
+            if is_horizontal:
+                trace_args["y"] = positions
+                trace_args["x"] = column_counts
+                trace_args["hovertemplate"] = (
+                    f"%{{customdata}}<br>{escaped_column}: %{{x}}<extra></extra>"
+                )
+            else:
+                trace_args["x"] = positions
+                trace_args["y"] = column_counts
+            trace_args["customdata"] = escaped_rows
             percent_texts: list[str] = []
             if is_percent:
                 percentages = [row[column_index] for row in percent_rows]
                 percent_texts = [format_number(value) for value in percentages]
-                trace_args["y"] = percentages
+                trace_args["x" if is_horizontal else "y"] = percentages
                 trace_args["customdata"] = [
                     [escaped_row, count, text]
                     for escaped_row, count, text in zip(
@@ -178,6 +187,7 @@ def compute_contingency_graph(
                     _hover_stats_text(expected, residuals, row_index, column_index)
                     for row_index in range(len(row_labels))
                 ]
+                hover_value = "%{x}" if is_horizontal else "%{y}"
                 if is_percent:
                     trace_args["customdata"] = [
                         [escaped_row, count, text, expected_text, residual_text]
@@ -199,7 +209,7 @@ def compute_contingency_graph(
                         )
                     ]
                     trace_args["hovertemplate"] = (
-                        f"%{{customdata[0]}}<br>{escaped_column}: %{{y}}"
+                        f"%{{customdata[0]}}<br>{escaped_column}: {hover_value}"
                         "<br>Expected: %{customdata[1]}"
                         "<br>Pearson residual: %{customdata[2]}<extra></extra>"
                     )
@@ -219,12 +229,23 @@ def compute_contingency_graph(
                     }
             figure.add_trace(go.Bar(**trace_args))
     layout = category_layout(style, row_labels)
+    value_axis = "xaxis" if is_horizontal else "yaxis"
+    if is_horizontal:
+        x_axis, y_axis = layout["yaxis"], layout["xaxis"]
+        layout["xaxis"] = x_axis
+        layout["yaxis"] = y_axis
     if is_percent:
-        layout["yaxis"]["range"] = [0, 100]
-        layout["yaxis"]["tickmode"] = "array"
-        layout["yaxis"]["tickvals"] = [0, 20, 40, 60, 80, 100]
-        layout["yaxis"]["ticktext"] = ["0%", "20%", "40%", "60%", "80%", "100%"]
-        if style.y_axis_title == "Count":
+        layout[value_axis]["range"] = [0, 100]
+        layout[value_axis]["tickmode"] = "array"
+        layout[value_axis]["tickvals"] = [0, 20, 40, 60, 80, 100]
+        layout[value_axis]["ticktext"] = ["0%", "20%", "40%", "60%", "80%", "100%"]
+        if is_horizontal:
+            if style.x_axis_title == "Rows":
+                default_x_title = (
+                    "Percent of row" if params.percent_base == "row" else "Percent of column"
+                )
+                layout["xaxis"]["title"]["text"] = escape_text(default_x_title)
+        elif style.y_axis_title == "Count":
             default_y_title = (
                 "Percent of row" if params.percent_base == "row" else "Percent of column"
             )

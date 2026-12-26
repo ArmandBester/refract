@@ -141,6 +141,60 @@ def test_contingency_graph_stacked_and_percent_match_r_golden() -> None:
         json.dumps(column_percent.model_dump(), allow_nan=False)
 
 
+def test_contingency_graph_horizontal_matches_r_golden() -> None:
+    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+
+    for case in expected["cases"]:
+        data = _input(case["input_file"])
+        label = case["name"]
+        counts = case["counts"]
+        positions = [float(index) for index in range(len(case["row_labels"]))]
+
+        horizontal = compute_contingency_graph(
+            data, ContingencyGraphParams(orientation="horizontal")
+        )
+        for column_index, trace in enumerate(horizontal.figure.data):
+            assert trace["orientation"] == "h", label
+            assert trace["x"] == [row[column_index] for row in counts], label
+            assert trace["y"] == positions, label
+        layout = horizontal.figure.layout
+        assert layout["yaxis"]["ticktext"] == [
+            html.escape(row_label) for row_label in case["row_labels"]
+        ], label
+        assert layout["yaxis"]["title"]["text"] == "Rows", label
+        assert layout["xaxis"]["title"]["text"] == "Count", label
+
+        horizontal_percent = compute_contingency_graph(
+            data, ContingencyGraphParams(graph_type="percent", orientation="horizontal")
+        )
+        totals = [sum(row) for row in counts]
+        assert horizontal_percent.figure.layout["xaxis"]["title"]["text"] == ("Percent of row"), (
+            label
+        )
+        assert horizontal_percent.figure.layout["xaxis"]["range"] == [0, 100], label
+        assert horizontal_percent.figure.layout["xaxis"]["ticktext"] == [
+            "0%",
+            "20%",
+            "40%",
+            "60%",
+            "80%",
+            "100%",
+        ], label
+        assert horizontal_percent.figure.layout["yaxis"]["ticktext"] == [
+            html.escape(row_label) for row_label in case["row_labels"]
+        ], label
+        for column_index, trace in enumerate(horizontal_percent.figure.data):
+            assert trace["orientation"] == "h", label
+            assert trace["x"] == pytest.approx(
+                [
+                    (row[column_index] / total * 100) if total else 0.0
+                    for row, total in zip(counts, totals, strict=True)
+                ]
+            ), label
+            assert trace["y"] == positions, label
+        json.dumps(horizontal_percent.model_dump(), allow_nan=False)
+
+
 def test_contingency_graph_expected_and_residuals_match_r_golden() -> None:
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
 

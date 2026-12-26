@@ -12,6 +12,8 @@ interface GraphStyleControlsProps {
   onReset: () => void;
   showPointControls: boolean;
   showLineWidth?: boolean;
+  xTitleLabel?: string;
+  yTitleLabel?: string;
 }
 
 export default function GraphStyleControls({
@@ -21,6 +23,8 @@ export default function GraphStyleControls({
   onReset,
   showPointControls,
   showLineWidth = false,
+  xTitleLabel = "X-axis title",
+  yTitleLabel = "Y-axis title",
 }: GraphStyleControlsProps) {
   const update = (changes: Partial<GraphStyleDraft>) =>
     onChange({ ...draft, ...changes });
@@ -118,7 +122,7 @@ export default function GraphStyleControls({
         </div>
 
         <div className="graph-style-field">
-          <label htmlFor={`${idPrefix}-style-x-title`}>X-axis title</label>
+          <label htmlFor={`${idPrefix}-style-x-title`}>{xTitleLabel}</label>
           <input
             id={`${idPrefix}-style-x-title`}
             type="text"
@@ -131,7 +135,7 @@ export default function GraphStyleControls({
         </div>
 
         <div className="graph-style-field">
-          <label htmlFor={`${idPrefix}-style-y-title`}>Y-axis title</label>
+          <label htmlFor={`${idPrefix}-style-y-title`}>{yTitleLabel}</label>
           <input
             id={`${idPrefix}-style-y-title`}
             type="text"

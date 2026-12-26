@@ -1947,3 +1947,21 @@ panel and trace counts. Result views update their residual plot caption.
   Updated `docs/graphs/contingency.md` and this log. Checked in the browser on a
   contingency table: grouped bars show **Show count labels**, and switching to
   100% stacked bars changes it to **Show percentage labels**.
+
+### Phase 4 — Contingency graph horizontal bars
+
+- Added explicit echoed `orientation` (`"vertical"` or `"horizontal"`, default
+  `"vertical"`) to `ContingencyGraphParams`. Horizontal bars draw row labels on
+  the y-axis and counts or percentages on the x-axis. Grouped, stacked, and
+  percent behavior, colors, labels, hover text, and notes stay the same.
+- The style field names stay the same in both orientations: `y_axis_title` is
+  the value axis title (default `Count`, or the percent default on percent
+  graphs) and `x_axis_title` is the category axis title (default `Rows`). The
+  percent value-axis range and ticks move to the x-axis for horizontal bars.
+- Frontend adds an **Orientation** selector (**Vertical bars**, **Horizontal
+  bars**) and shows the orientation in **Options used**. The contingency panel
+  labels the two title fields **Category axis title** and **Value axis title**;
+  they mean the same in both orientations. Changing the graph type updates the
+  value-axis title default the same way as before.
+- Extended the golden, unit, and API tests. Updated `docs/graphs/contingency.md`
+  and this log.

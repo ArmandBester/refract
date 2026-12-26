@@ -2655,10 +2655,12 @@ export interface ContingencyGraphStyle extends GraphStyle {
 }
 
 export type ContingencyGraphType = "grouped" | "stacked" | "percent";
+export type ContingencyGraphOrientation = "vertical" | "horizontal";
 export type ContingencyPercentBase = "row" | "column";
 
 export interface ContingencyGraphParams {
   graph_type: ContingencyGraphType;
+  orientation: ContingencyGraphOrientation;
   percent_base: ContingencyPercentBase;
   show_labels: boolean;
   show_expected_residuals: boolean;
