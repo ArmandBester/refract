@@ -2159,3 +2159,8 @@ panel and trace counts. Result views update their residual plot caption.
   clarified the rendered-check docs wording.
 - Review of `d201b53`: split rendered-image test notes into their own docs
   bullet and named the rendering test file.
+- Extended the rendered-image layout check to cover the y-axis title, y-axis
+  tick labels, and bar value labels at 36 px. It checks left-edge clearance,
+  separation between the y-axis title and tick labels, bar-label bounds, and
+  separation between value-label rows and columns. Updated
+  `docs/graphs/contingency.md`.

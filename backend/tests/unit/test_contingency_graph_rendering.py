@@ -143,6 +143,27 @@ def _neutral_mask(image: np.ndarray, *, max_brightness: int) -> np.ndarray:
     return (pixels.max(axis=2) - pixels.min(axis=2) < 20) & (pixels.mean(axis=2) < max_brightness)
 
 
+def _column_blocks(columns: np.ndarray, *, max_gap: int) -> list[tuple[int, int]]:
+    blocks: list[tuple[int, int]] = []
+    for column in columns:
+        x = int(column)
+        if blocks and x <= blocks[-1][1] + max_gap + 1:
+            blocks[-1] = (blocks[-1][0], x)
+        else:
+            blocks.append((x, x))
+    return blocks
+
+
+def _axis_geometry(image: np.ndarray) -> tuple[int, int, int]:
+    axis_mask = _neutral_mask(image, max_brightness=200)
+    axis_row = int(np.argmax(axis_mask.sum(axis=1)))
+    plot_left, plot_right = max(
+        _column_blocks(np.flatnonzero(axis_mask[axis_row]), max_gap=0),
+        key=lambda block: block[1] - block[0],
+    )
+    return axis_row, plot_left, plot_right
+
+
 def _render_image(result: ContingencyGraphResult, *, height: int) -> np.ndarray:
     figure = go.Figure(data=result.figure.data, layout=result.figure.layout)
     png = pio.to_image(
@@ -159,17 +180,7 @@ def _render_image(result: ContingencyGraphResult, *, height: int) -> np.ndarray:
 
 
 def _assert_bottom_layout(image: np.ndarray, *, expected_runs: int) -> None:
-    axis_mask = _neutral_mask(image, max_brightness=200)
-    axis_row = int(np.argmax(axis_mask.sum(axis=1)))
-    groups: list[tuple[int, int]] = []
-    for column in np.flatnonzero(axis_mask[axis_row]):
-        x = int(column)
-        if groups and x == groups[-1][1] + 1:
-            groups[-1] = (groups[-1][0], x)
-        else:
-            groups.append((x, x))
-    plot_left, plot_right = max(groups, key=lambda group: group[1] - group[0])
-
+    axis_row, plot_left, plot_right = _axis_geometry(image)
     neutral_text = _neutral_mask(image, max_brightness=128)
     bottom_mask = neutral_text.copy()
     bottom_mask[: axis_row + 1, :] = False
@@ -183,6 +194,40 @@ def _assert_bottom_layout(image: np.ndarray, *, expected_runs: int) -> None:
     bottom_columns = np.flatnonzero(bottom_band.any(axis=0))
     assert int(bottom_columns.min()) >= 4
     assert int(bottom_columns.max()) <= image.shape[1] - 5
+
+
+def _assert_y_axis_and_bar_labels(image: np.ndarray, *, top_margin: int) -> None:
+    axis_row, plot_left, plot_right = _axis_geometry(image)
+    neutral_text = _neutral_mask(image, max_brightness=128)
+
+    left_mask = neutral_text.copy()
+    left_mask[:, plot_left:] = False
+    left_rows, left_columns = np.nonzero(left_mask)
+    assert int(left_rows.min()) >= 4
+    assert int(left_rows.max()) <= image.shape[0] - 5
+    assert int(left_columns.min()) >= 4
+    left_blocks = _column_blocks(np.flatnonzero(left_mask.any(axis=0)), max_gap=8)
+    assert len(left_blocks) == 2
+    assert left_blocks[1][0] - left_blocks[0][1] - 1 >= 4
+    assert left_blocks[1][1] <= plot_left - 4
+
+    plot_mask = neutral_text.copy()
+    plot_mask[:top_margin, :] = False
+    plot_mask[axis_row:, :] = False
+    plot_mask[:, :plot_left] = False
+    plot_mask[:, plot_right + 1 :] = False
+    label_runs = _row_runs(plot_mask)
+    assert len(label_runs) == 2
+    assert label_runs[0][0] >= top_margin + 4
+    assert label_runs[-1][1] <= axis_row - 4
+    label_columns = np.flatnonzero(plot_mask.any(axis=0))
+    assert int(label_columns.min()) >= plot_left + 4
+    assert int(label_columns.max()) <= plot_right - 4
+    total_labels = 0
+    for y0, y1 in label_runs:
+        columns = np.flatnonzero(plot_mask[y0 : y1 + 1].any(axis=0))
+        total_labels += len(_column_blocks(columns, max_gap=8))
+    assert total_labels == 4
 
 
 def test_dark_text_runs_treat_transparent_rgba_as_background() -> None:
@@ -224,6 +269,7 @@ def test_rendered_large_font_layout_does_not_clip_or_overlap() -> None:
     assert int(columns.max()) <= _RENDER_WIDTH - 5
     assert runs[-1][1] <= top_margin - 4
     _assert_bottom_layout(image, expected_runs=3)
+    _assert_y_axis_and_bar_labels(image, top_margin=top_margin)
 
 
 def test_rendered_wide_multi_row_legend_does_not_clip_or_overlap() -> None:

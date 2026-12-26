@@ -308,9 +308,10 @@ the request fails, an error is shown and the current panel state stays.
 - **Rendered layout tests:**
   `backend/tests/unit/test_contingency_graph_rendering.py` adds rendered-image
   checks at 36 px: one for the long title, wrapped annotations, bottom row
-  labels, x-axis title, and legend, plus one for a wide 8-row legend with long
-  column titles. Both checks verify separate text lines, no clipping at the
-  image edges, and no overlap with the plot.
+  labels, x-axis title, legend, y-axis title, y-axis tick labels, and bar value
+  labels, plus one for a wide 8-row legend with long column titles. The checks
+  verify separate text lines, no clipping at the image edges, and no overlap
+  with the plot or with each other.
 - **Unit tests:** `backend/tests/unit/test_contingency_graph.py` covers defaults,
   trace/layout contract, strict JSON, table sizes (1 row, 3 by 3, wide, blank
   cells), zero rows, all-zero counts, grouped/stacked/percent bar types, vertical
