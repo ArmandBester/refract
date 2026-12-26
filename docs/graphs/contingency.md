@@ -68,8 +68,8 @@ entries than count columns, colors repeat from the start of the list.
 - Blank count cells count as zero and plot zero-height bars. A table whose counts
   are all zero plots with no extra note.
 - Each table row is one category on the x-axis, in table order. There is one
-  bar trace per count column, in column order, named with the escaped column
-  title. The legend lists the count columns.
+  bar trace per count column, in column order, named with the   escaped column title. The legend lists the count columns in column order
+  (`traceorder = "normal"`).
 - `graph_type = "grouped"` draws grouped vertical bars with raw counts
   (`barmode = "group"`).
 - `graph_type = "stacked"` stacks raw counts in row order (`barmode = "stack"`).
@@ -110,7 +110,12 @@ applies and persists params on **Update graph**, renders the figure with
 The per-column color list always matches the current count columns: added columns
 get the current style color (or the next saved color), removed columns drop out
 of the submitted list, and **Options used** shows the number of current count
-columns when per-column colors are in use.
+columns when per-column colors are in use. The panel reads the current count
+columns from the latest graph result, so added or removed columns and renamed
+count columns appear in the pickers before **Update graph** is clicked. When the
+user switches to **100% stacked bars** and the y-axis title is still `Count`, the
+panel changes the y-axis title draft to `Percent of row` (and back to `Count`
+when leaving that graph type); custom axis titles are kept.
 **Reset style** resets the style draft and per-column colors; defaults persist
 when the user next clicks **Update graph**.
 
@@ -129,7 +134,7 @@ when the user next clicks **Update graph**.
 - **API tests:** `backend/tests/api/test_contingency_graphs.py` covers
   defaults/echo, explicit params/style/graph types, recomputation after cell
   edits, color reconciliation after count columns are added or removed,
-  validation and wrong-kind 422s, 404s, export contract and filename,
+  legend trace order, validation and wrong-kind 422s, 404s, export contract and filename,
   exact displayed-figure export parity, settings roundtrip/isolation from export
   defaults, validation, clearing, and multi-user owner scoping.
 - **Not validated:** visual Plotly.js rendering/layout is not screenshot-tested

@@ -65,6 +65,7 @@ def test_contingency_graph_defaults_traces_layout_and_json() -> None:
 
     layout = result.figure.layout
     assert layout["showlegend"] is True
+    assert layout["legend"]["traceorder"] == "normal"
     assert layout["barmode"] == "group"
     assert layout["xaxis"]["tickvals"] == [0.0, 1.0]
     assert layout["xaxis"]["ticktext"] == ["Exposed", "Unexposed"]

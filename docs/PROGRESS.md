@@ -1818,6 +1818,11 @@ panel and trace counts. Result views update their residual plot caption.
   color or next saved color, removed columns drop out of the submitted list
   after **Update graph**, and "Options used" shows the current column count.
   Added an API test for color reconciliation after count columns change.
+- Browser check fixes: the panel now reads current count columns from the latest
+  graph result so added, removed, or renamed columns update the pickers and
+  "Options used" before **Update graph**; the legend uses normal trace order;
+  switching to 100% stacked bars changes a default `Count` y-axis title draft
+  to `Percent of row` (and back when leaving that type).
 
 ### Phase 4 — Contingency count graph (slice 79)
 

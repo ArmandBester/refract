@@ -130,20 +130,24 @@ function ContingencyGraphPanelContent({
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
 
+  const resultQuery = useQuery({
+    queryKey: ["contingency-graph", tableId, revision, applied],
+    queryFn: () => computeContingencyGraph(tableId, applied),
+  });
+  const data = resultQuery.data;
+  const currentColumnTitles = data?.column_labels ?? columnTitles;
   const fallbackColor = isValidHexColor(styleDraft.color)
     ? styleDraft.color
     : "#000000";
   const resolvedSeriesColors = reconcileSeriesColors(
     seriesColors,
-    columnTitles,
+    currentColumnTitles,
     fallbackColor,
   );
-  const seriesColorCount = Math.min(columnTitles.length, MAX_SERIES_COLORS);
-
-  const resultQuery = useQuery({
-    queryKey: ["contingency-graph", tableId, revision, applied],
-    queryFn: () => computeContingencyGraph(tableId, applied),
-  });
+  const seriesColorCount = Math.min(
+    currentColumnTitles.length,
+    MAX_SERIES_COLORS,
+  );
 
   const applyParams = (event: FormEvent) => {
     event.preventDefault();
@@ -177,9 +181,30 @@ function ContingencyGraphPanelContent({
       });
   };
 
+  const changeGraphType = (next: ContingencyGraphType) => {
+    setGraphType(next);
+    setStyleDraft((draft) => {
+      if (next === "percent" && draft.y_axis_title === "Count") {
+        return { ...draft, y_axis_title: "Percent of row" };
+      }
+      if (next !== "percent" && draft.y_axis_title === "Percent of row") {
+        return { ...draft, y_axis_title: "Count" };
+      }
+      return draft;
+    });
+  };
+
   const resetStyle = () => {
-    setStyleDraft(styleToDraft(DEFAULT_CONTINGENCY_STYLE));
-    setSeriesColors(initialSeriesColors(DEFAULT_CONTINGENCY_STYLE, columnTitles));
+    setStyleDraft(
+      styleToDraft({
+        ...DEFAULT_CONTINGENCY_STYLE,
+        y_axis_title:
+          graphType === "percent" ? "Percent of row" : "Count",
+      }),
+    );
+    setSeriesColors(
+      initialSeriesColors(DEFAULT_CONTINGENCY_STYLE, currentColumnTitles),
+    );
   };
 
   const updateSeriesColor = (index: number, color: string) => {
@@ -189,8 +214,6 @@ function ContingencyGraphPanelContent({
       ),
     );
   };
-
-  const data = resultQuery.data;
 
   return (
     <section className="card graph-panel">
@@ -216,7 +239,7 @@ function ContingencyGraphPanelContent({
               id="contingency-graph-type"
               value={graphType}
               onChange={(event) =>
-                setGraphType(event.target.value as ContingencyGraphType)
+                changeGraphType(event.target.value as ContingencyGraphType)
               }
             >
               {GRAPH_TYPES.map((option) => (
@@ -250,7 +273,7 @@ function ContingencyGraphPanelContent({
         <fieldset className="graph-style-controls">
           <legend>Series colors</legend>
           <div className="graph-style-grid">
-            {columnTitles
+            {currentColumnTitles
               .slice(0, MAX_SERIES_COLORS)
               .map((title, index) => {
                 const color = resolvedSeriesColors[index] ?? "";

@@ -98,6 +98,7 @@ def compute_contingency_graph(
     layout["showlegend"] = True
     layout["legend"] = {
         "orientation": "h",
+        "traceorder": "normal",
         "yanchor": "bottom",
         "y": 1.02,
         "xanchor": "right",
