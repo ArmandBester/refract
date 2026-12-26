@@ -302,11 +302,11 @@ the request fails, an error is shown and the current panel state stays.
   and Fisher exact annotations with extra top margin, top-margin growth for
   each wrapped title line (with and without annotations), font-size scaling of
   title line width, padding, and margins, annotation wrapping and line-count
-  stacking at a large font, a rendered-image check at 36 px with a long wrapped
-  title, wrapped annotations, bottom row labels, the x-axis title, and the
-  legend, plus a second check with a wide 8-row legend and long column titles,
-  that verify separate text lines, no clipping at the image edges, and no
-  overlap with the plot, title line escaping, long title words, unchanged
+  stacking at a large font, a rendered-image layout check at 36 px for the long
+  title, wrapped annotations, bottom row labels, x-axis title, and legend, plus
+  a second check for a wide 8-row legend with long column titles. Both checks
+  verify separate text lines, no clipping at the image edges, and no overlap
+  with the plot. Also covers title line escaping, long title words, unchanged
   titles within the line limit, and bottom-margin growth for a wide legend with
   long column titles.
 - **Unit tests:** `backend/tests/unit/test_contingency_graph.py` covers defaults,

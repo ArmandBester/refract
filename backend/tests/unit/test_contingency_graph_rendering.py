@@ -7,7 +7,11 @@ import plotly.graph_objects as go
 import plotly.io as pio
 
 from app.graphs.contingency import compute_contingency_graph
-from app.graphs.contingency_models import ContingencyGraphParams, ContingencyGraphStyle
+from app.graphs.contingency_models import (
+    ContingencyGraphParams,
+    ContingencyGraphResult,
+    ContingencyGraphStyle,
+)
 from app.stats.contingency_models import ContingencyColumn, ContingencyInput
 
 _RENDER_WIDTH = 900
@@ -139,6 +143,21 @@ def _neutral_mask(image: np.ndarray, *, max_brightness: int) -> np.ndarray:
     return (pixels.max(axis=2) - pixels.min(axis=2) < 20) & (pixels.mean(axis=2) < max_brightness)
 
 
+def _render_image(result: ContingencyGraphResult, *, height: int) -> np.ndarray:
+    figure = go.Figure(data=result.figure.data, layout=result.figure.layout)
+    png = pio.to_image(
+        figure,
+        format="png",
+        width=_RENDER_WIDTH,
+        height=height,
+        scale=1,
+        validate=True,
+    )
+    image = _decode_png(bytes(png))
+    assert image.shape[:2] == (height, _RENDER_WIDTH)
+    return image
+
+
 def _assert_bottom_layout(image: np.ndarray, *, expected_runs: int) -> None:
     axis_mask = _neutral_mask(image, max_brightness=200)
     axis_row = int(np.argmax(axis_mask.sum(axis=1)))
@@ -196,17 +215,7 @@ def test_rendered_large_font_layout_does_not_clip_or_overlap() -> None:
     assert annotation_lines == 4
     top_margin = int(layout["margin"]["t"])
 
-    figure = go.Figure(data=result.figure.data, layout=layout)
-    png = pio.to_image(
-        figure,
-        format="png",
-        width=_RENDER_WIDTH,
-        height=_RENDER_HEIGHT,
-        scale=1,
-        validate=True,
-    )
-    image = _decode_png(bytes(png))
-    assert image.shape[:2] == (_RENDER_HEIGHT, _RENDER_WIDTH)
+    image = _render_image(result, height=_RENDER_HEIGHT)
     runs, mask = _dark_text_runs(image, top=top_margin)
     assert len(runs) == title_lines + annotation_lines
     rows, columns = np.nonzero(mask)
@@ -222,16 +231,6 @@ def test_rendered_wide_multi_row_legend_does_not_clip_or_overlap() -> None:
         _wide_legend_input(),
         ContingencyGraphParams(style=ContingencyGraphStyle(font_size=36)),
     )
-    figure = go.Figure(data=result.figure.data, layout=result.figure.layout)
-    png = pio.to_image(
-        figure,
-        format="png",
-        width=_RENDER_WIDTH,
-        height=_WIDE_LEGEND_HEIGHT,
-        scale=1,
-        validate=True,
-    )
-    image = _decode_png(bytes(png))
-    assert image.shape[:2] == (_WIDE_LEGEND_HEIGHT, _RENDER_WIDTH)
+    image = _render_image(result, height=_WIDE_LEGEND_HEIGHT)
     # Row labels, x-axis title, and one row for each of the 8 long legend labels.
     _assert_bottom_layout(image, expected_runs=10)

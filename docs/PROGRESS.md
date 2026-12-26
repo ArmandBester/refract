@@ -2155,3 +2155,5 @@ panel and trace counts. Result views update their residual plot caption.
   column titles at 36 px. It verifies 10 separate bottom text bands, clearance
   below the axis, and side and bottom image edges. Updated
   `docs/graphs/contingency.md`.
+- Review of `298dd65`: shared the PNG render setup between rendered tests and
+  clarified the rendered-check docs wording.
