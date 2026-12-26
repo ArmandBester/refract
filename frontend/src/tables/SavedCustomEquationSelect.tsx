@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { listSavedCustomEquations, type SavedCustomEquation } from "../api/client";
 
@@ -16,23 +17,25 @@ export default function SavedCustomEquationSelect({
     queryFn: () => listSavedCustomEquations(projectId),
   });
   const equations = equationsQuery.data ?? [];
+  const [selectedId, setSelectedId] = useState("");
   const selectId = `${idPrefix}-saved-equation`;
   const placeholder = equationsQuery.isLoading
-    ? "Loading saved equations…"
+    ? "Loading…"
     : equationsQuery.isError
-      ? "Saved equations unavailable"
+      ? "Unavailable"
       : equations.length === 0
-        ? "No saved equations in this project"
-        : "Choose a saved equation";
+        ? "No saved equations"
+        : "Select saved…";
 
   return (
     <div>
       <label htmlFor={selectId}>Saved equation</label>
       <select
         id={selectId}
-        value=""
+        value={selectedId}
         disabled={equationsQuery.isLoading || equationsQuery.isError || equations.length === 0}
         onChange={(event) => {
+          setSelectedId(event.target.value);
           const selected = equations.find(
             (equation) => String(equation.id) === event.target.value,
           );
