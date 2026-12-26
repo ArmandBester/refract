@@ -1922,3 +1922,11 @@ panel and trace counts. Result views update their residual plot caption.
   trace's bar color. Labels outside bars contrast with the background color.
   This keeps labels readable on light bar colors. Updated the golden, unit,
   and API tests and `docs/graphs/contingency.md`.
+
+### Phase 4 — Contingency graph note for more than 50 count columns
+
+- A contingency table with more than 50 count columns now adds a plain-language
+  note. The graph shows all columns, but only the first 50 can have their own
+  series color, so later columns repeat colors. The 50-color limit now uses one
+  shared constant in the style model and the graph builder. Updated the unit and
+  API tests and `docs/graphs/contingency.md`.

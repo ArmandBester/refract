@@ -16,8 +16,10 @@ __all__ = [
     "ContingencyGraphStyle",
     "ContingencyGraphType",
     "ContingencyPercentBase",
+    "MAX_CONTINGENCY_SERIES_COLORS",
 ]
 
+MAX_CONTINGENCY_SERIES_COLORS = 50
 ContingencyGraphType = Literal["grouped", "stacked", "percent"]
 ContingencyPercentBase = Literal["row", "column"]
 
@@ -28,7 +30,7 @@ class ContingencyGraphStyle(GraphStyle):
     x_axis_title: str = Field(default="Rows", max_length=200)
     y_axis_title: str = Field(default="Count", max_length=200)
     series_colors: list[Annotated[str, Field(pattern=HexColor)]] = Field(
-        default_factory=list, max_length=50
+        default_factory=list, max_length=MAX_CONTINGENCY_SERIES_COLORS
     )
 
 

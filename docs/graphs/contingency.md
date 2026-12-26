@@ -58,7 +58,10 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `series_colors` | `[]` | up to 50 six-digit hex colors | Ordered color per count column |
 
 When `series_colors` is empty, every trace uses `style.color`. When it has fewer
-entries than count columns, colors repeat from the start of the list.
+entries than count columns, colors repeat from the start of the list. A table
+with more than 50 count columns adds a plain-language note: the graph shows all
+columns, but only the first 50 can have their own series color, so later columns
+repeat colors.
 
 ## Supported tables and figure
 
@@ -179,14 +182,16 @@ the request fails, an error is shown and the current panel state stays.
   (grouped and stacked stay automatic), label font colors on light and dark bar
   colors and backgrounds, zero-total rows and columns, hover expected counts
   and Pearson residuals (count and percent bars, zero-total tables), series
-  color repetition, show-labels off, style application, HTML escaping, wrong
-  table kind, and params validation.
+  color repetition (including the note for more than 50 count columns),
+  show-labels off, style application, HTML escaping, wrong table kind, and
+  params validation.
 - **API tests:** `backend/tests/api/test_contingency_graphs.py` covers
   defaults/echo, explicit params/style/graph types, recomputation after cell
   edits, percent default title after a settings save/load, percent y-axis
   range and ticks, label font colors, color reconciliation
-  after count columns are added or removed,
-  legend trace order, validation and wrong-kind 422s, 404s, export contract and filename,
+  after count columns are added or removed, the note for more than 50 count
+  columns, legend trace order, validation and wrong-kind 422s, 404s, export
+  contract and filename,
   exact displayed-figure export parity, settings roundtrip/isolation from export
   defaults, validation, clearing (including repeated clears and reading defaults
   after a clear), and multi-user owner scoping.
@@ -198,5 +203,8 @@ the request fails, an error is shown and the current panel state stays.
 - Bars are vertical only; there are no horizontal bars and no error bars.
 - Percent bars use row or column totals selected by `percent_base`; no other
   percent base is offered.
+- The style accepts at most 50 series colors. A table with more than 50 count
+  columns still plots all columns, adds a note, and repeats colors after the
+  first 50.
 - Counts are parsed as whole numbers; very large counts may lose precision in
   downstream floating-point plotting.

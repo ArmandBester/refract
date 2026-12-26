@@ -13,6 +13,7 @@ from app.graphs.common import (
     serialize_figure,
 )
 from app.graphs.contingency_models import (
+    MAX_CONTINGENCY_SERIES_COLORS,
     ContingencyGraphParams,
     ContingencyGraphResult,
     ContingencyPercentBase,
@@ -104,6 +105,12 @@ def compute_contingency_graph(
     notes: list[str] = []
     if not row_labels:
         notes.append("The table has no rows to plot.")
+    if len(column_labels) > MAX_CONTINGENCY_SERIES_COLORS:
+        notes.append(
+            f"This table has {len(column_labels)} count columns. The graph shows all of them, "
+            f"but only the first {MAX_CONTINGENCY_SERIES_COLORS} can have their own series "
+            "color, so later columns repeat colors."
+        )
 
     expected: list[list[float]] | None = None
     residuals: list[list[float]] | None = None

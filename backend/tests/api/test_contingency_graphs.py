@@ -209,6 +209,29 @@ def test_contingency_graph_explicit_params_and_recompute_after_edit(app_factory)
         )
 
 
+def test_contingency_graph_note_when_more_than_50_count_columns(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        columns = [{"title": "Row", "role": "label", "group": None}]
+        columns.extend(
+            {"title": f"Count {index}", "role": "value", "group": None} for index in range(1, 52)
+        )
+        table = _create_table(
+            client,
+            project_id,
+            columns=columns,
+            rows=[["A", *(["1"] * 51)]],
+        )
+        response = client.post(f"/api/tables/{table['id']}/graphs/contingency")
+        assert response.status_code == 200
+        result = response.json()
+        assert len(result["figure"]["data"]) == 51
+        assert result["notes"] == [
+            "This table has 51 count columns. The graph shows all of them, but only the first 50 "
+            "can have their own series color, so later columns repeat colors."
+        ]
+
+
 def test_contingency_percent_default_title_survives_settings_roundtrip(app_factory) -> None:
     with app_factory("single_user") as client:
         project_id = _create_project(client)
