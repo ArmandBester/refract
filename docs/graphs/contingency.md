@@ -90,9 +90,14 @@ entries than count columns, colors repeat from the start of the list.
   and no fixed ticks. The panel applies the same default-title rule to its
   draft style (see Frontend).
 - When `show_labels` is true, grouped bars show raw counts outside the bar, and
-  stacked/percent bars use Plotly `auto` text placement. Hover text shows the
-  row label, the column title, and the raw count; percent bars also show the
-  row percentage.
+  stacked/percent bars use Plotly `auto` text placement. Label color uses the
+  higher WCAG 2 contrast ratio with black or white: labels inside stacked and
+  percent bars contrast with that trace's bar color, and labels outside bars
+  contrast with `style.background_color`. Contrast uses WCAG relative luminance
+  with the `0.04045` sRGB threshold and ratio `(L1 + 0.05) / (L2 + 0.05)`.
+  When `show_labels` is false, no label font colors are set. Hover text shows
+  the row label, the column title, and the raw count; percent bars also show
+  the row percentage.
 - When `show_expected_residuals` is true, hover text also shows the expected
   count `E_ij = R_i * C_j / N` and the Pearson residual
   `(O_ij - E_ij) / sqrt(E_ij)`, both computed in Python from the same helpers as
@@ -162,7 +167,7 @@ the request fails, an error is shown and the current panel state stays.
   check row/column labels, parsed counts, trace names, x positions, bar heights,
   bar labels, x tick labels, and the y-axis default title. The same fixture also
   checks stacked bar heights and row percentages against the R counts, plus
-  the percent y-axis range and percent ticks, and
+  the percent y-axis range and percent ticks, label font colors, and
   checks hover expected counts and Pearson residuals against the R
   `chisq.test` expected values and Pearson residuals (including the zero-total
   case that shows `not available`).
@@ -171,14 +176,15 @@ the request fails, an error is shown and the current panel state stays.
   cells), zero rows, all-zero counts, grouped/stacked/percent bar types, row
   and column percent bases, percent default and custom y-axis titles (including
   after a params dump and reload), the fixed percent y-axis range and ticks
-  (grouped and stacked stay automatic), zero-total rows and columns, hover expected counts
+  (grouped and stacked stay automatic), label font colors on light and dark bar
+  colors and backgrounds, zero-total rows and columns, hover expected counts
   and Pearson residuals (count and percent bars, zero-total tables), series
   color repetition, show-labels off, style application, HTML escaping, wrong
   table kind, and params validation.
 - **API tests:** `backend/tests/api/test_contingency_graphs.py` covers
   defaults/echo, explicit params/style/graph types, recomputation after cell
   edits, percent default title after a settings save/load, percent y-axis
-  range and ticks, color reconciliation
+  range and ticks, label font colors, color reconciliation
   after count columns are added or removed,
   legend trace order, validation and wrong-kind 422s, 404s, export contract and filename,
   exact displayed-figure export parity, settings roundtrip/isolation from export

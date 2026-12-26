@@ -102,6 +102,7 @@ def test_contingency_graph_defaults_echo_counts_and_traces(app_factory) -> None:
         assert [trace["marker"]["color"] for trace in traces] == ["#2f6f9f", "#2f6f9f"]
         assert result["figure"]["layout"]["xaxis"]["ticktext"] == ["Exposed", "Unexposed"]
         assert result["figure"]["layout"]["yaxis"]["title"]["text"] == "Count"
+        assert all(trace["outsidetextfont"] == {"color": "#000000"} for trace in traces)
         assert "NaN" not in response.text
 
 
@@ -171,6 +172,10 @@ def test_contingency_graph_explicit_params_and_recompute_after_edit(app_factory)
         assert percent_yaxis["range"] == [0, 100]
         assert percent_yaxis["tickvals"] == [0, 20, 40, 60, 80, 100]
         assert percent_yaxis["ticktext"] == ["0%", "20%", "40%", "60%", "80%", "100%"]
+        assert all(
+            trace["insidetextfont"] == {"color": "#ffffff"}
+            for trace in percent_result["figure"]["data"]
+        )
         assert percent_result["figure"]["data"][0]["y"] == pytest.approx(
             [30 / 40 * 100, 8 / 30 * 100]
         )

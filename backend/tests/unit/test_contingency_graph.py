@@ -62,6 +62,8 @@ def test_contingency_graph_defaults_traces_layout_and_json() -> None:
     assert [trace["marker"]["color"] for trace in traces] == ["#2f6f9f", "#2f6f9f"]
     assert [trace["text"] for trace in traces] == [["20", "8"], ["10", "22"]]
     assert all(trace["textposition"] == "outside" for trace in traces)
+    assert all(trace["outsidetextfont"] == {"color": "#000000"} for trace in traces)
+    assert all("insidetextfont" not in trace for trace in traces)
     assert traces[0]["customdata"] == ["Exposed", "Unexposed"]
     assert traces[0]["hovertemplate"] == ("%{customdata}<br>Column 1: %{y}<extra></extra>")
 
@@ -141,6 +143,8 @@ def test_contingency_graph_stacked_bars() -> None:
     assert result.figure.layout["barmode"] == "stack"
     assert "range" not in result.figure.layout["yaxis"]
     assert "tickvals" not in result.figure.layout["yaxis"]
+    assert all(trace["insidetextfont"] == {"color": "#ffffff"} for trace in traces)
+    assert all(trace["outsidetextfont"] == {"color": "#000000"} for trace in traces)
     assert result.notes == []
     json.dumps(result.model_dump(), allow_nan=False)
 
@@ -178,8 +182,12 @@ def test_contingency_graph_percent_bars(params: dict[str, object], expected_perc
         assert traces[0]["text"] == ["66.6667%", "25%"]
         assert traces[1]["text"] == ["33.3333%", "75%"]
         assert all(trace["textposition"] == "auto" for trace in traces)
+        assert all(trace["insidetextfont"] == {"color": "#ffffff"} for trace in traces)
+        assert all(trace["outsidetextfont"] == {"color": "#000000"} for trace in traces)
     else:
         assert all("text" not in trace for trace in traces)
+        assert all("insidetextfont" not in trace for trace in traces)
+        assert all("outsidetextfont" not in trace for trace in traces)
     assert result.figure.layout["barmode"] == "stack"
     yaxis = result.figure.layout["yaxis"]
     assert yaxis["title"]["text"] == "Percent of row"
@@ -295,6 +303,44 @@ def test_contingency_graph_percent_y_axis_title_default_and_explicit() -> None:
     assert grouped.figure.layout["yaxis"]["title"]["text"] == "Count"
     assert "range" not in grouped.figure.layout["yaxis"]
     assert "tickvals" not in grouped.figure.layout["yaxis"]
+
+
+def test_contingency_graph_label_colors_follow_bar_and_background_contrast() -> None:
+    data = _input([["Exposed", "20", "10"], ["Unexposed", "8", "22"]])
+    percent = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(
+            graph_type="percent",
+            style=ContingencyGraphStyle(
+                series_colors=["#ffff00", "#2f6f9f"],
+                background_color="#111111",
+            ),
+        ),
+    )
+    traces = percent.figure.data
+    assert traces[0]["insidetextfont"] == {"color": "#000000"}
+    assert traces[1]["insidetextfont"] == {"color": "#ffffff"}
+    assert all(trace["outsidetextfont"] == {"color": "#ffffff"} for trace in traces)
+
+    stacked = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(
+            graph_type="stacked",
+            style=ContingencyGraphStyle(color="#f5f5f5", background_color="#ffffff"),
+        ),
+    )
+    assert all(trace["insidetextfont"] == {"color": "#000000"} for trace in stacked.figure.data)
+    assert all(trace["outsidetextfont"] == {"color": "#000000"} for trace in stacked.figure.data)
+
+    grouped = compute_contingency_graph(
+        data,
+        ContingencyGraphParams(
+            style=ContingencyGraphStyle(color="#ffff00", background_color="#ffffff"),
+        ),
+    )
+    assert all(trace["outsidetextfont"] == {"color": "#000000"} for trace in grouped.figure.data)
+    assert all("insidetextfont" not in trace for trace in grouped.figure.data)
+    json.dumps(grouped.model_dump(), allow_nan=False)
 
 
 def test_contingency_graph_colors_labels_and_escaping() -> None:

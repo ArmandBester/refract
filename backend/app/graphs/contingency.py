@@ -61,6 +61,24 @@ def _percentages(
     return percentages
 
 
+def _relative_luminance(hex_color: str) -> float:
+    """WCAG 2 relative luminance for a six-digit hex color."""
+    channels: list[float] = []
+    for start in (1, 3, 5):
+        value = int(hex_color[start : start + 2], 16) / 255.0
+        channels.append(value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4)
+    red, green, blue = channels
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def _readable_text_color(background: str) -> str:
+    """Pick black or white text with the higher WCAG contrast ratio."""
+    luminance = _relative_luminance(background)
+    contrast_black = (luminance + 0.05) / 0.05
+    contrast_white = 1.05 / (luminance + 0.05)
+    return "#000000" if contrast_black >= contrast_white else "#ffffff"
+
+
 def _hover_stats_text(
     expected: list[list[float]] | None,
     residuals: list[list[float]] | None,
@@ -114,11 +132,12 @@ def compute_contingency_graph(
         for column_index, column_label in enumerate(column_labels):
             escaped_column = escape_text(column_label)
             column_counts = [row[column_index] for row in counts]
+            bar_color = colors[column_index % len(colors)]
             trace_args: dict[str, Any] = {
                 "x": positions,
                 "y": column_counts,
                 "name": escaped_column,
-                "marker": {"color": colors[column_index % len(colors)]},
+                "marker": {"color": bar_color},
                 "customdata": escaped_rows,
                 "hovertemplate": f"%{{customdata}}<br>{escaped_column}: %{{y}}<extra></extra>",
             }
@@ -175,8 +194,15 @@ def compute_contingency_graph(
                 if params.graph_type == "grouped":
                     trace_args["textposition"] = "outside"
                     trace_args["cliponaxis"] = False
+                    trace_args["outsidetextfont"] = {
+                        "color": _readable_text_color(style.background_color)
+                    }
                 else:
                     trace_args["textposition"] = "auto"
+                    trace_args["insidetextfont"] = {"color": _readable_text_color(bar_color)}
+                    trace_args["outsidetextfont"] = {
+                        "color": _readable_text_color(style.background_color)
+                    }
             figure.add_trace(go.Bar(**trace_args))
     layout = category_layout(style, row_labels)
     if is_percent:

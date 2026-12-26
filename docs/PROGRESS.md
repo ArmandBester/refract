@@ -1914,3 +1914,11 @@ panel and trace counts. Result views update their residual plot caption.
   ticks at 0%, 20%, 40%, 60%, 80%, and 100%. Grouped and stacked count graphs
   keep the automatic y-axis range and no fixed ticks. Updated the golden,
   unit, and API tests and `docs/graphs/contingency.md`.
+
+### Phase 4 — Contingency bar label contrast colors
+
+- Contingency bar labels now choose black or white by the higher WCAG 2
+  contrast ratio. Labels inside stacked and percent bars contrast with that
+  trace's bar color. Labels outside bars contrast with the background color.
+  This keeps labels readable on light bar colors. Updated the golden, unit,
+  and API tests and `docs/graphs/contingency.md`.

@@ -66,6 +66,7 @@ def test_contingency_graph_counts_match_r_golden() -> None:
             html.escape(row_label) for row_label in case["row_labels"]
         ]
         assert layout["yaxis"]["title"]["text"] == "Count"
+        assert all(trace["outsidetextfont"] == {"color": "#000000"} for trace in traces)
         json.dumps(result.model_dump(), allow_nan=False)
 
 
@@ -88,6 +89,12 @@ def test_contingency_graph_stacked_and_percent_match_r_golden() -> None:
         percent = compute_contingency_graph(data, ContingencyGraphParams(graph_type="percent"))
         assert percent.params.graph_type == "percent", label
         assert percent.figure.layout["barmode"] == "stack", label
+        assert all(
+            trace["insidetextfont"] == {"color": "#ffffff"} for trace in percent.figure.data
+        ), label
+        assert all(
+            trace["outsidetextfont"] == {"color": "#000000"} for trace in percent.figure.data
+        ), label
         assert percent.figure.layout["yaxis"]["title"]["text"] == "Percent of row", label
         assert percent.figure.layout["yaxis"]["range"] == [0, 100], label
         assert percent.figure.layout["yaxis"]["ticktext"] == [
