@@ -2140,3 +2140,5 @@ panel and trace counts. Result views update their residual plot caption.
   decodes it with the standard library, and checks that the 8 expected text
   lines stay separate, do not touch the image edges or top border, and end
   above the plot area. Updated `docs/graphs/contingency.md`.
+- Review of `4b05d5c`: checked only the rendered image width and height so
+  valid RGB and RGBA renders both pass.

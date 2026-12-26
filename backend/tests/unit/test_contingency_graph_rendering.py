@@ -135,7 +135,7 @@ def test_rendered_large_font_title_and_annotations_do_not_clip_or_overlap() -> N
         validate=True,
     )
     image = _decode_png(bytes(png))
-    assert image.shape == (_RENDER_HEIGHT, _RENDER_WIDTH, 4)
+    assert image.shape[:2] == (_RENDER_HEIGHT, _RENDER_WIDTH)
     runs, mask = _dark_text_runs(image, top=top_margin)
     assert len(runs) == title_lines + annotation_lines
     rows, columns = np.nonzero(mask)
