@@ -22,6 +22,7 @@ from app.stats.survival_models import (
     KaplanMeierPoint,
     LogRankGroup,
     LogRankResult,
+    LogRankTrendResult,
     SurvivalColumn,
     SurvivalInput,
     SurvivalInputError,
@@ -205,18 +206,18 @@ def _kaplan_meier(
     )
 
 
-def _log_rank(
+def _resolve_trend_scores(params: SurvivalParams, groups: list[str]) -> dict[str, float]:
+    if params.trend_scores is None:
+        return {group: float(index + 1) for index, group in enumerate(groups)}
+    if set(params.trend_scores) != set(groups):
+        raise SurvivalInputError("trend_scores must name every group in the table.")
+    return {group: float(params.trend_scores[group]) for group in groups}
+
+
+def _log_rank_arrays(
     curves: list[KaplanMeierCurve],
     grouped: list[tuple[str, list[tuple[float, int]]]],
-) -> LogRankResult:
-    def unavailable(note: str) -> LogRankResult:
-        return LogRankResult(available=False, note=note)
-
-    if len(curves) < 2:
-        return unavailable("The log-rank test needs at least two groups.")
-    if sum(curve.events for curve in curves) == 0:
-        return unavailable("The log-rank test needs at least one event.")
-
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     num_groups = len(curves)
     counts = [_time_counts(rows) for _group, rows in grouped]
     at_risk = [len(rows) for _group, rows in grouped]
@@ -241,32 +242,84 @@ def _log_rank(
                 total_events_at_time * (total_at_risk - total_events_at_time) / (total_at_risk - 1)
             )
             variance += factor * (np.diag(proportions) - np.outer(proportions, proportions))
+    return observed, expected, variance
 
+
+def _log_rank(
+    curves: list[KaplanMeierCurve],
+    grouped: list[tuple[str, list[tuple[float, int]]]],
+    trend_scores: dict[str, float],
+) -> tuple[LogRankResult, LogRankTrendResult]:
+    def unavailable(note: str) -> LogRankResult:
+        return LogRankResult(available=False, note=note)
+
+    def trend_unavailable(note: str) -> LogRankTrendResult:
+        return LogRankTrendResult(available=False, scores=trend_scores, note=note)
+
+    if len(curves) < 2:
+        note = "The log-rank test needs at least two groups."
+        trend_note = "The log-rank trend test needs at least two groups."
+        return unavailable(note), trend_unavailable(trend_note)
+    if sum(curve.events for curve in curves) == 0:
+        note = "The log-rank test needs at least one event."
+        trend_note = "The log-rank trend test needs at least one event."
+        return unavailable(note), trend_unavailable(trend_note)
+
+    num_groups = len(curves)
+    observed, expected, variance = _log_rank_arrays(curves, grouped)
     diff = (observed - expected)[:-1]
     covariance = variance[:-1, :-1]
+    log_rank: LogRankResult
     try:
         solved = np.linalg.solve(covariance, diff)
+        statistic = float(diff @ solved)
     except np.linalg.LinAlgError:
-        return unavailable("The log-rank test could not be computed for these data.")
-    statistic = float(diff @ solved)
-    df = num_groups - 1
-    if not math.isfinite(statistic) or statistic < 0.0:
-        return unavailable("The log-rank test could not be computed for these data.")
-    p_value = float(stats.chi2.sf(statistic, df))
-    return LogRankResult(
-        available=True,
-        statistic=statistic,
-        df=df,
-        p_value=p_value if math.isfinite(p_value) else None,
-        groups=[
-            LogRankGroup(
-                group=curve.group,
-                subjects=curve.subjects,
-                events=curve.events,
-                expected_events=float(expected[index]),
+        log_rank = unavailable("The log-rank test could not be computed for these data.")
+    else:
+        df = num_groups - 1
+        if not math.isfinite(statistic) or statistic < 0.0:
+            log_rank = unavailable("The log-rank test could not be computed for these data.")
+        else:
+            p_value = float(stats.chi2.sf(statistic, df))
+            log_rank = LogRankResult(
+                available=True,
+                statistic=statistic,
+                df=df,
+                p_value=p_value if math.isfinite(p_value) else None,
+                groups=[
+                    LogRankGroup(
+                        group=curve.group,
+                        subjects=curve.subjects,
+                        events=curve.events,
+                        expected_events=float(expected[index]),
+                    )
+                    for index, curve in enumerate(curves)
+                ],
             )
-            for index, curve in enumerate(curves)
-        ],
+
+    if len(set(trend_scores.values())) <= 1:
+        return log_rank, trend_unavailable(
+            "The log-rank trend test needs scores that are not all equal."
+        )
+    score_vector = np.asarray([trend_scores[curve.group] for curve in curves], dtype=float)
+    numerator = float(score_vector @ (observed - expected))
+    denominator = float(score_vector @ variance @ score_vector)
+    if not math.isfinite(numerator) or not math.isfinite(denominator) or denominator <= 0.0:
+        return log_rank, trend_unavailable(
+            "The log-rank trend test could not be computed for these data."
+        )
+    trend_statistic = numerator * numerator / denominator
+    if not math.isfinite(trend_statistic):
+        return log_rank, trend_unavailable(
+            "The log-rank trend test could not be computed for these data."
+        )
+    trend_p = float(stats.chi2.sf(trend_statistic, 1))
+    return log_rank, LogRankTrendResult(
+        available=True,
+        statistic=trend_statistic,
+        df=1,
+        p_value=trend_p if math.isfinite(trend_p) else None,
+        scores=trend_scores,
     )
 
 
@@ -301,7 +354,7 @@ def _build_checks(result: SurvivalResult) -> list[AssumptionCheck]:
             AssumptionCheck(
                 name="Events observed",
                 status="warning",
-                detail="No events were observed; medians and the log-rank test are unavailable.",
+                detail="No events were observed; medians and the log-rank tests are unavailable.",
             )
         )
     else:
@@ -376,9 +429,9 @@ def _build_summary(result: SurvivalResult) -> str:
         for curve in result.curves
     )
     parts.append(f"The median survival for each group is: {medians}.")
+    alpha = result.params.alpha
     log_rank = result.log_rank
     if log_rank.available and log_rank.statistic is not None and log_rank.p_value is not None:
-        alpha = result.params.alpha
         decision = (
             "statistically significant"
             if log_rank.p_value <= alpha
@@ -391,6 +444,20 @@ def _build_summary(result: SurvivalResult) -> str:
         )
     else:
         parts.append(f"The log-rank test is not available: {log_rank.note}")
+    trend = result.log_rank_trend
+    if trend.available and trend.statistic is not None and trend.p_value is not None:
+        decision = (
+            "statistically significant"
+            if trend.p_value <= alpha
+            else "not statistically significant"
+        )
+        parts.append(
+            f"The log-rank trend test across group scores is {decision} at "
+            f"alpha = {alpha} (chi-square = {_format_statistic(trend.statistic)}, "
+            f"df = {trend.df}, p = {_format_p_value(trend.p_value)})."
+        )
+    else:
+        parts.append(f"The log-rank trend test is not available: {trend.note}")
     if result.notes:
         parts.append(" ".join(result.notes))
     return " ".join(parts)
@@ -416,6 +483,7 @@ def compute_survival(data: SurvivalInput, params: SurvivalParams) -> SurvivalRes
             grouped.append((group, by_group[group]))
         by_group[group].append((time, event))
 
+    trend_scores = _resolve_trend_scores(params, [group for group, _rows in grouped])
     tau = max((time for time, _event, _group in observations), default=0.0)
     curves = [
         _kaplan_meier(
@@ -426,7 +494,7 @@ def compute_survival(data: SurvivalInput, params: SurvivalParams) -> SurvivalRes
         )
         for group, rows in grouped
     ]
-    log_rank = _log_rank(curves, grouped)
+    log_rank, log_rank_trend = _log_rank(curves, grouped, trend_scores)
 
     events = sum(curve.events for curve in curves)
     result = SurvivalResult(
@@ -445,6 +513,7 @@ def compute_survival(data: SurvivalInput, params: SurvivalParams) -> SurvivalRes
         ),
         curves=curves,
         log_rank=log_rank,
+        log_rank_trend=log_rank_trend,
         notes=notes,
         checks=[],
         summary="",

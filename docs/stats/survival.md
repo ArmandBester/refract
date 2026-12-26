@@ -25,6 +25,7 @@ Reference implementation: R 4.x `survival` package (`survfit` with
 | --- | --- | --- | --- |
 | `alpha` | `0.05` | `0 < x < 1` | Rejection threshold for the log-rank summary |
 | `confidence_level` | `0.95` | `0 < x < 1` | Confidence level for survival and median intervals |
+| `trend_scores` | `null` | Object mapping every group name to a finite number, or `null` | Group scores for the log-rank trend test; `null` uses `1, 2, ...` in first-seen group order |
 
 All options are echoed in the result.
 
@@ -65,6 +66,25 @@ The test statistic is `(O - E) V^{-1} (O - E)` on the first `g - 1` groups,
 with `g - 1` degrees of freedom and a chi-square p-value. The test is
 unavailable when there is only one group, when no events occur, or when the
 covariance matrix is singular. It never reports a negative statistic.
+
+## Log-rank trend test
+
+The 1-degree-of-freedom trend test uses group scores `c_g`. When `trend_scores`
+is `null`, the scores are `1, 2, ...` in first-seen group order. When
+`trend_scores` is an object, it must name every group. The resolved scores are
+echoed in `log_rank_trend.scores`.
+
+- `U = sum_g c_g (O_g - E_g)` uses the observed and expected event counts from
+the log-rank calculation.
+- `Var = c^T V c` uses the log-rank covariance matrix `V`.
+- `chi-square = U^2 / Var`, with `df = 1`, and the p-value comes from the
+  chi-square tail with 1 degree of freedom.
+- Adding a constant to all scores or scaling all scores does not change the
+  statistic.
+- The test is unavailable when there are fewer than two groups, no events,
+  all scores are equal, or the variance term is zero or not finite.
+- R `survival::survdiff` has no direct trend mode. The golden generator computes
+  the same statistic in R from `survdiff` `$obs`, `$exp`, and `$var` values.
 
 ## Kaplan-Meier graph
 
@@ -113,7 +133,8 @@ bands are not shown.
 - Rows with time `0` are excluded with a note; R `survfit` includes them.
 - The Kaplan-Meier graph shows step curves and censor marks only. Confidence
   bands and an at-risk table are not included yet.
-- The log-rank test for trend (`survdiff` trend form) is a follow-up slice.
+- The log-rank trend test uses `survdiff` observed, expected, and covariance
+  values with explicit group scores; R `survdiff` has no direct trend option.
 - Cox proportional hazards is not included yet.
 
 ## API

@@ -240,6 +240,101 @@ def test_survival_input_structure_and_value_errors() -> None:
             compute_survival(_input([["1", event_text, "A"]]), SurvivalParams())
 
 
+def test_survival_trend_default_scores_equal_log_rank_for_two_groups() -> None:
+    rows = [
+        ["1", "1", "A"],
+        ["2", "0", "A"],
+        ["2", "1", "A"],
+        ["3", "1", "A"],
+        ["4", "0", "A"],
+        ["5", "1", "B"],
+        ["6", "1", "B"],
+        ["6", "0", "B"],
+        ["7", "1", "B"],
+        ["8", "0", "B"],
+    ]
+    result = compute_survival(_input(rows), SurvivalParams())
+    trend = result.log_rank_trend
+    assert trend.available is True
+    assert trend.scores == {"A": 1.0, "B": 2.0}
+    assert trend.df == 1
+    assert trend.statistic == pytest.approx(result.log_rank.statistic or 0.0)
+    assert trend.p_value == pytest.approx(result.log_rank.p_value or 0.0)
+    assert "trend" in result.summary
+
+
+def test_survival_trend_scores_shift_scale_invariance_and_custom_effect() -> None:
+    rows = [
+        ["1", "1", "Control"],
+        ["2", "1", "Control"],
+        ["3", "0", "Control"],
+        ["4", "0", "Control"],
+        ["1", "1", "Low"],
+        ["2", "0", "Low"],
+        ["3", "1", "Low"],
+        ["5", "1", "Low"],
+        ["2", "1", "High"],
+        ["3", "1", "High"],
+        ["4", "1", "High"],
+        ["6", "0", "High"],
+    ]
+    base = compute_survival(
+        _input(rows),
+        SurvivalParams(trend_scores={"Control": 0.0, "Low": 1.0, "High": 3.0}),
+    )
+    shifted = compute_survival(
+        _input(rows),
+        SurvivalParams(trend_scores={"Control": 10.0, "Low": 12.0, "High": 16.0}),
+    )
+    reversed_scores = compute_survival(
+        _input(rows),
+        SurvivalParams(trend_scores={"Control": 0.0, "Low": -1.0, "High": -3.0}),
+    )
+    default = compute_survival(_input(rows), SurvivalParams())
+    assert base.log_rank_trend.available is True
+    assert base.log_rank_trend.scores == {"Control": 0.0, "Low": 1.0, "High": 3.0}
+    assert base.log_rank_trend.statistic == pytest.approx(shifted.log_rank_trend.statistic or 0.0)
+    assert base.log_rank_trend.statistic == pytest.approx(
+        reversed_scores.log_rank_trend.statistic or 0.0
+    )
+    assert base.log_rank_trend.statistic != pytest.approx(default.log_rank_trend.statistic or 0.0)
+
+
+def test_survival_trend_unavailable_cases_and_score_errors() -> None:
+    three_groups = [
+        ["1", "1", "A"],
+        ["2", "1", "B"],
+        ["3", "1", "C"],
+    ]
+    equal = compute_survival(
+        _input(three_groups),
+        SurvivalParams(trend_scores={"A": 1.0, "B": 1.0, "C": 1.0}),
+    )
+    assert equal.log_rank_trend.available is False
+    assert equal.log_rank_trend.scores == {"A": 1.0, "B": 1.0, "C": 1.0}
+    assert "not all equal" in (equal.log_rank_trend.note or "")
+
+    one_group = compute_survival(_input([["1", "1", "A"], ["2", "0", "A"]]), SurvivalParams())
+    assert one_group.log_rank_trend.available is False
+    assert "two groups" in (one_group.log_rank_trend.note or "")
+    assert one_group.log_rank_trend.scores == {"A": 1.0}
+
+    no_events = compute_survival(
+        _input([["1", "0", "A"], ["2", "0", "B"]]),
+        SurvivalParams(),
+    )
+    assert no_events.log_rank_trend.available is False
+    assert "at least one event" in (no_events.log_rank_trend.note or "")
+
+    for scores in ({"A": 1.0}, {"A": 1.0, "B": 2.0, "C": 3.0}):
+        with pytest.raises(SurvivalInputError, match="trend_scores"):
+            compute_survival(
+                _input([["1", "1", "A"], ["2", "1", "B"]]), SurvivalParams(trend_scores=scores)
+            )
+    with pytest.raises(ValueError, match="finite"):
+        SurvivalParams(trend_scores={"A": float("nan")})
+
+
 def test_survival_params_validation_and_json_safety() -> None:
     for kwargs in (
         {"alpha": 0.0},

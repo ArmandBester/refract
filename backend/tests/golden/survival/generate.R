@@ -72,11 +72,11 @@ read_survival <- function(file_name) {
        zero_time_rows = zero_time, dropped_rows = nrow(data) - sum(keep))
 }
 
-km_case <- function(sim, confidence_level) {
+km_case <- function(sim, confidence_level, trend_scores = NULL) {
   time <- sim$time; event <- sim$event; group <- sim$group
   groups <- unique(group)
   if (length(time) == 0) {
-    return(list(rows = NULL, curves = list(), log_rank = NULL))
+    return(list(rows = NULL, curves = list(), log_rank = NULL, log_rank_trend = NULL))
   }
   tau <- max(time)
   data <- data.frame(time = time, event = event, group = factor(group, levels = groups))
@@ -128,6 +128,19 @@ km_case <- function(sim, confidence_level) {
   }
   lr <- list(available = FALSE, statistic = NULL, df = NULL, p_value = NULL,
              groups = list(), note = "The log-rank test needs at least two groups.")
+  scores <- if (is.null(trend_scores)) {
+    as.numeric(seq_along(groups))
+  } else {
+    vapply(groups, function(g) {
+      value <- trend_scores[[g]]
+      if (is.null(value)) NA_real_ else as.numeric(value)
+    }, numeric(1))
+  }
+  trend <- list(
+    available = FALSE, statistic = NULL, df = NULL, p_value = NULL,
+    scores = as.list(setNames(as.numeric(scores), groups)),
+    note = "The log-rank trend test needs at least two groups."
+  )
   if (length(groups) >= 2 && sum(event == 1) > 0) {
     sd_fit <- survdiff(Surv(time, event) ~ group, data = data, rho = 0)
     df <- length(sd_fit$n) - 1
@@ -144,10 +157,33 @@ km_case <- function(sim, confidence_level) {
     } else {
       lr$note <- "The log-rank test could not be computed for these data."
     }
+    if (any(!is.finite(scores))) {
+      trend$note <- "Trend scores must be finite numbers for every group."
+    } else if (length(unique(scores)) <= 1) {
+      trend$note <- "The log-rank trend test needs scores that are not all equal."
+    } else {
+      cvec <- as.numeric(scores)
+      u <- sum(cvec * (sd_fit$obs - sd_fit$exp))
+      v <- as.numeric(t(cvec) %*% sd_fit$var %*% cvec)
+      if (is.finite(u) && is.finite(v) && v > 0) {
+        stat <- u^2 / v
+        p_trend <- num_or_null(pchisq(stat, 1, lower.tail = FALSE))
+        if (is.finite(stat) && !is.null(p_trend)) {
+          trend <- list(available = TRUE, statistic = stat, df = 1L,
+                        p_value = p_trend,
+                        scores = as.list(setNames(cvec, groups)), note = NULL)
+        } else {
+          trend$note <- "The log-rank trend test could not be computed for these data."
+        }
+      } else {
+        trend$note <- "The log-rank trend test could not be computed for these data."
+      }
+    }
   } else if (sum(event == 1) == 0) {
     lr$note <- "The log-rank test needs at least one event."
+    trend$note <- "The log-rank trend test needs at least one event."
   }
-  list(curves = curves, log_rank = lr)
+  list(curves = curves, log_rank = lr, log_rank_trend = trend)
 }
 
 cases <- list(
@@ -170,12 +206,18 @@ cases <- list(
   list(name = "blank_group", input_file = "blank_group.csv",
        params = list(alpha = 0.05, confidence_level = 0.95)),
   list(name = "confidence_90", input_file = "two_groups.csv",
-       params = list(alpha = 0.01, confidence_level = 0.9))
+       params = list(alpha = 0.01, confidence_level = 0.9)),
+  list(name = "trend_custom_scores", input_file = "three_groups.csv",
+       params = list(alpha = 0.05, confidence_level = 0.95,
+                     trend_scores = list(Control = 0, Low = 1, High = 3))),
+  list(name = "trend_equal_scores", input_file = "three_groups.csv",
+       params = list(alpha = 0.05, confidence_level = 0.95,
+                     trend_scores = list(Control = 1, Low = 1, High = 1)))
 )
 
 out_cases <- lapply(cases, function(case) {
   sim <- read_survival(case$input_file)
-  km <- km_case(sim, case$params$confidence_level)
+  km <- km_case(sim, case$params$confidence_level, case$params$trend_scores)
   list(
     name = case$name,
     input_file = case$input_file,
@@ -183,7 +225,8 @@ out_cases <- lapply(cases, function(case) {
     zero_time_rows = sim$zero_time_rows,
     dropped_rows = sim$dropped_rows,
     curves = km$curves,
-    log_rank = km$log_rank
+    log_rank = km$log_rank,
+    log_rank_trend = km$log_rank_trend
   )
 })
 

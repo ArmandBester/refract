@@ -5,7 +5,11 @@ import { ApiError, computeSurvival, type SurvivalParams } from "../api/client";
 import SaveAnalysisControl from "./SaveAnalysisControl";
 import SurvivalResultView from "./SurvivalResultView";
 
-const DEFAULT_PARAMS: SurvivalParams = { alpha: 0.05, confidence_level: 0.95 };
+const DEFAULT_PARAMS: SurvivalParams = {
+  alpha: 0.05,
+  confidence_level: 0.95,
+  trend_scores: null,
+};
 
 function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
@@ -26,6 +30,7 @@ export default function SurvivalPanel({
 }) {
   const [draftAlpha, setDraftAlpha] = useState("0.05");
   const [draftConfidence, setDraftConfidence] = useState("0.95");
+  const [trendDraft, setTrendDraft] = useState<Record<string, string>>({});
   const [applied, setApplied] = useState<SurvivalParams>(DEFAULT_PARAMS);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -33,6 +38,7 @@ export default function SurvivalPanel({
     queryKey: ["survival", tableId, revision, applied],
     queryFn: () => computeSurvival(tableId, applied),
   });
+  const groupNames = resultQuery.data?.curves.map((curve) => curve.group) ?? [];
 
   const applyParams = (event: FormEvent) => {
     event.preventDefault();
@@ -46,8 +52,21 @@ export default function SurvivalPanel({
       setFormError("Confidence level must be between 0 and 1 (exclusive).");
       return;
     }
+    const trendScores: Record<string, number> = {};
+    const nextTrendDraft: Record<string, string> = {};
+    for (const [index, group] of groupNames.entries()) {
+      const text = trendDraft[group] ?? String(index + 1);
+      const score = Number(text);
+      if (text.trim() === "" || !Number.isFinite(score)) {
+        setFormError(`Trend score for ${group} must be a finite number.`);
+        return;
+      }
+      trendScores[group] = score;
+      nextTrendDraft[group] = String(score);
+    }
+    setTrendDraft(nextTrendDraft);
     setFormError(null);
-    setApplied({ alpha, confidence_level: confidence });
+    setApplied({ alpha, confidence_level: confidence, trend_scores: trendScores });
   };
 
   return (
@@ -90,6 +109,25 @@ export default function SurvivalPanel({
             onChange={(event) => setDraftConfidence(event.target.value)}
           />
         </div>
+        {groupNames.map((group, index) => (
+          <div key={group}>
+            <label htmlFor={`survival-trend-score-${index}`}>
+              Trend score: {group}
+            </label>
+            <input
+              id={`survival-trend-score-${index}`}
+              type="number"
+              step="any"
+              value={trendDraft[group] ?? String(index + 1)}
+              onChange={(event) =>
+                setTrendDraft((draft) => ({
+                  ...draft,
+                  [group]: event.target.value,
+                }))
+              }
+            />
+          </div>
+        ))}
         <button type="submit">Recalculate</button>
       </form>
 

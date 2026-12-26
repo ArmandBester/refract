@@ -394,6 +394,7 @@ export function computeContingency(
 export interface SurvivalParams {
   alpha: number;
   confidence_level: number;
+  trend_scores: Record<string, number> | null;
 }
 
 export interface SurvivalRows {
@@ -445,6 +446,15 @@ export interface LogRankResult {
   note: string | null;
 }
 
+export interface LogRankTrendResult {
+  available: boolean;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  scores: Record<string, number>;
+  note: string | null;
+}
+
 export interface SurvivalResult {
   table_id: number;
   table_name: string;
@@ -453,6 +463,7 @@ export interface SurvivalResult {
   rows: SurvivalRows;
   curves: KaplanMeierCurve[];
   log_rank: LogRankResult;
+  log_rank_trend: LogRankTrendResult;
   notes: string[];
   checks: AssumptionCheck[];
   summary: string;

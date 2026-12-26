@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+import math
+
+from pydantic import BaseModel, Field, model_validator
 
 from app.stats.common import AssumptionCheck
 
@@ -20,6 +22,15 @@ class SurvivalColumn(BaseModel):
 class SurvivalParams(BaseModel):
     alpha: float = Field(default=0.05, gt=0.0, lt=1.0)
     confidence_level: float = Field(default=0.95, gt=0.0, lt=1.0)
+    trend_scores: dict[str, float] | None = None
+
+    @model_validator(mode="after")
+    def _validate_trend_scores(self) -> SurvivalParams:
+        if self.trend_scores is not None and any(
+            not math.isfinite(value) for value in self.trend_scores.values()
+        ):
+            raise ValueError("Trend scores must be finite numbers for every group.")
+        return self
 
 
 class SurvivalInput(BaseModel):
@@ -79,6 +90,15 @@ class LogRankResult(BaseModel):
     note: str | None = None
 
 
+class LogRankTrendResult(BaseModel):
+    available: bool
+    statistic: float | None = None
+    df: int | None = None
+    p_value: float | None = None
+    scores: dict[str, float] = Field(default_factory=dict)
+    note: str | None = None
+
+
 class SurvivalResult(BaseModel):
     table_id: int
     table_name: str
@@ -87,6 +107,7 @@ class SurvivalResult(BaseModel):
     rows: SurvivalRows
     curves: list[KaplanMeierCurve]
     log_rank: LogRankResult
+    log_rank_trend: LogRankTrendResult
     notes: list[str] = Field(default_factory=list)
     checks: list[AssumptionCheck]
     summary: str
@@ -97,6 +118,7 @@ __all__ = [
     "KaplanMeierPoint",
     "LogRankGroup",
     "LogRankResult",
+    "LogRankTrendResult",
     "SurvivalColumn",
     "SurvivalInput",
     "SurvivalInputError",

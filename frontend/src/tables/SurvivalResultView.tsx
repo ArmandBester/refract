@@ -15,9 +15,12 @@ function Stat({ label, children }: { label: string; children: ReactNode }) {
 export default function SurvivalResultView({ result }: { result: SurvivalResult }) {
   const params = result.params;
   const logRank = result.log_rank;
+  const trend = result.log_rank_trend;
   const rows = result.rows;
   const rejected =
     logRank.available && logRank.p_value !== null && logRank.p_value <= params.alpha;
+  const trendRejected =
+    trend.available && trend.p_value !== null && trend.p_value <= params.alpha;
 
   return (
     <div className="descriptive-results">
@@ -102,6 +105,42 @@ export default function SurvivalResultView({ result }: { result: SurvivalResult 
           </>
         ) : (
           <p className="muted">Not available{logRank.note ? `: ${logRank.note}` : "."}</p>
+        )}
+      </div>
+
+      <div>
+        <h3>Log-rank trend test</h3>
+        {trend.available ? (
+          <>
+            <dl className="stat-grid">
+              <Stat label="Statistic">{formatNumber(trend.statistic)}</Stat>
+              <Stat label="df">{formatNumber(trend.df)}</Stat>
+              <Stat label="p-value">{formatP(trend.p_value)}</Stat>
+              <Stat label="Decision at alpha">
+                {trendRejected ? "reject no trend" : "do not reject no trend"}
+              </Stat>
+            </dl>
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Group</th>
+                    <th>Score</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(trend.scores).map(([group, score]) => (
+                    <tr key={group}>
+                      <td>{group}</td>
+                      <td>{formatNumber(score)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : (
+          <p className="muted">Not available{trend.note ? `: ${trend.note}` : "."}</p>
         )}
       </div>
 

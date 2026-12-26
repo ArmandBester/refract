@@ -180,7 +180,11 @@ def test_survival_endpoint_defaults_and_explicit_params(app_factory) -> None:
         assert result["table_id"] == table["id"]
         assert result["table_name"] == "Times"
         assert result["kind"] == "survival"
-        assert result["params"] == {"alpha": 0.05, "confidence_level": 0.95}
+        assert result["params"] == {
+            "alpha": 0.05,
+            "confidence_level": 0.95,
+            "trend_scores": None,
+        }
         assert result["rows"] == {
             "total_rows": 10,
             "subjects": 10,
@@ -207,7 +211,11 @@ def test_survival_endpoint_defaults_and_explicit_params(app_factory) -> None:
         )
         assert explicit.status_code == 200
         explicit_result = explicit.json()
-        assert explicit_result["params"] == {"alpha": 0.01, "confidence_level": 0.9}
+        assert explicit_result["params"] == {
+            "alpha": 0.01,
+            "confidence_level": 0.9,
+            "trend_scores": None,
+        }
         assert explicit_result["curves"][0]["points"][0]["ci_lower"] != pytest.approx(
             result["curves"][0]["points"][0]["ci_lower"]
         )
@@ -260,6 +268,85 @@ def test_survival_endpoint_defaults_and_explicit_params(app_factory) -> None:
         assert client.post("/api/tables/9999/analyses/survival").status_code == 404
 
 
+def test_survival_trend_scores_and_validation(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(
+            client,
+            project_id,
+            rows=[
+                ["1", "1", "A"],
+                ["2", "0", "A"],
+                ["2", "1", "A"],
+                ["3", "1", "A"],
+                ["4", "0", "A"],
+                ["5", "1", "B"],
+                ["6", "1", "B"],
+                ["6", "0", "B"],
+                ["7", "1", "B"],
+                ["8", "0", "B"],
+            ],
+        )
+        default = client.post(f"/api/tables/{table['id']}/analyses/survival")
+        assert default.status_code == 200
+        default_result = default.json()
+        assert default_result["log_rank_trend"]["available"] is True
+        assert default_result["log_rank_trend"]["scores"] == {"A": 1.0, "B": 2.0}
+        assert default_result["log_rank_trend"]["df"] == 1
+        assert default_result["log_rank_trend"]["statistic"] == pytest.approx(
+            default_result["log_rank"]["statistic"]
+        )
+
+        custom_payload = {
+            "alpha": 0.05,
+            "confidence_level": 0.95,
+            "trend_scores": {"A": 0, "B": 5},
+        }
+        custom = client.post(f"/api/tables/{table['id']}/analyses/survival", json=custom_payload)
+        assert custom.status_code == 200, custom.text
+        custom_result = custom.json()
+        assert custom_result["params"]["trend_scores"] == {"A": 0.0, "B": 5.0}
+        assert custom_result["log_rank_trend"]["statistic"] == pytest.approx(
+            default_result["log_rank_trend"]["statistic"]
+        )
+
+        equal = client.post(
+            f"/api/tables/{table['id']}/analyses/survival",
+            json={"trend_scores": {"A": 1, "B": 1}},
+        )
+        assert equal.status_code == 200
+        assert equal.json()["log_rank_trend"]["available"] is False
+        assert "not all equal" in equal.json()["log_rank_trend"]["note"]
+
+        for payload in (
+            {"trend_scores": {"A": 1}},
+            {"trend_scores": {"A": 1, "B": 2, "C": 3}},
+            {"trend_scores": {"A": "bad", "B": 2}},
+            {"trend_scores": {"A": 1, "B": None}},
+        ):
+            invalid = client.post(f"/api/tables/{table['id']}/analyses/survival", json=payload)
+            assert invalid.status_code == 422, payload
+
+        saved = client.post(
+            f"/api/tables/{table['id']}/saved-analyses",
+            json={"analysis_key": "survival", "params": custom_payload},
+        )
+        assert saved.status_code == 201, saved.text
+        detail = client.get(f"/api/saved-analyses/{saved.json()['id']}")
+        assert detail.json()["result"]["log_rank_trend"]["scores"] == {"A": 0.0, "B": 5.0}
+
+        job = client.post(
+            f"/api/tables/{table['id']}/analysis-jobs",
+            json={"analysis_key": "survival", "params": custom_payload},
+        )
+        assert job.status_code == 202, job.text
+        done = _wait_job(client, job.json()["id"])
+        assert done["status"] == "completed"
+        job_result = client.get(f"/api/analysis-jobs/{job.json()['id']}/result").json()
+        assert job_result["log_rank_trend"]["available"] is True
+        assert job_result["log_rank_trend"]["scores"] == {"A": 0.0, "B": 5.0}
+
+
 def _wait_job(client, job_id: str, timeout: float = 10.0) -> dict:
     deadline = time.monotonic() + timeout
     while True:
@@ -297,7 +384,11 @@ def test_survival_saved_analysis_and_async_job(app_factory) -> None:
         assert saved.status_code == 201, saved.text
         detail = client.get(f"/api/saved-analyses/{saved.json()['id']}")
         assert detail.status_code == 200
-        assert detail.json()["params"] == {"alpha": 0.05, "confidence_level": 0.95}
+        assert detail.json()["params"] == {
+            "alpha": 0.05,
+            "confidence_level": 0.95,
+            "trend_scores": None,
+        }
         assert detail.json()["result"]["log_rank"]["available"] is True
         assert detail.json()["stale"] is False
 

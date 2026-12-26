@@ -52,7 +52,7 @@ def _input(file_name: str) -> SurvivalInput:
 
 def test_survival_golden_against_r() -> None:
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
-    assert len(expected["cases"]) >= 10
+    assert len(expected["cases"]) >= 12
 
     for case in expected["cases"]:
         params = SurvivalParams(**case["params"])
@@ -129,6 +129,23 @@ def test_survival_golden_against_r() -> None:
             assert lr.p_value is None
             assert lr.groups == []
             assert lr.note
+
+        want_trend = case["log_rank_trend"]
+        trend = result.log_rank_trend
+        assert trend.available is want_trend["available"], f"{label}: trend availability"
+        assert set(trend.scores) == set(want_trend["scores"]), f"{label}: trend score groups"
+        for group, score in want_trend["scores"].items():
+            _assert_close(trend.scores[group], score, label=f"{label}.{group}.score")
+        if want_trend["available"]:
+            _assert_close(trend.statistic, want_trend["statistic"], label=f"{label}.trend.stat")
+            assert trend.df == want_trend["df"], f"{label}: trend df"
+            _assert_close(trend.p_value, want_trend["p_value"], label=f"{label}.trend.p")
+            assert trend.note is None
+        else:
+            assert trend.statistic is None
+            assert trend.df is None
+            assert trend.p_value is None
+            assert trend.note == want_trend["note"]
 
         assert result.checks, f"{label}: checks missing"
         assert all(check.detail for check in result.checks)

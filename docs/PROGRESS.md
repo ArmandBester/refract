@@ -2253,8 +2253,7 @@ panel and trace counts. Result views update their residual plot caption.
   by `generate.R` with R survival 3.8.13), golden tests against R, unit tests,
   and API tests for validation, analysis, owner scoping, saved analyses, and
   async jobs. Documented formulas, references, and limits in
-  `docs/stats/survival.md`. The log-rank trend test and Cox proportional hazards
-  remain follow-up slices.
+  `docs/stats/survival.md`. Cox proportional hazards remains a follow-up slice.
 
 ### Phase 4 — Survival tables: Kaplan-Meier graph with censor marks
 
@@ -2275,3 +2274,22 @@ panel and trace counts. Result views update their residual plot caption.
   recomputation after edits, validation, settings, export, and owner scoping.
   Updated `docs/stats/survival.md` and ADR 0005. Confidence bands and an
   at-risk table remain follow-up work.
+
+### Phase 4 — Survival tables: log-rank test for trend
+
+- Added explicit `trend_scores` to `SurvivalParams`. A null mapping uses
+  `1, 2, ...` in first-seen group order; an explicit mapping must name every
+  group and contain finite numbers. Resolved scores are echoed in
+  `log_rank_trend.scores`.
+- Added `log_rank_trend` to `SurvivalResult`: 1-df chi-square from the group
+  score contrast on the log-rank observed-minus-expected vector and covariance
+  matrix. Unavailable for fewer than two groups, no events, equal scores, or a
+  zero or non-finite variance. Added a plain-language trend sentence.
+- Extended the R golden generator to compute the trend statistic from
+  `survdiff` `$obs`, `$exp`, and `$var` values, with default and custom score
+  cases and an equal-score unavailable case. Added unit tests for invariance,
+  unavailable cases, validation, and API tests for defaults, explicit scores,
+  invalid mappings, saved analyses, and async jobs.
+- Updated the frontend survival params and result types, added per-group trend
+  score inputs to `SurvivalPanel`, and added a trend result section to
+  `SurvivalResultView`. Updated `docs/stats/survival.md`.
