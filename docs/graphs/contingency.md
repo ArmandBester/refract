@@ -305,15 +305,17 @@ the request fails, an error is shown and the current panel state stays.
   line-count stacking at a large font. It also covers title line escaping, long
   title words, unchanged titles within the line limit, and bottom-margin growth
   for a wide legend with long column titles.
-- **Rendered layout tests:**
-  `backend/tests/unit/test_contingency_graph_rendering.py` adds rendered-image
-  checks at 36 px: one for the long title, wrapped annotations, bottom row
-  labels, x-axis title, legend, y-axis title, y-axis tick labels, and bar value
-  labels, one for a wide 8-row legend with long column titles, one for a long
-  wrapped row label, and one through `render_graph_export` at 10 by 9 inches
-  and 144 dpi (1440 by 1296 px). The checks verify separate text lines,
-  side-by-side gaps within a row, no clipping at the image or plot edges, and
-  no overlap with the plot or with each other.
+- **Rendered layout tests:** Shared rendered-image helpers live in
+  `backend/tests/unit/rendered_layout.py` and are reused by the column and XY
+  rendered tests. `backend/tests/unit/test_contingency_graph_rendering.py`
+  adds rendered-image checks at 36 px: one for the long title, wrapped
+  annotations, bottom row labels, x-axis title, legend, y-axis title, y-axis
+  tick labels, and bar value labels, one for a wide 8-row legend with long
+  column titles, one for a long wrapped row label, and one through
+  `render_graph_export` at 10 by 9 inches and 144 dpi (1440 by 1296 px). The
+  checks verify separate text lines, side-by-side gaps within a row, no
+  clipping at the image or plot edges, and no overlap with the plot or with
+  each other.
 - **Unit tests:** `backend/tests/unit/test_contingency_graph.py` covers defaults,
   trace/layout contract, strict JSON, table sizes (1 row, 3 by 3, wide, blank
   cells), zero rows, all-zero counts, grouped/stacked/percent bar types, vertical

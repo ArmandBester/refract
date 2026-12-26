@@ -30,12 +30,22 @@ __all__ = [
     "style_layout",
 ]
 
+_BASE_BOTTOM_MARGIN = 75
+_TITLE_TOP_PADDING_FACTOR = 2.1
+_TITLE_MIN_TOP_PADDING_PX = 30
+_LEGEND_LINE_HEIGHT_FACTOR = 1.45
+_LEGEND_TOP_GAP_PX = 10
+
 
 @dataclass(frozen=True)
 class BuiltFigure:
     figure: FigurePayload
     columns: list[GraphColumnResult]
     notes: list[str]
+
+
+def _title_top_padding(font_size: float) -> int:
+    return max(_TITLE_MIN_TOP_PADDING_PX, round(font_size * _TITLE_TOP_PADDING_FACTOR))
 
 
 def escape_text(text: str) -> str:
@@ -60,6 +70,8 @@ def style_layout(
     shapes: list[dict[str, Any]] | None = None,
     margin: dict[str, int] | None = None,
 ) -> dict[str, Any]:
+    title_padding = _title_top_padding(style.font_size)
+    top_margin = max(55, title_padding + round(style.font_size) + 10) if style.title else 30
     layout: dict[str, Any] = {
         "template": {},
         "autosize": True,
@@ -68,10 +80,17 @@ def style_layout(
         "paper_bgcolor": style.background_color,
         "plot_bgcolor": style.background_color,
         "font": {"family": style.font_family, "size": style.font_size},
-        "margin": margin or {"l": 70, "r": 30, "t": 55 if style.title else 30, "b": 75},
+        "margin": margin or {"l": 70, "r": 30, "t": top_margin, "b": _BASE_BOTTOM_MARGIN},
     }
     if style.title:
-        layout["title"] = {"text": escape_text(style.title), "x": 0.5}
+        layout["title"] = {
+            "text": escape_text(style.title),
+            "x": 0.5,
+            "yref": "container",
+            "y": 1.0,
+            "yanchor": "top",
+            "pad": {"t": title_padding},
+        }
     if shapes:
         layout["shapes"] = shapes
     return layout
@@ -120,6 +139,10 @@ def continuous_layout(
         "title": {"text": escape_text(style.y_axis_title)},
     }
     if showlegend:
+        legend_line_height = style.font_size * _LEGEND_LINE_HEIGHT_FACTOR
+        layout["margin"]["t"] = round(
+            layout["margin"]["t"] + legend_line_height + _LEGEND_TOP_GAP_PX
+        )
         layout["legend"] = {
             "orientation": "h",
             "yanchor": "bottom",

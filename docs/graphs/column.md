@@ -236,9 +236,11 @@ The figure is built with `plotly.graph_objects` and serialized with
 `figure.layout` as strict JSON with no `NaN`/`Infinity` (also checked with
 `json.dumps(..., allow_nan=False)`). Layout uses the explicit style fields: background
 colors, font, title (centered when non-empty), x/y axis titles, category tick labels in
-column order, and an empty Plotly template (`template: {}`). User-supplied titles,
-axis titles, and column tick labels are HTML-escaped. Non-finite derived values are
-never emitted; unavailable figures report notes instead.
+column order, and an empty Plotly template (`template: {}`). The title is anchored at
+the top of the figure with font-scaled top padding and top margin; when a graph has a
+legend, the shared layout adds room for one horizontal legend row above the plot.
+User-supplied titles, axis titles, and column tick labels are HTML-escaped.
+Non-finite derived values are never emitted; unavailable figures report notes instead.
 
 The frontend `PlotlyChart.tsx` calls `Plotly.react` with the returned figure and
 `{ responsive: true, displaylogo: false }`, purging the plot on unmount. No statistics
@@ -270,6 +272,10 @@ are computed in TypeScript or by Plotly.js.
   echo, invalid params 422, non-Column tables 422, recomputation after cell edits,
   worker execution and cache reuse for descriptive and bracket-source analyses, 504
   timeout, 503 memory failure, and owner scoping (404 for other users/missing tables).
+- **Rendered layout tests:** `backend/tests/unit/test_column_xy_graph_rendering.py`
+  uses the shared helpers in `backend/tests/unit/rendered_layout.py` to render bar and
+  histogram figures at 36 px. It checks the title, x/y axis titles and tick labels,
+  and the histogram legend for clipping, overlap, and side-by-side text gaps.
 - **Not numerically validated:** violin density curves (display only, deterministic
   SciPy KDE behavior covered by unit tests); style/layout rendering in a real browser
   has not been screenshot-tested in this environment.

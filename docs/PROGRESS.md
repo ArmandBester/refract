@@ -2178,3 +2178,22 @@ panel and trace counts. Result views update their residual plot caption.
   against the exported PNG. Updated `docs/graphs/contingency.md`.
 - Review of `3c87f59`: confirmed the export PNG layout test and scale-aware
   helpers; no code changes needed.
+
+### Phase 4 — Shared rendered layout checks for column and XY graphs
+
+- Moved the generic rendered-image layout helpers out of the contingency
+  rendering test into `backend/tests/unit/rendered_layout.py`. The shared module
+  covers PNG decoding, RGB compositing, text runs and blocks, plot geometry from
+  axis lines or gridlines, figure rendering, and top, bottom, and left-axis
+  layout assertions.
+- Updated the shared graph layouts: `style_layout` now anchors the title at the
+  top with font-scaled padding and top margin, and `continuous_layout` adds
+  room for one horizontal legend row when `showlegend` is true. Moderate
+  large-font column and XY graphs no longer clip titles or overlap title and
+  legend.
+- Added `backend/tests/unit/test_column_xy_graph_rendering.py` with 36 px
+  rendered checks for a column bar graph (title and axis labels), a column
+  histogram (title, legend, and axis labels), and a two-series XY scatter
+  graph (title, legend, and axis labels). Updated `docs/graphs/column.md`,
+  `docs/graphs/xy.md`, `docs/graphs/contingency.md`, and this log.
+- No frontend files changed; browser rendering was not viewed.

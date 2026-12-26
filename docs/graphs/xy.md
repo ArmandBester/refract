@@ -160,8 +160,11 @@ returned `figure.data` and `figure.layout` are strict JSON with no `NaN`/`Infini
 (checked with `json.dumps(..., allow_nan=False)`). Layout uses the explicit style:
 background colors, font, centered title when non-empty, x/y axis titles, and
 `template: {}` (the wire layout keeps an empty template rather than Plotly's large
-default template). User-supplied titles, axis titles, column titles, and hover text are
-HTML-escaped. No statistics are computed in TypeScript or by Plotly.js.
+default template). The title is anchored at the top of the figure with font-scaled top
+padding and top margin. When the legend is shown, the top margin adds room for one
+horizontal legend row so the legend does not overlap the title. User-supplied titles,
+axis titles, column titles, and hover text are HTML-escaped. No statistics are
+computed in TypeScript or by Plotly.js.
 
 The frontend `XyGraphPanel.tsx` posts the explicit params through TanStack Query on
 each save revision and form submit and renders the returned figure with
@@ -193,6 +196,10 @@ hidden and only the notes are shown.
   fixture, including explicit per-series trace colors and shapes. The nonlinear analysis golden test checks both band and residual point
   values for all separate and global cases. The pairing/missing rules and
   scatter/line graphs are covered by unit and API tests above.
+- **Rendered layout tests:** `backend/tests/unit/test_column_xy_graph_rendering.py`
+  uses the shared helpers in `backend/tests/unit/rendered_layout.py` to render a
+  two-series scatter figure at 36 px. It checks the title, legend entries, x/y axis
+  titles and tick labels for clipping, overlap, and side-by-side text gaps.
 - **Not validated in a browser:** Plotly.js rendering/layout is not screenshot-tested
   in this environment.
 
