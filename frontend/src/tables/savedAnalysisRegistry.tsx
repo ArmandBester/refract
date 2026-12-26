@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type {
   CompareSlopesInterceptsResult,
   ContingencyResult,
+  CoxResult,
   DemingRegressionResult,
   DescriptiveResult,
   DunnPosthocResult,
@@ -39,6 +40,7 @@ import type {
 } from "../api/client";
 import CompareSlopesInterceptsResultView from "./CompareSlopesInterceptsResultView";
 import ContingencyResultView from "./ContingencyResultView";
+import CoxResultView from "./CoxResultView";
 import DemingRegressionResultView from "./DemingRegressionResultView";
 import DescriptiveResultView from "./DescriptiveResultView";
 import DunnPosthocResultView from "./DunnPosthocResultView";
@@ -78,6 +80,7 @@ const VIEWS: Record<string, (result: unknown) => ReactNode> = {
   "one-sample": (result) => <OneSampleResultView result={result as OneSampleResult} />,
   contingency: (result) => <ContingencyResultView result={result as ContingencyResult} />,
   survival: (result) => <SurvivalResultView result={result as SurvivalResult} />,
+  cox: (result) => <CoxResultView result={result as CoxResult} />,
   rout: (result) => <RoutResultView result={result as RoutResult} />,
   "two-group": (result) => <TwoGroupResultView result={result as TwoGroupResult} />,
   "multiple-t-tests": (result) => (

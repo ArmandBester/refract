@@ -56,7 +56,7 @@ class HealthResponse(BaseModel):
 
 
 TableKind = Literal["column", "xy", "grouped", "contingency", "survival"]
-ColumnRole = Literal["x", "y", "value", "label", "time", "event", "group"]
+ColumnRole = Literal["x", "y", "value", "label", "time", "event", "group", "covariate"]
 DelimiterChoice = Literal["auto", ",", "\t", ";"]
 CellValue = Annotated[str, StringConstraints(max_length=5000)] | None
 

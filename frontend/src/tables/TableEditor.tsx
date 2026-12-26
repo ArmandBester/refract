@@ -75,7 +75,8 @@ function defaultColumn(kind: TableKind, index: number): ColumnSpec {
   if (kind === "survival") {
     if (index === 0) return { title: "Time", role: "time", group: null };
     if (index === 1) return { title: "Event", role: "event", group: null };
-    return { title: "Group", role: "group", group: null };
+    if (index === 2) return { title: "Group", role: "group", group: null };
+    return { title: `Covariate ${index - 2}`, role: "covariate", group: null };
   }
   return { title: `Column ${index + 1}`, role: "value", group: null };
 }
@@ -106,14 +107,18 @@ function columnsValid(kind: TableKind, columns: ColumnSpec[]): string | null {
     }
   }
   if (kind === "survival") {
-    if (columns.length < 2 || columns.length > 3) {
-      return "Survival tables need a time column, an event column, and an optional group column.";
+    if (columns.length < 2) {
+      return "Survival tables need a time column and an event column.";
     }
     if (columns[0]?.role !== "time" || columns[1]?.role !== "event") {
       return "Survival tables need the time column first and the event column second.";
     }
-    if (columns.length === 3 && columns[2]?.role !== "group") {
-      return "Only the third survival column may be the group column.";
+    const tail = columns.slice(2);
+    if (tail.some((column) => column.role !== "group" && column.role !== "covariate")) {
+      return "Survival columns after event must be group or covariate columns.";
+    }
+    if (tail.filter((column) => column.role === "group").length > 1) {
+      return "Survival tables allow at most one group column.";
     }
   }
   return null;
@@ -488,7 +493,8 @@ export default function TableEditor({
     }
     const groupText = (patch.group ?? activeColumn.group ?? "").trim();
     const group = groupText === "" ? null : groupText;
-    const role = kind === "xy" ? (patch.role ?? activeColumn.role) : activeColumn.role;
+    const canEditRole = kind === "xy" || (kind === "survival" && activeCol >= 2);
+    const role = canEditRole ? (patch.role ?? activeColumn.role) : activeColumn.role;
     if (
       title === activeColumn.title &&
       group === activeColumn.group &&
@@ -632,6 +638,22 @@ export default function TableEditor({
               >
                 <option value="x">X</option>
                 <option value="y">Y</option>
+              </select>
+            </label>
+          )}
+          {kind === "survival" && activeCol >= 2 && (
+            <label>
+              Role
+              <select
+                value={draftRole}
+                onChange={(event) => {
+                  const role = event.target.value as ColumnRole;
+                  setDraftRole(role);
+                  commitColumnEdit({ role });
+                }}
+              >
+                <option value="group">Group</option>
+                <option value="covariate">Covariate</option>
               </select>
             </label>
           )}

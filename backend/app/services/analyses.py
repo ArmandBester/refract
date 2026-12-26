@@ -32,6 +32,13 @@ from app.stats.contingency import (
     ContingencyResult,
     compute_contingency,
 )
+from app.stats.cox import (
+    CoxColumn,
+    CoxInput,
+    CoxParams,
+    CoxResult,
+    compute_cox,
+)
 from app.stats.deming_regression import compute_deming_regression
 from app.stats.deming_regression_models import (
     DemingRegressionColumn,
@@ -372,6 +379,32 @@ def table_to_survival_input(table: DataTable) -> SurvivalInput:
 def survival_table(table: DataTable, params: SurvivalParams) -> SurvivalResult:
     """Run the survival analysis on a table snapshot."""
     return compute_survival(table_to_survival_input(table), params)
+
+
+def table_to_cox_input(table: DataTable) -> CoxInput:
+    columns: list[CoxColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            CoxColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "covariate",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return CoxInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def cox_table(table: DataTable, params: CoxParams) -> CoxResult:
+    """Run Cox regression on a table snapshot."""
+    return compute_cox(table_to_cox_input(table), params)
 
 
 def table_to_multiple_t_input(table: DataTable) -> MultipleTInput:
@@ -1196,8 +1229,10 @@ def rout_table(table: DataTable, params: RoutParams) -> RoutResult:
 __all__ = [
     "ColumnStats",
     "contingency_table",
+    "cox_table",
     "describe_table",
     "survival_table",
+    "table_to_cox_input",
     "table_to_survival_input",
     "dunn_posthoc_table",
     "dunnett_table",

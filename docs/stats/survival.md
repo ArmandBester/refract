@@ -9,7 +9,10 @@ Reference implementation: R 4.x `survival` package (`survfit` with
 ## Table layout
 
 - A Survival table has a `time` column first and an `event` column second.
-- An optional third `group` column splits subjects into groups.
+- Columns after event may include at most one `group` column (optional) and
+  any number of `covariate` columns. Kaplan-Meier ignores covariate columns;
+  Cox regression uses them (see `docs/stats/cox.md`).
+- A `group` column splits subjects into groups.
 - Time must be a non-negative number. Event must be `1` (event) or `0`
   (censored).
 - Cells that are blank are allowed. A row with a blank time or blank event is
@@ -135,14 +138,16 @@ bands are not shown.
   bands and an at-risk table are not included yet.
 - The log-rank trend test uses `survdiff` observed, expected, and covariance
   values with explicit group scores; R `survdiff` has no direct trend option.
-- Cox proportional hazards is not included yet.
+- Cox proportional hazards is a separate analysis; see `docs/stats/cox.md`.
 
 ## API
 
 - `POST /api/tables/{table_id}/analyses/survival`
+- `POST /api/tables/{table_id}/analyses/cox`
 - `POST /api/tables/{table_id}/graphs/survival`
 - `POST /api/tables/{table_id}/graphs/survival/export`
 - `GET`, `PUT`, `DELETE /api/tables/{table_id}/graphs/survival/settings`
 
 Backend modules: `app/stats/survival.py`, `app/stats/survival_models.py`,
+`app/stats/cox.py`, `app/stats/cox_fit.py`, `app/stats/cox_models.py`,
 `app/graphs/survival.py`, and `app/graphs/survival_models.py`.

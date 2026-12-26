@@ -40,6 +40,7 @@ EXPECTED_KEYS = {
     "dunnett-t3",
     "contingency",
     "survival",
+    "cox",
 }
 
 

@@ -21,6 +21,7 @@ import GraphPanel from "./GraphPanel";
 import GroupedGraphPanel from "./GroupedGraphPanel";
 import ContingencyGraphPanel from "./ContingencyGraphPanel";
 import ContingencyPanel from "./ContingencyPanel";
+import CoxPanel from "./CoxPanel";
 import SurvivalGraphPanel from "./SurvivalGraphPanel";
 import SurvivalPanel from "./SurvivalPanel";
 import KruskalWallisPanel from "./KruskalWallisPanel";
@@ -214,6 +215,7 @@ export default function TablePage() {
         <>
           <SurvivalGraphPanel tableId={table.id} revision={revision} />
           <SurvivalPanel tableId={table.id} revision={revision} />
+          <CoxPanel tableId={table.id} revision={revision} />
         </>
       ) : (
         <>

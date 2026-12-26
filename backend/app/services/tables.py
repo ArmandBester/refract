@@ -45,11 +45,18 @@ def validate_columns(kind: TableKind, columns: list[dict[str, Any]]) -> None:
         if len(columns) < 3:
             raise TableValidationError("Contingency tables need at least two count columns")
     elif kind == "survival":
-        expected = ["time", "event", "group"][: len(roles)]
-        if len(columns) not in (2, 3) or roles != expected:
+        tail = roles[2:]
+        valid_tail = all(role in {"group", "covariate"} for role in tail)
+        if (
+            len(columns) < 2
+            or roles[0] != "time"
+            or roles[1] != "event"
+            or not valid_tail
+            or tail.count("group") > 1
+        ):
             raise TableValidationError(
                 "Survival tables need a time column first, an event column second, "
-                "and an optional group column third"
+                "and optional group and covariate columns after event"
             )
     elif any(role != "value" for role in roles):
         raise TableValidationError("Column and grouped tables only allow value columns")
@@ -135,7 +142,13 @@ def _import_role(kind: TableKind, index: int) -> str:
     if kind == "contingency" and index == 0:
         return "label"
     if kind == "survival":
-        return ("time", "event", "group")[min(index, 2)]
+        if index == 0:
+            return "time"
+        if index == 1:
+            return "event"
+        if index == 2:
+            return "group"
+        return "covariate"
     return "value"
 
 

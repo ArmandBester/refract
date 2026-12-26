@@ -25,6 +25,10 @@ from app.stats.contingency import (
     ContingencyParams,
     ContingencyResult,
 )
+from app.stats.cox import (
+    CoxParams,
+    CoxResult,
+)
 from app.stats.deming_regression_models import (
     DemingRegressionParams,
     DemingRegressionResult,
@@ -234,6 +238,22 @@ def survival_analysis(
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else SurvivalParams()
     return _run_analysis(db, executor, table, "survival", resolved, SurvivalResult)
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/cox",
+    response_model=CoxResult,
+)
+def cox_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    executor: AnalysisExecutorDep,
+    params: CoxParams | None = Body(default=None),
+) -> CoxResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else CoxParams()
+    return _run_analysis(db, executor, table, "cox", resolved, CoxResult)
 
 
 @router.post(

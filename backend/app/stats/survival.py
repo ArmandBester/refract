@@ -36,13 +36,19 @@ _TOLERANCE = math.sqrt(float(np.finfo(float).eps))
 
 def _group_index(columns: list[SurvivalColumn]) -> int | None:
     roles = [column.role for column in columns]
-    expected = ["time", "event", "group"][: len(roles)]
-    if len(columns) not in (2, 3) or roles != expected:
+    valid_tail = all(role in {"group", "covariate"} for role in roles[2:])
+    if (
+        len(columns) < 2
+        or roles[0] != "time"
+        or roles[1] != "event"
+        or not valid_tail
+        or roles[2:].count("group") > 1
+    ):
         raise SurvivalInputError(
             "The first column must be time, the second must be event, "
-            "and the optional third column must be group."
+            "and later columns must be one optional group column and covariate columns."
         )
-    return 2 if len(columns) == 3 else None
+    return roles.index("group") if "group" in roles else None
 
 
 def _cell_text(row: list[str | None], index: int) -> str:

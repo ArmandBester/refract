@@ -32,7 +32,8 @@ export type ColumnRole =
   | "label"
   | "time"
   | "event"
-  | "group";
+  | "group"
+  | "covariate";
 export type DelimiterChoice = "auto" | "," | "\t" | ";";
 
 export interface ColumnSpec {
@@ -474,6 +475,88 @@ export function computeSurvival(
   params: SurvivalParams,
 ): Promise<SurvivalResult> {
   return runAnalysisJob<SurvivalResult>(tableId, "survival", params);
+}
+
+export type CoxTies = "efron" | "breslow";
+
+export interface CoxParams {
+  alpha: number;
+  confidence_level: number;
+  ties: CoxTies;
+}
+
+export interface CoxPredictor {
+  column: string;
+  role: "group" | "covariate";
+  coding: "categorical" | "numeric";
+  levels: string[];
+  reference_level: string | null;
+}
+
+export interface CoxCoefficient {
+  term: string;
+  column: string;
+  role: "group" | "covariate";
+  level: string | null;
+  reference_level: string | null;
+  coefficient: number;
+  standard_error: number;
+  z: number;
+  p_value: number;
+  hazard_ratio: number;
+  ci_lower: number;
+  ci_upper: number;
+}
+
+export interface CoxOverall {
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+}
+
+export interface CoxPhTerm {
+  term: string;
+  statistic: number;
+  df: number;
+  p_value: number;
+}
+
+export interface CoxPhTestResult {
+  available: boolean;
+  terms: CoxPhTerm[];
+  global_statistic: number | null;
+  global_df: number | null;
+  global_p_value: number | null;
+  note: string | null;
+}
+
+export interface CoxResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: CoxParams;
+  available: boolean;
+  note: string | null;
+  n_subjects: number;
+  n_events: number;
+  n_excluded: number;
+  predictors: CoxPredictor[];
+  coefficients: CoxCoefficient[];
+  log_likelihood: number | null;
+  null_log_likelihood: number | null;
+  aic: number | null;
+  overall: CoxOverall;
+  ph_test: CoxPhTestResult;
+  notes: string[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeCox(
+  tableId: number | string,
+  params: CoxParams,
+): Promise<CoxResult> {
+  return runAnalysisJob<CoxResult>(tableId, "cox", params);
 }
 
 export type OneSampleTest = "t" | "wilcoxon";
