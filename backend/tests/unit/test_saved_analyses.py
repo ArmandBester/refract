@@ -31,12 +31,14 @@ EXPECTED_KEYS = {
     "multiple-linear-regression",
     "nonlinear-regression",
     "nonlinear-model-comparison",
+    "nonlinear-parameter-comparison",
     "global-nonlinear-model-comparison",
     "trend-test",
     "newman-keuls",
     "fisher-lsd",
     "holm-sidak",
     "dunnett-t3",
+    "contingency",
 }
 
 
