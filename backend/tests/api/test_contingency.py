@@ -240,6 +240,26 @@ def test_contingency_endpoint_defaults_and_explicit_params(app_factory) -> None:
         assert "Yates" not in large_yates_result["summary"]
         assert "uncorrected" in large_yates_result["summary"]
 
+        saved_large = client.post(
+            f"/api/tables/{large['id']}/saved-analyses",
+            json={
+                "analysis_key": "contingency",
+                "params": {
+                    "alpha": 0.05,
+                    "yates_correction": True,
+                    "confidence_level": 0.95,
+                },
+            },
+        )
+        assert saved_large.status_code == 201, saved_large.text
+        saved_detail = client.get(f"/api/saved-analyses/{saved_large.json()['id']}")
+        assert saved_detail.status_code == 200
+        saved_result = saved_detail.json()["result"]
+        assert saved_result["params"]["yates_correction"] is True
+        assert saved_result["chi_square"]["yates_correction"] is True
+        assert "Yates" not in saved_result["summary"]
+        assert "uncorrected" in saved_result["summary"]
+
         column = client.post(
             f"/api/projects/{project_id}/tables",
             json={"name": "Columns", "kind": "column"},

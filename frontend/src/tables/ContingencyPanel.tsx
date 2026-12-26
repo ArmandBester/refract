@@ -112,7 +112,7 @@ export default function ContingencyPanel({
                 checked={draftYates}
                 onChange={(event) => setDraftYates(event.target.checked)}
               />{" "}
-              Yates correction (2 by 2 only)
+              Yates correction
             </label>
           </div>
         )}

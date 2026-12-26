@@ -2025,3 +2025,7 @@ panel and trace counts. Result views update their residual plot caption.
   shown as off/no. Added unit and API tests and updated
   `docs/stats/contingency.md`. No frontend test runner exists in this project,
   so the wording was not checked in the browser.
+- Review of `0322a69`: removed the redundant `(2 by 2 only)` from the analysis
+  panel checkbox label, since the checkbox only shows for 2 by 2 tables, and
+  added an API test for a saved contingency analysis on a non-2x2 table with
+  `yates_correction = true`.
