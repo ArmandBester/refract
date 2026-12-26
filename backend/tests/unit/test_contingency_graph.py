@@ -238,14 +238,14 @@ def test_contingency_graph_percent_y_axis_title_default_and_explicit() -> None:
     )
     assert explicit.figure.layout["yaxis"]["title"]["text"] == "Share of row"
 
-    explicit_count = compute_contingency_graph(
+    default_count = compute_contingency_graph(
         data,
         ContingencyGraphParams(
             graph_type="percent",
             style=ContingencyGraphStyle(y_axis_title="Count"),
         ),
     )
-    assert explicit_count.figure.layout["yaxis"]["title"]["text"] == "Count"
+    assert default_count.figure.layout["yaxis"]["title"]["text"] == "Percent of row"
 
     styled_without_title = compute_contingency_graph(
         data,
@@ -257,6 +257,15 @@ def test_contingency_graph_percent_y_axis_title_default_and_explicit() -> None:
     )
     assert styled_without_title.figure.layout["yaxis"]["title"]["text"] == "Percent of column"
     json.dumps(styled_without_title.model_dump(), allow_nan=False)
+
+    reloaded_params = ContingencyGraphParams.model_validate(
+        ContingencyGraphParams(
+            graph_type="percent",
+            style=ContingencyGraphStyle(color="#112233"),
+        ).model_dump()
+    )
+    reloaded = compute_contingency_graph(data, reloaded_params)
+    assert reloaded.figure.layout["yaxis"]["title"]["text"] == "Percent of row"
 
     grouped = compute_contingency_graph(
         data,

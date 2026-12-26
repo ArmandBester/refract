@@ -191,6 +191,25 @@ def test_contingency_graph_explicit_params_and_recompute_after_edit(app_factory)
         )
 
 
+def test_contingency_percent_default_title_survives_settings_roundtrip(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id)
+        table_id = table["id"]
+        saved = client.put(
+            f"/api/tables/{table_id}/graphs/contingency/settings",
+            json={"graph_type": "percent", "percent_base": "column"},
+        )
+        assert saved.status_code == 200
+        reloaded = client.get(f"/api/tables/{table_id}/graphs/contingency/settings").json()
+        assert reloaded["params"]["style"]["y_axis_title"] == "Count"
+        graph = client.post(
+            f"/api/tables/{table_id}/graphs/contingency",
+            json=reloaded["params"],
+        ).json()
+        assert graph["figure"]["layout"]["yaxis"]["title"]["text"] == "Percent of column"
+
+
 def test_contingency_graph_colors_reconcile_after_column_changes(app_factory) -> None:
     with app_factory("single_user") as client:
         project_id = _create_project(client)

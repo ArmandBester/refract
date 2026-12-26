@@ -1902,7 +1902,8 @@ panel and trace counts. Result views update their residual plot caption.
 ### Phase 4 — Contingency percent graph default y-axis title
 
 - Percent contingency graphs now use `Percent of row` or `Percent of column`
-  as the figure y-axis title when the style omits `y_axis_title`, matching
-  `percent_base`. An explicit `y_axis_title` is kept as given. The echoed
-  params still hold the style that was sent. Updated the golden, unit, and API
-  tests and `docs/graphs/contingency.md`.
+  as the figure y-axis title when `style.y_axis_title` has the default value
+  `Count`, matching `percent_base`. Any other `y_axis_title` is kept as given.
+  The rule depends only on echoed params, so it is stable across settings
+  save/load. Updated the golden, unit, and API tests and
+  `docs/graphs/contingency.md`.
