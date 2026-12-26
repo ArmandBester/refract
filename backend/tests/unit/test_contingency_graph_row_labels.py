@@ -54,6 +54,17 @@ def test_contingency_graph_wraps_long_row_labels_on_both_axes() -> None:
     json.dumps(horizontal.model_dump(), allow_nan=False)
 
 
+def test_contingency_graph_keeps_short_row_labels_unchanged() -> None:
+    label = "Short\t& <label>"
+    result = compute_contingency_graph(
+        _input([[label, "1", "2"]]),
+        ContingencyGraphParams(),
+    )
+
+    assert result.figure.layout["xaxis"]["ticktext"] == ["Short\t&amp; &lt;label&gt;"]
+    assert result.figure.data[0]["customdata"] == ["Short\t&amp; &lt;label&gt;"]
+
+
 def test_contingency_graph_wraps_long_words_and_escapes_each_line() -> None:
     long_word = "A" * 25
     mixed = "First & second <tag> third"

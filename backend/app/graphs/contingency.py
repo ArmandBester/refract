@@ -142,7 +142,9 @@ def _readable_text_color(background: str) -> str:
 
 
 def _wrapped_ticktext(label: str) -> str:
-    """Wrap a row label at word boundaries and escape each line."""
+    """Wrap a long row label at word boundaries and escape each line."""
+    if len(label) <= _ROW_LABEL_MAX_CHARS:
+        return escape_text(label)
     lines = textwrap.wrap(
         label,
         width=_ROW_LABEL_MAX_CHARS,

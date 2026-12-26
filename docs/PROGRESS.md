@@ -2089,3 +2089,6 @@ panel and trace counts. Result views update their residual plot caption.
   text, and `automargin`. Updated `docs/graphs/contingency.md`. No frontend test
   runner exists in this project, so the panel was not changed or checked in the
   browser.
+- Review of `8c9caad`: kept short row labels fully unchanged even when they
+  contain tabs or newlines, added a test for short labels with whitespace and
+  escaping, and rewrapped the validation docs.

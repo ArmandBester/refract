@@ -265,9 +265,9 @@ the request fails, an error is shown and the current panel state stays.
   bar labels, x tick labels, and the y-axis default title, and checks long row
   label wrapping on both the vertical x-axis and horizontal y-axis. The same
   fixture also checks horizontal bar positions and horizontal percent bars
-  against the R counts, stacked bar heights and row percentages against the R counts, plus
-  the percent value-axis range and percent ticks, label font colors, and
-  checks hover expected counts and Pearson residuals against the R
+  against the R counts, stacked bar heights and row percentages against the R
+  counts, plus the percent value-axis range and percent ticks, label font
+  colors, and checks hover expected counts and Pearson residuals against the R
   `chisq.test` expected values and Pearson residuals (including the zero-total
   case that shows `not available`), checks the figure chi-square annotation
   against the R `chisq.test` statistic, df, and p-value for each fixture case,
@@ -289,9 +289,10 @@ the request fails, an error is shown and the current panel state stays.
   after a params dump and reload), the fixed percent y-axis range and ticks
   (grouped and stacked stay automatic), label font colors on light and dark bar
   colors and backgrounds, zero-total rows and columns, hover expected counts
-  and Pearson residuals (count and percent bars, zero-total tables),   the chi-square annotation (uncorrected, Yates-corrected, Yates label ignored
-  on non-2x2 tables, horizontal percent, one-row, zero-total, and empty
-  tables), the Fisher exact annotation (2x2, both annotations stacked on
+  and Pearson residuals (count and percent bars, zero-total tables), the
+  chi-square annotation (uncorrected, Yates-corrected, Yates label ignored on
+  non-2x2 tables, horizontal percent, one-row, zero-total, and empty tables),
+  the Fisher exact annotation (2x2, both annotations stacked on
   horizontal percent bars, non-2x2, zero-total, one-row, and empty tables),
   row label wrapping (both axes, long words, line escaping, and hover text),
   series color repetition (including the note for more than 50 count columns with and
