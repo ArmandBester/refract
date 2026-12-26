@@ -75,6 +75,7 @@ def test_contingency_graph_defaults_echo_counts_and_traces(app_factory) -> None:
         assert result["table_name"] == "Disease counts"
         assert result["kind"] == "contingency"
         assert result["params"] == {
+            "graph_type": "grouped",
             "show_labels": True,
             "style": {
                 "color": "#2f6f9f",
@@ -107,6 +108,7 @@ def test_contingency_graph_explicit_params_and_recompute_after_edit(app_factory)
         project_id = _create_project(client)
         table = _create_table(client, project_id)
         payload = {
+            "graph_type": "stacked",
             "show_labels": False,
             "style": {
                 "color": "#112233",
@@ -122,8 +124,10 @@ def test_contingency_graph_explicit_params_and_recompute_after_edit(app_factory)
         response = client.post(f"/api/tables/{table['id']}/graphs/contingency", json=payload)
         assert response.status_code == 200
         result = response.json()
+        assert result["params"]["graph_type"] == "stacked"
         assert result["params"]["show_labels"] is False
         assert result["params"]["style"]["series_colors"] == ["#aa3300", "#0033aa"]
+        assert result["figure"]["layout"]["barmode"] == "stack"
         traces = result["figure"]["data"]
         assert [trace["marker"]["color"] for trace in traces] == ["#aa3300", "#0033aa"]
         assert all("text" not in trace for trace in traces)
@@ -141,6 +145,21 @@ def test_contingency_graph_explicit_params_and_recompute_after_edit(app_factory)
         assert updated["counts"] == [[30, 10], [8, 22]]
         assert updated["figure"]["data"][0]["y"] == [30, 8]
 
+        percent = client.post(
+            f"/api/tables/{table['id']}/graphs/contingency",
+            json={"graph_type": "percent"},
+        )
+        assert percent.status_code == 200
+        percent_result = percent.json()
+        assert percent_result["params"]["graph_type"] == "percent"
+        assert percent_result["figure"]["layout"]["barmode"] == "stack"
+        assert percent_result["figure"]["data"][0]["y"] == pytest.approx(
+            [30 / 40 * 100, 8 / 30 * 100]
+        )
+        assert percent_result["figure"]["data"][1]["y"] == pytest.approx(
+            [10 / 40 * 100, 22 / 30 * 100]
+        )
+
 
 def test_contingency_graph_validation_wrong_kind_and_missing_table(app_factory) -> None:
     with app_factory("single_user") as client:
@@ -149,6 +168,7 @@ def test_contingency_graph_validation_wrong_kind_and_missing_table(app_factory) 
         for payload in (
             {"style": {"color": "red"}},
             {"style": {"series_colors": ["#112233"] * 51}},
+            {"graph_type": "pie"},
         ):
             response = client.post(f"/api/tables/{table['id']}/graphs/contingency", json=payload)
             assert response.status_code == 422, payload
@@ -211,6 +231,7 @@ def test_contingency_graph_export_matches_displayed_figure(app_factory, monkeypa
 
 def _contingency_params_payload() -> dict:
     return {
+        "graph_type": "percent",
         "show_labels": False,
         "style": {
             "color": "#aa3300",

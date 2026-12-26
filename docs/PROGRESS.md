@@ -1800,6 +1800,21 @@ panel and trace counts. Result views update their residual plot caption.
   limits in `docs/stats/contingency.md`. The contingency count graph remains
   planned for slice 79.
 
+### Phase 4 — Contingency count graph: stacked and 100% stacked bars (slice 80)
+
+- Added explicit echoed `graph_type` (`grouped` default, `stacked`, `percent`)
+  to `ContingencyGraphParams` and the contingency graph builder. Grouped bars
+  keep raw counts and `outside` labels; stacked bars stack raw counts; `percent`
+  bars stack row percentages `100 * count / row_total` computed in Python, with
+  labels and hover text showing the percentage and raw count. Zero-total rows
+  plot zero percentages and add a note that names the row. Layout sets explicit
+  `barmode` (`group` or `stack`) and `auto` label placement for stacked bars.
+- Extended the R contingency golden test, unit tests, and API tests (defaults,
+  echo, percent values, zero-total row notes, invalid `graph_type`, settings
+  roundtrip) to cover the new bar types. Frontend adds a graph-type selector and
+  shows the type in "Options used"; `docs/graphs/contingency.md` and ADR 0005
+  document the option, row-percentage definition, and limits.
+
 ### Phase 4 — Contingency count graph (slice 79)
 
 - Added grouped vertical count bars for Contingency tables: rows on the x-axis and

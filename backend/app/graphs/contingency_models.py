@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -14,7 +14,10 @@ __all__ = [
     "ContingencyGraphResult",
     "ContingencyGraphSettingsResult",
     "ContingencyGraphStyle",
+    "ContingencyGraphType",
 ]
+
+ContingencyGraphType = Literal["grouped", "stacked", "percent"]
 
 
 class ContingencyGraphStyle(GraphStyle):
@@ -30,6 +33,7 @@ class ContingencyGraphStyle(GraphStyle):
 class ContingencyGraphParams(BaseModel):
     """Explicit options for the contingency count graph."""
 
+    graph_type: ContingencyGraphType = "grouped"
     show_labels: bool = True
     style: ContingencyGraphStyle = Field(default_factory=ContingencyGraphStyle)
 

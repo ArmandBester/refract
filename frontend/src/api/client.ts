@@ -2654,7 +2654,10 @@ export interface ContingencyGraphStyle extends GraphStyle {
   series_colors: string[];
 }
 
+export type ContingencyGraphType = "grouped" | "stacked" | "percent";
+
 export interface ContingencyGraphParams {
+  graph_type: ContingencyGraphType;
   show_labels: boolean;
   style: ContingencyGraphStyle;
 }

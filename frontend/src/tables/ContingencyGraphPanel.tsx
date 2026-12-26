@@ -7,6 +7,7 @@ import {
   getContingencyGraphSettings,
   saveContingencyGraphSettings,
   type ContingencyGraphParams,
+  type ContingencyGraphType,
 } from "../api/client";
 import {
   DEFAULT_CONTINGENCY_STYLE,
@@ -21,9 +22,20 @@ import GraphStyleControls from "./GraphStyleControls";
 import PlotlyChart from "./PlotlyChart";
 
 const DEFAULT_PARAMS: ContingencyGraphParams = {
+  graph_type: "grouped",
   show_labels: true,
   style: DEFAULT_CONTINGENCY_STYLE,
 };
+
+const GRAPH_TYPES: { value: ContingencyGraphType; label: string }[] = [
+  { value: "grouped", label: "Grouped bars" },
+  { value: "stacked", label: "Stacked bars" },
+  { value: "percent", label: "100% stacked bars" },
+];
+
+function graphTypeLabel(value: ContingencyGraphType): string {
+  return GRAPH_TYPES.find((option) => option.value === value)?.label ?? value;
+}
 
 const SETTINGS_FALLBACK =
   "Saved contingency graph settings could not be loaded; using defaults.";
@@ -93,6 +105,7 @@ function ContingencyGraphPanelContent({
   settingsLoadError: string | null;
 }) {
   const queryClient = useQueryClient();
+  const [graphType, setGraphType] = useState(initialParams.graph_type);
   const [showLabels, setShowLabels] = useState(initialParams.show_labels);
   const [applied, setApplied] = useState<ContingencyGraphParams>(initialParams);
   const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
@@ -118,6 +131,7 @@ function ContingencyGraphPanelContent({
       return;
     }
     const nextParams: ContingencyGraphParams = {
+      graph_type: graphType,
       show_labels: showLabels,
       style: {
         ...parsedStyle.style,
@@ -162,8 +176,8 @@ function ContingencyGraphPanelContent({
           <h2>Contingency count graph</h2>
           <p className="muted">
             Built on the server from the current table. Each row is a category on
-            the x-axis and each count column is one bar series; bar heights are
-            the raw counts from the table.
+            the x-axis and each count column is one bar series. Bars show raw
+            counts, or row percentages for 100% stacked bars.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Updating graph…</span>}
@@ -173,6 +187,22 @@ function ContingencyGraphPanelContent({
 
       <form onSubmit={applyParams}>
         <div className="table-form-row descriptive-controls">
+          <div>
+            <label htmlFor="contingency-graph-type">Graph type</label>
+            <select
+              id="contingency-graph-type"
+              value={graphType}
+              onChange={(event) =>
+                setGraphType(event.target.value as ContingencyGraphType)
+              }
+            >
+              {GRAPH_TYPES.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
           <div>
             <label htmlFor="contingency-graph-labels" className="inline-check">
               <input
@@ -237,7 +267,7 @@ function ContingencyGraphPanelContent({
       {data && (
         <div className="graph-results">
           <p className="muted">
-            Options used: grouped count bars, count labels{" "}
+            Options used: {graphTypeLabel(data.params.graph_type)}, count labels{" "}
             {data.params.show_labels ? "on" : "off"},{" "}
             {data.params.style.series_colors.length > 0
               ? `per-column colors (${data.params.style.series_colors.length})`

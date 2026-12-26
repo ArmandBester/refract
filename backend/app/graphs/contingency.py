@@ -6,7 +6,12 @@ from typing import Any
 
 import plotly.graph_objects as go
 
-from app.graphs.common import category_layout, escape_text, serialize_figure
+from app.graphs.common import (
+    category_layout,
+    escape_text,
+    format_number,
+    serialize_figure,
+)
 from app.graphs.contingency_models import (
     ContingencyGraphParams,
     ContingencyGraphResult,
@@ -18,10 +23,25 @@ from app.stats.contingency_models import ContingencyInput, ContingencyInputError
 __all__ = ["compute_contingency_graph"]
 
 
+def _percentages(
+    counts: list[list[int]], row_labels: list[str], notes: list[str]
+) -> list[list[float]]:
+    zero_rows = [label for label, row in zip(row_labels, counts, strict=True) if sum(row) == 0]
+    if zero_rows:
+        notes.append(
+            "Rows with a total of zero show zero percentages: " + ", ".join(zero_rows) + "."
+        )
+    percentages: list[list[float]] = []
+    for row in counts:
+        total = sum(row)
+        percentages.append([100.0 * count / total if total else 0.0 for count in row])
+    return percentages
+
+
 def compute_contingency_graph(
     data: ContingencyInput, params: ContingencyGraphParams
 ) -> ContingencyGraphResult:
-    """Build a grouped count bar figure from a contingency table snapshot."""
+    """Build a grouped, stacked, or 100% stacked count bar figure."""
     try:
         row_labels, column_labels, counts = parse_contingency_input(data)
     except ContingencyInputError as exc:
@@ -30,6 +50,7 @@ def compute_contingency_graph(
     if not row_labels:
         notes.append("The table has no rows to plot.")
 
+    percent_rows = _percentages(counts, row_labels, notes) if params.graph_type == "percent" else []
     style = params.style
     colors = style.series_colors or [style.color]
     figure = go.Figure()
@@ -47,12 +68,33 @@ def compute_contingency_graph(
                 "customdata": escaped_rows,
                 "hovertemplate": f"%{{customdata}}<br>{escaped_column}: %{{y}}<extra></extra>",
             }
+            if params.graph_type == "percent":
+                percentages = [row[column_index] for row in percent_rows]
+                percent_texts = [format_number(value) for value in percentages]
+                trace_args["y"] = percentages
+                trace_args["customdata"] = [
+                    [escaped_row, count, text]
+                    for escaped_row, count, text in zip(
+                        escaped_rows, column_counts, percent_texts, strict=True
+                    )
+                ]
+                trace_args["hovertemplate"] = (
+                    f"%{{customdata[0]}}<br>{escaped_column}: "
+                    "%{customdata[2]}% (%{customdata[1]})<extra></extra>"
+                )
+                trace_labels = [f"{text}%" for text in percent_texts]
+            else:
+                trace_labels = [str(count) for count in column_counts]
             if params.show_labels:
-                trace_args["text"] = [str(count) for count in column_counts]
-                trace_args["textposition"] = "outside"
-                trace_args["cliponaxis"] = False
+                trace_args["text"] = trace_labels
+                if params.graph_type == "grouped":
+                    trace_args["textposition"] = "outside"
+                    trace_args["cliponaxis"] = False
+                else:
+                    trace_args["textposition"] = "auto"
             figure.add_trace(go.Bar(**trace_args))
     layout = category_layout(style, row_labels)
+    layout["barmode"] = "group" if params.graph_type == "grouped" else "stack"
     layout["showlegend"] = True
     layout["legend"] = {
         "orientation": "h",

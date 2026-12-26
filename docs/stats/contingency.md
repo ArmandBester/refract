@@ -116,4 +116,5 @@ unavailable.
 - Counts are parsed as whole numbers; very large counts may lose precision in
   downstream floating-point calculations.
 - The contingency count graph is documented in `docs/graphs/contingency.md`; it
-  plots raw table counts and runs no statistical test.
+  plots raw table counts (grouped or stacked) or row percentages (100% stacked
+  bars, `100 * count / row_total`) and runs no statistical test.

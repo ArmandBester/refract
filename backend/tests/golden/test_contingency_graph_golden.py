@@ -5,6 +5,8 @@ import html
 import json
 from pathlib import Path
 
+import pytest
+
 from app.graphs.contingency import compute_contingency_graph
 from app.graphs.contingency_models import ContingencyGraphParams
 from app.stats.contingency_models import ContingencyColumn, ContingencyInput
@@ -65,3 +67,33 @@ def test_contingency_graph_counts_match_r_golden() -> None:
         ]
         assert layout["yaxis"]["title"]["text"] == "Count"
         json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_contingency_graph_stacked_and_percent_match_r_golden() -> None:
+    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+
+    for case in expected["cases"]:
+        data = _input(case["input_file"])
+        label = case["name"]
+        counts = case["counts"]
+
+        stacked = compute_contingency_graph(data, ContingencyGraphParams(graph_type="stacked"))
+        assert stacked.params.graph_type == "stacked", label
+        assert stacked.figure.layout["barmode"] == "stack", label
+        assert [trace["y"] for trace in stacked.figure.data] == [
+            [row[column_index] for row in counts]
+            for column_index in range(len(case["column_labels"]))
+        ], label
+
+        percent = compute_contingency_graph(data, ContingencyGraphParams(graph_type="percent"))
+        assert percent.params.graph_type == "percent", label
+        assert percent.figure.layout["barmode"] == "stack", label
+        totals = [sum(row) for row in counts]
+        for column_index, trace in enumerate(percent.figure.data):
+            assert trace["y"] == pytest.approx(
+                [
+                    (row[column_index] / total * 100) if total else 0.0
+                    for row, total in zip(counts, totals, strict=True)
+                ]
+            ), label
+        json.dumps(percent.model_dump(), allow_nan=False)

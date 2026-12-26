@@ -5,7 +5,8 @@ Graph key: `contingency`
 - Code: `backend/app/graphs/contingency_models.py` (`ContingencyGraphParams`,
   `ContingencyGraphStyle`, `ContingencyGraphResult`,
   `ContingencyGraphExportRequest`, `ContingencyGraphSettingsResult`),
-  `backend/app/graphs/contingency.py` (grouped count bar builder), `common.py`
+  `backend/app/graphs/contingency.py` (grouped/stacked/percent count bar builder),
+  `common.py`
   (shared layout and serialization), services in
   `backend/app/services/contingency_graphs.py`, and routes in
   `backend/app/api/contingency_graphs.py`. Frontend:
@@ -35,7 +36,8 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 
 | Parameter | Default | Constraints / choices | Meaning |
 | --- | --- | --- | --- |
-| `show_labels` | `true` | boolean | Show count values above each bar |
+| `graph_type` | `"grouped"` | `grouped`, `stacked`, `percent` | Bar layout: grouped bars, stacked bars, or 100% stacked bars |
+| `show_labels` | `true` | boolean | Show count values (grouped/stacked) or row percentages (percent) on each bar |
 | `style` | see below | `ContingencyGraphStyle` | Explicit display style |
 
 `ContingencyGraphStyle` has all shared `GraphStyle` fields plus:
@@ -65,12 +67,22 @@ entries than count columns, colors repeat from the start of the list.
   note `The table has no rows to plot.`
 - Blank count cells count as zero and plot zero-height bars. A table whose counts
   are all zero plots with no extra note.
-- Grouped vertical bars: each table row is one category on the x-axis, in table
-  order. There is one bar trace per count column, in column order, named with the
-  escaped column title. Bar heights are raw counts. The legend lists the count
-  columns.
-- When `show_labels` is true, each bar shows its count above the bar; hover text
-  shows the row label, the column title, and the raw count.
+- Each table row is one category on the x-axis, in table order. There is one
+  bar trace per count column, in column order, named with the escaped column
+  title. The legend lists the count columns.
+- `graph_type = "grouped"` draws grouped vertical bars with raw counts
+  (`barmode = "group"`).
+- `graph_type = "stacked"` stacks raw counts in row order (`barmode = "stack"`).
+- `graph_type = "percent"` stacks row percentages (`barmode = "stack"`): each
+  bar value is `100 * count / row_total`. `result.counts` still holds the raw
+  counts. A row whose total is zero plots zero percentages and adds a note that
+  names the row. Percentages are formatted with 6 significant digits for labels
+  and hover text; the default y-axis title stays `Count`, so set the style
+  `y_axis_title` to label the percentage axis.
+- When `show_labels` is true, grouped bars show raw counts outside the bar, and
+  stacked/percent bars use Plotly `auto` text placement. Hover text shows the
+  row label, the column title, and the raw count; percent bars also show the
+  row percentage.
 - Figures use `plotly.graph_objects` and strict serialization via
   `serialize_figure`; titles, axis titles, row labels, and column titles are
   HTML-escaped. The layout uses the explicit style and `template: {}`.
@@ -89,8 +101,10 @@ plus:
 ## Frontend
 
 `ContingencyGraphPanel.tsx` renders above `ContingencyPanel` on Contingency table
-pages. It loads saved settings on mount, offers the count-labels checkbox, the
-shared style controls, and a color picker for each of the first 50 count columns,
+pages. It loads saved settings on mount, offers the graph-type selector
+(**Grouped bars**, **Stacked bars**, **100% stacked bars**), the count-labels
+checkbox, the shared style controls, and a color picker for each of the first 50
+count columns,
 applies and persists params on **Update graph**, renders the figure with
 `PlotlyChart`, and exports through `GraphExportControls`.
 **Reset style** resets the style draft and per-column colors; defaults persist
@@ -101,22 +115,24 @@ when the user next clicks **Update graph**.
 - **Golden test:** `backend/tests/golden/test_contingency_graph_golden.py` uses the
   committed R contingency fixture counts (`backend/tests/golden/contingency/`) to
   check row/column labels, parsed counts, trace names, x positions, bar heights,
-  bar labels, x tick labels, and the y-axis default title.
+  bar labels, x tick labels, and the y-axis default title. The same fixture also
+  checks stacked bar heights and row percentages against the R counts.
 - **Unit tests:** `backend/tests/unit/test_contingency_graph.py` covers defaults,
   trace/layout contract, strict JSON, table sizes (1 row, 3 by 3, wide, blank
-  cells), zero rows, all-zero counts, series color repetition, show-labels off,
-  style application, HTML escaping, wrong table kind, and params validation.
+  cells), zero rows, all-zero counts, grouped/stacked/percent bar types,
+  zero-total percent rows, series color repetition, show-labels off, style
+  application, HTML escaping, wrong table kind, and params validation.
 - **API tests:** `backend/tests/api/test_contingency_graphs.py` covers
-  defaults/echo, explicit params/style, recomputation after cell edits,
-  validation and wrong-kind 422s, 404s, export contract and filename, exact
-  displayed-figure export parity, settings roundtrip/isolation from export
+  defaults/echo, explicit params/style/graph types, recomputation after cell
+  edits, validation and wrong-kind 422s, 404s, export contract and filename,
+  exact displayed-figure export parity, settings roundtrip/isolation from export
   defaults, validation, clearing, and multi-user owner scoping.
 - **Not validated:** visual Plotly.js rendering/layout is not screenshot-tested
   here.
 
 ### Known limitations and conventions
 
-- Only grouped vertical bars; there is no graph-type switch (such as stacked bars
-  or 100% bars) in this slice.
+- Bars are vertical only; there are no horizontal bars and no error bars.
+- Percent bars use row totals. Column percentages are not offered.
 - Counts are parsed as whole numbers; very large counts may lose precision in
   downstream floating-point plotting.

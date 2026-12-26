@@ -38,12 +38,15 @@ and Grouped table graphs.
     `non_significant_color`). Volcano significance uses the graph's explicit `alpha`
     and the effect threshold draws reference lines only; p = 0 is plotted at the
     finite `-log10` floor of 300 with a note.
-  - `ContingencyGraphParams` for Contingency tables (`show_labels` and nested
-    `ContingencyGraphStyle` with `"Rows"`/`"Count"` axis-title defaults and an
-    optional `series_colors` list of at most 50 hex colors that repeats for extra
-    count columns; an empty list uses `style.color`). The graph plots raw table
-    counts as grouped vertical bars (rows on x, one series per count column) and
-    runs no statistical test.
+  - `ContingencyGraphParams` for Contingency tables (`graph_type` in `grouped`,
+    `stacked`, `percent`, `show_labels`, and nested `ContingencyGraphStyle` with
+    `"Rows"`/`"Count"` axis-title defaults and an optional `series_colors` list
+    of at most 50 hex colors that repeats for extra count columns; an empty list
+    uses `style.color`). The graph plots table counts as vertical bars (rows on
+    x, one series per count column): raw counts for grouped/stacked bars and row
+    percentages `100 * count / row_total` for `percent`, computed in Python and
+    returned in the echoed figure. Zero-total rows plot zero percentages with a
+    note. It runs no statistical test.
 - **Endpoint convention:** `POST /api/tables/{table_id}/graphs/<graph_key>`, with keys
   `column`, `xy`, `grouped`, `volcano`, and `contingency`. The optional JSON body follows ADR 0004. Missing or
   unowned tables return 404; invalid params return 422; a table whose kind does not
