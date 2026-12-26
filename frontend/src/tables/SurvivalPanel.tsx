@@ -53,7 +53,6 @@ export default function SurvivalPanel({
       return;
     }
     const trendScores: Record<string, number> = {};
-    const nextTrendDraft: Record<string, string> = {};
     for (const [index, group] of groupNames.entries()) {
       const text = trendDraft[group] ?? String(index + 1);
       const score = Number(text);
@@ -62,9 +61,7 @@ export default function SurvivalPanel({
         return;
       }
       trendScores[group] = score;
-      nextTrendDraft[group] = String(score);
     }
-    setTrendDraft(nextTrendDraft);
     setFormError(null);
     setApplied({ alpha, confidence_level: confidence, trend_scores: trendScores });
   };

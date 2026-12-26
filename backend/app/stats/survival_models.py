@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import math
+from typing import Annotated
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field
 
 from app.stats.common import AssumptionCheck
 
@@ -22,15 +22,7 @@ class SurvivalColumn(BaseModel):
 class SurvivalParams(BaseModel):
     alpha: float = Field(default=0.05, gt=0.0, lt=1.0)
     confidence_level: float = Field(default=0.95, gt=0.0, lt=1.0)
-    trend_scores: dict[str, float] | None = None
-
-    @model_validator(mode="after")
-    def _validate_trend_scores(self) -> SurvivalParams:
-        if self.trend_scores is not None and any(
-            not math.isfinite(value) for value in self.trend_scores.values()
-        ):
-            raise ValueError("Trend scores must be finite numbers for every group.")
-        return self
+    trend_scores: dict[str, Annotated[float, Field(allow_inf_nan=False)]] | None = None
 
 
 class SurvivalInput(BaseModel):

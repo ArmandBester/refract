@@ -120,24 +120,13 @@ export default function SurvivalResultView({ result }: { result: SurvivalResult 
                 {trendRejected ? "reject no trend" : "do not reject no trend"}
               </Stat>
             </dl>
-            <div className="table-scroll">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Group</th>
-                    <th>Score</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {Object.entries(trend.scores).map(([group, score]) => (
-                    <tr key={group}>
-                      <td>{group}</td>
-                      <td>{formatNumber(score)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <p className="muted">
+              Group scores:{" "}
+              {Object.entries(trend.scores)
+                .map(([group, score]) => `${group} = ${formatNumber(score)}`)
+                .join(", ")}
+              .
+            </p>
           </>
         ) : (
           <p className="muted">Not available{trend.note ? `: ${trend.note}` : "."}</p>

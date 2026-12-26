@@ -256,6 +256,9 @@ def _log_rank(
     def trend_unavailable(note: str) -> LogRankTrendResult:
         return LogRankTrendResult(available=False, scores=trend_scores, note=note)
 
+    def trend_failure() -> LogRankTrendResult:
+        return trend_unavailable("The log-rank trend test could not be computed for these data.")
+
     if len(curves) < 2:
         note = "The log-rank test needs at least two groups."
         trend_note = "The log-rank trend test needs at least two groups."
@@ -305,14 +308,10 @@ def _log_rank(
     numerator = float(score_vector @ (observed - expected))
     denominator = float(score_vector @ variance @ score_vector)
     if not math.isfinite(numerator) or not math.isfinite(denominator) or denominator <= 0.0:
-        return log_rank, trend_unavailable(
-            "The log-rank trend test could not be computed for these data."
-        )
+        return log_rank, trend_failure()
     trend_statistic = numerator * numerator / denominator
     if not math.isfinite(trend_statistic):
-        return log_rank, trend_unavailable(
-            "The log-rank trend test could not be computed for these data."
-        )
+        return log_rank, trend_failure()
     trend_p = float(stats.chi2.sf(trend_statistic, 1))
     return log_rank, LogRankTrendResult(
         available=True,
