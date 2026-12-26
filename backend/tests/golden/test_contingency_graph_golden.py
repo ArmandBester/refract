@@ -1,0 +1,67 @@
+from __future__ import annotations
+
+import csv
+import html
+import json
+from pathlib import Path
+
+from app.graphs.contingency import compute_contingency_graph
+from app.graphs.contingency_models import ContingencyGraphParams
+from app.stats.contingency_models import ContingencyColumn, ContingencyInput
+
+GOLDEN_DIR = Path(__file__).parent / "contingency"
+
+
+def _load_table(file_name: str) -> tuple[list[str], list[list[str]]]:
+    with (GOLDEN_DIR / file_name).open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.reader(handle))
+    return rows[0], rows[1:]
+
+
+def _input(file_name: str) -> ContingencyInput:
+    header, rows = _load_table(file_name)
+    columns = [ContingencyColumn(title=header[0], role="label")]
+    columns.extend(ContingencyColumn(title=title, role="value") for title in header[1:])
+    return ContingencyInput(
+        table_id=79,
+        table_name="Contingency graph golden data",
+        kind="contingency",
+        columns=columns,
+        rows=[[cell if cell != "" else None for cell in row] for row in rows],
+    )
+
+
+def test_contingency_graph_counts_match_r_golden() -> None:
+    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    assert len(expected["cases"]) >= 10
+
+    for case in expected["cases"]:
+        result = compute_contingency_graph(_input(case["input_file"]), ContingencyGraphParams())
+        label = case["name"]
+
+        assert result.table_id == 79
+        assert result.table_name == "Contingency graph golden data"
+        assert result.kind == "contingency"
+        assert result.row_labels == case["row_labels"], f"{label}: row labels"
+        assert result.column_labels == case["column_labels"], f"{label}: column labels"
+        assert result.counts == case["counts"], f"{label}: counts"
+        assert result.notes == []
+
+        traces = result.figure.data
+        assert len(traces) == len(case["column_labels"]), f"{label}: trace count"
+        positions = [float(index) for index in range(len(case["row_labels"]))]
+        for column_index, (trace, column_label) in enumerate(
+            zip(traces, case["column_labels"], strict=True)
+        ):
+            assert trace["type"] == "bar"
+            assert trace["name"] == html.escape(column_label)
+            assert trace["x"] == positions
+            assert trace["y"] == [row[column_index] for row in case["counts"]]
+            assert trace["text"] == [str(row[column_index]) for row in case["counts"]]
+
+        layout = result.figure.layout
+        assert layout["xaxis"]["ticktext"] == [
+            html.escape(row_label) for row_label in case["row_labels"]
+        ]
+        assert layout["yaxis"]["title"]["text"] == "Count"
+        json.dumps(result.model_dump(), allow_nan=False)

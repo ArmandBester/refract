@@ -1,5 +1,6 @@
 import {
   ApiError,
+  type ContingencyGraphStyle,
   type GraphPointShape,
   type GraphStyle,
   type VolcanoGraphStyle,
@@ -49,6 +50,13 @@ export const DEFAULT_VOLCANO_STYLE: VolcanoGraphStyle = {
   y_axis_title: "-log10(p-value)",
   down_color: "#2f6f9f",
   non_significant_color: "#9aa5b1",
+};
+
+export const DEFAULT_CONTINGENCY_STYLE: ContingencyGraphStyle = {
+  ...BASE_STYLE,
+  x_axis_title: "Rows",
+  y_axis_title: "Count",
+  series_colors: [],
 };
 
 export interface XySeriesStyleDraft {

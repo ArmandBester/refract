@@ -1799,3 +1799,28 @@ panel and trace counts. Result views update their residual plot caption.
   scoping, saved analyses, and async jobs. Documented formulas, references, and
   limits in `docs/stats/contingency.md`. The contingency count graph remains
   planned for slice 79.
+
+### Phase 4 — Contingency count graph (slice 79)
+
+- Added grouped vertical count bars for Contingency tables: rows on the x-axis and
+  one bar series per count column, built in Python from the shared contingency
+  count parser with no statistical test and no analysis worker call. Supports all
+  valid contingency table sizes, including 1-row and larger-than-2-by-2 tables; a
+  zero-row table returns an empty figure with a note, blank counts plot as zero,
+  and all-zero counts plot zero-height bars.
+- Added `ContingencyGraphParams`/`ContingencyGraphStyle` (`show_labels`, `Rows`/
+  `Count` axis-title defaults, optional up to 50 `series_colors` with repetition
+  around `style.color`) and `ContingencyGraphResult` echoing params, figure,
+  row/column labels, counts, and notes. Added owner-scoped
+  `POST /api/tables/{table_id}/graphs/contingency`,
+  `POST /api/tables/{table_id}/graphs/contingency/export` (filename stem
+  `<table name>-contingency`, PNG/SVG/PDF), and
+  `GET/PUT/DELETE /api/tables/{table_id}/graphs/contingency/settings` stored in
+  the existing `tables.graph_settings` column (no migration).
+- Added frontend `ContingencyGraphPanel.tsx` above `ContingencyPanel` on
+  Contingency table pages, with labels toggle, shared style controls, per-column
+  colors, `PlotlyChart`, `GraphExportControls`, and settings load/save.
+- Added golden test against the R contingency fixture counts, unit tests, and API
+  tests (defaults/echo, recompute, errors, settings, owner scoping, export same
+  figure). Added `docs/graphs/contingency.md`; updated ADR 0005/0006/0007,
+  `docs/graphs/export.md`, `docs/stats/contingency.md`, and this log.

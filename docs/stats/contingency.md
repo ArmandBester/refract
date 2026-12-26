@@ -115,5 +115,5 @@ unavailable.
 
 - Counts are parsed as whole numbers; very large counts may lose precision in
   downstream floating-point calculations.
-- The contingency count graph is not part of this slice; it is planned for slice
-  79.
+- The contingency count graph is documented in `docs/graphs/contingency.md`; it
+  plots raw table counts and runs no statistical test.

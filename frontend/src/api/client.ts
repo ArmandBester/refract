@@ -2650,6 +2650,46 @@ export function computeVolcanoGraph(
   });
 }
 
+export interface ContingencyGraphStyle extends GraphStyle {
+  series_colors: string[];
+}
+
+export interface ContingencyGraphParams {
+  show_labels: boolean;
+  style: ContingencyGraphStyle;
+}
+
+export interface ContingencyGraphResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: ContingencyGraphParams;
+  figure: FigurePayload;
+  row_labels: string[];
+  column_labels: string[];
+  counts: number[][];
+  notes: string[];
+}
+
+export interface ContingencyGraphSettingsResult {
+  table_id: number;
+  params: ContingencyGraphParams;
+  saved: boolean;
+}
+
+export function computeContingencyGraph(
+  tableId: number | string,
+  params: ContingencyGraphParams,
+): Promise<ContingencyGraphResult> {
+  return apiFetch<ContingencyGraphResult>(
+    `/api/tables/${tableId}/graphs/contingency`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
 export type GraphExportFormat = "png" | "svg" | "pdf";
 
 export interface GraphExportParams {
@@ -2777,6 +2817,21 @@ export function exportVolcanoGraph(
 ): Promise<GraphExportFile> {
   return apiFetchFile(
     `/api/tables/${tableId}/graphs/volcano/export`,
+    {
+      method: "POST",
+      body: JSON.stringify({ graph, export: exportParams }),
+    },
+    `graph.${exportParams.format}`,
+  );
+}
+
+export function exportContingencyGraph(
+  tableId: number | string,
+  graph: ContingencyGraphParams,
+  exportParams: GraphExportParams,
+): Promise<GraphExportFile> {
+  return apiFetchFile(
+    `/api/tables/${tableId}/graphs/contingency/export`,
     {
       method: "POST",
       body: JSON.stringify({ graph, export: exportParams }),
@@ -2975,6 +3030,33 @@ export function clearVolcanoGraphSettings(
 ): Promise<VolcanoGraphSettingsResult> {
   return apiFetch<VolcanoGraphSettingsResult>(
     `/api/tables/${tableId}/graphs/volcano/settings`,
+    { method: "DELETE" },
+  );
+}
+
+export function getContingencyGraphSettings(
+  tableId: number | string,
+): Promise<ContingencyGraphSettingsResult> {
+  return apiFetch<ContingencyGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/contingency/settings`,
+  );
+}
+
+export function saveContingencyGraphSettings(
+  tableId: number | string,
+  params: ContingencyGraphParams,
+): Promise<ContingencyGraphSettingsResult> {
+  return apiFetch<ContingencyGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/contingency/settings`,
+    { method: "PUT", body: JSON.stringify(params) },
+  );
+}
+
+export function clearContingencyGraphSettings(
+  tableId: number | string,
+): Promise<ContingencyGraphSettingsResult> {
+  return apiFetch<ContingencyGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/contingency/settings`,
     { method: "DELETE" },
   );
 }

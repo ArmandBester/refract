@@ -14,6 +14,7 @@ from app.api import (
     analyses,
     analysis_jobs,
     auth,
+    contingency_graphs,
     custom_equations,
     exports,
     graphs,
@@ -101,6 +102,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(analyses.router)
     app.include_router(analysis_jobs.router)
     app.include_router(graphs.router)
+    app.include_router(contingency_graphs.router)
     app.include_router(exports.router)
     app.include_router(saved_analyses.router)
 

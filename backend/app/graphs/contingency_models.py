@@ -1,0 +1,57 @@
+"""Pydantic models for the contingency count graph."""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+from pydantic import BaseModel, Field
+
+from app.graphs.models import FigurePayload, GraphExportParams, GraphStyle, HexColor
+
+__all__ = [
+    "ContingencyGraphExportRequest",
+    "ContingencyGraphParams",
+    "ContingencyGraphResult",
+    "ContingencyGraphSettingsResult",
+    "ContingencyGraphStyle",
+]
+
+
+class ContingencyGraphStyle(GraphStyle):
+    """Explicit style options for contingency count graphs."""
+
+    x_axis_title: str = Field(default="Rows", max_length=200)
+    y_axis_title: str = Field(default="Count", max_length=200)
+    series_colors: list[Annotated[str, Field(pattern=HexColor)]] = Field(
+        default_factory=list, max_length=50
+    )
+
+
+class ContingencyGraphParams(BaseModel):
+    """Explicit options for the contingency count graph."""
+
+    show_labels: bool = True
+    style: ContingencyGraphStyle = Field(default_factory=ContingencyGraphStyle)
+
+
+class ContingencyGraphExportRequest(BaseModel):
+    graph: ContingencyGraphParams = Field(default_factory=ContingencyGraphParams)
+    export: GraphExportParams = Field(default_factory=GraphExportParams)
+
+
+class ContingencyGraphSettingsResult(BaseModel):
+    table_id: int
+    params: ContingencyGraphParams
+    saved: bool
+
+
+class ContingencyGraphResult(BaseModel):
+    table_id: int
+    table_name: str
+    kind: str
+    params: ContingencyGraphParams
+    figure: FigurePayload
+    row_labels: list[str]
+    column_labels: list[str]
+    counts: list[list[int]]
+    notes: list[str] = Field(default_factory=list)

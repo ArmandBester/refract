@@ -30,19 +30,22 @@ Options considered:
   Grouped tables can also render volcano plots, volcano settings use a separate
   nullable `tables.volcano_graph_settings` JSON column added by migration
   `0005_volcano_graph_settings.py`, so saving volcano params never overwrites the
-  primary Column/Grouped graph settings. Both columns are removed with the table.
+  primary Column/Grouped graph settings. Contingency graph settings also use
+  `tables.graph_settings` (no migration): Contingency tables have no other graph
+  family, so the slot cannot collide. Both columns are removed with the table.
 - **Routes:** owner-scoped per-family settings endpoints:
-  - `GET /api/tables/{table_id}/graphs/{column|xy|grouped|volcano}/settings`
-  - `PUT /api/tables/{table_id}/graphs/{column|xy|grouped|volcano}/settings`
-  - `DELETE /api/tables/{table_id}/graphs/{column|xy|grouped|volcano}/settings`
+  - `GET /api/tables/{table_id}/graphs/{column|xy|grouped|volcano|contingency}/settings`
+  - `PUT /api/tables/{table_id}/graphs/{column|xy|grouped|volcano|contingency}/settings`
+  - `DELETE /api/tables/{table_id}/graphs/{column|xy|grouped|volcano|contingency}/settings`
   - `GET` returns saved params with `saved: true`, or the family's built-in defaults
     with `saved: false` when none are stored (including when stored JSON fails
     validation).
   - `PUT` validates the explicit family params model (`ColumnGraphParams`,
-    `XyGraphParams`, `GroupedGraphParams`, or `VolcanoGraphParams`), rejects a
-    mismatched table kind or invalid params with 422, stores the JSON, and returns the
-    echoed params with `saved: true`. Volcano settings accept only Column and Grouped
-    tables.
+    `XyGraphParams`, `GroupedGraphParams`, `VolcanoGraphParams`, or
+    `ContingencyGraphParams`), rejects a mismatched table kind or invalid params
+    with 422, stores the JSON, and returns the echoed params with `saved: true`.
+    Volcano settings accept only Column and Grouped tables; Contingency settings
+    accept only Contingency tables.
   - `DELETE` clears saved settings and returns built-in defaults with `saved: false`.
   - Missing or unowned tables return 404. Saving settings does not alter table cells
     or export defaults.

@@ -44,7 +44,7 @@ def _parse_count(raw: str | None, *, row_index: int, column_index: int) -> int:
     return int(text)
 
 
-def _parse_input(
+def parse_contingency_input(
     data: ContingencyInput,
 ) -> tuple[list[str], list[str], list[list[int]]]:
     if data.kind != "contingency":
@@ -286,7 +286,7 @@ def _build_summary(result: ContingencyResult) -> str:
 
 def compute_contingency(data: ContingencyInput, params: ContingencyParams) -> ContingencyResult:
     """Run the contingency table analysis on a table snapshot."""
-    row_labels, column_labels, counts = _parse_input(data)
+    row_labels, column_labels, counts = parse_contingency_input(data)
     row_totals = [sum(row) for row in counts]
     column_totals = [
         sum(counts[row_index][column_index] for row_index in range(len(counts)))
@@ -352,4 +352,5 @@ __all__ = [
     "ContingencyParams",
     "ContingencyResult",
     "compute_contingency",
+    "parse_contingency_input",
 ]

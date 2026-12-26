@@ -56,12 +56,13 @@ params:
 - `POST /api/tables/{table_id}/graphs/xy/export`
 - `POST /api/tables/{table_id}/graphs/grouped/export`
 - `POST /api/tables/{table_id}/graphs/volcano/export`
+- `POST /api/tables/{table_id}/graphs/contingency/export`
 
 Request body (all members optional; defaults are resolved and echoed):
 
 ```json
 {
-  "graph": { "...": "existing ColumnGraphParams, XyGraphParams, GroupedGraphParams, or VolcanoGraphParams" },
+  "graph": { "...": "existing ColumnGraphParams, XyGraphParams, GroupedGraphParams, VolcanoGraphParams, or ContingencyGraphParams" },
   "export": {
     "format": "png",
     "width_inches": 8.0,
@@ -87,13 +88,14 @@ The service rebuilds the figure and passes the returned `FigurePayload` directly
 the renderer, so export styling, statistics, row ordering, notes, and availability
 rules match on-screen graphs. Column, Grouped, and Volcano exports run their analyses
 through the same executor and cache as the graph endpoints; XY exports keep the direct
-XY fitting path. Graph edits are applied on submit (**Update graph**); the frontend
+XY fitting path and Contingency exports parse counts directly with no analysis worker.
+Graph edits are applied on submit (**Update graph**); the frontend
 exports the currently displayed graph params, so unsaved form edits must be applied
 first.
 
 ### Filenames
 
-The filename stem is `<sanitized table name>-<column|xy|grouped|volcano>`, with the selected
+The filename stem is `<sanitized table name>-<column|xy|grouped|volcano|contingency>`, with the selected
 extension. Sanitization NFKD-normalizes to ASCII, replaces non-`[A-Za-z0-9._-]` runs
 with `-`, trims leading/trailing `-._`, limits the stem to 80 characters, and falls
 back to `graph` if nothing remains (for example `Dose/response: trial #2` becomes
@@ -153,7 +155,7 @@ are removed with the table. Saving defaults never changes graph params or table 
 
 ## Frontend
 
-`GraphExportControls.tsx` is shared by Column, XY, Grouped, and Volcano panels and appears below
+`GraphExportControls.tsx` is shared by Column, XY, Grouped, Volcano, and Contingency panels and appears below
 the rendered figure:
 
 - format, width, height, and DPI inputs with client-side validation mirroring the
@@ -189,8 +191,7 @@ Kaleido 1.x requires a Chrome/Chromium executable and basic fonts:
   size/DPI kwargs, filename sanitization, and renderer failure wrapping.
   `backend/tests/unit/test_analysis_exports.py` covers CSV quoting, null/bool/numeric
   formatting, formula-safe text, filename sanitization, and table validation limits.
-- **API tests:** `backend/tests/api/test_graph_exports.py` covers successful PNG/SVG/PDF
-  exports for all three graph families, content types, filenames, echoed headers,
+- **API tests:** `backend/tests/api/test_graph_exports.py`   covers successful PNG/SVG/PDF exports for the graph families, content types, filenames, echoed headers,
   style and cell-edit reflection, 422 validation and wrong-kind rejection, 404 owner
   scoping, 503 renderer failure, export-defaults GET/PUT/DELETE roundtrips and
   validation, and cleanup with the table. `backend/tests/api/test_analysis_exports.py`

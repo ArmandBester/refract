@@ -19,6 +19,7 @@ import DunnettPanel from "./DunnettPanel";
 import GamesHowellPanel from "./GamesHowellPanel";
 import GraphPanel from "./GraphPanel";
 import GroupedGraphPanel from "./GroupedGraphPanel";
+import ContingencyGraphPanel from "./ContingencyGraphPanel";
 import ContingencyPanel from "./ContingencyPanel";
 import KruskalWallisPanel from "./KruskalWallisPanel";
 import MultipleTTestPanel from "./MultipleTTestPanel";
@@ -167,7 +168,16 @@ export default function TablePage() {
           )}
         </>
       ) : table.kind === "contingency" ? (
-        <ContingencyPanel tableId={table.id} revision={revision} />
+        <>
+          <ContingencyGraphPanel
+            tableId={table.id}
+            revision={revision}
+            columnTitles={table.columns
+              .filter((column) => column.role === "value")
+              .map((column, index) => column.title.trim() || `Column ${index + 1}`)}
+          />
+          <ContingencyPanel tableId={table.id} revision={revision} />
+        </>
       ) : (
         <>
           <GroupedGraphPanel tableId={table.id} revision={revision} />

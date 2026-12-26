@@ -38,21 +38,30 @@ and Grouped table graphs.
     `non_significant_color`). Volcano significance uses the graph's explicit `alpha`
     and the effect threshold draws reference lines only; p = 0 is plotted at the
     finite `-log10` floor of 300 with a note.
+  - `ContingencyGraphParams` for Contingency tables (`show_labels` and nested
+    `ContingencyGraphStyle` with `"Rows"`/`"Count"` axis-title defaults and an
+    optional `series_colors` list of at most 50 hex colors that repeats for extra
+    count columns; an empty list uses `style.color`). The graph plots raw table
+    counts as grouped vertical bars (rows on x, one series per count column) and
+    runs no statistical test.
 - **Endpoint convention:** `POST /api/tables/{table_id}/graphs/<graph_key>`, with keys
-  `column`, `xy`, `grouped`, and `volcano`. The optional JSON body follows ADR 0004. Missing or
+  `column`, `xy`, `grouped`, `volcano`, and `contingency`. The optional JSON body follows ADR 0004. Missing or
   unowned tables return 404; invalid params return 422; a table whose kind does not
   match the route returns 422 with a plain-language detail. Graph results are rebuilt
   from the current saved table on demand; their underlying analysis results use the
   analysis process pool and cache (ADR 0010). Applied per-table settings are persisted
   separately via `/graphs/<graph_key>/settings` (ADR 0007).
 - **Pure graph functions:** `compute_column_graph`, `compute_xy_graph`,
-  `compute_grouped_graph`, and `compute_volcano_graph` compute everything in Python,
+  `compute_grouped_graph`, `compute_volcano_graph`, and `compute_contingency_graph`
+  compute everything in Python,
   build the figure, and return the echoed params, figure JSON, per-family metadata
   (column, XY series, grouped availability/counts/notes, or volcano points/groups),
   and table-level notes. Column, Grouped, and Volcano builders take precomputed
   analysis results: the service runs descriptive, post-hoc, and multiple-t-test
   analyses through `AnalysisExecutor`, validates the worker result, and passes it to
   the pure builder. XY regression and nonlinear fitting stay in the graph builder.
+  The contingency count graph parses counts with the shared contingency parser and
+  does not call `AnalysisExecutor`.
 - **No client-side statistics:** Column summaries, error bars, quartiles, Tukey
   whiskers, outlier markers, violin density, QQ points/reference lines, and histogram
   bins are computed in Python before the figure is serialized. Box and violin traces
@@ -95,7 +104,8 @@ and Grouped table graphs.
   template. User-supplied titles, axis labels, column titles, and hover text are
   HTML-escaped.
 - **Frontend:** `GraphPanel.tsx` (Column), `XyGraphPanel.tsx` (XY), and
-  `GroupedGraphPanel.tsx` (Grouped) send explicit graph options through TanStack Query
+  `GroupedGraphPanel.tsx` (Grouped), `ContingencyGraphPanel.tsx` (Contingency), and
+  `VolcanoPanel.tsx` (Volcano) send explicit graph options through TanStack Query
   on each save revision and form submit; `PlotlyChart.tsx` renders the figure with
   Plotly.js using `responsive: true` and `displaylogo: false`, purging the plot on
   unmount. `TablePage.tsx` renders the matching panel for each table kind. Core graph

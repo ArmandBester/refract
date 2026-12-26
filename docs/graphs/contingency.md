@@ -1,0 +1,123 @@
+# Contingency count graphs
+
+Graph key: `contingency`
+
+- Code: `backend/app/graphs/contingency_models.py` (`ContingencyGraphParams`,
+  `ContingencyGraphStyle`, `ContingencyGraphResult`,
+  `ContingencyGraphExportRequest`, `ContingencyGraphSettingsResult`),
+  `backend/app/graphs/contingency.py` (grouped count bar builder), `common.py`
+  (shared layout and serialization), services in
+  `backend/app/services/contingency_graphs.py`, and routes in
+  `backend/app/api/contingency_graphs.py`. Frontend:
+  `frontend/src/tables/ContingencyGraphPanel.tsx`.
+- API: `POST /api/tables/{table_id}/graphs/contingency` with an optional JSON body
+  of explicit `ContingencyGraphParams`. Missing or unowned tables return 404;
+  invalid params or a non-Contingency table return 422 with a plain-language detail.
+- Scope: Contingency tables only. The graph shows the raw counts from the table;
+  it runs no statistical test and does not use the analysis worker or cache. It
+  reuses the same count parser as the contingency analysis, so blank count cells
+  count as zero, blank row labels fall back to `Row N`, and blank column titles
+  fall back to `Column N`.
+- Export: `POST /api/tables/{table_id}/graphs/contingency/export` with
+  `{ "graph": ContingencyGraphParams, "export": GraphExportParams }`; filename
+  stem is `<sanitized table name>-contingency`. Uses the same backend-built
+  figure and PNG/SVG/PDF exporter as other graph families
+  (`docs/graphs/export.md`).
+- Settings: `GET/PUT/DELETE /api/tables/{table_id}/graphs/contingency/settings`
+  persist the full explicit graph params per table in the existing nullable
+  `tables.graph_settings` JSON column (ADR 0007), so no migration is needed.
+  Contingency tables have no other graph family, so this slot is not shared.
+
+## Parameters
+
+All options are explicit Pydantic fields, validated by the API and echoed in
+`result.params`:
+
+| Parameter | Default | Constraints / choices | Meaning |
+| --- | --- | --- | --- |
+| `show_labels` | `true` | boolean | Show count values above each bar |
+| `style` | see below | `ContingencyGraphStyle` | Explicit display style |
+
+`ContingencyGraphStyle` has all shared `GraphStyle` fields plus:
+
+| Field | Default | Constraints | Meaning |
+| --- | --- | --- | --- |
+| `color` | `"#2f6f9f"` | six-digit hex color | Bar color when `series_colors` is empty |
+| `background_color` | `"#ffffff"` | six-digit hex color | Figure background |
+| `font_family` | `system-ui, -apple-system, "Segoe UI", sans-serif` | max 200 characters | Figure font |
+| `font_size` | `14.0` | `6 <= x <= 72` | Figure font size |
+| `title` | `""` | max 200 characters | Figure title |
+| `x_axis_title` | `"Rows"` | max 200 characters | X-axis title |
+| `y_axis_title` | `"Count"` | max 200 characters | Y-axis title |
+| `point_shape` | `"circle"` | shared style field | Not used by bar traces |
+| `point_size` | `9.0` | `1 <= x <= 50` | Not used by bar traces |
+| `series_colors` | `[]` | up to 50 six-digit hex colors | Ordered color per count column |
+
+When `series_colors` is empty, every trace uses `style.color`. When it has fewer
+entries than count columns, colors repeat from the start of the list.
+
+## Supported tables and figure
+
+- All valid Contingency tables: at least two count columns and one or more rows.
+  Table size is not capped beyond the table limits. One-row tables and tables
+  larger than 2 by 2 are plotted the same way as 2 by 2 tables.
+- A table with zero rows returns an empty figure (`figure.data = []`) with the
+  note `The table has no rows to plot.`
+- Blank count cells count as zero and plot zero-height bars. A table whose counts
+  are all zero plots with no extra note.
+- Grouped vertical bars: each table row is one category on the x-axis, in table
+  order. There is one bar trace per count column, in column order, named with the
+  escaped column title. Bar heights are raw counts. The legend lists the count
+  columns.
+- When `show_labels` is true, each bar shows its count above the bar; hover text
+  shows the row label, the column title, and the raw count.
+- Figures use `plotly.graph_objects` and strict serialization via
+  `serialize_figure`; titles, axis titles, row labels, and column titles are
+  HTML-escaped. The layout uses the explicit style and `template: {}`.
+
+## Result schema
+
+`ContingencyGraphResult` echoes `table_id`, `table_name`, `kind`, and `params`,
+plus:
+
+- `figure`: the backend-built `FigurePayload` (`data` + `layout`).
+- `row_labels`: resolved row labels.
+- `column_labels`: resolved count column titles.
+- `counts`: parsed counts by row and count column.
+- `notes`: table-level notes.
+
+## Frontend
+
+`ContingencyGraphPanel.tsx` renders above `ContingencyPanel` on Contingency table
+pages. It loads saved settings on mount, offers the count-labels checkbox, the
+shared style controls, and a color picker per count column (up to 50 columns),
+applies and persists params on **Update graph**, renders the figure with
+`PlotlyChart`, and exports through `GraphExportControls`.
+**Reset style** resets the style draft and per-column colors; defaults persist
+when the user next clicks **Update graph**.
+
+## Validation
+
+- **Golden test:** `backend/tests/golden/test_contingency_graph_golden.py` uses the
+  committed R contingency fixture counts (`backend/tests/golden/contingency/`) to
+  check row/column labels, parsed counts, trace names, x positions, bar heights,
+  bar labels, x tick labels, and the y-axis default title.
+- **Unit tests:** `backend/tests/unit/test_contingency_graph.py` covers defaults,
+  trace/layout contract, strict JSON, table sizes (1 row, 3 by 3, wide, blank
+  cells), zero rows, all-zero counts, series color repetition, show-labels off,
+  style application, HTML escaping, single-column legend behavior, wrong table
+  kind, and params validation.
+- **API tests:** `backend/tests/api/test_contingency_graphs.py` covers
+  defaults/echo, explicit params/style, recomputation after cell edits,
+  validation and wrong-kind 422s, 404s, export contract and filename, exact
+  displayed-figure export parity, settings roundtrip/isolation from export
+  defaults, validation, clearing, and multi-user owner scoping.
+- **Not validated:** visual Plotly.js rendering/layout is not screenshot-tested
+  here.
+
+### Known limitations and conventions
+
+- Only grouped vertical bars; there is no graph-type switch (such as stacked bars
+  or 100% bars) in this slice.
+- Counts are parsed as whole numbers; very large counts may lose precision in
+  downstream floating-point plotting.

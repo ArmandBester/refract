@@ -1,0 +1,333 @@
+from __future__ import annotations
+
+import pytest
+
+import app.services.contingency_graphs as contingency_service
+from app.graphs.models import FigurePayload
+
+
+@pytest.fixture
+def app_factory(both_backends_app_factory):
+    return both_backends_app_factory
+
+
+def _create_project(client, name: str = "Contingency graph") -> int:
+    response = client.post("/api/projects", json={"name": name})
+    assert response.status_code == 201
+    return int(response.json()["id"])
+
+
+def _create_table(
+    client,
+    project_id: int,
+    *,
+    name: str = "Disease counts",
+    kind: str = "contingency",
+    columns: list[dict[str, object]] | None = None,
+    rows: list[list[str | None]] | None = None,
+) -> dict:
+    table_columns = columns or [
+        {"title": "Row", "role": "label", "group": None},
+        {"title": "Disease", "role": "value", "group": None},
+        {"title": "No disease", "role": "value", "group": None},
+    ]
+    table_rows = (
+        rows
+        if rows is not None
+        else [
+            ["Exposed", "20", "10"],
+            ["Unexposed", "8", "22"],
+        ]
+    )
+    created = client.post(
+        f"/api/projects/{project_id}/tables",
+        json={"name": name, "kind": kind, "columns": table_columns},
+    )
+    assert created.status_code == 201
+    table = created.json()
+    updated = client.patch(f"/api/tables/{table['id']}", json={"rows": table_rows})
+    assert updated.status_code == 200
+    return updated.json()
+
+
+def _column_table(client, project_id: int) -> dict:
+    return _create_table(
+        client,
+        project_id,
+        name="Column data",
+        kind="column",
+        columns=[
+            {"title": "Control", "role": "value", "group": None},
+            {"title": "Treated", "role": "value", "group": None},
+        ],
+        rows=[["1", "2"], ["3", "4"]],
+    )
+
+
+def test_contingency_graph_defaults_echo_counts_and_traces(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id)
+        response = client.post(f"/api/tables/{table['id']}/graphs/contingency")
+        assert response.status_code == 200
+        result = response.json()
+        assert result["table_id"] == table["id"]
+        assert result["table_name"] == "Disease counts"
+        assert result["kind"] == "contingency"
+        assert result["params"] == {
+            "show_labels": True,
+            "style": {
+                "color": "#2f6f9f",
+                "background_color": "#ffffff",
+                "font_family": 'system-ui, -apple-system, "Segoe UI", sans-serif',
+                "font_size": 14.0,
+                "title": "",
+                "x_axis_title": "Rows",
+                "y_axis_title": "Count",
+                "point_shape": "circle",
+                "point_size": 9.0,
+                "series_colors": [],
+            },
+        }
+        assert result["row_labels"] == ["Exposed", "Unexposed"]
+        assert result["column_labels"] == ["Disease", "No disease"]
+        assert result["counts"] == [[20, 10], [8, 22]]
+        assert result["notes"] == []
+        traces = result["figure"]["data"]
+        assert [trace["name"] for trace in traces] == ["Disease", "No disease"]
+        assert [trace["y"] for trace in traces] == [[20, 8], [10, 22]]
+        assert [trace["marker"]["color"] for trace in traces] == ["#2f6f9f", "#2f6f9f"]
+        assert result["figure"]["layout"]["xaxis"]["ticktext"] == ["Exposed", "Unexposed"]
+        assert result["figure"]["layout"]["yaxis"]["title"]["text"] == "Count"
+        assert "NaN" not in response.text
+
+
+def test_contingency_graph_explicit_params_and_recompute_after_edit(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id)
+        payload = {
+            "show_labels": False,
+            "style": {
+                "color": "#112233",
+                "background_color": "#fafafa",
+                "font_family": "Georgia, serif",
+                "font_size": 16,
+                "title": "Counts by exposure",
+                "x_axis_title": "Exposure",
+                "y_axis_title": "People",
+                "series_colors": ["#aa3300", "#0033aa"],
+            },
+        }
+        response = client.post(f"/api/tables/{table['id']}/graphs/contingency", json=payload)
+        assert response.status_code == 200
+        result = response.json()
+        assert result["params"]["show_labels"] is False
+        assert result["params"]["style"]["series_colors"] == ["#aa3300", "#0033aa"]
+        traces = result["figure"]["data"]
+        assert [trace["marker"]["color"] for trace in traces] == ["#aa3300", "#0033aa"]
+        assert all("text" not in trace for trace in traces)
+        assert result["figure"]["layout"]["title"]["text"] == "Counts by exposure"
+        assert result["figure"]["layout"]["paper_bgcolor"] == "#fafafa"
+        assert result["figure"]["layout"]["xaxis"]["title"]["text"] == "Exposure"
+        assert result["figure"]["layout"]["yaxis"]["title"]["text"] == "People"
+
+        edited = client.patch(
+            f"/api/tables/{table['id']}/cells",
+            json={"updates": [{"row": 0, "col": 1, "value": "30"}]},
+        )
+        assert edited.status_code == 200
+        updated = client.post(f"/api/tables/{table['id']}/graphs/contingency", json=payload).json()
+        assert updated["counts"] == [[30, 10], [8, 22]]
+        assert updated["figure"]["data"][0]["y"] == [30, 8]
+
+
+def test_contingency_graph_validation_wrong_kind_and_missing_table(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id)
+        for payload in (
+            {"style": {"color": "red"}},
+            {"style": {"series_colors": ["#12345"]}},
+            {"style": {"series_colors": ["#112233"] * 51}},
+            {"style": {"font_size": 1}},
+        ):
+            response = client.post(f"/api/tables/{table['id']}/graphs/contingency", json=payload)
+            assert response.status_code == 422, payload
+
+        column = _column_table(client, project_id)
+        wrong_kind = client.post(f"/api/tables/{column['id']}/graphs/contingency")
+        assert wrong_kind.status_code == 422
+        assert "Contingency" in wrong_kind.json()["detail"]
+        assert client.post("/api/tables/9999/graphs/contingency").status_code == 404
+
+
+def test_contingency_graph_export_matches_displayed_figure(app_factory, monkeypatch) -> None:
+    original = contingency_service.render_graph_export
+    captured: list[object] = []
+
+    def capture(figure, export_params, *, filename_stem):
+        captured.append(figure)
+        return original(figure, export_params, filename_stem=filename_stem)
+
+    monkeypatch.setattr(contingency_service, "render_graph_export", capture)
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id, name="Dose/response: trial #2")
+        params_payload = {
+            "style": {
+                "title": "Contingency export",
+                "series_colors": ["#aa3300", "#0033aa"],
+            }
+        }
+        displayed = client.post(
+            f"/api/tables/{table['id']}/graphs/contingency", json=params_payload
+        )
+        assert displayed.status_code == 200
+        response = client.post(
+            f"/api/tables/{table['id']}/graphs/contingency/export",
+            json={
+                "graph": params_payload,
+                "export": {
+                    "format": "svg",
+                    "width_inches": 6,
+                    "height_inches": 4,
+                    "dpi": 150,
+                },
+            },
+        )
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "image/svg+xml"
+        assert response.headers["content-disposition"] == (
+            'attachment; filename="Dose-response-trial-2-contingency.svg"'
+        )
+        assert response.content.startswith(b"<svg")
+        assert b"Contingency export" in response.content
+        assert captured == [FigurePayload.model_validate(displayed.json()["figure"])]
+
+        column = _column_table(client, project_id)
+        assert (
+            client.post(f"/api/tables/{column['id']}/graphs/contingency/export").status_code == 422
+        )
+
+
+def _contingency_params_payload() -> dict:
+    return {
+        "show_labels": False,
+        "style": {
+            "color": "#aa3300",
+            "background_color": "#fafafa",
+            "font_family": "Georgia, serif",
+            "font_size": 16,
+            "title": "Saved contingency",
+            "x_axis_title": "Exposure",
+            "y_axis_title": "People",
+            "point_shape": "circle",
+            "point_size": 9,
+            "series_colors": ["#aa3300", "#0033aa"],
+        },
+    }
+
+
+def test_contingency_settings_roundtrip_validation_and_owner_scoping(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id)
+        table_id = table["id"]
+        defaults = client.post(f"/api/tables/{table_id}/graphs/contingency").json()["params"]
+        initial = client.get(f"/api/tables/{table_id}/graphs/contingency/settings")
+        assert initial.status_code == 200
+        assert initial.json() == {
+            "table_id": table_id,
+            "params": defaults,
+            "saved": False,
+        }
+
+        custom = _contingency_params_payload()
+        saved = client.put(f"/api/tables/{table_id}/graphs/contingency/settings", json=custom)
+        assert saved.status_code == 200
+        assert saved.json() == {
+            "table_id": table_id,
+            "params": custom,
+            "saved": True,
+        }
+        assert (
+            client.get(f"/api/tables/{table_id}/graphs/contingency/settings").json() == saved.json()
+        )
+
+        export_defaults = client.get(f"/api/tables/{table_id}/graphs/export-defaults")
+        assert export_defaults.json()["saved"] is False
+        client.put(f"/api/tables/{table_id}/graphs/export-defaults", json={"format": "svg"})
+        edited = client.patch(
+            f"/api/tables/{table_id}/cells",
+            json={"updates": [{"row": 0, "col": 0, "value": "Other"}]},
+        )
+        assert edited.status_code == 200
+        assert (
+            client.get(f"/api/tables/{table_id}/graphs/contingency/settings").json() == saved.json()
+        )
+        assert (
+            client.get(f"/api/tables/{table_id}/graphs/export-defaults").json()["params"]["format"]
+            == "svg"
+        )
+
+        cleared = client.delete(f"/api/tables/{table_id}/graphs/contingency/settings")
+        assert cleared.status_code == 200
+        assert cleared.json() == {
+            "table_id": table_id,
+            "params": defaults,
+            "saved": False,
+        }
+
+        for payload in (
+            {"style": {"color": "red"}},
+            {"style": {"series_colors": ["#12345"]}},
+            {"style": {"series_colors": ["#112233"] * 51}},
+            {"style": {"font_size": 1}},
+        ):
+            response = client.put(
+                f"/api/tables/{table_id}/graphs/contingency/settings", json=payload
+            )
+            assert response.status_code == 422, payload
+
+        column = _column_table(client, project_id)
+        assert (
+            client.get(f"/api/tables/{column['id']}/graphs/contingency/settings").status_code == 422
+        )
+        assert (
+            client.put(
+                f"/api/tables/{column['id']}/graphs/contingency/settings", json=custom
+            ).status_code
+            == 422
+        )
+        assert (
+            client.delete(f"/api/tables/{column['id']}/graphs/contingency/settings").status_code
+            == 422
+        )
+        assert client.get("/api/tables/9999/graphs/contingency/settings").status_code == 404
+        assert client.delete("/api/tables/9999/graphs/contingency/settings").status_code == 404
+
+    with app_factory("multi_user") as client:
+        client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
+        client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
+        project_id = _create_project(client, "Alice")
+        table = _create_table(client, project_id)
+        table_id = table["id"]
+        assert (
+            client.put(
+                f"/api/tables/{table_id}/graphs/contingency/settings",
+                json=_contingency_params_payload(),
+            ).status_code
+            == 200
+        )
+        assert client.post(f"/api/tables/{table_id}/graphs/contingency").status_code == 200
+        client.post("/api/auth/logout")
+
+        client.post("/api/auth/register", json={"username": "bob", "password": "password456"})
+        client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
+        path = f"/api/tables/{table_id}/graphs/contingency"
+        assert client.get(f"{path}/settings").status_code == 404
+        assert client.put(f"{path}/settings", json=_contingency_params_payload()).status_code == 404
+        assert client.delete(f"{path}/settings").status_code == 404
+        assert client.post(path).status_code == 404
+        assert client.post(f"{path}/export").status_code == 404
