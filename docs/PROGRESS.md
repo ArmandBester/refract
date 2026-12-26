@@ -2164,3 +2164,5 @@ panel and trace counts. Result views update their residual plot caption.
   separation between the y-axis title and tick labels, bar-label bounds, and
   separation between value-label rows and columns. Updated
   `docs/graphs/contingency.md`.
+- Review of `496f483`: confirmed the y-axis and bar-label checks and shared
+  helpers; no code changes needed.
