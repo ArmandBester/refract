@@ -2166,3 +2166,7 @@ panel and trace counts. Result views update their residual plot caption.
   `docs/graphs/contingency.md`.
 - Review of `496f483`: confirmed the y-axis and bar-label checks and shared
   helpers; no code changes needed.
+- Added side-by-side text gap checks for row labels and single-row legends, and
+  added a 36 px rendered test with a long wrapped row label. Bottom labels now
+  must stay inside the plot area and not touch adjacent labels. Updated
+  `docs/graphs/contingency.md`.

@@ -16,7 +16,8 @@ from app.stats.contingency_models import ContingencyColumn, ContingencyInput
 
 _RENDER_WIDTH = 900
 _RENDER_HEIGHT = 800
-_WIDE_LEGEND_HEIGHT = 1000
+_TALL_RENDER_HEIGHT = 1000
+_MIN_SIDE_BY_SIDE_GAP_PX = 24
 
 
 def _input() -> ContingencyInput:
@@ -31,6 +32,24 @@ def _input() -> ContingencyInput:
         kind="contingency",
         columns=columns,
         rows=[["Exposed", "20", "10"], ["Unexposed", "8", "22"]],
+    )
+
+
+def _long_row_label_input() -> ContingencyInput:
+    columns = [
+        ContingencyColumn(title="Row", role="label"),
+        ContingencyColumn(title="Disease", role="value"),
+        ContingencyColumn(title="No disease", role="value"),
+    ]
+    return ContingencyInput(
+        table_id=79,
+        table_name="Counts",
+        kind="contingency",
+        columns=columns,
+        rows=[
+            ["A very long treatment row label that wraps", "20", "10"],
+            ["Unexposed", "8", "22"],
+        ],
     )
 
 
@@ -179,7 +198,12 @@ def _render_image(result: ContingencyGraphResult, *, height: int) -> np.ndarray:
     return image
 
 
-def _assert_bottom_layout(image: np.ndarray, *, expected_runs: int) -> None:
+def _assert_bottom_layout(
+    image: np.ndarray,
+    *,
+    expected_runs: int,
+    check_legend_gaps: bool = True,
+) -> None:
     axis_row, plot_left, plot_right = _axis_geometry(image)
     neutral_text = _neutral_mask(image, max_brightness=128)
     bottom_mask = neutral_text.copy()
@@ -194,6 +218,18 @@ def _assert_bottom_layout(image: np.ndarray, *, expected_runs: int) -> None:
     bottom_columns = np.flatnonzero(bottom_band.any(axis=0))
     assert int(bottom_columns.min()) >= 4
     assert int(bottom_columns.max()) <= image.shape[1] - 5
+    plot_columns = np.flatnonzero(bottom_mask.any(axis=0))
+    assert int(plot_columns.min()) >= plot_left + 4
+    assert int(plot_columns.max()) <= plot_right - 4
+    side_by_side_runs = [bottom_runs[0]]
+    if check_legend_gaps:
+        side_by_side_runs.append(bottom_runs[-1])
+    for y0, y1 in side_by_side_runs:
+        columns = np.flatnonzero(bottom_mask[y0 : y1 + 1].any(axis=0))
+        blocks = _column_blocks(columns, max_gap=8)
+        assert len(blocks) >= 2
+        gaps = [blocks[index + 1][0] - blocks[index][1] - 1 for index in range(len(blocks) - 1)]
+        assert max(gaps) >= _MIN_SIDE_BY_SIDE_GAP_PX
 
 
 def _assert_y_axis_and_bar_labels(image: np.ndarray, *, top_margin: int) -> None:
@@ -277,6 +313,18 @@ def test_rendered_wide_multi_row_legend_does_not_clip_or_overlap() -> None:
         _wide_legend_input(),
         ContingencyGraphParams(style=ContingencyGraphStyle(font_size=36)),
     )
-    image = _render_image(result, height=_WIDE_LEGEND_HEIGHT)
+    image = _render_image(result, height=_TALL_RENDER_HEIGHT)
     # Row labels, x-axis title, and one row for each of the 8 long legend labels.
-    _assert_bottom_layout(image, expected_runs=10)
+    _assert_bottom_layout(image, expected_runs=10, check_legend_gaps=False)
+
+
+def test_rendered_long_wrapped_row_label_does_not_touch_or_clip() -> None:
+    result = compute_contingency_graph(
+        _long_row_label_input(),
+        ContingencyGraphParams(style=ContingencyGraphStyle(font_size=36)),
+    )
+    ticktext = result.figure.layout["xaxis"]["ticktext"]
+    assert ticktext == ["A very long<br>treatment row label<br>that wraps", "Unexposed"]
+    image = _render_image(result, height=_TALL_RENDER_HEIGHT)
+    # 3 wrapped row-label lines, x-axis title, and one legend row.
+    _assert_bottom_layout(image, expected_runs=5)
