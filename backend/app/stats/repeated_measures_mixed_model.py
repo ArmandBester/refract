@@ -150,47 +150,95 @@ def _fit_model(
         if not np.any(mask):
             continue
         blocks.append((subject, values[mask], condition_indices[mask]))
+    if not blocks:
+        return (
+            False,
+            0.0,
+            0.0,
+            np.zeros(num_fixed, dtype=float),
+            np.zeros((num_fixed, num_fixed), dtype=float),
+            0.0,
+        )
+
+    penalty = 1e10
+
+    value_sum_squares = sum(
+        float(observed_values @ observed_values)
+        for _subject, observed_values, _conditions in blocks
+    )
+    exact_fit_tolerance = (float(np.finfo(float).eps) * 64.0) ** 2 * max(value_sum_squares, 1.0)
+
+    def fit_at(
+        log_params: np.ndarray,
+    ) -> tuple[float, float, np.ndarray, np.ndarray, float] | None:
+        try:
+            with np.errstate(over="raise", invalid="raise", divide="raise"):
+                log_sigma = float(log_params[0])
+                log_tau = float(log_params[1])
+                if not (math.isfinite(log_sigma) and math.isfinite(log_tau)):
+                    return None
+                sigma2 = math.exp(2.0 * log_sigma)
+                tau2 = math.exp(2.0 * log_tau)
+                if sigma2 <= 0.0 or tau2 <= 0.0:
+                    return None
+                gram = np.zeros((num_fixed, num_fixed), dtype=float)
+                rhs = np.zeros(num_fixed, dtype=float)
+                log_determinant_sum = 0.0
+                total = 0
+                quadratic = 0.0
+                for _subject, observed_values, observed_conditions in blocks:
+                    count = int(observed_values.size)
+                    covariance = np.eye(count, dtype=float) * sigma2
+                    covariance = covariance + np.ones((count, count), dtype=float) * tau2
+                    if not np.all(np.isfinite(covariance)):
+                        return None
+                    inverse = np.linalg.inv(covariance)
+                    if not np.all(np.isfinite(inverse)):
+                        return None
+                    design = design_for(observed_conditions)
+                    gram = gram + design.T @ inverse @ design
+                    rhs = rhs + design.T @ inverse @ observed_values
+                    sign, log_determinant = np.linalg.slogdet(covariance)
+                    if sign <= 0 or not math.isfinite(log_determinant):
+                        return None
+                    log_determinant_sum += float(log_determinant)
+                    total += count
+                if not (np.all(np.isfinite(gram)) and np.all(np.isfinite(rhs))):
+                    return None
+                beta = np.linalg.solve(gram, rhs)
+                if not np.all(np.isfinite(beta)):
+                    return None
+                raw_residual_sum_squares = 0.0
+                for _subject, observed_values, observed_conditions in blocks:
+                    count = int(observed_values.size)
+                    covariance = np.eye(count, dtype=float) * sigma2
+                    covariance = covariance + np.ones((count, count), dtype=float) * tau2
+                    inverse = np.linalg.inv(covariance)
+                    design = design_for(observed_conditions)
+                    residual = observed_values - design @ beta
+                    quadratic += float(residual @ inverse @ residual)
+                    raw_residual_sum_squares += float(residual @ residual)
+                if not math.isfinite(quadratic) or quadratic <= 0.0:
+                    return None
+                if raw_residual_sum_squares <= exact_fit_tolerance:
+                    return None
+                log_likelihood = -0.5 * (
+                    total * math.log(2.0 * math.pi) + log_determinant_sum + quadratic
+                )
+                if not math.isfinite(log_likelihood):
+                    return None
+                cov_beta = np.linalg.inv(gram)
+                if not np.all(np.isfinite(cov_beta)):
+                    return None
+                return sigma2, tau2, beta, cov_beta, -log_likelihood
+        except (FloatingPointError, OverflowError, ValueError, np.linalg.LinAlgError):
+            return None
 
     def profile_negative_log_likelihood(log_params: np.ndarray) -> float:
-        sigma2 = math.exp(2.0 * float(log_params[0]))
-        tau2 = math.exp(2.0 * float(log_params[1]))
-        gram = np.zeros((num_fixed, num_fixed), dtype=float)
-        rhs = np.zeros(num_fixed, dtype=float)
-        log_determinant_sum = 0.0
-        total = 0
-        quadratic = 0.0
-        for _subject, observed_values, observed_conditions in blocks:
-            count = int(observed_values.size)
-            covariance = np.eye(count, dtype=float) * sigma2
-            covariance = covariance + np.ones((count, count), dtype=float) * tau2
-            try:
-                inverse = np.linalg.inv(covariance)
-            except np.linalg.LinAlgError:
-                return 1e10
-            design = design_for(observed_conditions)
-            gram = gram + design.T @ inverse @ design
-            rhs = rhs + design.T @ inverse @ observed_values
-            sign, log_determinant = np.linalg.slogdet(covariance)
-            if sign <= 0 or not math.isfinite(log_determinant):
-                return 1e10
-            log_determinant_sum += float(log_determinant)
-            total += count
-        try:
-            beta = np.linalg.solve(gram, rhs)
-        except np.linalg.LinAlgError:
-            return 1e10
-        for _subject, observed_values, observed_conditions in blocks:
-            count = int(observed_values.size)
-            covariance = np.eye(count, dtype=float) * sigma2
-            covariance = covariance + np.ones((count, count), dtype=float) * tau2
-            inverse = np.linalg.inv(covariance)
-            design = design_for(observed_conditions)
-            residual = observed_values - design @ beta
-            quadratic += float(residual @ inverse @ residual)
-        log_likelihood = -0.5 * (total * math.log(2.0 * math.pi) + log_determinant_sum + quadratic)
-        if not math.isfinite(log_likelihood):
-            return 1e10
-        return -log_likelihood
+        terms = fit_at(log_params)
+        if terms is None:
+            return penalty
+        return terms[4]
 
     best_value = math.inf
     best_params = None
@@ -204,49 +252,42 @@ def _fit_model(
             )
         except Exception:
             continue
-        if math.isfinite(result.fun) and result.fun < best_value:
+        if math.isfinite(result.fun) and result.fun < penalty and result.fun < best_value:
             best_value = float(result.fun)
             best_params = result.x
     if best_params is None:
         try:
-            result = optimize.minimize(
+            fallback = optimize.minimize(
                 profile_negative_log_likelihood,
                 np.asarray((0.0, 0.0), dtype=float),
                 method="Nelder-Mead",
                 options={"xatol": 1e-12, "fatol": 1e-12, "maxiter": 100000, "maxfev": 100000},
             )
-            best_value = float(result.fun)
-            best_params = result.x
         except Exception:
-            return (
-                False,
-                0.0,
-                0.0,
-                np.zeros(num_fixed, dtype=float),
-                np.zeros((num_fixed, num_fixed), dtype=float),
-                0.0,
-            )
-
-    log_sigma, log_tau = float(best_params[0]), float(best_params[1])
-    sigma2 = math.exp(2.0 * log_sigma)
-    tau2 = math.exp(2.0 * log_tau)
-    gram = np.zeros((num_fixed, num_fixed), dtype=float)
-    rhs = np.zeros(num_fixed, dtype=float)
-    for _subject, observed_values, observed_conditions in blocks:
-        count = int(observed_values.size)
-        covariance = np.eye(count, dtype=float) * sigma2
-        covariance = covariance + np.ones((count, count), dtype=float) * tau2
-        inverse = np.linalg.inv(covariance)
-        design = design_for(observed_conditions)
-        gram = gram + design.T @ inverse @ design
-        rhs = rhs + design.T @ inverse @ observed_values
-    beta = np.linalg.solve(gram, rhs)
-    log_likelihood = -best_value
-    try:
-        cov_beta = np.linalg.inv(gram)
-    except np.linalg.LinAlgError:
-        cov_beta = np.zeros((num_fixed, num_fixed), dtype=float)
-    return True, sigma2, tau2, beta, cov_beta, log_likelihood
+            fallback = None
+        if fallback is not None and math.isfinite(fallback.fun) and fallback.fun < penalty:
+            best_params = fallback.x
+    if best_params is None:
+        return (
+            False,
+            0.0,
+            0.0,
+            np.zeros(num_fixed, dtype=float),
+            np.zeros((num_fixed, num_fixed), dtype=float),
+            0.0,
+        )
+    terms = fit_at(best_params)
+    if terms is None:
+        return (
+            False,
+            0.0,
+            0.0,
+            np.zeros(num_fixed, dtype=float),
+            np.zeros((num_fixed, num_fixed), dtype=float),
+            0.0,
+        )
+    sigma2, tau2, beta, cov_beta, negative_log_likelihood = terms
+    return True, sigma2, tau2, beta, cov_beta, -negative_log_likelihood
 
 
 def compute_repeated_measures_mixed_model(
@@ -350,13 +391,21 @@ def compute_repeated_measures_mixed_model(
     num_subjects = len(observed_subject_ids)
     observations = int(values.size)
 
-    # Fit full and null models.
-    full_success, full_sigma2, full_tau2, full_beta, full_cov_beta, full_loglik = _fit_model(
-        subject_indices, condition_indices, values, num_subjects, num_conditions, True
-    )
-    null_success, null_sigma2, null_tau2, null_beta, null_cov_beta, null_loglik = _fit_model(
-        subject_indices, condition_indices, values, num_subjects, num_conditions, False
-    )
+    # Fit full and null models when there are enough observations for the design.
+    sufficient = observations >= num_conditions + 1
+    if sufficient:
+        full_success, full_sigma2, full_tau2, full_beta, full_cov_beta, full_loglik = _fit_model(
+            subject_indices, condition_indices, values, num_subjects, num_conditions, True
+        )
+        null_success, null_sigma2, null_tau2, null_beta, null_cov_beta, null_loglik = _fit_model(
+            subject_indices, condition_indices, values, num_subjects, num_conditions, False
+        )
+    else:
+        full_success = null_success = False
+        full_sigma2 = full_tau2 = 0.0
+        full_loglik = null_loglik = 0.0
+        full_beta = np.zeros(num_conditions, dtype=float)
+        full_cov_beta = np.zeros((num_conditions, num_conditions), dtype=float)
 
     scale_squared = scale * scale
     subject_variance = _finite_or_none(full_tau2 * scale_squared) if full_success else None
@@ -568,12 +617,17 @@ def compute_repeated_measures_mixed_model(
     )
     lrt_statistic: float | None = None
     lrt_p: float | None = None
+    lrt_note: str | None = None
     if lrt_available:
-        lrt_statistic = 2.0 * (full_loglik - null_loglik)
-        if not math.isfinite(lrt_statistic) or lrt_statistic < 0.0:
-            lrt_statistic = 0.0 if (not math.isfinite(lrt_statistic)) else lrt_statistic
-        lrt_p = _finite_or_none(float(stats.chi2.sf(lrt_statistic, num_conditions - 1)))
-    lrt_note = None if lrt_available else "The mixed model could not be fit."
+        statistic = 2.0 * (full_loglik - null_loglik)
+        if not math.isfinite(statistic) or statistic < 0.0:
+            lrt_available = False
+            lrt_note = "The likelihood-ratio test could not be computed reliably for these data."
+        else:
+            lrt_statistic = statistic
+            lrt_p = _finite_or_none(float(stats.chi2.sf(statistic, num_conditions - 1)))
+    if not lrt_available and lrt_note is None:
+        lrt_note = "The mixed model could not be fit."
 
     omnibus_available = lrt_available
     omnibus_statistic = lrt_statistic

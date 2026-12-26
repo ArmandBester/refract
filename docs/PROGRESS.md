@@ -2218,3 +2218,16 @@ panel and trace counts. Result views update their residual plot caption.
   the bottom-most full-width line and added a left-axis bounds check for the
   matrix while keeping the stricter left-axis block checks for existing tests.
   No new dependency was added.
+
+### Repeated-measures mixed-model overflow guard
+
+- Guarded the repeated-measures mixed-model profile likelihood against
+  overflow, invalid values, and singular covariance matrices by trapping NumPy
+  floating-point errors and returning an unavailable fit; exact-fit boundary
+  solutions with zero residual variance, constant data, and inputs with too few
+  observations no longer report a likelihood-ratio test. Negative or non-finite
+  likelihood-ratio statistics are reported as unavailable instead of being
+  clamped or shown.
+- Added regression tests in `backend/tests/unit/test_repeated_measures_mixed_model.py`
+  that treat `RuntimeWarning` as an error for zero, constant, single-row, tiny,
+  huge, and ordinary inputs. Updated `docs/stats/repeated-measures-mixed-model.md`.

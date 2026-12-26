@@ -230,6 +230,65 @@ def test_hypothesis_finite_bounds_and_json_safety(columns: list[list[float]]) ->
     assert result.checks
 
 
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+@pytest.mark.parametrize(
+    "columns",
+    [
+        [[0.0, 0.0], [0.0, 0.0]],
+        [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]],
+        [[1.0, 1.0], [1.0, 1.0]],
+        [[5.0, 5.0, 5.0], [5.0, 5.0, 5.0]],
+        [[1.0, 1.0, 1.0], [2.0, 2.0, 2.0]],
+        [[1.0], [2.0]],
+        [
+            [1e-200, 2e-200, 3e-200, 4e-200],
+            [5e-200, 6e-200, 7e-200, 8e-200],
+        ],
+    ],
+)
+def test_degenerate_inputs_never_report_negative_lrt(columns: list[list[float]]) -> None:
+    result = run_mixed_model(columns)
+    assert result.likelihood_ratio.statistic is None or (
+        math.isfinite(result.likelihood_ratio.statistic)
+        and result.likelihood_ratio.statistic >= 0.0
+    )
+    if not result.likelihood_ratio.available:
+        assert result.likelihood_ratio.statistic is None
+        assert result.likelihood_ratio.p_value is None
+        assert result.likelihood_ratio.df is None
+        assert result.likelihood_ratio.note
+        assert "could not be fit" in result.summary
+    for check in result.checks:
+        if check.name == "Model convergence" and not result.likelihood_ratio.available:
+            assert check.status == "failed"
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+@pytest.mark.parametrize(
+    "columns, available",
+    [
+        ([[0.0, 0.0], [0.0, 0.0]], False),
+        ([[5.0, 5.0, 5.0], [5.0, 5.0, 5.0]], False),
+        ([[1.0], [2.0]], False),
+        (
+            [
+                [1.0, 2.0, 3.0, 4.0, 5.0],
+                [2.0, 4.0, 5.0, 7.0, 8.0],
+                [5.0, 6.0, 8.0, 9.0, 11.0],
+            ],
+            True,
+        ),
+    ],
+)
+def test_runtime_warnings_are_errors_for_edge_fits(
+    columns: list[list[float]], available: bool
+) -> None:
+    result = run_mixed_model(columns)
+    assert result.likelihood_ratio.available is available
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
 def test_residuals_and_influence_are_reported_and_finite() -> None:
     columns = [
         [1.0, 2.0, 3.0, 4.0, 5.0],

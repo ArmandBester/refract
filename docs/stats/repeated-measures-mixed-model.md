@@ -26,6 +26,9 @@ All options are echoed in the result.
 - Rows are subjects; missing cells are handled by the mixed model using all
   available observations.
 - Non-numeric cells are ignored.
+- Fits that are numerically degenerate (exact zero-variance fit, constant
+  data, or too few observations for the design) are reported as unavailable.
+  The likelihood-ratio test is never reported with a negative statistic.
 
 ## Results
 
@@ -58,6 +61,10 @@ All options are echoed in the result.
   in Python as a Plotly figure.
 
 ## Known differences
+
+- Zero, constant, and single-row inputs report the mixed model as unavailable
+  instead of returning a negative or misleading likelihood-ratio test; trial
+  fits with overflowing or singular covariance matrices are rejected.
 
 - Uses maximum likelihood, not restricted maximum likelihood (REML).
 - Supports only a random intercept and one within-subject factor.
