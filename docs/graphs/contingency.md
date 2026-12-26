@@ -107,6 +107,10 @@ checkbox, the shared style controls, and a color picker for each of the first 50
 count columns,
 applies and persists params on **Update graph**, renders the figure with
 `PlotlyChart`, and exports through `GraphExportControls`.
+The per-column color list always matches the current count columns: added columns
+get the current style color (or the next saved color), removed columns drop out
+of the submitted list, and **Options used** shows the number of current count
+columns when per-column colors are in use.
 **Reset style** resets the style draft and per-column colors; defaults persist
 when the user next clicks **Update graph**.
 
@@ -124,7 +128,8 @@ when the user next clicks **Update graph**.
   application, HTML escaping, wrong table kind, and params validation.
 - **API tests:** `backend/tests/api/test_contingency_graphs.py` covers
   defaults/echo, explicit params/style/graph types, recomputation after cell
-  edits, validation and wrong-kind 422s, 404s, export contract and filename,
+  edits, color reconciliation after count columns are added or removed,
+  validation and wrong-kind 422s, 404s, export contract and filename,
   exact displayed-figure export parity, settings roundtrip/isolation from export
   defaults, validation, clearing, and multi-user owner scoping.
 - **Not validated:** visual Plotly.js rendering/layout is not screenshot-tested

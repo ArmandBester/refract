@@ -43,13 +43,25 @@ const SETTINGS_SAVE_FALLBACK =
   "The contingency graph settings could not be saved.";
 const MAX_SERIES_COLORS = 50;
 
+function reconcileSeriesColors(
+  colors: string[],
+  columnTitles: string[],
+  fallbackColor: string,
+): string[] {
+  return columnTitles
+    .slice(0, MAX_SERIES_COLORS)
+    .map((_title, index) => colors[index] ?? fallbackColor);
+}
+
 function initialSeriesColors(
   style: ContingencyGraphParams["style"],
   columnTitles: string[],
 ): string[] {
-  return columnTitles
-    .slice(0, MAX_SERIES_COLORS)
-    .map((_title, index) => style.series_colors[index] ?? style.color);
+  return reconcileSeriesColors(
+    style.series_colors,
+    columnTitles,
+    style.color,
+  );
 }
 
 export default function ContingencyGraphPanel({
@@ -118,6 +130,16 @@ function ContingencyGraphPanelContent({
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
 
+  const fallbackColor = isValidHexColor(styleDraft.color)
+    ? styleDraft.color
+    : "#000000";
+  const resolvedSeriesColors = reconcileSeriesColors(
+    seriesColors,
+    columnTitles,
+    fallbackColor,
+  );
+  const seriesColorCount = Math.min(columnTitles.length, MAX_SERIES_COLORS);
+
   const resultQuery = useQuery({
     queryKey: ["contingency-graph", tableId, revision, applied],
     queryFn: () => computeContingencyGraph(tableId, applied),
@@ -135,9 +157,10 @@ function ContingencyGraphPanelContent({
       show_labels: showLabels,
       style: {
         ...parsedStyle.style,
-        series_colors: seriesColors,
+        series_colors: resolvedSeriesColors,
       },
     };
+    setSeriesColors(resolvedSeriesColors);
     setFormError(null);
     setSettingsError(null);
     setApplied(nextParams);
@@ -160,8 +183,8 @@ function ContingencyGraphPanelContent({
   };
 
   const updateSeriesColor = (index: number, color: string) => {
-    setSeriesColors((current) =>
-      current.map((existing, position) =>
+    setSeriesColors(
+      resolvedSeriesColors.map((existing, position) =>
         position === index ? color : existing,
       ),
     );
@@ -230,7 +253,7 @@ function ContingencyGraphPanelContent({
             {columnTitles
               .slice(0, MAX_SERIES_COLORS)
               .map((title, index) => {
-                const color = seriesColors[index] ?? "";
+                const color = resolvedSeriesColors[index] ?? "";
                 return (
                   <div className="graph-style-field" key={index}>
                     <label htmlFor={`contingency-series-color-${index}`}>
@@ -269,8 +292,8 @@ function ContingencyGraphPanelContent({
           <p className="muted">
             Options used: {graphTypeLabel(data.params.graph_type)}, count labels{" "}
             {data.params.show_labels ? "on" : "off"},{" "}
-            {data.params.style.series_colors.length > 0
-              ? `per-column colors (${data.params.style.series_colors.length})`
+            {data.params.style.series_colors.length > 0 && seriesColorCount > 0
+              ? `per-column colors (${seriesColorCount})`
               : `bar color ${data.params.style.color}`}
             .
           </p>

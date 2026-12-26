@@ -161,6 +161,80 @@ def test_contingency_graph_explicit_params_and_recompute_after_edit(app_factory)
         )
 
 
+def test_contingency_graph_colors_reconcile_after_column_changes(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id)
+        table_id = table["id"]
+        saved = client.put(
+            f"/api/tables/{table_id}/graphs/contingency/settings",
+            json={"style": {"series_colors": ["#aa3300", "#0033aa", "#00aa66"]}},
+        )
+        assert saved.status_code == 200
+        three_params = saved.json()["params"]
+
+        two = client.post(f"/api/tables/{table_id}/graphs/contingency", json=three_params).json()
+        assert [trace["marker"]["color"] for trace in two["figure"]["data"]] == [
+            "#aa3300",
+            "#0033aa",
+        ]
+
+        added = client.patch(
+            f"/api/tables/{table_id}",
+            json={
+                "columns": [
+                    {"title": "Row", "role": "label", "group": None},
+                    {"title": "Disease", "role": "value", "group": None},
+                    {"title": "No disease", "role": "value", "group": None},
+                    {"title": "Other", "role": "value", "group": None},
+                ]
+            },
+        )
+        assert added.status_code == 200
+        three = client.post(f"/api/tables/{table_id}/graphs/contingency", json=three_params).json()
+        assert three["column_labels"] == ["Disease", "No disease", "Other"]
+        assert three["counts"] == [[20, 10, 0], [8, 22, 0]]
+        assert [trace["marker"]["color"] for trace in three["figure"]["data"]] == [
+            "#aa3300",
+            "#0033aa",
+            "#00aa66",
+        ]
+
+        fewer = client.put(
+            f"/api/tables/{table_id}/graphs/contingency/settings",
+            json={"style": {"series_colors": ["#aa3300"]}},
+        )
+        assert fewer.status_code == 200
+        repeated = client.post(
+            f"/api/tables/{table_id}/graphs/contingency", json=fewer.json()["params"]
+        ).json()
+        assert [trace["marker"]["color"] for trace in repeated["figure"]["data"]] == [
+            "#aa3300",
+            "#aa3300",
+            "#aa3300",
+        ]
+
+        removed = client.patch(
+            f"/api/tables/{table_id}",
+            json={
+                "columns": [
+                    {"title": "Row", "role": "label", "group": None},
+                    {"title": "Disease", "role": "value", "group": None},
+                    {"title": "No disease", "role": "value", "group": None},
+                ]
+            },
+        )
+        assert removed.status_code == 200
+        narrowed = client.post(
+            f"/api/tables/{table_id}/graphs/contingency", json=three_params
+        ).json()
+        assert narrowed["column_labels"] == ["Disease", "No disease"]
+        assert [trace["marker"]["color"] for trace in narrowed["figure"]["data"]] == [
+            "#aa3300",
+            "#0033aa",
+        ]
+
+
 def test_contingency_graph_validation_wrong_kind_and_missing_table(app_factory) -> None:
     with app_factory("single_user") as client:
         project_id = _create_project(client)

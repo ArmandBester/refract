@@ -1814,6 +1814,10 @@ panel and trace counts. Result views update their residual plot caption.
   roundtrip) to cover the new bar types. Frontend adds a graph-type selector and
   shows the type in "Options used"; `docs/graphs/contingency.md` and ADR 0005
   document the option, row-percentage definition, and limits.
+- Panel color list follows current count columns: added columns get the style
+  color or next saved color, removed columns drop out of the submitted list
+  after **Update graph**, and "Options used" shows the current column count.
+  Added an API test for color reconciliation after count columns change.
 
 ### Phase 4 — Contingency count graph (slice 79)
 
