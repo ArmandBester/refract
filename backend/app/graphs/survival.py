@@ -77,11 +77,7 @@ def _band_coordinates(
 
 
 def _at_risk_times(curves: list[KaplanMeierCurve]) -> list[float]:
-    times: set[float] = set()
-    for curve in curves:
-        for point in curve.points:
-            times.add(point.time)
-    return sorted(times)
+    return sorted({point.time for curve in curves for point in curve.points})
 
 
 def compute_survival_graph(
@@ -125,6 +121,10 @@ def compute_survival_graph(
 
     if params.show_confidence_bands:
         for index, curve in enumerate(analysis.curves):
+            if not any(
+                point.ci_lower is not None or point.ci_upper is not None for point in curve.points
+            ):
+                continue
             color = colors[index % len(colors)]
             fill_color = rgba(color, 0.15)
             upper_xs, upper_ys = _band_coordinates(curve.points, upper=True)
@@ -171,18 +171,22 @@ def compute_survival_graph(
             )
         )
 
-    if params.show_at_risk_table:
+    if params.show_at_risk_table and analysis.curves:
         times = _at_risk_times(analysis.curves)
         header = ["Time"] + [escape_text(curve.group) for curve in analysis.curves]
         values: list[list[Any]] = [[time for time in times]]
         for curve in analysis.curves:
-            by_time = {point.time: point.n_at_risk for point in curve.points}
+            by_time = {point.time: point for point in curve.points}
             last = curve.subjects
             column: list[int] = []
             for time in times:
-                if time in by_time:
-                    last = by_time[time]
-                column.append(last)
+                point = by_time.get(time)
+                if point is not None:
+                    last = point.n_at_risk
+                    column.append(last)
+                    last = point.n_at_risk - point.events - point.censored
+                else:
+                    column.append(last)
             values.append(column)
         figure.add_trace(
             go.Table(
@@ -196,7 +200,7 @@ def compute_survival_graph(
     layout = continuous_layout(style, showlegend=bool(analysis.curves))
     layout["xaxis"]["rangemode"] = "tozero"
     layout["yaxis"]["range"] = [0.0, 1.02]
-    if params.show_at_risk_table:
+    if params.show_at_risk_table and analysis.curves:
         layout["yaxis"]["domain"] = [0.22, 1.0]
     payload = serialize_figure(figure, layout)
     return SurvivalGraphResult(
