@@ -53,10 +53,7 @@ def test_survival_graph_steps_and_censor_ticks() -> None:
         ]
     )
     result = compute_survival_graph(analysis, SurvivalGraphParams())
-    assert [group.group for group in result.groups] == ["A", "B"]
-    assert result.groups[0].subjects == 3
-    assert result.groups[0].events == 2
-    assert result.groups[0].censored == 1
+    assert result.groups == ["A", "B"]
 
     first, second = _curves(result)
     assert first["name"] == "A"
@@ -136,10 +133,6 @@ def test_survival_graph_style_validation_and_wrong_kind() -> None:
     ):
         with pytest.raises(ValueError):
             SurvivalGraphParams(style=style)
-    for confidence in (0.0, 1.0):
-        with pytest.raises(ValueError):
-            SurvivalGraphParams(confidence_level=confidence)
-
     with pytest.raises(GraphInputError, match="Survival graphs"):
         from app.services.survival_graphs import _require_survival_table
 

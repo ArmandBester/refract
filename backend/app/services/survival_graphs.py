@@ -34,8 +34,7 @@ def survival_graph_table(
 ) -> SurvivalGraphResult:
     """Build the Kaplan-Meier graph from the validated survival analysis."""
     _require_survival_table(table)
-    analysis_params = SurvivalParams(confidence_level=params.confidence_level)
-    execution = executor.run(db, table, "survival", analysis_params)
+    execution = executor.run(db, table, "survival", SurvivalParams())
     analysis = validate_analysis_result(SurvivalResult, execution.result)
     return compute_survival_graph(analysis, params)
 

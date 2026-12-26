@@ -11,7 +11,6 @@ from app.graphs.models import FigurePayload, GraphExportParams, GraphStyle, HexC
 __all__ = [
     "MAX_SURVIVAL_SERIES_COLORS",
     "SurvivalGraphExportRequest",
-    "SurvivalGraphGroupResult",
     "SurvivalGraphParams",
     "SurvivalGraphResult",
     "SurvivalGraphSettingsResult",
@@ -36,7 +35,6 @@ class SurvivalGraphStyle(GraphStyle):
 class SurvivalGraphParams(BaseModel):
     """Explicit options for a Kaplan-Meier graph built from survival curves."""
 
-    confidence_level: float = Field(default=0.95, gt=0.0, lt=1.0)
     style: SurvivalGraphStyle = Field(default_factory=SurvivalGraphStyle)
 
 
@@ -51,18 +49,11 @@ class SurvivalGraphSettingsResult(BaseModel):
     saved: bool
 
 
-class SurvivalGraphGroupResult(BaseModel):
-    group: str
-    subjects: int
-    events: int
-    censored: int
-
-
 class SurvivalGraphResult(BaseModel):
     table_id: int
     table_name: str
     kind: str
     params: SurvivalGraphParams
     figure: FigurePayload
-    groups: list[SurvivalGraphGroupResult] = Field(default_factory=list)
+    groups: list[str] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)

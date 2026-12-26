@@ -7,7 +7,6 @@ import plotly.graph_objects as go
 from app.graphs.common import continuous_layout, escape_text, serialize_figure
 from app.graphs.survival_models import (
     MAX_SURVIVAL_SERIES_COLORS,
-    SurvivalGraphGroupResult,
     SurvivalGraphParams,
     SurvivalGraphResult,
 )
@@ -69,7 +68,6 @@ def compute_survival_graph(
 
     colors = style.series_colors or [style.color]
     figure = go.Figure()
-    groups: list[SurvivalGraphGroupResult] = []
     for index, curve in enumerate(analysis.curves):
         color = colors[index % len(colors)]
         xs, ys = _step_coordinates(curve.points)
@@ -82,14 +80,6 @@ def compute_survival_graph(
                 showlegend=True,
                 line={"color": color, "width": style.line_width},
                 hovertemplate="Time %{x}<br>Survival %{y:.4f}<extra></extra>",
-            )
-        )
-        groups.append(
-            SurvivalGraphGroupResult(
-                group=curve.group,
-                subjects=curve.subjects,
-                events=curve.events,
-                censored=curve.censored,
             )
         )
     for index, curve in enumerate(analysis.curves):
@@ -119,6 +109,6 @@ def compute_survival_graph(
         kind=analysis.kind,
         params=params,
         figure=payload,
-        groups=groups,
+        groups=[curve.group for curve in analysis.curves],
         notes=notes,
     )

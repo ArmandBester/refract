@@ -2259,17 +2259,17 @@ panel and trace counts. Result views update their residual plot caption.
 ### Phase 4 — Survival tables: Kaplan-Meier graph with censor marks
 
 - Added `app.graphs.survival` and `survival_models`: `SurvivalGraphParams`
-  with explicit `confidence_level` and `SurvivalGraphStyle` (title, axis titles,
-  fonts, background, line width, censor tick size, and repeating group colors).
+  with `SurvivalGraphStyle` (title, axis titles, fonts, background, line width,
+  censor tick size, and repeating group colors).
   The pure builder emits explicit step curves per group and short vertical
   censor tick traces at `(time, S(time))`, with the y axis from 0 to 1.02.
 - Added `POST /api/tables/{table_id}/graphs/survival` plus export and settings
   endpoints. The service runs the survival analysis through `AnalysisExecutor`
   and passes the validated result to the builder. Wrong table kinds return 422
   and unowned tables return 404.
-- Added frontend `SurvivalGraphPanel` with confidence level, censor tick size,
-  shared style controls, per-group colors, export, and saved settings. The
-  panel sits above the survival analysis panel on Survival tables.
+- Added frontend `SurvivalGraphPanel` with censor tick size, shared style
+  controls, per-group colors, export, and saved settings. The panel sits above
+  the survival analysis panel on Survival tables.
 - Added golden graph tests against the existing R `survfit` fixture (step
   coordinates and censor marks), unit tests, and API tests for defaults, style,
   recomputation after edits, validation, settings, export, and owner scoping.

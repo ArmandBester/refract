@@ -70,7 +70,6 @@ def test_survival_graph_defaults_traces_and_censor_marks(app_factory) -> None:
         assert result["table_name"] == "Times"
         assert result["kind"] == "survival"
         assert result["params"] == {
-            "confidence_level": 0.95,
             "style": {
                 "color": "#2f6f9f",
                 "background_color": "#ffffff",
@@ -86,7 +85,7 @@ def test_survival_graph_defaults_traces_and_censor_marks(app_factory) -> None:
                 "series_colors": [],
             },
         }
-        assert [group["group"] for group in result["groups"]] == ["A", "B"]
+        assert result["groups"] == ["A", "B"]
         traces = result["figure"]["data"]
         curves = [trace for trace in traces if trace.get("showlegend") is True]
         censors = [trace for trace in traces if trace.get("showlegend") is False]
@@ -107,7 +106,6 @@ def test_survival_graph_explicit_style_and_recompute_after_edit(app_factory) -> 
         project_id = _create_project(client)
         table = _create_table(client, project_id, rows=_rows())
         payload = {
-            "confidence_level": 0.9,
             "style": {
                 "title": "Kaplan-Meier",
                 "x_axis_title": "Days",
@@ -120,7 +118,6 @@ def test_survival_graph_explicit_style_and_recompute_after_edit(app_factory) -> 
         response = client.post(f"/api/tables/{table['id']}/graphs/survival", json=payload)
         assert response.status_code == 200, response.text
         result = response.json()
-        assert result["params"]["confidence_level"] == 0.9
         assert result["params"]["style"]["censor_tick_size"] == 0.05
         curves = [trace for trace in result["figure"]["data"] if trace.get("showlegend") is True]
         assert [trace["line"]["color"] for trace in curves] == ["#aa3300", "#0033aa"]
@@ -151,8 +148,6 @@ def test_survival_graph_validation_wrong_kind_and_owner_scoping(app_factory) -> 
         project_id = _create_project(client)
         table = _create_table(client, project_id, rows=_rows())
         for payload in (
-            {"confidence_level": 0.0},
-            {"confidence_level": 1.0},
             {"style": {"color": "red"}},
             {"style": {"series_colors": ["#112233"] * 51}},
             {"style": {"line_width": 0.4}},
@@ -188,7 +183,6 @@ def test_survival_graph_validation_wrong_kind_and_owner_scoping(app_factory) -> 
 
 def _survival_params_payload() -> dict:
     return {
-        "confidence_level": 0.9,
         "style": {
             "color": "#aa3300",
             "background_color": "#fafafa",

@@ -80,15 +80,13 @@ def test_survival_graph_step_and_censor_marks_match_r_golden() -> None:
     for case in expected["cases"]:
         label = case["name"]
         analysis = compute_survival(_input(case["input_file"]), SurvivalParams(**case["params"]))
-        params = SurvivalGraphParams(confidence_level=case["params"]["confidence_level"])
+        params = SurvivalGraphParams()
         result = compute_survival_graph(analysis, params)
         assert result.table_id == 90
         assert result.table_name == "Survival golden data"
         assert result.kind == "survival"
         assert result.params == params
-        assert [group.group for group in result.groups] == [
-            curve["group"] for curve in case["curves"]
-        ]
+        assert result.groups == [curve["group"] for curve in case["curves"]]
         assert result.figure.layout["yaxis"]["range"] == [0.0, 1.02]
         assert result.figure.layout["xaxis"]["rangemode"] == "tozero"
         json.dumps(result.model_dump(), allow_nan=False)

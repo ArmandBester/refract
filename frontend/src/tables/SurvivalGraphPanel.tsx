@@ -30,14 +30,8 @@ const SETTINGS_RESET_FALLBACK =
 const MAX_SERIES_COLORS = 50;
 
 const DEFAULT_PARAMS: SurvivalGraphParams = {
-  confidence_level: 0.95,
   style: DEFAULT_SURVIVAL_STYLE,
 };
-
-function parseUnitInterval(text: string): number | null {
-  const value = Number(text);
-  return Number.isFinite(value) && value > 0 && value < 1 ? value : null;
-}
 
 function reconcileSeriesColors(
   colors: string[],
@@ -47,13 +41,6 @@ function reconcileSeriesColors(
   return groupNames
     .slice(0, MAX_SERIES_COLORS)
     .map((_name, index) => colors[index] ?? fallbackColor);
-}
-
-function initialSeriesColors(
-  style: SurvivalGraphParams["style"],
-  groupNames: string[],
-): string[] {
-  return reconcileSeriesColors(style.series_colors, groupNames, style.color);
 }
 
 export default function SurvivalGraphPanel({
@@ -104,9 +91,6 @@ function SurvivalGraphPanelContent({
   settingsLoadError: string | null;
 }) {
   const queryClient = useQueryClient();
-  const [confidenceDraft, setConfidenceDraft] = useState(
-    String(initialParams.confidence_level),
-  );
   const [tickDraft, setTickDraft] = useState(
     String(initialParams.style.censor_tick_size),
   );
@@ -127,7 +111,7 @@ function SurvivalGraphPanelContent({
     queryFn: () => computeSurvivalGraph(tableId, applied),
   });
   const data = resultQuery.data;
-  const groupNames = data?.groups.map((group) => group.group) ?? [];
+  const groupNames = data?.groups ?? [];
   const fallbackColor = isValidHexColor(styleDraft.color)
     ? styleDraft.color
     : "#2f6f9f";
@@ -139,11 +123,6 @@ function SurvivalGraphPanelContent({
 
   const applyParams = (event: FormEvent) => {
     event.preventDefault();
-    const confidence = parseUnitInterval(confidenceDraft);
-    if (confidence === null) {
-      setFormError("Confidence level must be between 0 and 1 (exclusive).");
-      return;
-    }
     const tickSize = Number(tickDraft);
     if (!Number.isFinite(tickSize) || tickSize <= 0 || tickSize > 0.2) {
       setFormError("Censor tick size must be greater than 0 and at most 0.2.");
@@ -163,7 +142,6 @@ function SurvivalGraphPanelContent({
       return;
     }
     const nextParams: SurvivalGraphParams = {
-      confidence_level: confidence,
       style: {
         ...parsedStyle.style,
         censor_tick_size: tickSize,
@@ -194,7 +172,6 @@ function SurvivalGraphPanelContent({
     void clearSurvivalGraphSettings(tableId)
       .then((cleared) => {
         const defaults = cleared.params;
-        setConfidenceDraft(String(defaults.confidence_level));
         setTickDraft(String(defaults.style.censor_tick_size));
         setStyleDraft(styleToDraft(defaults.style));
         setSeriesColors(defaults.style.series_colors);
@@ -212,7 +189,11 @@ function SurvivalGraphPanelContent({
   const resetStyle = () => {
     setStyleDraft(styleToDraft(DEFAULT_SURVIVAL_STYLE));
     setSeriesColors(
-      initialSeriesColors(DEFAULT_SURVIVAL_STYLE, groupNames),
+      reconcileSeriesColors(
+        DEFAULT_SURVIVAL_STYLE.series_colors,
+        groupNames,
+        DEFAULT_SURVIVAL_STYLE.color,
+      ),
     );
   };
 
@@ -242,18 +223,6 @@ function SurvivalGraphPanelContent({
 
       <form onSubmit={applyParams}>
         <div className="table-form-row descriptive-controls">
-          <div>
-            <label htmlFor="survival-graph-confidence">Confidence level</label>
-            <input
-              id="survival-graph-confidence"
-              type="number"
-              min="0.0001"
-              max="0.9999"
-              step="any"
-              value={confidenceDraft}
-              onChange={(event) => setConfidenceDraft(event.target.value)}
-            />
-          </div>
           <div>
             <label htmlFor="survival-graph-tick-size">Censor tick size</label>
             <input
@@ -340,9 +309,8 @@ function SurvivalGraphPanelContent({
       {data && (
         <div className="graph-results">
           <p className="muted">
-            Options used: confidence level {data.params.confidence_level}, line
-            width {data.params.style.line_width}, censor tick size{" "}
-            {data.params.style.censor_tick_size}.
+            Options used: line width {data.params.style.line_width}, censor tick
+            size {data.params.style.censor_tick_size}.
           </p>
           <PlotlyChart figure={data.figure} />
           <GraphExportControls

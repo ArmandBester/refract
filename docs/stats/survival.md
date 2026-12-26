@@ -91,14 +91,14 @@ Graph parameters (`SurvivalGraphParams`):
 
 | Parameter | Default | Constraints | Meaning |
 | --- | --- | --- | --- |
-| `confidence_level` | `0.95` | `0 < x < 1` | Confidence level for the underlying survival analysis |
 | `style.line_width` | `2.0` | `0.5` to `10` | Curve and censor tick line width |
 | `style.censor_tick_size` | `0.02` | `> 0` to `0.2` | Half-height of a censor tick in survival units |
 | `style.series_colors` | `[]` | At most 50 hex colors | Group colors in order; repeats after the list |
 
 Other style fields (title, axis titles, colors, font, background) follow the
 shared graph style. The axis titles default to `Time` and `Survival
-probability`.
+probability`. The graph does not expose a confidence level because confidence
+bands are not shown.
 
 ## Diagnostics and checks
 

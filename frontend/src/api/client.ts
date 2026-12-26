@@ -2789,15 +2789,7 @@ export interface SurvivalGraphStyle extends GraphStyle {
 }
 
 export interface SurvivalGraphParams {
-  confidence_level: number;
   style: SurvivalGraphStyle;
-}
-
-export interface SurvivalGraphGroupResult {
-  group: string;
-  subjects: number;
-  events: number;
-  censored: number;
 }
 
 export interface SurvivalGraphResult {
@@ -2806,7 +2798,7 @@ export interface SurvivalGraphResult {
   kind: TableKind;
   params: SurvivalGraphParams;
   figure: FigurePayload;
-  groups: SurvivalGraphGroupResult[];
+  groups: string[];
   notes: string[];
 }
 
