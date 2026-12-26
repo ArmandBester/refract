@@ -12,12 +12,21 @@ from app.graphs.contingency_models import (
     ContingencyGraphResult,
     ContingencyGraphStyle,
 )
+from app.graphs.export import LOGICAL_DPI, render_graph_export
+from app.graphs.models import GraphExportParams
 from app.stats.contingency_models import ContingencyColumn, ContingencyInput
 
 _RENDER_WIDTH = 900
 _RENDER_HEIGHT = 800
 _TALL_RENDER_HEIGHT = 1000
 _MIN_SIDE_BY_SIDE_GAP_PX = 24
+_EXPORT_WIDTH_INCHES = 10.0
+_EXPORT_HEIGHT_INCHES = 9.0
+_EXPORT_DPI = 144
+
+
+def _scaled_px(value: float, pixel_scale: float) -> int:
+    return max(1, round(value * pixel_scale))
 
 
 def _input() -> ContingencyInput:
@@ -198,12 +207,45 @@ def _render_image(result: ContingencyGraphResult, *, height: int) -> np.ndarray:
     return image
 
 
+def _assert_top_layout(
+    result: ContingencyGraphResult,
+    image: np.ndarray,
+    *,
+    pixel_scale: float = 1.0,
+) -> int:
+    layout = result.figure.layout
+    title_lines = int(layout["title"]["text"].count("<br>")) + 1
+    annotation_lines = sum(
+        int(annotation["text"].count("<br>")) + 1 for annotation in layout["annotations"]
+    )
+    assert title_lines == 4
+    assert annotation_lines == 4
+    top_margin_px = round(int(layout["margin"]["t"]) * pixel_scale)
+    _, plot_left, plot_right = _axis_geometry(image)
+    dark_mask = _composite_rgb(image[:top_margin_px]).mean(axis=2) < 128
+    runs = _row_runs(dark_mask[:, plot_left : plot_right + 1])
+    assert len(runs) == title_lines + annotation_lines
+    rows, columns = np.nonzero(dark_mask)
+    edge = _scaled_px(4, pixel_scale)
+    bottom_edge = _scaled_px(5, pixel_scale)
+    assert int(rows.min()) >= edge
+    assert int(columns.min()) >= edge
+    assert int(columns.max()) <= image.shape[1] - bottom_edge
+    assert runs[-1][1] <= top_margin_px - edge
+    return top_margin_px
+
+
 def _assert_bottom_layout(
     image: np.ndarray,
     *,
     expected_runs: int,
+    pixel_scale: float = 1.0,
     check_legend_gaps: bool = True,
 ) -> None:
+    edge = _scaled_px(4, pixel_scale)
+    bottom_edge = _scaled_px(5, pixel_scale)
+    letter_gap = _scaled_px(8, pixel_scale)
+    min_label_gap = _scaled_px(_MIN_SIDE_BY_SIDE_GAP_PX, pixel_scale)
     axis_row, plot_left, plot_right = _axis_geometry(image)
     neutral_text = _neutral_mask(image, max_brightness=128)
     bottom_mask = neutral_text.copy()
@@ -212,57 +254,66 @@ def _assert_bottom_layout(
     bottom_mask[:, plot_right + 1 :] = False
     bottom_runs = _row_runs(bottom_mask)
     assert len(bottom_runs) == expected_runs
-    assert bottom_runs[0][0] >= axis_row + 4
-    assert bottom_runs[-1][1] <= image.shape[0] - 5
+    assert bottom_runs[0][0] >= axis_row + edge
+    assert bottom_runs[-1][1] <= image.shape[0] - bottom_edge
     bottom_band = neutral_text[bottom_runs[0][0] : bottom_runs[-1][1] + 1]
     bottom_columns = np.flatnonzero(bottom_band.any(axis=0))
-    assert int(bottom_columns.min()) >= 4
-    assert int(bottom_columns.max()) <= image.shape[1] - 5
+    assert int(bottom_columns.min()) >= edge
+    assert int(bottom_columns.max()) <= image.shape[1] - bottom_edge
     plot_columns = np.flatnonzero(bottom_mask.any(axis=0))
-    assert int(plot_columns.min()) >= plot_left + 4
-    assert int(plot_columns.max()) <= plot_right - 4
+    assert int(plot_columns.min()) >= plot_left + edge
+    assert int(plot_columns.max()) <= plot_right - edge
     side_by_side_runs = [bottom_runs[0]]
     if check_legend_gaps:
         side_by_side_runs.append(bottom_runs[-1])
     for y0, y1 in side_by_side_runs:
         columns = np.flatnonzero(bottom_mask[y0 : y1 + 1].any(axis=0))
-        blocks = _column_blocks(columns, max_gap=8)
+        blocks = _column_blocks(columns, max_gap=letter_gap)
         assert len(blocks) >= 2
         gaps = [blocks[index + 1][0] - blocks[index][1] - 1 for index in range(len(blocks) - 1)]
-        assert max(gaps) >= _MIN_SIDE_BY_SIDE_GAP_PX
+        assert max(gaps) >= min_label_gap
 
 
-def _assert_y_axis_and_bar_labels(image: np.ndarray, *, top_margin: int) -> None:
+def _assert_y_axis_and_bar_labels(
+    image: np.ndarray,
+    *,
+    top_margin_px: int,
+    pixel_scale: float = 1.0,
+) -> None:
+    edge = _scaled_px(4, pixel_scale)
+    bottom_edge = _scaled_px(5, pixel_scale)
+    letter_gap = _scaled_px(8, pixel_scale)
+    axis_band = _scaled_px(3, pixel_scale)
     axis_row, plot_left, plot_right = _axis_geometry(image)
     neutral_text = _neutral_mask(image, max_brightness=128)
 
     left_mask = neutral_text.copy()
     left_mask[:, plot_left:] = False
     left_rows, left_columns = np.nonzero(left_mask)
-    assert int(left_rows.min()) >= 4
-    assert int(left_rows.max()) <= image.shape[0] - 5
-    assert int(left_columns.min()) >= 4
-    left_blocks = _column_blocks(np.flatnonzero(left_mask.any(axis=0)), max_gap=8)
+    assert int(left_rows.min()) >= edge
+    assert int(left_rows.max()) <= image.shape[0] - bottom_edge
+    assert int(left_columns.min()) >= edge
+    left_blocks = _column_blocks(np.flatnonzero(left_mask.any(axis=0)), max_gap=letter_gap)
     assert len(left_blocks) == 2
-    assert left_blocks[1][0] - left_blocks[0][1] - 1 >= 4
-    assert left_blocks[1][1] <= plot_left - 4
+    assert left_blocks[1][0] - left_blocks[0][1] - 1 >= edge
+    assert left_blocks[1][1] <= plot_left - edge
 
     plot_mask = neutral_text.copy()
-    plot_mask[:top_margin, :] = False
-    plot_mask[axis_row:, :] = False
+    plot_mask[:top_margin_px, :] = False
+    plot_mask[axis_row - axis_band :, :] = False
     plot_mask[:, :plot_left] = False
     plot_mask[:, plot_right + 1 :] = False
     label_runs = _row_runs(plot_mask)
     assert len(label_runs) == 2
-    assert label_runs[0][0] >= top_margin + 4
-    assert label_runs[-1][1] <= axis_row - 4
+    assert label_runs[0][0] >= top_margin_px + edge
+    assert label_runs[-1][1] <= axis_row - edge
     label_columns = np.flatnonzero(plot_mask.any(axis=0))
-    assert int(label_columns.min()) >= plot_left + 4
-    assert int(label_columns.max()) <= plot_right - 4
+    assert int(label_columns.min()) >= plot_left + edge
+    assert int(label_columns.max()) <= plot_right - edge
     total_labels = 0
     for y0, y1 in label_runs:
         columns = np.flatnonzero(plot_mask[y0 : y1 + 1].any(axis=0))
-        total_labels += len(_column_blocks(columns, max_gap=8))
+        total_labels += len(_column_blocks(columns, max_gap=letter_gap))
     assert total_labels == 4
 
 
@@ -277,9 +328,9 @@ def test_dark_text_runs_treat_transparent_rgba_as_background() -> None:
     assert mask[0, 1]
 
 
-def test_rendered_large_font_layout_does_not_clip_or_overlap() -> None:
+def _large_font_result() -> ContingencyGraphResult:
     title = "A very long contingency figure title that stretches across the top of the graph"
-    result = compute_contingency_graph(
+    return compute_contingency_graph(
         _input(),
         ContingencyGraphParams(
             show_chi_square=True,
@@ -287,25 +338,14 @@ def test_rendered_large_font_layout_does_not_clip_or_overlap() -> None:
             style=ContingencyGraphStyle(title=title, font_size=36),
         ),
     )
-    layout = result.figure.layout
-    title_lines = int(layout["title"]["text"].count("<br>")) + 1
-    annotation_lines = sum(
-        int(annotation["text"].count("<br>")) + 1 for annotation in layout["annotations"]
-    )
-    assert title_lines == 4
-    assert annotation_lines == 4
-    top_margin = int(layout["margin"]["t"])
 
+
+def test_rendered_large_font_layout_does_not_clip_or_overlap() -> None:
+    result = _large_font_result()
     image = _render_image(result, height=_RENDER_HEIGHT)
-    runs, mask = _dark_text_runs(image, top=top_margin)
-    assert len(runs) == title_lines + annotation_lines
-    rows, columns = np.nonzero(mask)
-    assert int(rows.min()) >= 4
-    assert int(columns.min()) >= 4
-    assert int(columns.max()) <= _RENDER_WIDTH - 5
-    assert runs[-1][1] <= top_margin - 4
+    top_margin_px = _assert_top_layout(result, image)
     _assert_bottom_layout(image, expected_runs=3)
-    _assert_y_axis_and_bar_labels(image, top_margin=top_margin)
+    _assert_y_axis_and_bar_labels(image, top_margin_px=top_margin_px)
 
 
 def test_rendered_wide_multi_row_legend_does_not_clip_or_overlap() -> None:
@@ -316,6 +356,33 @@ def test_rendered_wide_multi_row_legend_does_not_clip_or_overlap() -> None:
     image = _render_image(result, height=_TALL_RENDER_HEIGHT)
     # Row labels, x-axis title, and one row for each of the 8 long legend labels.
     _assert_bottom_layout(image, expected_runs=10, check_legend_gaps=False)
+
+
+def test_rendered_export_png_layout_does_not_clip_or_overlap() -> None:
+    result = _large_font_result()
+    export_params = GraphExportParams(
+        format="png",
+        width_inches=_EXPORT_WIDTH_INCHES,
+        height_inches=_EXPORT_HEIGHT_INCHES,
+        dpi=_EXPORT_DPI,
+    )
+    rendered = render_graph_export(result.figure, export_params, filename_stem="Contingency")
+    assert rendered.media_type == "image/png"
+    assert rendered.filename == "Contingency.png"
+    assert rendered.params == export_params
+    image = _decode_png(rendered.content)
+    assert image.shape[:2] == (
+        round(_EXPORT_HEIGHT_INCHES * _EXPORT_DPI),
+        round(_EXPORT_WIDTH_INCHES * _EXPORT_DPI),
+    )
+    pixel_scale = _EXPORT_DPI / LOGICAL_DPI
+    top_margin_px = _assert_top_layout(result, image, pixel_scale=pixel_scale)
+    _assert_bottom_layout(image, expected_runs=3, pixel_scale=pixel_scale)
+    _assert_y_axis_and_bar_labels(
+        image,
+        top_margin_px=top_margin_px,
+        pixel_scale=pixel_scale,
+    )
 
 
 def test_rendered_long_wrapped_row_label_does_not_touch_or_clip() -> None:

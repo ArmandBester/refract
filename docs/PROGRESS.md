@@ -2172,3 +2172,7 @@ panel and trace counts. Result views update their residual plot caption.
   `docs/graphs/contingency.md`.
 - Review of `beda3f4`: confirmed the side-by-side gap checks and long wrapped
   row-label test; no code changes needed.
+- Added a rendered-image layout check through `render_graph_export` at 10 by 9
+  inches and 144 dpi (1440 by 1296 px). The top, bottom, y-axis, and bar-label
+  pixel checks scale their edge and gap thresholds with the export DPI and run
+  against the exported PNG. Updated `docs/graphs/contingency.md`.
