@@ -371,6 +371,14 @@ def test_contingency_settings_roundtrip_validation_and_owner_scoping(app_factory
             "params": defaults,
             "saved": False,
         }
+        assert (
+            client.get(f"/api/tables/{table_id}/graphs/contingency/settings").json()
+            == cleared.json()
+        )
+        assert (
+            client.delete(f"/api/tables/{table_id}/graphs/contingency/settings").json()
+            == cleared.json()
+        )
 
         for payload in (
             {"style": {"color": "red"}},

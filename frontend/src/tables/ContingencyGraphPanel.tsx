@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 
 import {
+  clearContingencyGraphSettings,
   computeContingencyGraph,
   exportContingencyGraph,
   getContingencyGraphSettings,
@@ -41,6 +42,8 @@ const SETTINGS_FALLBACK =
   "Saved contingency graph settings could not be loaded; using defaults.";
 const SETTINGS_SAVE_FALLBACK =
   "The contingency graph settings could not be saved.";
+const SETTINGS_RESET_FALLBACK =
+  "The contingency graph settings could not be reset to defaults.";
 const MAX_SERIES_COLORS = 50;
 
 function reconcileSeriesColors(
@@ -129,6 +132,7 @@ function ContingencyGraphPanelContent({
   const [formError, setFormError] = useState<string | null>(null);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [resettingSettings, setResettingSettings] = useState(false);
 
   const resultQuery = useQuery({
     queryKey: ["contingency-graph", tableId, revision, applied],
@@ -188,6 +192,31 @@ function ContingencyGraphPanelContent({
       }
       return draft;
     });
+  };
+
+  const resetToDefaults = () => {
+    setFormError(null);
+    setSettingsError(null);
+    setResettingSettings(true);
+    void clearContingencyGraphSettings(tableId)
+      .then((cleared) => {
+        const defaults = cleared.params;
+        setGraphType(defaults.graph_type);
+        setShowLabels(defaults.show_labels);
+        setStyleDraft(styleToDraft(defaults.style));
+        setSeriesColors(initialSeriesColors(defaults.style, columnTitles));
+        setApplied(defaults);
+        queryClient.setQueryData(
+          ["contingency-graph-settings", tableId],
+          cleared,
+        );
+      })
+      .catch((error) => {
+        setSettingsError(errorMessage(error, SETTINGS_RESET_FALLBACK));
+      })
+      .finally(() => {
+        setResettingSettings(false);
+      });
   };
 
   const resetStyle = () => {
@@ -292,9 +321,20 @@ function ContingencyGraphPanelContent({
           </div>
         </fieldset>
 
-        <div className="graph-form-actions">
-          <button type="submit" disabled={savingSettings}>
+        <div className="graph-form-actions graph-export-actions">
+          <button
+            type="submit"
+            disabled={savingSettings || resettingSettings}
+          >
             {savingSettings ? "Saving settings…" : "Update graph"}
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            disabled={savingSettings || resettingSettings}
+            onClick={resetToDefaults}
+          >
+            {resettingSettings ? "Resetting…" : "Reset to defaults"}
           </button>
         </div>
       </form>

@@ -119,6 +119,10 @@ panel changes the y-axis title draft to `Percent of row` (and back to `Count`
 when leaving that graph type); custom axis titles are kept.
 **Reset style** resets the style draft and per-column colors; defaults persist
 when the user next clicks **Update graph**.
+**Reset to defaults** calls `DELETE /api/tables/{table_id}/graphs/contingency/settings`
+to clear saved settings, then restores the default graph type, count labels,
+style draft, and per-column colors and re-renders the graph with defaults. If
+the request fails, an error is shown and the current panel state stays.
 
 ## Validation
 
@@ -137,7 +141,8 @@ when the user next clicks **Update graph**.
   edits, color reconciliation after count columns are added or removed,
   legend trace order, validation and wrong-kind 422s, 404s, export contract and filename,
   exact displayed-figure export parity, settings roundtrip/isolation from export
-  defaults, validation, clearing, and multi-user owner scoping.
+  defaults, validation, clearing (including repeated clears and reading defaults
+  after a clear), and multi-user owner scoping.
 - **Not validated:** visual Plotly.js rendering/layout is not screenshot-tested
   here.
 

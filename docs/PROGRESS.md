@@ -1828,6 +1828,11 @@ panel and trace counts. Result views update their residual plot caption.
   uses that state for the header, graph panel column titles, and XY column
   counts. The contingency graph panel uses the page's current columns directly
   instead of reading them from the graph result.
+- Added a **Reset to defaults** action to the contingency graph panel. It calls
+  the existing `DELETE .../graphs/contingency/settings` route, restores default
+  params and form state, updates the settings cache, and shows an error without
+  changing state if the request fails. Extended the API clearing test to cover
+  repeated clears and reading defaults after a clear; updated the graph doc.
 
 ### Phase 4 — Contingency count graph (slice 79)
 
