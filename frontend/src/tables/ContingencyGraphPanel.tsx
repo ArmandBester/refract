@@ -32,12 +32,12 @@ const SETTINGS_SAVE_FALLBACK =
 const MAX_SERIES_COLORS = 50;
 
 function initialSeriesColors(
-  params: ContingencyGraphParams,
+  style: ContingencyGraphParams["style"],
   columnTitles: string[],
 ): string[] {
   return columnTitles
     .slice(0, MAX_SERIES_COLORS)
-    .map((_title, index) => params.style.series_colors[index] ?? params.style.color);
+    .map((_title, index) => style.series_colors[index] ?? style.color);
 }
 
 export default function ContingencyGraphPanel({
@@ -99,7 +99,7 @@ function ContingencyGraphPanelContent({
     styleToDraft(initialParams.style),
   );
   const [seriesColors, setSeriesColors] = useState<string[]>(() =>
-    initialSeriesColors(initialParams, columnTitles),
+    initialSeriesColors(initialParams.style, columnTitles),
   );
   const [formError, setFormError] = useState<string | null>(null);
   const [settingsError, setSettingsError] = useState<string | null>(null);
@@ -142,7 +142,7 @@ function ContingencyGraphPanelContent({
 
   const resetStyle = () => {
     setStyleDraft(styleToDraft(DEFAULT_CONTINGENCY_STYLE));
-    setSeriesColors(initialSeriesColors(DEFAULT_PARAMS, columnTitles));
+    setSeriesColors(initialSeriesColors(DEFAULT_CONTINGENCY_STYLE, columnTitles));
   };
 
   const updateSeriesColor = (index: number, color: string) => {
@@ -199,27 +199,26 @@ function ContingencyGraphPanelContent({
           <div className="graph-style-grid">
             {columnTitles
               .slice(0, MAX_SERIES_COLORS)
-              .map((title, index) => (
-                <div className="graph-style-field" key={index}>
-                  <label htmlFor={`contingency-series-color-${index}`}>
-                    {title}
-                  </label>
-                  <div className="color-input-row">
-                    <input
-                      id={`contingency-series-color-${index}`}
-                      type="color"
-                      value={
-                        isValidHexColor(seriesColors[index] ?? "")
-                          ? seriesColors[index]
-                          : "#000000"
-                      }
-                      onChange={(event) =>
-                        updateSeriesColor(index, event.target.value)
-                      }
-                    />
+              .map((title, index) => {
+                const color = seriesColors[index] ?? "";
+                return (
+                  <div className="graph-style-field" key={index}>
+                    <label htmlFor={`contingency-series-color-${index}`}>
+                      {title}
+                    </label>
+                    <div className="color-input-row">
+                      <input
+                        id={`contingency-series-color-${index}`}
+                        type="color"
+                        value={isValidHexColor(color) ? color : "#000000"}
+                        onChange={(event) =>
+                          updateSeriesColor(index, event.target.value)
+                        }
+                      />
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
           </div>
         </fieldset>
 
