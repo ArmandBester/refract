@@ -2132,3 +2132,11 @@ panel and trace counts. Result views update their residual plot caption.
   so the panel was not changed or checked in the browser.
 - Review of `447361f`: removed a redundant shared-y assertion from the
   large-font annotation test and updated docs for wrapped annotation stacking.
+
+### Phase 4 — Contingency graph rendered layout check
+
+- Added a rendered-image layout test at 36 px with a long wrapped title and
+  both wrapped annotations. The test renders the figure to PNG with Kaleido,
+  decodes it with the standard library, and checks that the 8 expected text
+  lines stay separate, do not touch the image edges or top border, and end
+  above the plot area. Updated `docs/graphs/contingency.md`.
