@@ -35,10 +35,9 @@ function initialSeriesColors(
   params: ContingencyGraphParams,
   columnTitles: string[],
 ): string[] {
-  if (columnTitles.length > MAX_SERIES_COLORS) return [];
-  return columnTitles.map(
-    (_title, index) => params.style.series_colors[index] ?? params.style.color,
-  );
+  return columnTitles
+    .slice(0, MAX_SERIES_COLORS)
+    .map((_title, index) => params.style.series_colors[index] ?? params.style.color);
 }
 
 export default function ContingencyGraphPanel({
@@ -111,8 +110,6 @@ function ContingencyGraphPanelContent({
     queryFn: () => computeContingencyGraph(tableId, applied),
   });
 
-  const colorEditable = columnTitles.length <= MAX_SERIES_COLORS;
-
   const applyParams = (event: FormEvent) => {
     event.preventDefault();
     const parsedStyle = parseGraphStyleDraft(styleDraft);
@@ -120,21 +117,11 @@ function ContingencyGraphPanelContent({
       setFormError(parsedStyle.error);
       return;
     }
-    if (colorEditable) {
-      for (const [index, color] of seriesColors.entries()) {
-        if (!isValidHexColor(color)) {
-          setFormError(
-            `Series ${index + 1} color must be a six-digit hex color like #2f6f9f.`,
-          );
-          return;
-        }
-      }
-    }
     const nextParams: ContingencyGraphParams = {
       show_labels: showLabels,
       style: {
         ...parsedStyle.style,
-        series_colors: colorEditable ? seriesColors : [],
+        series_colors: seriesColors,
       },
     };
     setFormError(null);
@@ -155,9 +142,7 @@ function ContingencyGraphPanelContent({
 
   const resetStyle = () => {
     setStyleDraft(styleToDraft(DEFAULT_CONTINGENCY_STYLE));
-    setSeriesColors(
-      initialSeriesColors(DEFAULT_PARAMS, columnTitles),
-    );
+    setSeriesColors(initialSeriesColors(DEFAULT_PARAMS, columnTitles));
   };
 
   const updateSeriesColor = (index: number, color: string) => {
@@ -211,9 +196,10 @@ function ContingencyGraphPanelContent({
 
         <fieldset className="graph-style-controls">
           <legend>Series colors</legend>
-          {colorEditable ? (
-            <div className="graph-style-grid">
-              {columnTitles.map((title, index) => (
+          <div className="graph-style-grid">
+            {columnTitles
+              .slice(0, MAX_SERIES_COLORS)
+              .map((title, index) => (
                 <div className="graph-style-field" key={index}>
                   <label htmlFor={`contingency-series-color-${index}`}>
                     {title}
@@ -232,13 +218,7 @@ function ContingencyGraphPanelContent({
                   />
                 </div>
               ))}
-            </div>
-          ) : (
-            <p className="muted">
-              Per-column colors are available for up to {MAX_SERIES_COLORS}{" "}
-              count columns; this table uses the base color and repeats it.
-            </p>
-          )}
+          </div>
         </fieldset>
 
         <div className="graph-form-actions">

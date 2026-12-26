@@ -4,10 +4,10 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from fastapi import APIRouter, Body, HTTPException, Response, status
-from sqlalchemy.orm import Session
 
 from app.api.deps import AnalysisExecutorDep, CurrentUser, DbDep
-from app.graphs.export import GraphExportError, RenderedGraphExport
+from app.api.graph_common import export_response, get_owned_table
+from app.graphs.export import GraphExportError
 from app.graphs.models import (
     ColumnGraphExportRequest,
     ColumnGraphParams,
@@ -35,10 +35,7 @@ from app.jobs.analysis_executor import (
     AnalysisTimeoutError,
     AnalysisWorkerError,
 )
-from app.models import DataTable, User
 from app.services import graphs as graph_service
-from app.services import tables as table_service
-from app.services.exports import export_file_headers
 
 router = APIRouter(tags=["graphs"])
 
@@ -59,13 +56,6 @@ def _graph_errors() -> Iterator[None]:
         ) from exc
 
 
-def _get_owned_table(current_user: User, db: Session, table_id: int) -> DataTable:
-    table = table_service.get_table(db, current_user.id, table_id)
-    if table is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Table not found")
-    return table
-
-
 @router.post(
     "/api/tables/{table_id}/graphs/column",
     response_model=ColumnGraphResult,
@@ -77,7 +67,7 @@ def column_graph(
     executor: AnalysisExecutorDep,
     params: ColumnGraphParams | None = Body(default=None),
 ) -> ColumnGraphResult:
-    table = _get_owned_table(current_user, db, table_id)
+    table = get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else ColumnGraphParams()
     with _graph_errors():
         return graph_service.column_graph_table(db, executor, table, resolved)
@@ -93,7 +83,7 @@ def xy_graph(
     db: DbDep,
     params: XyGraphParams | None = Body(default=None),
 ) -> XyGraphResult:
-    table = _get_owned_table(current_user, db, table_id)
+    table = get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else XyGraphParams()
     try:
         return graph_service.xy_graph_table(table, resolved)
@@ -114,7 +104,7 @@ def grouped_graph(
     executor: AnalysisExecutorDep,
     params: GroupedGraphParams | None = Body(default=None),
 ) -> GroupedGraphResult:
-    table = _get_owned_table(current_user, db, table_id)
+    table = get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else GroupedGraphParams()
     with _graph_errors():
         return graph_service.grouped_graph_table(db, executor, table, resolved)
@@ -131,18 +121,10 @@ def volcano_graph(
     executor: AnalysisExecutorDep,
     params: VolcanoGraphParams | None = Body(default=None),
 ) -> VolcanoGraphResult:
-    table = _get_owned_table(current_user, db, table_id)
+    table = get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else VolcanoGraphParams()
     with _graph_errors():
         return graph_service.volcano_graph_table(db, executor, table, resolved)
-
-
-def _export_response(rendered: RenderedGraphExport) -> Response:
-    return Response(
-        content=rendered.content,
-        media_type=rendered.media_type,
-        headers=export_file_headers(rendered.filename, rendered.params),
-    )
 
 
 @router.post("/api/tables/{table_id}/graphs/column/export")
@@ -153,13 +135,13 @@ def export_column_graph(
     executor: AnalysisExecutorDep,
     payload: ColumnGraphExportRequest | None = Body(default=None),
 ) -> Response:
-    table = _get_owned_table(current_user, db, table_id)
+    table = get_owned_table(current_user, db, table_id)
     resolved = payload if payload is not None else ColumnGraphExportRequest()
     with _graph_errors():
         rendered = graph_service.export_column_graph_table(
             db, executor, table, resolved.graph, resolved.export
         )
-    return _export_response(rendered)
+    return export_response(rendered)
 
 
 @router.post("/api/tables/{table_id}/graphs/xy/export")
@@ -169,7 +151,7 @@ def export_xy_graph(
     db: DbDep,
     payload: XyGraphExportRequest | None = Body(default=None),
 ) -> Response:
-    table = _get_owned_table(current_user, db, table_id)
+    table = get_owned_table(current_user, db, table_id)
     resolved = payload if payload is not None else XyGraphExportRequest()
     try:
         rendered = graph_service.export_xy_graph_table(table, resolved.graph, resolved.export)
@@ -181,7 +163,7 @@ def export_xy_graph(
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
         ) from exc
-    return _export_response(rendered)
+    return export_response(rendered)
 
 
 @router.post("/api/tables/{table_id}/graphs/grouped/export")
@@ -192,13 +174,13 @@ def export_grouped_graph(
     executor: AnalysisExecutorDep,
     payload: GroupedGraphExportRequest | None = Body(default=None),
 ) -> Response:
-    table = _get_owned_table(current_user, db, table_id)
+    table = get_owned_table(current_user, db, table_id)
     resolved = payload if payload is not None else GroupedGraphExportRequest()
     with _graph_errors():
         rendered = graph_service.export_grouped_graph_table(
             db, executor, table, resolved.graph, resolved.export
         )
-    return _export_response(rendered)
+    return export_response(rendered)
 
 
 @router.post("/api/tables/{table_id}/graphs/volcano/export")
@@ -209,13 +191,13 @@ def export_volcano_graph(
     executor: AnalysisExecutorDep,
     payload: VolcanoGraphExportRequest | None = Body(default=None),
 ) -> Response:
-    table = _get_owned_table(current_user, db, table_id)
+    table = get_owned_table(current_user, db, table_id)
     resolved = payload if payload is not None else VolcanoGraphExportRequest()
     with _graph_errors():
         rendered = graph_service.export_volcano_graph_table(
             db, executor, table, resolved.graph, resolved.export
         )
-    return _export_response(rendered)
+    return export_response(rendered)
 
 
 @router.get(
@@ -227,7 +209,7 @@ def get_graph_export_defaults(
     current_user: CurrentUser,
     db: DbDep,
 ) -> GraphExportDefaultsResult:
-    table = _get_owned_table(current_user, db, table_id)
+    table = get_owned_table(current_user, db, table_id)
     return graph_service.get_graph_export_defaults(table)
 
 
@@ -241,7 +223,7 @@ def save_graph_export_defaults(
     current_user: CurrentUser,
     db: DbDep,
 ) -> GraphExportDefaultsResult:
-    table = _get_owned_table(current_user, db, table_id)
+    table = get_owned_table(current_user, db, table_id)
     return graph_service.save_graph_export_defaults(db, table, payload)
 
 
@@ -254,7 +236,7 @@ def clear_graph_export_defaults(
     current_user: CurrentUser,
     db: DbDep,
 ) -> GraphExportDefaultsResult:
-    table = _get_owned_table(current_user, db, table_id)
+    table = get_owned_table(current_user, db, table_id)
     return graph_service.clear_graph_export_defaults(db, table)
 
 
@@ -267,7 +249,7 @@ def get_column_graph_settings(
     current_user: CurrentUser,
     db: DbDep,
 ) -> ColumnGraphSettingsResult:
-    table = _get_owned_table(current_user, db, table_id)
+    table = get_owned_table(current_user, db, table_id)
     try:
         return graph_service.get_column_graph_settings(table)
     except GraphInputError as exc:
@@ -286,7 +268,7 @@ def save_column_graph_settings(
     current_user: CurrentUser,
     db: DbDep,
 ) -> ColumnGraphSettingsResult:
-    table = _get_owned_table(current_user, db, table_id)
+    table = get_owned_table(current_user, db, table_id)
     try:
         return graph_service.save_column_graph_settings(db, table, payload)
     except GraphInputError as exc:
@@ -304,7 +286,7 @@ def clear_column_graph_settings(
     current_user: CurrentUser,
     db: DbDep,
 ) -> ColumnGraphSettingsResult:
-    table = _get_owned_table(current_user, db, table_id)
+    table = get_owned_table(current_user, db, table_id)
     try:
         return graph_service.clear_column_graph_settings(db, table)
     except GraphInputError as exc:
@@ -322,7 +304,7 @@ def get_xy_graph_settings(
     current_user: CurrentUser,
     db: DbDep,
 ) -> XyGraphSettingsResult:
-    table = _get_owned_table(current_user, db, table_id)
+    table = get_owned_table(current_user, db, table_id)
     try:
         return graph_service.get_xy_graph_settings(table)
     except GraphInputError as exc:
@@ -341,7 +323,7 @@ def save_xy_graph_settings(
     current_user: CurrentUser,
     db: DbDep,
 ) -> XyGraphSettingsResult:
-    table = _get_owned_table(current_user, db, table_id)
+    table = get_owned_table(current_user, db, table_id)
     try:
         return graph_service.save_xy_graph_settings(db, table, payload)
     except GraphInputError as exc:
@@ -359,7 +341,7 @@ def clear_xy_graph_settings(
     current_user: CurrentUser,
     db: DbDep,
 ) -> XyGraphSettingsResult:
-    table = _get_owned_table(current_user, db, table_id)
+    table = get_owned_table(current_user, db, table_id)
     try:
         return graph_service.clear_xy_graph_settings(db, table)
     except GraphInputError as exc:
@@ -377,7 +359,7 @@ def get_grouped_graph_settings(
     current_user: CurrentUser,
     db: DbDep,
 ) -> GroupedGraphSettingsResult:
-    table = _get_owned_table(current_user, db, table_id)
+    table = get_owned_table(current_user, db, table_id)
     try:
         return graph_service.get_grouped_graph_settings(table)
     except GraphInputError as exc:
@@ -396,7 +378,7 @@ def save_grouped_graph_settings(
     current_user: CurrentUser,
     db: DbDep,
 ) -> GroupedGraphSettingsResult:
-    table = _get_owned_table(current_user, db, table_id)
+    table = get_owned_table(current_user, db, table_id)
     try:
         return graph_service.save_grouped_graph_settings(db, table, payload)
     except GraphInputError as exc:
@@ -414,7 +396,7 @@ def clear_grouped_graph_settings(
     current_user: CurrentUser,
     db: DbDep,
 ) -> GroupedGraphSettingsResult:
-    table = _get_owned_table(current_user, db, table_id)
+    table = get_owned_table(current_user, db, table_id)
     try:
         return graph_service.clear_grouped_graph_settings(db, table)
     except GraphInputError as exc:
@@ -432,7 +414,7 @@ def get_volcano_graph_settings(
     current_user: CurrentUser,
     db: DbDep,
 ) -> VolcanoGraphSettingsResult:
-    table = _get_owned_table(current_user, db, table_id)
+    table = get_owned_table(current_user, db, table_id)
     try:
         return graph_service.get_volcano_graph_settings(table)
     except GraphInputError as exc:
@@ -451,7 +433,7 @@ def save_volcano_graph_settings(
     current_user: CurrentUser,
     db: DbDep,
 ) -> VolcanoGraphSettingsResult:
-    table = _get_owned_table(current_user, db, table_id)
+    table = get_owned_table(current_user, db, table_id)
     try:
         return graph_service.save_volcano_graph_settings(db, table, payload)
     except GraphInputError as exc:
@@ -469,7 +451,7 @@ def clear_volcano_graph_settings(
     current_user: CurrentUser,
     db: DbDep,
 ) -> VolcanoGraphSettingsResult:
-    table = _get_owned_table(current_user, db, table_id)
+    table = get_owned_table(current_user, db, table_id)
     try:
         return graph_service.clear_volcano_graph_settings(db, table)
     except GraphInputError as exc:

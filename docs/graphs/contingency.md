@@ -90,7 +90,7 @@ plus:
 
 `ContingencyGraphPanel.tsx` renders above `ContingencyPanel` on Contingency table
 pages. It loads saved settings on mount, offers the count-labels checkbox, the
-shared style controls, and a color picker per count column (up to 50 columns),
+shared style controls, and a color picker for each of the first 50 count columns,
 applies and persists params on **Update graph**, renders the figure with
 `PlotlyChart`, and exports through `GraphExportControls`.
 **Reset style** resets the style draft and per-column colors; defaults persist
@@ -105,8 +105,7 @@ when the user next clicks **Update graph**.
 - **Unit tests:** `backend/tests/unit/test_contingency_graph.py` covers defaults,
   trace/layout contract, strict JSON, table sizes (1 row, 3 by 3, wide, blank
   cells), zero rows, all-zero counts, series color repetition, show-labels off,
-  style application, HTML escaping, single-column legend behavior, wrong table
-  kind, and params validation.
+  style application, HTML escaping, wrong table kind, and params validation.
 - **API tests:** `backend/tests/api/test_contingency_graphs.py` covers
   defaults/echo, explicit params/style, recomputation after cell edits,
   validation and wrong-kind 422s, 404s, export contract and filename, exact

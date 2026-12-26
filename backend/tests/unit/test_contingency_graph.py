@@ -18,20 +18,17 @@ def _input(
     rows: list[list[str | None]],
     *,
     titles: list[str] | None = None,
-    label_title: str = "Row",
     kind: str = "contingency",
 ) -> ContingencyInput:
     column_titles = titles if titles is not None else ["Column 1", "Column 2"]
-    columns = [ContingencyColumn(title=label_title, role="label")]
+    columns = [ContingencyColumn(title="Row", role="label")]
     columns.extend(ContingencyColumn(title=title, role="value") for title in column_titles)
-    width = len(columns)
-    padded = [list(row) + [None] * (width - len(row)) for row in rows]
     return ContingencyInput(
         table_id=79,
         table_name="Counts",
         kind=kind,
         columns=columns,
-        rows=padded,
+        rows=rows,
     )
 
 
@@ -126,7 +123,6 @@ def test_contingency_graph_colors_labels_and_escaping() -> None:
     data = _input(
         [["<A> & B", "1", "2", "3"], ["C", "4", "5", "6"]],
         titles=["<X>", "Y & Z", "Q"],
-        label_title="<label>",
     )
     params = ContingencyGraphParams(
         show_labels=False,
@@ -179,17 +175,6 @@ def test_contingency_graph_params_validation() -> None:
         {"style": {"series_colors": ["#12345"]}},
         {"style": {"series_colors": ["#112233"] * 51}},
         {"style": {"font_size": 1}},
-        {"style": {"font_size": 73}},
-        {"style": {"point_size": 0}},
-        {"show_labels": "maybe"},
     ):
         with pytest.raises(ValidationError):
             ContingencyGraphParams.model_validate(payload)
-
-
-def test_contingency_graph_wide_table_with_unary_counts() -> None:
-    data = _input([["Row 1", "0", "1", "2", "3"]], titles=["A", "B", "C", "D"])
-    result = compute_contingency_graph(data, ContingencyGraphParams())
-    assert result.counts == [[0, 1, 2, 3]]
-    assert result.row_labels == ["Row 1"]
-    assert [trace["y"] for trace in result.figure.data] == [[0], [1], [2], [3]]

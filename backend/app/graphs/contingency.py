@@ -11,29 +11,31 @@ from app.graphs.contingency_models import (
     ContingencyGraphParams,
     ContingencyGraphResult,
 )
-from app.graphs.models import FigurePayload, GraphInputError
+from app.graphs.models import GraphInputError
 from app.stats.contingency import parse_contingency_input
 from app.stats.contingency_models import ContingencyInput, ContingencyInputError
 
 __all__ = ["compute_contingency_graph"]
 
 
-def _series_color(params: ContingencyGraphParams, index: int) -> str:
-    colors = params.style.series_colors or [params.style.color]
-    return colors[index % len(colors)]
+def compute_contingency_graph(
+    data: ContingencyInput, params: ContingencyGraphParams
+) -> ContingencyGraphResult:
+    """Build a grouped count bar figure from a contingency table snapshot."""
+    try:
+        row_labels, column_labels, counts = parse_contingency_input(data)
+    except ContingencyInputError as exc:
+        raise GraphInputError(str(exc)) from exc
+    notes: list[str] = []
+    if not row_labels:
+        notes.append("The table has no rows to plot.")
 
-
-def _build_figure(
-    row_labels: list[str],
-    column_labels: list[str],
-    counts: list[list[int]],
-    params: ContingencyGraphParams,
-) -> FigurePayload:
     style = params.style
+    colors = style.series_colors or [style.color]
     figure = go.Figure()
-    positions = [float(index) for index in range(len(row_labels))]
-    escaped_rows = [escape_text(label) for label in row_labels]
     if row_labels:
+        positions = [float(index) for index in range(len(row_labels))]
+        escaped_rows = [escape_text(label) for label in row_labels]
         for column_index, column_label in enumerate(column_labels):
             escaped_column = escape_text(column_label)
             column_counts = [row[column_index] for row in counts]
@@ -41,7 +43,7 @@ def _build_figure(
                 "x": positions,
                 "y": column_counts,
                 "name": escaped_column,
-                "marker": {"color": _series_color(params, column_index)},
+                "marker": {"color": colors[column_index % len(colors)]},
                 "customdata": escaped_rows,
                 "hovertemplate": f"%{{customdata}}<br>{escaped_column}: %{{y}}<extra></extra>",
             }
@@ -59,27 +61,13 @@ def _build_figure(
         "xanchor": "right",
         "x": 1,
     }
-    return serialize_figure(figure, layout)
-
-
-def compute_contingency_graph(
-    data: ContingencyInput, params: ContingencyGraphParams
-) -> ContingencyGraphResult:
-    """Build a grouped count bar figure from a contingency table snapshot."""
-    try:
-        row_labels, column_labels, counts = parse_contingency_input(data)
-    except ContingencyInputError as exc:
-        raise GraphInputError(str(exc)) from exc
-    notes: list[str] = []
-    if not row_labels:
-        notes.append("The table has no rows to plot.")
-    figure = _build_figure(row_labels, column_labels, counts, params)
+    payload = serialize_figure(figure, layout)
     return ContingencyGraphResult(
         table_id=data.table_id,
         table_name=data.table_name,
         kind=data.kind,
         params=params,
-        figure=figure,
+        figure=payload,
         row_labels=row_labels,
         column_labels=column_labels,
         counts=counts,

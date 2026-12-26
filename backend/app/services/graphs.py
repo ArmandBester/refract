@@ -279,7 +279,7 @@ def _require_table_kind(table: DataTable, expected_kind: str) -> None:
         raise GraphInputError(f"{label} graphs are supported for {label} tables.")
 
 
-def _stored_graph_settings[SettingsModel: BaseModel](
+def stored_graph_settings[SettingsModel: BaseModel](
     table: DataTable, model: type[SettingsModel]
 ) -> SettingsModel | None:
     if table.graph_settings is None:
@@ -290,13 +290,13 @@ def _stored_graph_settings[SettingsModel: BaseModel](
         return None
 
 
-def _store_graph_settings(db: Session, table: DataTable, params: BaseModel) -> None:
+def store_graph_settings(db: Session, table: DataTable, params: BaseModel) -> None:
     table.graph_settings = params.model_dump(mode="json")
     db.commit()
     db.refresh(table)
 
 
-def _clear_graph_settings(db: Session, table: DataTable) -> None:
+def clear_graph_settings(db: Session, table: DataTable) -> None:
     table.graph_settings = None
     db.commit()
     db.refresh(table)
@@ -304,7 +304,7 @@ def _clear_graph_settings(db: Session, table: DataTable) -> None:
 
 def get_column_graph_settings(table: DataTable) -> ColumnGraphSettingsResult:
     _require_table_kind(table, "column")
-    saved = _stored_graph_settings(table, ColumnGraphParams)
+    saved = stored_graph_settings(table, ColumnGraphParams)
     if saved is not None:
         return ColumnGraphSettingsResult(table_id=table.id, params=saved, saved=True)
     return ColumnGraphSettingsResult(
@@ -318,13 +318,13 @@ def save_column_graph_settings(
     db: Session, table: DataTable, params: ColumnGraphParams
 ) -> ColumnGraphSettingsResult:
     _require_table_kind(table, "column")
-    _store_graph_settings(db, table, params)
+    store_graph_settings(db, table, params)
     return ColumnGraphSettingsResult(table_id=table.id, params=params, saved=True)
 
 
 def clear_column_graph_settings(db: Session, table: DataTable) -> ColumnGraphSettingsResult:
     _require_table_kind(table, "column")
-    _clear_graph_settings(db, table)
+    clear_graph_settings(db, table)
     return ColumnGraphSettingsResult(
         table_id=table.id,
         params=ColumnGraphParams(),
@@ -334,7 +334,7 @@ def clear_column_graph_settings(db: Session, table: DataTable) -> ColumnGraphSet
 
 def get_xy_graph_settings(table: DataTable) -> XyGraphSettingsResult:
     _require_table_kind(table, "xy")
-    saved = _stored_graph_settings(table, XyGraphParams)
+    saved = stored_graph_settings(table, XyGraphParams)
     if saved is not None:
         return XyGraphSettingsResult(table_id=table.id, params=saved, saved=True)
     return XyGraphSettingsResult(
@@ -348,13 +348,13 @@ def save_xy_graph_settings(
     db: Session, table: DataTable, params: XyGraphParams
 ) -> XyGraphSettingsResult:
     _require_table_kind(table, "xy")
-    _store_graph_settings(db, table, params)
+    store_graph_settings(db, table, params)
     return XyGraphSettingsResult(table_id=table.id, params=params, saved=True)
 
 
 def clear_xy_graph_settings(db: Session, table: DataTable) -> XyGraphSettingsResult:
     _require_table_kind(table, "xy")
-    _clear_graph_settings(db, table)
+    clear_graph_settings(db, table)
     return XyGraphSettingsResult(
         table_id=table.id,
         params=XyGraphParams(),
@@ -364,7 +364,7 @@ def clear_xy_graph_settings(db: Session, table: DataTable) -> XyGraphSettingsRes
 
 def get_grouped_graph_settings(table: DataTable) -> GroupedGraphSettingsResult:
     _require_table_kind(table, "grouped")
-    saved = _stored_graph_settings(table, GroupedGraphParams)
+    saved = stored_graph_settings(table, GroupedGraphParams)
     if saved is not None:
         return GroupedGraphSettingsResult(table_id=table.id, params=saved, saved=True)
     return GroupedGraphSettingsResult(
@@ -378,13 +378,13 @@ def save_grouped_graph_settings(
     db: Session, table: DataTable, params: GroupedGraphParams
 ) -> GroupedGraphSettingsResult:
     _require_table_kind(table, "grouped")
-    _store_graph_settings(db, table, params)
+    store_graph_settings(db, table, params)
     return GroupedGraphSettingsResult(table_id=table.id, params=params, saved=True)
 
 
 def clear_grouped_graph_settings(db: Session, table: DataTable) -> GroupedGraphSettingsResult:
     _require_table_kind(table, "grouped")
-    _clear_graph_settings(db, table)
+    clear_graph_settings(db, table)
     return GroupedGraphSettingsResult(
         table_id=table.id,
         params=GroupedGraphParams(),

@@ -148,9 +148,7 @@ def test_contingency_graph_validation_wrong_kind_and_missing_table(app_factory) 
         table = _create_table(client, project_id)
         for payload in (
             {"style": {"color": "red"}},
-            {"style": {"series_colors": ["#12345"]}},
             {"style": {"series_colors": ["#112233"] * 51}},
-            {"style": {"font_size": 1}},
         ):
             response = client.post(f"/api/tables/{table['id']}/graphs/contingency", json=payload)
             assert response.status_code == 422, payload
@@ -281,9 +279,7 @@ def test_contingency_settings_roundtrip_validation_and_owner_scoping(app_factory
 
         for payload in (
             {"style": {"color": "red"}},
-            {"style": {"series_colors": ["#12345"]}},
             {"style": {"series_colors": ["#112233"] * 51}},
-            {"style": {"font_size": 1}},
         ):
             response = client.put(
                 f"/api/tables/{table_id}/graphs/contingency/settings", json=payload

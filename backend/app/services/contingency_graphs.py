@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.graphs.contingency import compute_contingency_graph
@@ -13,6 +12,11 @@ from app.graphs.export import RenderedGraphExport, render_graph_export
 from app.graphs.models import GraphExportParams, GraphInputError
 from app.models import DataTable
 from app.services.analyses import table_to_contingency_input
+from app.services.graphs import (
+    clear_graph_settings,
+    store_graph_settings,
+    stored_graph_settings,
+)
 
 
 def _require_contingency_table(table: DataTable) -> None:
@@ -42,18 +46,9 @@ def export_contingency_graph_table(
     )
 
 
-def _stored_contingency_settings(table: DataTable) -> ContingencyGraphParams | None:
-    if table.graph_settings is None:
-        return None
-    try:
-        return ContingencyGraphParams.model_validate(table.graph_settings)
-    except ValidationError:
-        return None
-
-
 def get_contingency_graph_settings(table: DataTable) -> ContingencyGraphSettingsResult:
     _require_contingency_table(table)
-    saved = _stored_contingency_settings(table)
+    saved = stored_graph_settings(table, ContingencyGraphParams)
     if saved is not None:
         return ContingencyGraphSettingsResult(table_id=table.id, params=saved, saved=True)
     return ContingencyGraphSettingsResult(
@@ -67,9 +62,7 @@ def save_contingency_graph_settings(
     db: Session, table: DataTable, params: ContingencyGraphParams
 ) -> ContingencyGraphSettingsResult:
     _require_contingency_table(table)
-    table.graph_settings = params.model_dump(mode="json")
-    db.commit()
-    db.refresh(table)
+    store_graph_settings(db, table, params)
     return ContingencyGraphSettingsResult(table_id=table.id, params=params, saved=True)
 
 
@@ -77,9 +70,7 @@ def clear_contingency_graph_settings(
     db: Session, table: DataTable
 ) -> ContingencyGraphSettingsResult:
     _require_contingency_table(table)
-    table.graph_settings = None
-    db.commit()
-    db.refresh(table)
+    clear_graph_settings(db, table)
     return ContingencyGraphSettingsResult(
         table_id=table.id,
         params=ContingencyGraphParams(),
