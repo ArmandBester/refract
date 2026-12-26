@@ -2044,3 +2044,5 @@ panel and trace counts. Result views update their residual plot caption.
   `docs/graphs/contingency.md`. Verified rendered PNGs for a wide 8-column
   legend with a long title and for a 20-column legend. The panel frontend was
   not changed.
+- Review of `02e6f58`: rewrapped and clarified the layout docs, and removed an
+  unreachable empty-legend branch from the legend row estimate.

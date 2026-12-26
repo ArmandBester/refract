@@ -125,13 +125,12 @@ to match `percent_base`; any other `y_axis_title` is used as given.
 - The legend is centered below the plot area in its own horizontal band
   (`xref = "container"`, `yref = "container"`, `y = 0`). The bottom margin
   grows with the estimated number of wrapped legend rows, so wide legends and
-  long column titles do not cover the plot. The figure title is at the top, and
-  the top margin grows for the chi-square annotation band and for the title
-  band.
+  long column titles do not cover the plot. The top margin reserves room for
+  the figure title and for the chi-square annotation when it is shown.
 - When `show_chi_square` is true, the figure shows the Pearson chi-square
   statistic, df, and p-value as a plain text annotation above the plot area, on
-  the left, in its own band below the title and above the plot. The values come from the existing
-  contingency analysis (`compute_contingency` with
+  the left, in its own band below the title and above the plot. The values come
+  from the existing contingency analysis (`compute_contingency` with
   `ContingencyParams(yates_correction=chi_square_yates_correction)`), so the
   graph uses the same Python code and number formatting as the analysis panel
   summary. On a 2 by 2 table, the annotation starts `Chi-square

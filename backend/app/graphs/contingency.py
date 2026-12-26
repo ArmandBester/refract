@@ -47,15 +47,13 @@ _LEGEND_BOTTOM_OVERHEAD_PX = 72.0
 
 def _expected_legend_rows(labels: list[str], font_size: float) -> int:
     """Estimate wrapped horizontal legend rows for a conservative width."""
-    if not labels:
-        return 0
     available = _LEGEND_ESTIMATE_WIDTH_PX
     char_width = font_size * _LEGEND_CHAR_WIDTH_FACTOR
     rows = 1
     used = 0.0
     for label in labels:
         entry_width = min(
-            float(len(label)) * char_width + _LEGEND_ENTRY_PADDING_PX,
+            len(label) * char_width + _LEGEND_ENTRY_PADDING_PX,
             available,
         )
         if used > 0.0 and used + entry_width > available:
