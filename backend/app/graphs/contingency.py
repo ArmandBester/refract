@@ -179,9 +179,16 @@ def compute_contingency_graph(
                     trace_args["textposition"] = "auto"
             figure.add_trace(go.Bar(**trace_args))
     layout = category_layout(style, row_labels)
-    if is_percent and style.y_axis_title == "Count":
-        default_y_title = "Percent of row" if params.percent_base == "row" else "Percent of column"
-        layout["yaxis"]["title"]["text"] = escape_text(default_y_title)
+    if is_percent:
+        layout["yaxis"]["range"] = [0, 100]
+        layout["yaxis"]["tickmode"] = "array"
+        layout["yaxis"]["tickvals"] = [0, 20, 40, 60, 80, 100]
+        layout["yaxis"]["ticktext"] = ["0%", "20%", "40%", "60%", "80%", "100%"]
+        if style.y_axis_title == "Count":
+            default_y_title = (
+                "Percent of row" if params.percent_base == "row" else "Percent of column"
+            )
+            layout["yaxis"]["title"]["text"] = escape_text(default_y_title)
     layout["barmode"] = "group" if params.graph_type == "grouped" else "stack"
     layout["showlegend"] = True
     layout["legend"] = {

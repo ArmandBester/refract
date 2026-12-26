@@ -166,7 +166,11 @@ def test_contingency_graph_explicit_params_and_recompute_after_edit(app_factory)
         assert percent_result["params"]["graph_type"] == "percent"
         assert percent_result["params"]["percent_base"] == "row"
         assert percent_result["figure"]["layout"]["barmode"] == "stack"
-        assert percent_result["figure"]["layout"]["yaxis"]["title"]["text"] == "Percent of row"
+        percent_yaxis = percent_result["figure"]["layout"]["yaxis"]
+        assert percent_yaxis["title"]["text"] == "Percent of row"
+        assert percent_yaxis["range"] == [0, 100]
+        assert percent_yaxis["tickvals"] == [0, 20, 40, 60, 80, 100]
+        assert percent_yaxis["ticktext"] == ["0%", "20%", "40%", "60%", "80%", "100%"]
         assert percent_result["figure"]["data"][0]["y"] == pytest.approx(
             [30 / 40 * 100, 8 / 30 * 100]
         )
@@ -183,6 +187,15 @@ def test_contingency_graph_explicit_params_and_recompute_after_edit(app_factory)
         assert column_result["params"]["percent_base"] == "column"
         assert column_result["figure"]["layout"]["barmode"] == "stack"
         assert column_result["figure"]["layout"]["yaxis"]["title"]["text"] == "Percent of column"
+        assert column_result["figure"]["layout"]["yaxis"]["range"] == [0, 100]
+        assert column_result["figure"]["layout"]["yaxis"]["ticktext"] == [
+            "0%",
+            "20%",
+            "40%",
+            "60%",
+            "80%",
+            "100%",
+        ]
         assert column_result["figure"]["data"][0]["y"] == pytest.approx(
             [30 / 38 * 100, 8 / 38 * 100]
         )
@@ -208,6 +221,7 @@ def test_contingency_percent_default_title_survives_settings_roundtrip(app_facto
             json=reloaded["params"],
         ).json()
         assert graph["figure"]["layout"]["yaxis"]["title"]["text"] == "Percent of column"
+        assert graph["figure"]["layout"]["yaxis"]["range"] == [0, 100]
 
 
 def test_contingency_graph_colors_reconcile_after_column_changes(app_factory) -> None:

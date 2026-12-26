@@ -73,6 +73,8 @@ def test_contingency_graph_defaults_traces_layout_and_json() -> None:
     assert layout["xaxis"]["ticktext"] == ["Exposed", "Unexposed"]
     assert layout["xaxis"]["title"]["text"] == "Rows"
     assert layout["yaxis"]["title"]["text"] == "Count"
+    assert "range" not in layout["yaxis"]
+    assert "tickvals" not in layout["yaxis"]
     json.dumps(result.model_dump(), allow_nan=False)
 
 
@@ -137,6 +139,8 @@ def test_contingency_graph_stacked_bars() -> None:
     assert all(trace["textposition"] == "auto" for trace in traces)
     assert all("cliponaxis" not in trace for trace in traces)
     assert result.figure.layout["barmode"] == "stack"
+    assert "range" not in result.figure.layout["yaxis"]
+    assert "tickvals" not in result.figure.layout["yaxis"]
     assert result.notes == []
     json.dumps(result.model_dump(), allow_nan=False)
 
@@ -177,7 +181,11 @@ def test_contingency_graph_percent_bars(params: dict[str, object], expected_perc
     else:
         assert all("text" not in trace for trace in traces)
     assert result.figure.layout["barmode"] == "stack"
-    assert result.figure.layout["yaxis"]["title"]["text"] == "Percent of row"
+    yaxis = result.figure.layout["yaxis"]
+    assert yaxis["title"]["text"] == "Percent of row"
+    assert yaxis["range"] == [0, 100]
+    assert yaxis["tickvals"] == [0, 20, 40, 60, 80, 100]
+    assert yaxis["ticktext"] == ["0%", "20%", "40%", "60%", "80%", "100%"]
     assert result.notes == []
     json.dumps(result.model_dump(), allow_nan=False)
 
@@ -189,7 +197,10 @@ def test_contingency_graph_percent_column_base() -> None:
     )
 
     assert result.params.percent_base == "column"
-    assert result.figure.layout["yaxis"]["title"]["text"] == "Percent of column"
+    yaxis = result.figure.layout["yaxis"]
+    assert yaxis["title"]["text"] == "Percent of column"
+    assert yaxis["range"] == [0, 100]
+    assert yaxis["ticktext"] == ["0%", "20%", "40%", "60%", "80%", "100%"]
     traces = result.figure.data
     assert traces[0]["y"] == pytest.approx([20 / 28 * 100, 8 / 28 * 100])
     assert traces[1]["y"] == pytest.approx([10 / 32 * 100, 22 / 32 * 100])
@@ -224,6 +235,7 @@ def test_contingency_graph_percent_zero_row_totals() -> None:
     assert result.figure.data[1]["y"] == [0.0, 50.0]
     assert result.notes == ["Rows with a total of zero show zero percentages: Zero."]
     assert result.figure.layout["barmode"] == "stack"
+    assert result.figure.layout["yaxis"]["range"] == [0, 100]
     json.dumps(result.model_dump(), allow_nan=False)
 
 
@@ -237,6 +249,15 @@ def test_contingency_graph_percent_y_axis_title_default_and_explicit() -> None:
         ),
     )
     assert explicit.figure.layout["yaxis"]["title"]["text"] == "Share of row"
+    assert explicit.figure.layout["yaxis"]["range"] == [0, 100]
+    assert explicit.figure.layout["yaxis"]["ticktext"] == [
+        "0%",
+        "20%",
+        "40%",
+        "60%",
+        "80%",
+        "100%",
+    ]
 
     default_count = compute_contingency_graph(
         data,
@@ -272,6 +293,8 @@ def test_contingency_graph_percent_y_axis_title_default_and_explicit() -> None:
         ContingencyGraphParams(graph_type="grouped", style=ContingencyGraphStyle(color="#112233")),
     )
     assert grouped.figure.layout["yaxis"]["title"]["text"] == "Count"
+    assert "range" not in grouped.figure.layout["yaxis"]
+    assert "tickvals" not in grouped.figure.layout["yaxis"]
 
 
 def test_contingency_graph_colors_labels_and_escaping() -> None:

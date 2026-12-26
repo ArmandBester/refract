@@ -84,8 +84,11 @@ entries than count columns, colors repeat from the start of the list.
   `style.y_axis_title` is the default `Count`, the figure uses `Percent of row`
   or `Percent of column` to match `percent_base`; any other `y_axis_title` is
   used as given. The echoed `params.style` still shows the style that was sent,
-  so the result is the same after a settings save and load. The panel applies
-  the same default-title rule to its draft style (see Frontend).
+  so the result is the same after a settings save and load. The percent
+  y-axis is fixed to the range 0 to 100 with ticks at 0%, 20%, 40%, 60%, 80%,
+  and 100%. Grouped and stacked count graphs keep the automatic y-axis range
+  and no fixed ticks. The panel applies the same default-title rule to its
+  draft style (see Frontend).
 - When `show_labels` is true, grouped bars show raw counts outside the bar, and
   stacked/percent bars use Plotly `auto` text placement. Hover text shows the
   row label, the column title, and the raw count; percent bars also show the
@@ -158,7 +161,8 @@ the request fails, an error is shown and the current panel state stays.
   committed R contingency fixture counts (`backend/tests/golden/contingency/`) to
   check row/column labels, parsed counts, trace names, x positions, bar heights,
   bar labels, x tick labels, and the y-axis default title. The same fixture also
-  checks stacked bar heights and row percentages against the R counts, and
+  checks stacked bar heights and row percentages against the R counts, plus
+  the percent y-axis range and percent ticks, and
   checks hover expected counts and Pearson residuals against the R
   `chisq.test` expected values and Pearson residuals (including the zero-total
   case that shows `not available`).
@@ -166,13 +170,15 @@ the request fails, an error is shown and the current panel state stays.
   trace/layout contract, strict JSON, table sizes (1 row, 3 by 3, wide, blank
   cells), zero rows, all-zero counts, grouped/stacked/percent bar types, row
   and column percent bases, percent default and custom y-axis titles (including
-  after a params dump and reload), zero-total rows and columns, hover expected counts
+  after a params dump and reload), the fixed percent y-axis range and ticks
+  (grouped and stacked stay automatic), zero-total rows and columns, hover expected counts
   and Pearson residuals (count and percent bars, zero-total tables), series
   color repetition, show-labels off, style application, HTML escaping, wrong
   table kind, and params validation.
 - **API tests:** `backend/tests/api/test_contingency_graphs.py` covers
   defaults/echo, explicit params/style/graph types, recomputation after cell
-  edits, percent default title after a settings save/load, color reconciliation
+  edits, percent default title after a settings save/load, percent y-axis
+  range and ticks, color reconciliation
   after count columns are added or removed,
   legend trace order, validation and wrong-kind 422s, 404s, export contract and filename,
   exact displayed-figure export parity, settings roundtrip/isolation from export

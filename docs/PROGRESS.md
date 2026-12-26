@@ -1907,3 +1907,10 @@ panel and trace counts. Result views update their residual plot caption.
   The rule depends only on echoed params, so it is stable across settings
   save/load. Updated the golden, unit, and API tests and
   `docs/graphs/contingency.md`.
+
+### Phase 4 — Contingency percent graph fixed percent y-axis
+
+- Percent contingency graphs now have a fixed y-axis range from 0 to 100 with
+  ticks at 0%, 20%, 40%, 60%, 80%, and 100%. Grouped and stacked count graphs
+  keep the automatic y-axis range and no fixed ticks. Updated the golden,
+  unit, and API tests and `docs/graphs/contingency.md`.
