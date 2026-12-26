@@ -142,9 +142,9 @@ to match `percent_base`; any other `y_axis_title` is used as given.
   23 characters at 36 px, so large-font titles do not clip at the sides. A
   single word longer than the line limit is split into chunks of that limit.
   Each line is HTML-escaped. Titles within the line limit are unchanged, and
-  `params.style.title` keeps the full title. The figure title is anchored at the top of the figure
-  (`yref = "container"`, `y = 1.0`, `yanchor = "top"`) with top padding
-  `max(30, round(2.1 * font_size))` px. The top margin grows with the title line
+  `params.style.title` keeps the full title. The figure title is anchored at
+  the top of the figure (`yref = "container"`, `y = 1.0`, `yanchor = "top"`)
+  with top padding `max(30, round(2.1 * font_size))` px. The top margin grows with the title line
   height and font size for each title line, both with and without annotations,
   so wrapped titles do not clip at the top or overlap the annotations or plot
   area.
@@ -185,9 +185,9 @@ to match `percent_base`; any other `y_axis_title` is used as given.
   notes list gives the reason. The `fisher_exact` result field echoes the
   analysis result when `show_fisher_exact` is true and the table has rows, else
   `null`. An empty table (no rows) has no annotation. When both
-  `show_chi_square` and `show_fisher_exact` are true, the annotations stack in
-  the same band above the plot with chi-square on the top line and Fisher exact
-  below it, and the top margin grows for both lines. The option works for
+  `show_chi_square` and   `show_fisher_exact` are true, the annotations stack in the same band above
+  the plot with chi-square on top and Fisher exact below it, and the top margin
+  grows for all wrapped annotation lines. The option works for
   grouped, stacked, and percent bars and both orientations, and affects only
   the figure annotation, not the bar heights.
 - When `show_expected_residuals` is true, hover text also shows the expected

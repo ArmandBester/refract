@@ -2130,3 +2130,5 @@ panel and trace counts. Result views update their residual plot caption.
   line-count shifts, and margin growth, and updated
   `docs/graphs/contingency.md`. No frontend test runner exists in this project,
   so the panel was not changed or checked in the browser.
+- Review of `447361f`: removed a redundant shared-y assertion from the
+  large-font annotation test and updated docs for wrapped annotation stacking.

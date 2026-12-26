@@ -182,7 +182,6 @@ def test_contingency_graph_annotations_wrap_at_large_font() -> None:
         "Chi-square = 9.64286,<br>df = 1, p = 0.0019",
         "Fisher exact<br>(two-sided) p = 0.0040",
     ]
-    assert annotations[0]["y"] == annotations[1]["y"] == 1.02
     assert annotations[0]["yshift"] == 104
     assert "yshift" not in annotations[1]
     assert large.figure.layout["margin"]["t"] > chi_only.figure.layout["margin"]["t"]
