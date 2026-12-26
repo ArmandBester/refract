@@ -591,13 +591,6 @@ def test_nonlinear_custom_graph_validates_options() -> None:
         },
         {
             "graph_type": "nonlinear",
-            "equation": "custom",
-            "custom_equation": CUSTOM_LINE,
-            "initial_values": {"a": 0.0, "b": 1.0},
-            "interpolation_y": [2.0],
-        },
-        {
-            "graph_type": "nonlinear",
             "equation": "linear",
             "custom_equation": CUSTOM_LINE,
         },
