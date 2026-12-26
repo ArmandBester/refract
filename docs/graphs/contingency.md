@@ -112,9 +112,11 @@ color controls; invalid hex text shows an error on submit and is not sent),
 applies and persists params on **Update graph**, renders the figure with
 `PlotlyChart`, and exports through `GraphExportControls`.
 The per-column color list always matches the current count columns: added columns
-get the current style color (or the next saved color), removed columns drop out
-of the submitted list, and **Options used** shows the number of current count
-columns when per-column colors are in use. The panel reads the current count
+get the current style color (or the next saved color), and colors are matched by
+position, so after removing a count column the remaining columns keep colors from
+the start of the list and **Update graph** submits only the current count. When
+per-column colors are in use, **Options used** shows the number of current count
+columns. The panel reads the current count
 columns from the table page state, which follows structure edits immediately,
 so added or removed columns and renamed count columns appear in the pickers
 before **Update graph** is clicked. When **100% stacked bars** is selected, a
