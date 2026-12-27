@@ -519,6 +519,56 @@ export function computePartsOfWhole(
   return runAnalysisJob<PartsOfWholeResult>(tableId, "parts-of-whole", params);
 }
 
+export interface RocParams {
+  positive_group: number;
+  negative_group: number;
+  alpha: number;
+  confidence_level: number;
+}
+
+export interface RocGroup {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+  n: number;
+  missing: number;
+  non_numeric: number;
+}
+
+export interface RocPoint {
+  threshold: number | null;
+  sensitivity: number;
+  specificity: number;
+}
+
+export interface RocResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: RocParams;
+  groups: RocGroup[];
+  negative_group: RocGroup;
+  positive_group: RocGroup;
+  available: boolean;
+  auc: number | null;
+  standard_error: number | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  z: number | null;
+  p_value: number | null;
+  points: RocPoint[];
+  notes: string[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeRoc(
+  tableId: number | string,
+  params: RocParams,
+): Promise<RocResult> {
+  return runAnalysisJob<RocResult>(tableId, "roc", params);
+}
+
 export type CoxTies = "efron" | "breslow";
 
 export interface CoxParams {
@@ -3002,6 +3052,46 @@ export function computePieGraph(
   });
 }
 
+export interface RocGraphStyle extends GraphStyle {
+  line_width: number;
+}
+
+export interface RocGraphParams {
+  analysis: RocParams;
+  show_diagonal: boolean;
+  show_auc_annotation: boolean;
+  style: RocGraphStyle;
+}
+
+export interface RocGraphResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: RocGraphParams;
+  figure: FigurePayload;
+  groups: RocGroup[];
+  auc: number | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  notes: string[];
+}
+
+export interface RocGraphSettingsResult {
+  table_id: number;
+  params: RocGraphParams;
+  saved: boolean;
+}
+
+export function computeRocGraph(
+  tableId: number | string,
+  params: RocGraphParams,
+): Promise<RocGraphResult> {
+  return apiFetch<RocGraphResult>(`/api/tables/${tableId}/graphs/roc`, {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
+
 export type GraphExportFormat = "png" | "svg" | "pdf";
 
 export interface GraphExportParams {
@@ -3174,6 +3264,21 @@ export function exportPieGraph(
 ): Promise<GraphExportFile> {
   return apiFetchFile(
     `/api/tables/${tableId}/graphs/pie/export`,
+    {
+      method: "POST",
+      body: JSON.stringify({ graph, export: exportParams }),
+    },
+    `graph.${exportParams.format}`,
+  );
+}
+
+export function exportRocGraph(
+  tableId: number | string,
+  graph: RocGraphParams,
+  exportParams: GraphExportParams,
+): Promise<GraphExportFile> {
+  return apiFetchFile(
+    `/api/tables/${tableId}/graphs/roc/export`,
     {
       method: "POST",
       body: JSON.stringify({ graph, export: exportParams }),
@@ -3453,6 +3558,33 @@ export function clearPieGraphSettings(
 ): Promise<PieGraphSettingsResult> {
   return apiFetch<PieGraphSettingsResult>(
     `/api/tables/${tableId}/graphs/pie/settings`,
+    { method: "DELETE" },
+  );
+}
+
+export function getRocGraphSettings(
+  tableId: number | string,
+): Promise<RocGraphSettingsResult> {
+  return apiFetch<RocGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/roc/settings`,
+  );
+}
+
+export function saveRocGraphSettings(
+  tableId: number | string,
+  params: RocGraphParams,
+): Promise<RocGraphSettingsResult> {
+  return apiFetch<RocGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/roc/settings`,
+    { method: "PUT", body: JSON.stringify(params) },
+  );
+}
+
+export function clearRocGraphSettings(
+  tableId: number | string,
+): Promise<RocGraphSettingsResult> {
+  return apiFetch<RocGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/roc/settings`,
     { method: "DELETE" },
   );
 }

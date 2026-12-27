@@ -1,7 +1,7 @@
 # ADR 0007: Persisted per-table graph settings
 
 - **Status:** Accepted
-- **Date:** 2026-12-21 (updated 2026-12-22 for volcano graph settings)
+- **Date:** 2026-12-27 (updated for ROC graph settings; earlier update 2026-12-22 for volcano graph settings)
 
 ## Context
 
@@ -30,24 +30,28 @@ Options considered:
   Grouped tables can also render volcano plots, volcano settings use a separate
   nullable `tables.volcano_graph_settings` JSON column added by migration
   `0005_volcano_graph_settings.py`, so saving volcano params never overwrites the
-  primary Column/Grouped graph settings. Contingency graph settings also use
+  primary Column/Grouped graph settings. ROC graphs also run on Column and
+  Grouped tables, so ROC settings use a separate nullable
+  `tables.roc_graph_settings` JSON column added by migration
+  `0016_roc_graph_settings.py`, which never overwrites primary or volcano
+  settings on the same table. Contingency graph settings also use
   `tables.graph_settings` (no migration): Contingency and Parts-of-whole tables
   have no other graph family, so the slot cannot collide. Both columns are removed
   with the table.
 - **Routes:** owner-scoped per-family settings endpoints:
-  - `GET /api/tables/{table_id}/graphs/{column|xy|grouped|volcano|contingency|survival|pie}/settings`
-  - `PUT /api/tables/{table_id}/graphs/{column|xy|grouped|volcano|contingency|survival|pie}/settings`
-  - `DELETE /api/tables/{table_id}/graphs/{column|xy|grouped|volcano|contingency|survival|pie}/settings`
+  - `GET /api/tables/{table_id}/graphs/{column|xy|grouped|volcano|contingency|survival|pie|roc}/settings`
+  - `PUT /api/tables/{table_id}/graphs/{column|xy|grouped|volcano|contingency|survival|pie|roc}/settings`
+  - `DELETE /api/tables/{table_id}/graphs/{column|xy|grouped|volcano|contingency|survival|pie|roc}/settings`
   - `GET` returns saved params with `saved: true`, or the family's built-in defaults
     with `saved: false` when none are stored (including when stored JSON fails
     validation).
   - `PUT` validates the explicit family params model (`ColumnGraphParams`,
     `XyGraphParams`, `GroupedGraphParams`, `VolcanoGraphParams`, or
-    `ContingencyGraphParams`, `SurvivalGraphParams`, or `PieGraphParams`), rejects
-    a mismatched table kind or invalid params with 422, stores the JSON, and returns
-    the echoed params with `saved: true`. Volcano settings accept only Column and
-    Grouped tables; Contingency, Survival, and Pie settings accept only their own
-    table kinds.
+    `ContingencyGraphParams`, `SurvivalGraphParams`, `PieGraphParams`, or
+    `RocGraphParams`), rejects a mismatched table kind or invalid params with 422,
+    stores the JSON, and returns the echoed params with `saved: true`. Volcano and
+    ROC settings accept only Column and Grouped tables; Contingency, Survival, and
+    Pie settings accept only their own table kinds.
   - `DELETE` clears saved settings and returns built-in defaults with `saved: false`.
   - Missing or unowned tables return 404. Saving settings does not alter table cells
     or export defaults.
@@ -63,8 +67,9 @@ Options considered:
   persisted when the user next clicks **Update graph**.
 - **Separation from exports and graph families:** export defaults
   (`graph_export_defaults`, ADR 0006) and graph settings (`graph_settings`,
-  `volcano_graph_settings`) are independent persistence slots; Column/Grouped settings
-  and volcano settings on the same table do not overwrite one another.
+  `volcano_graph_settings`, `roc_graph_settings`) are independent persistence slots;
+  Column/Grouped, volcano, and ROC settings on the same table do not overwrite one
+  another.
 
 ## Consequences
 

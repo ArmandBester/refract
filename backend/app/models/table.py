@@ -31,6 +31,7 @@ class DataTable(Base):
     graph_export_defaults: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     graph_settings: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     volcano_graph_settings: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    roc_graph_settings: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

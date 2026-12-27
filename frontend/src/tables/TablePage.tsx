@@ -23,6 +23,8 @@ import ContingencyGraphPanel from "./ContingencyGraphPanel";
 import ContingencyPanel from "./ContingencyPanel";
 import CoxPanel from "./CoxPanel";
 import PieGraphPanel from "./PieGraphPanel";
+import RocGraphPanel from "./RocGraphPanel";
+import RocPanel from "./RocPanel";
 import PartsOfWholePanel from "./PartsOfWholePanel";
 import SurvivalGraphPanel from "./SurvivalGraphPanel";
 import SurvivalPanel from "./SurvivalPanel";
@@ -132,6 +134,8 @@ export default function TablePage() {
           <DescriptivePanel tableId={table.id} revision={revision} />
           <OneSamplePanel tableId={table.id} revision={revision} />
           <TwoGroupPanel tableId={table.id} revision={revision} />
+          <RocGraphPanel tableId={table.id} revision={revision} />
+          <RocPanel tableId={table.id} revision={revision} />
           <MultipleTTestPanel tableId={table.id} revision={revision} />
           <OneWayAnovaPanel tableId={table.id} revision={revision} />
           <TukeyHsdPanel tableId={table.id} revision={revision} />
@@ -229,6 +233,8 @@ export default function TablePage() {
         <>
           <GroupedGraphPanel tableId={table.id} revision={revision} />
           <TwoGroupPanel tableId={table.id} revision={revision} />
+          <RocGraphPanel tableId={table.id} revision={revision} />
+          <RocPanel tableId={table.id} revision={revision} />
           <MultipleTTestPanel tableId={table.id} revision={revision} />
           <OneWayAnovaPanel tableId={table.id} revision={revision} />
           <TukeyHsdPanel tableId={table.id} revision={revision} />

@@ -43,6 +43,7 @@ from app.stats.repeated_measures_mixed_model import RepeatedMeasuresMixedModelPa
 from app.stats.repeated_measures_posthoc import RepeatedMeasuresPosthocParams
 from app.stats.repeated_measures_simple_effects import RepeatedMeasuresSimpleEffectsParams
 from app.stats.repeated_measures_two_way_anova import RepeatedMeasuresTwoWayAnovaParams
+from app.stats.roc import RocParams
 from app.stats.rout import RoutParams
 from app.stats.simple_linear_regression_models import SimpleLinearRegressionParams
 from app.stats.survival import SurvivalParams
@@ -95,6 +96,7 @@ ANALYSIS_SPECS: dict[str, AnalysisSpec] = {
         PartsOfWholeParams,
         analysis_service.parts_of_whole_table,
     ),
+    "roc": AnalysisSpec("roc", "ROC curve analysis", RocParams, analysis_service.roc_table),
     "rout": AnalysisSpec("rout", "ROUT outlier detection", RoutParams, analysis_service.rout_table),
     "two-group": AnalysisSpec(
         "two-group", "Two-group comparison", TwoGroupParams, analysis_service.two_group_table

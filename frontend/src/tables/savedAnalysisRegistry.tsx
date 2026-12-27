@@ -30,6 +30,7 @@ import type {
   RepeatedMeasuresPosthocResult,
   RepeatedMeasuresSimpleEffectsResult,
   RepeatedMeasuresTwoWayAnovaResult,
+  RocResult,
   RoutResult,
   SimpleLinearRegressionResult,
   SurvivalResult,
@@ -68,6 +69,7 @@ import RepeatedMeasuresMixedModelResultView from "./RepeatedMeasuresMixedModelRe
 import RepeatedMeasuresPosthocResultView from "./RepeatedMeasuresPosthocResultView";
 import RepeatedMeasuresSimpleEffectsResultView from "./RepeatedMeasuresSimpleEffectsResultView";
 import RepeatedMeasuresTwoWayAnovaResultView from "./RepeatedMeasuresTwoWayAnovaResultView";
+import RocResultView from "./RocResultView";
 import RoutResultView from "./RoutResultView";
 import SimpleLinearRegressionResultView from "./SimpleLinearRegressionResultView";
 import SurvivalResultView from "./SurvivalResultView";
@@ -86,6 +88,7 @@ const VIEWS: Record<string, (result: unknown) => ReactNode> = {
     <PartsOfWholeResultView result={result as PartsOfWholeResult} />
   ),
   cox: (result) => <CoxResultView result={result as CoxResult} />,
+  roc: (result) => <RocResultView result={result as RocResult} />,
   rout: (result) => <RoutResultView result={result as RoutResult} />,
   "two-group": (result) => <TwoGroupResultView result={result as TwoGroupResult} />,
   "multiple-t-tests": (result) => (

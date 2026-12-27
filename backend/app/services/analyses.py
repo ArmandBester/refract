@@ -222,6 +222,13 @@ from app.stats.repeated_measures_two_way_anova import (
     RepeatedMeasuresTwoWayAnovaResult,
     compute_repeated_measures_two_way_anova,
 )
+from app.stats.roc import (
+    RocColumn,
+    RocInput,
+    RocParams,
+    RocResult,
+    compute_roc,
+)
 from app.stats.rout import RoutInput, RoutParams, RoutResult, compute_rout
 from app.stats.simple_linear_regression import (
     compute_simple_linear_regression,
@@ -386,6 +393,32 @@ def table_to_parts_of_whole_input(table: DataTable) -> PartsOfWholeInput:
 def parts_of_whole_table(table: DataTable, params: PartsOfWholeParams) -> PartsOfWholeResult:
     """Run the parts-of-whole analysis on a table snapshot."""
     return compute_parts_of_whole(table_to_parts_of_whole_input(table), params)
+
+
+def table_to_roc_input(table: DataTable) -> RocInput:
+    columns: list[RocColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            RocColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return RocInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def roc_table(table: DataTable, params: RocParams) -> RocResult:
+    """Run the ROC analysis on a table snapshot."""
+    return compute_roc(table_to_roc_input(table), params)
 
 
 def table_to_survival_input(table: DataTable) -> SurvivalInput:
@@ -1265,6 +1298,8 @@ __all__ = [
     "survival_table",
     "table_to_cox_input",
     "parts_of_whole_table",
+    "roc_table",
+    "table_to_roc_input",
     "table_to_parts_of_whole_input",
     "table_to_survival_input",
     "dunn_posthoc_table",

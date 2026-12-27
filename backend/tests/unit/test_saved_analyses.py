@@ -42,6 +42,7 @@ EXPECTED_KEYS = {
     "survival",
     "cox",
     "parts-of-whole",
+    "roc",
 }
 
 

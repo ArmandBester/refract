@@ -4,6 +4,7 @@ import {
   type GraphPointShape,
   type GraphStyle,
   type PieGraphStyle,
+  type RocGraphStyle,
   type SurvivalGraphStyle,
   type VolcanoGraphStyle,
   type XyGraphStyle,
@@ -82,6 +83,13 @@ export const DEFAULT_PIE_COLORS = [
   "#9f2f7f",
   "#7f7f3f",
 ];
+
+export const DEFAULT_ROC_STYLE: RocGraphStyle = {
+  ...BASE_STYLE,
+  x_axis_title: "1 - specificity",
+  y_axis_title: "Sensitivity",
+  line_width: 2,
+};
 
 export const DEFAULT_PIE_STYLE: PieGraphStyle = {
   ...BASE_STYLE,
@@ -216,6 +224,21 @@ export function parseXyGraphStyleDraft(
   }
   return {
     style: { ...base.style, line_width: lineWidth, series_styles: [] },
+    error: null,
+  };
+}
+
+export function parseRocGraphStyleDraft(
+  draft: GraphStyleDraft,
+): StyleParseResult<RocGraphStyle> {
+  const base = parseBaseStyleDraft(draft);
+  if (base.error !== null) return base;
+  const lineWidth = parseNumber(draft.line_width, 0.5, 10);
+  if (lineWidth === null) {
+    return { style: null, error: "Line width must be between 0.5 and 10." };
+  }
+  return {
+    style: { ...base.style, line_width: lineWidth },
     error: null,
   };
 }

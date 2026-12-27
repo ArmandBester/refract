@@ -133,6 +133,10 @@ from app.stats.repeated_measures_two_way_anova import (
     RepeatedMeasuresTwoWayAnovaParams,
     RepeatedMeasuresTwoWayAnovaResult,
 )
+from app.stats.roc import (
+    RocParams,
+    RocResult,
+)
 from app.stats.rout import RoutParams, RoutResult
 from app.stats.simple_linear_regression_models import (
     SimpleLinearRegressionParams,
@@ -274,6 +278,22 @@ def parts_of_whole_analysis(
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else PartsOfWholeParams()
     return _run_analysis(db, executor, table, "parts-of-whole", resolved, PartsOfWholeResult)
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/roc",
+    response_model=RocResult,
+)
+def roc_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    executor: AnalysisExecutorDep,
+    params: RocParams | None = Body(default=None),
+) -> RocResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else RocParams()
+    return _run_analysis(db, executor, table, "roc", resolved, RocResult)
 
 
 @router.post(

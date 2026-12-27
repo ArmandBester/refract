@@ -21,6 +21,7 @@ from app.api import (
     health,
     pie_graphs,
     projects,
+    roc_graphs,
     saved_analyses,
     survival_graphs,
     tables,
@@ -107,6 +108,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(contingency_graphs.router)
     app.include_router(survival_graphs.router)
     app.include_router(pie_graphs.router)
+    app.include_router(roc_graphs.router)
     app.include_router(exports.router)
     app.include_router(saved_analyses.router)
 
