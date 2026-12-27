@@ -60,9 +60,10 @@ def analysis_input_fingerprint(
 ) -> str:
     """Fingerprint the columns and cells an analysis reads.
 
-    All analyses read every column and row except a two-group comparison, which
-    reads the rows of its selected groups only. Column headers stay in the
-    fingerprint because most result views echo the column list.
+    Most analyses read every column and row. The two-group comparison reads the
+    rows of its selected groups only and keeps all column headers because its
+    result echoes the column list. Logistic regression and PCA read only their
+    selected columns, including headers.
     """
     if analysis_key == "two-group":
         indices = _two_group_columns(kind, columns, params)

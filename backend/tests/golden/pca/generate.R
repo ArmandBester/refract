@@ -135,7 +135,7 @@ pca_case <- function(case, parallel_normals) {
   scores <- aligned$scores
 
   eigenvalues <- eigenvalues_all[keep]
-  total <- sum(eigenvalues_all)
+  total <- sum(eigenvalues)
   proportions <- eigenvalues / total
   cumulative <- cumsum(proportions)
   kaiser_retained <- eigenvalues > 1

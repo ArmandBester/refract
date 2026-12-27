@@ -146,8 +146,19 @@ def test_constant_column_and_too_few_rows_return_unavailable_results() -> None:
     assert constant.kaiser.retained_components == 0
     checks = {check.name: check for check in constant.checks}
     assert checks["Nonzero variance"].status == "failed"
+    assert constant.parallel_analysis.note == "Parallel analysis is off."
     assert "not available" in constant.summary
     json.dumps(constant.model_dump(), allow_nan=False)
+
+    constant_parallel = compute_pca(
+        make_input(constant_rows), make_params(parallel_analysis=True, parallel_replicates=10)
+    )
+    assert constant_parallel.available is False
+    assert constant_parallel.parallel_analysis.available is False
+    assert constant_parallel.parallel_analysis.retained_components is None
+    assert constant_parallel.parallel_analysis.note == (
+        "PCA is not available, so parallel analysis was not run."
+    )
 
     few_rows = [["1", "2", "3"], [None, "4", "5"]]
     too_few = compute_pca(make_input(few_rows), make_params())
@@ -235,16 +246,19 @@ def test_parallel_analysis_work_limit() -> None:
         for row in range(1000)
     ]
     columns = [PcaColumn(title=f"V{index + 1}", role="value") for index in range(10)]
+    params = make_params(
+        column_indices=list(range(10)),
+        components=2,
+        parallel_analysis=True,
+        parallel_replicates=10000,
+    )
     with pytest.raises(PcaInputError, match="Parallel analysis is too large"):
-        compute_pca(
-            make_input(rows, columns),
-            make_params(
-                column_indices=list(range(10)),
-                components=2,
-                parallel_analysis=True,
-                parallel_replicates=10000,
-            ),
-        )
+        compute_pca(make_input(rows, columns), params)
+
+    constant_rows = [["5", *row[1:]] for row in rows]
+    constant = compute_pca(make_input(constant_rows, columns), params)
+    assert constant.available is False
+    assert constant.note is not None and "zero variance" in constant.note
 
 
 def test_rejects_invalid_selection_and_options() -> None:

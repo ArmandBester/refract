@@ -87,7 +87,11 @@ def _unavailable_result(
     n_rows_used: int,
     n_rows_excluded: int,
 ) -> PcaResult:
-    parallel_note = "Parallel analysis is off." if not params.parallel_analysis else note
+    parallel_note = (
+        "Parallel analysis is off."
+        if not params.parallel_analysis
+        else "PCA is not available, so parallel analysis was not run."
+    )
     result = PcaResult(
         table_id=data.table_id,
         table_name=data.table_name,
@@ -145,17 +149,6 @@ def compute_pca(data: PcaInput, params: PcaParams) -> PcaResult:
             n_rows_excluded=n_rows_excluded,
         )
 
-    if (
-        params.parallel_analysis
-        and params.parallel_replicates * n_rows_used * n_columns > MAX_PARALLEL_CELLS
-    ):
-        raise PcaInputError(
-            "Parallel analysis is too large for these data: "
-            f"{n_rows_used} rows x {n_columns} columns x {params.parallel_replicates} "
-            f"replicates exceeds the limit of {MAX_PARALLEL_CELLS} cells. Reduce the "
-            "selected columns, rows, or replicates, or turn parallel analysis off."
-        )
-
     means = values.mean(axis=0)
     standard_deviations = values.std(axis=0, ddof=1)
     if any(
@@ -186,6 +179,17 @@ def compute_pca(data: PcaInput, params: PcaParams) -> PcaResult:
             column_titles=column_titles,
             n_rows_used=n_rows_used,
             n_rows_excluded=n_rows_excluded,
+        )
+
+    if (
+        params.parallel_analysis
+        and params.parallel_replicates * n_rows_used * n_columns > MAX_PARALLEL_CELLS
+    ):
+        raise PcaInputError(
+            "Parallel analysis is too large for these data: "
+            f"{n_rows_used} rows x {n_columns} columns x {params.parallel_replicates} "
+            f"replicates exceeds the limit of {MAX_PARALLEL_CELLS} cells. Reduce the "
+            "selected columns, rows, or replicates, or turn parallel analysis off."
         )
 
     scaled = (values - means) / standard_deviations
