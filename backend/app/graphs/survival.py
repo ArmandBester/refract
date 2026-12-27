@@ -260,11 +260,9 @@ def compute_survival_graph(
             parts: list[str] = []
             for curve in analysis.curves:
                 if curve.median_survival is None:
-                    parts.append(f"{escape_text(curve.group)} = not reached")
+                    parts.append(f"{curve.group} = not reached")
                 else:
-                    parts.append(
-                        f"{escape_text(curve.group)} = {_format_statistic(curve.median_survival)}"
-                    )
+                    parts.append(f"{curve.group} = {_format_statistic(curve.median_survival)}")
             text = "Median survival: " + ", ".join(parts)
             annotation, line_count = _annotation_payload(text, style)
             annotations.append(annotation)

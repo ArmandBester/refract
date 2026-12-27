@@ -201,3 +201,14 @@ def test_survival_graph_median_not_reached_and_log_rank_unavailable() -> None:
     annotations = result.figure.layout["annotations"]
     assert annotations[0]["text"] == "Median survival: A = not reached"
     assert annotations[1]["text"] == "Log-rank test: not available"
+
+
+def test_survival_graph_median_annotation_escapes_group_once() -> None:
+    analysis = _analysis([["1", "1", "A & <B>"], ["2", "1", "A & <B>"]])
+    result = compute_survival_graph(analysis, SurvivalGraphParams(show_median_annotations=True))
+    annotations = result.figure.layout["annotations"]
+    median = analysis.curves[0].median_survival
+    assert median is not None
+    assert annotations[0]["text"] == (
+        f"Median survival: A &amp; &lt;B&gt; = {_format_statistic(median)}"
+    )
