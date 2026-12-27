@@ -4241,6 +4241,95 @@ export function computeLogisticRegression(
   return runAnalysisJob<LogisticRegressionResult>(tableId, "logistic-regression", params);
 }
 
+export interface PcaParams {
+  column_indices: number[];
+  components: number;
+  parallel_analysis: boolean;
+  parallel_replicates: number;
+  parallel_percentile: number;
+  seed: number;
+}
+
+export interface PcaVariableSummary {
+  column_index: number;
+  column: string;
+  mean: number;
+  standard_deviation: number;
+}
+
+export interface PcaEigenvalue {
+  component: number;
+  eigenvalue: number;
+  proportion_of_variance: number;
+  cumulative_proportion: number;
+  kaiser_retained: boolean;
+  parallel_retained: boolean | null;
+}
+
+export interface PcaKaiser {
+  threshold: number;
+  retained_components: number;
+}
+
+export interface PcaParallelAnalysis {
+  available: boolean;
+  replicates: number;
+  percentile: number;
+  seed: number;
+  thresholds: number[];
+  retained_components: number | null;
+  note: string | null;
+}
+
+export interface PcaVariableLoading {
+  column_index: number;
+  column: string;
+  loading: number;
+}
+
+export interface PcaComponentLoadings {
+  component: number;
+  loadings: PcaVariableLoading[];
+}
+
+export interface PcaScore {
+  row_index: number;
+  scores: number[];
+}
+
+export interface PcaResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: PcaParams;
+  available: boolean;
+  note: string | null;
+  n_rows_used: number;
+  n_rows_excluded: number;
+  column_indices: number[];
+  column_titles: string[];
+  available_components: number;
+  reported_components: number;
+  kaiser: PcaKaiser;
+  parallel_analysis: PcaParallelAnalysis;
+  variables: PcaVariableSummary[];
+  eigenvalues: PcaEigenvalue[];
+  loadings: PcaComponentLoadings[];
+  scores: PcaScore[];
+  checks: AssumptionCheck[];
+  summary: string;
+  scree_plot: FigurePayload | null;
+  loadings_plot: FigurePayload | null;
+  biplot: FigurePayload | null;
+}
+
+export function computePca(
+  tableId: number | string,
+  params: PcaParams,
+): Promise<PcaResult> {
+  return runAnalysisJob<PcaResult>(tableId, "pca", params);
+}
+
 export type NonlinearCiMethod = "wald" | "profile";
 
 export type NonlinearRobustMethod = "none" | "rout";

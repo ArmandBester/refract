@@ -85,4 +85,17 @@ def analysis_input_fingerprint(
                 rows = [
                     [row[index] if index < len(row) else None for index in indices] for row in rows
                 ]
+    if analysis_key == "pca":
+        selected = params.get("column_indices")
+        if (
+            isinstance(selected, list)
+            and len(selected) >= 2
+            and len(set(selected)) == len(selected)
+            and all(isinstance(index, int) for index in selected)
+            and all(0 <= index < len(columns) for index in selected)
+            and selected != list(range(len(columns)))
+        ):
+            indices = list(selected)
+            columns = [columns[index] for index in indices]
+            rows = [[row[index] if index < len(row) else None for index in indices] for row in rows]
     return full_table_fingerprint(kind, columns, rows)

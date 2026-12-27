@@ -1350,7 +1350,7 @@ panel and trace counts. Result views update their residual plot caption.
    intervals (slice 65), ROUT robust nonlinear fitting with outlier removal
    (slice 66), nonlinear parameter comparison between two datasets (slice 67),
    and user-defined equations through the safe evaluator (slice 68).
-4. Phase 4 is complete: parts-of-whole tables with pie/donut graphs, ROC curves, and Bland-Altman plots. Phase 5 is in progress: the Multiple variables table kind, logistic regression, calculated columns, table subsets, and table reshape are complete.
+4. Phase 4 is complete: parts-of-whole tables with pie/donut graphs, ROC curves, and Bland-Altman plots. Phase 5 is in progress: the Multiple variables table kind, logistic regression, calculated columns, table subsets, table reshape, table value reshape, and principal component analysis are complete.
 5. Track Mean/SD/N summary-statistic entry as a later product slice.
 
 ## Known issues / follow-ups
@@ -2602,3 +2602,37 @@ panel and trace counts. Result views update their residual plot caption.
   trimmed matching, formula removal, limits, and validation, plus API tests for
   creation, source immutability, listing, calculated value copy, validation
   errors, and owner scoping.
+
+### Phase 5 — Principal component analysis on Multiple variables tables
+
+- Added analysis `pca` for `multiple_variables` tables. The user picks two or more
+  value columns, the number of components to report, and whether to run Horn's
+  parallel analysis with explicit replicates, percentile, and seed. Rows with a blank
+  or non-numeric selected value are excluded listwise and counted. PCA uses the
+  correlation matrix (columns centered and scaled by sample SD).
+- Results report variable means and sample standard deviations, all positive-component
+  eigenvalues, variance proportions and cumulative proportions, Kaiser retention
+  (eigenvalue > 1), Horn parallel-analysis thresholds and retention, and loadings and
+  scores for the reported components. Eigenvector signs use the deterministic rule
+  that the largest absolute loading is positive, with the first selected variable
+  breaking ties. Components with zero variance are omitted; reported component count
+  is capped at the number of positive components.
+- Added `app/stats/pca.py`, `pca_models.py`, `pca_checks.py`, `pca_summary.py`, and
+  `pca_parallel.py`. Parallel analysis draws seeded standard-normal samples, compares
+  observed eigenvalues with component-wise percentile thresholds (linear
+  interpolation), and rejects requests over 50,000,000 row-column-replicate cells with
+  HTTP 422. Added `app/graphs/pca_plots.py` for scree, loading heatmap, and distance
+  biplot figures (raw scores and unit-length loading arrows, matching R
+  `biplot(prcomp(...), scale = 0)`).
+- Added the analysis to `services/analyses.py`, `services/analysis_registry.py`, the
+  selected-column input fingerprint, and `/api/tables/{table_id}/analyses/pca`.
+- Added golden fixture `backend/tests/golden/pca/` with a base R 4.6.2 generator using
+  `prcomp(..., scale. = TRUE)` and `eigen(cor(...))` for four cases (basic with
+  parallel analysis, small n, missing/non-numeric rows, two columns). Parallel-analysis
+  thresholds are cross-checked with a fixed shared normal matrix; seeded production
+  reproducibility is tested separately. Added unit, plot, fingerprint, and API tests,
+  including saved analyses, validation, constant-column unavailable results, and owner
+  scoping.
+- Added `PcaPanel` and `PcaResultView` on Multiple variables table pages, client types
+  and `computePca`, saved-analysis result rendering, and analysis table/figure exports.
+  Added `docs/stats/pca.md` and updated ADR 0004 and AGENTS.md.

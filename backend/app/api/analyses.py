@@ -121,6 +121,10 @@ from app.stats.parts_of_whole import (
     PartsOfWholeParams,
     PartsOfWholeResult,
 )
+from app.stats.pca_models import (
+    PcaParams,
+    PcaResult,
+)
 from app.stats.repeated_measures_anova import (
     RepeatedMeasuresAnovaParams,
     RepeatedMeasuresAnovaResult,
@@ -436,6 +440,21 @@ def logistic_regression_analysis(
         params,
         LogisticRegressionResult,
     )
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/pca",
+    response_model=PcaResult,
+)
+def pca_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    executor: AnalysisExecutorDep,
+    params: PcaParams,
+) -> PcaResult:
+    table = _get_owned_table(current_user, db, table_id)
+    return _run_analysis(db, executor, table, "pca", params, PcaResult)
 
 
 @router.post(

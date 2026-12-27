@@ -40,6 +40,7 @@ from app.stats.nonlinear_regression_models import NonlinearRegressionParams
 from app.stats.one_sample import OneSampleParams
 from app.stats.one_way_anova import OneWayAnovaParams
 from app.stats.parts_of_whole import PartsOfWholeParams
+from app.stats.pca_models import PcaParams
 from app.stats.repeated_measures_anova import RepeatedMeasuresAnovaParams
 from app.stats.repeated_measures_mixed_model import RepeatedMeasuresMixedModelParams
 from app.stats.repeated_measures_posthoc import RepeatedMeasuresPosthocParams
@@ -209,6 +210,12 @@ ANALYSIS_SPECS: dict[str, AnalysisSpec] = {
         "Logistic regression",
         LogisticRegressionParams,
         analysis_service.logistic_regression_table,
+    ),
+    "pca": AnalysisSpec(
+        "pca",
+        "Principal component analysis",
+        PcaParams,
+        analysis_service.pca_table,
     ),
     "nonlinear-regression": AnalysisSpec(
         "nonlinear-regression",

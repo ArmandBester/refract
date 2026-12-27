@@ -25,6 +25,7 @@ Project -> Data tables (8 kinds) -> Analyses -> Results -> Graphs -> Layouts.
 - Table subsets create a new table in the same project from explicit columns, row selection, and AND conditions through `POST /api/tables/{table_id}/subset`; the source table is unchanged. See `docs/tables/table-subsets.md`.
 - Table reshape creates a new table in the same project with a chosen table kind through `POST /api/tables/{table_id}/reshape`, using an explicit mapping of each source column to a target title, role, and group; the kind may stay the same, rows are copied as they are, and the source table is unchanged. See `docs/tables/table-reshape.md`.
 - Value reshape changes the values layout through `POST /api/tables/{table_id}/wide-to-long` (stacks chosen value columns into a Multiple variables table) and `POST /api/tables/{table_id}/long-to-wide` (turns name values into Grouped table columns); the source table is unchanged and formulas are not kept. See `docs/tables/table-value-reshape.md`.
+- Principal component analysis runs on Multiple variables tables through `POST /api/tables/{table_id}/analyses/pca` with correlation PCA, Kaiser and Horn parallel-analysis retention, and scree, loading, and distance-biplot figures; parallel analysis is limited to 50,000,000 row-column-replicate cells. See `docs/stats/pca.md`.
 
 ## Conventions
 - Layout: backend/app/{api,core,db,models,services,stats,fitting,graphs,io,jobs}, backend/tests/{unit,golden,api}, frontend/, docker/, docs/{adr,stats}.

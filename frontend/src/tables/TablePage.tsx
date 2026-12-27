@@ -51,6 +51,7 @@ import NewmanKeulsPanel from "./NewmanKeulsPanel";
 import VolcanoPanel from "./VolcanoPanel";
 import MultipleLinearRegressionPanel from "./MultipleLinearRegressionPanel";
 import LogisticRegressionPanel from "./LogisticRegressionPanel";
+import PcaPanel from "./PcaPanel";
 import GlobalNonlinearModelComparisonPanel from "./GlobalNonlinearModelComparisonPanel";
 import NonlinearModelComparisonPanel from "./NonlinearModelComparisonPanel";
 import NonlinearParameterComparisonPanel from "./NonlinearParameterComparisonPanel";
@@ -266,11 +267,19 @@ export default function TablePage() {
           <PartsOfWholePanel tableId={table.id} revision={revision} />
         </>
       ) : table.kind === "multiple_variables" ? (
-        <LogisticRegressionPanel
-          tableId={table.id}
-          revision={revision}
-          columns={currentColumns}
-        />
+        <>
+          <LogisticRegressionPanel
+            tableId={table.id}
+            revision={revision}
+            columns={currentColumns}
+          />
+          <PcaPanel
+            key={`${table.id}:${columnsSignature}`}
+            tableId={table.id}
+            revision={revision}
+            columns={currentColumns}
+          />
+        </>
       ) : (
         <>
           <GroupedGraphPanel tableId={table.id} revision={revision} />

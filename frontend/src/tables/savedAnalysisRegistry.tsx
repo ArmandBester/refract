@@ -26,6 +26,7 @@ import type {
   OneSampleResult,
   OneWayAnovaResult,
   PartsOfWholeResult,
+  PcaResult,
   RepeatedMeasuresAnovaResult,
   RepeatedMeasuresMixedModelResult,
   RepeatedMeasuresPosthocResult,
@@ -66,6 +67,7 @@ import NonlinearRegressionResultView from "./NonlinearRegressionResultView";
 import OneSampleResultView from "./OneSampleResultView";
 import OneWayAnovaResultView from "./OneWayAnovaResultView";
 import PartsOfWholeResultView from "./PartsOfWholeResultView";
+import PcaResultView from "./PcaResultView";
 import RepeatedMeasuresAnovaResultView from "./RepeatedMeasuresAnovaResultView";
 import RepeatedMeasuresMixedModelResultView from "./RepeatedMeasuresMixedModelResultView";
 import RepeatedMeasuresPosthocResultView from "./RepeatedMeasuresPosthocResultView";
@@ -148,6 +150,7 @@ const VIEWS: Record<string, (result: unknown) => ReactNode> = {
   "multiple-linear-regression": (result) => (
     <MultipleLinearRegressionResultView result={result as MultipleLinearRegressionResult} />
   ),
+  pca: (result) => <PcaResultView result={result as PcaResult} />,
   "nonlinear-regression": (result) => (
     <NonlinearRegressionResultView result={result as NonlinearRegressionResult} />
   ),

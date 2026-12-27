@@ -30,6 +30,7 @@ EXPECTED_KEYS = {
     "compare-slopes-intercepts",
     "multiple-linear-regression",
     "logistic-regression",
+    "pca",
     "nonlinear-regression",
     "nonlinear-model-comparison",
     "nonlinear-parameter-comparison",
@@ -116,6 +117,32 @@ def test_input_fingerprint_ignores_unselected_columns_for_logistic_regression() 
 
     table.rows[0][1] = "300"
     assert input_fingerprint(table, "logistic-regression", params) != original
+
+
+def test_input_fingerprint_ignores_unselected_columns_for_pca() -> None:
+    table = DataTable(
+        id=1,
+        project_id=1,
+        name="Three columns",
+        kind="multiple_variables",
+        columns=[
+            {"title": "A", "role": "value", "group": None},
+            {"title": "B", "role": "value", "group": None},
+            {"title": "Unused", "role": "value", "group": None},
+        ],
+        rows=[["1", "3", "5"], ["2", "4", "6"]],
+    )
+    params = {"column_indices": [0, 1]}
+    original = input_fingerprint(table, "pca", params)
+
+    table.rows[0][2] = "500"
+    assert input_fingerprint(table, "pca", params) == original
+
+    table.columns[2] = {"title": "Renamed", "role": "value", "group": None}
+    assert input_fingerprint(table, "pca", params) == original
+
+    table.rows[0][1] = "300"
+    assert input_fingerprint(table, "pca", params) != original
 
 
 def test_input_fingerprint_ignores_unrelated_column_for_two_group() -> None:

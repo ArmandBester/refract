@@ -9,6 +9,11 @@ from app.graphs.nonlinear_fit_plots import (
     build_global_fit_plot,
     build_model_comparison_plot,
 )
+from app.graphs.pca_plots import (
+    build_pca_biplot,
+    build_pca_loadings_plot,
+    build_pca_scree_plot,
+)
 from app.graphs.residual_plots import (
     build_comparison_residual_plot,
     build_fit_residual_plot,
@@ -200,6 +205,13 @@ from app.stats.parts_of_whole import (
     PartsOfWholeParams,
     PartsOfWholeResult,
     compute_parts_of_whole,
+)
+from app.stats.pca import compute_pca
+from app.stats.pca_models import (
+    PcaColumn,
+    PcaInput,
+    PcaParams,
+    PcaResult,
 )
 from app.stats.repeated_measures_anova import (
     RepeatedMeasuresAnovaColumn,
@@ -1243,6 +1255,38 @@ def logistic_regression_table(
     return compute_logistic_regression(table_to_logistic_regression_input(table), params)
 
 
+def table_to_pca_input(table: DataTable) -> PcaInput:
+    columns: list[PcaColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        columns.append(
+            PcaColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+            )
+        )
+    return PcaInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def pca_table(table: DataTable, params: PcaParams) -> PcaResult:
+    """Run correlation PCA on a Multiple variables table snapshot and build plots."""
+    result = compute_pca(table_to_pca_input(table), params)
+    return _with_plots(
+        result,
+        {
+            "scree_plot": build_pca_scree_plot(result),
+            "loadings_plot": build_pca_loadings_plot(result),
+            "biplot": build_pca_biplot(result),
+        },
+    )
+
+
 def table_to_nonlinear_regression_input(
     table: DataTable,
 ) -> NonlinearRegressionInput:
@@ -1383,6 +1427,7 @@ __all__ = [
     "kruskal_wallis_table",
     "multiple_linear_regression_table",
     "logistic_regression_table",
+    "pca_table",
     "multiple_t_table",
     "global_nonlinear_model_comparison_table",
     "nonlinear_model_comparison_table",
@@ -1404,6 +1449,7 @@ __all__ = [
     "table_to_kruskal_wallis_input",
     "table_to_multiple_linear_regression_input",
     "table_to_logistic_regression_input",
+    "table_to_pca_input",
     "table_to_multiple_t_input",
     "table_to_nonlinear_parameter_comparison_input",
     "table_to_nonlinear_regression_input",
