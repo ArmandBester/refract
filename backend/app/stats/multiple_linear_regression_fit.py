@@ -187,7 +187,7 @@ def fit_multiple_linear(
             )
         )
 
-    r_squared = 1.0 - rss_scaled / tss_scaled if tss_scaled > 0 else None
+    r_squared = max(0.0, 1.0 - rss_scaled / tss_scaled) if tss_scaled > 0 else None
     adjusted_r_squared = 1.0 - (1.0 - r_squared) * (n - 1) / df if r_squared is not None else None
     f_statistic = (
         ((tss_scaled - rss_scaled) / k) / (rss_scaled / df)

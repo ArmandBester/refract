@@ -565,6 +565,13 @@ def test_interpolation_targets_are_validated() -> None:
         NonlinearRegressionParams(equation="linear", interpolation_y=[float("nan")])
 
 
+def test_r_squared_is_clamped_to_zero_for_rounding_noise() -> None:
+    rows = [["0", "1e-12"], ["1", "1.5"], ["2", "0.0"]]
+    fit = compute(rows, equation="linear").y_results[0].fit
+    assert fit.available is True
+    assert fit.r_squared == 0.0
+
+
 def test_weighted_fit_uses_weights_and_echoes_choice() -> None:
     ys = [2.1, 3.9, 6.2, 7.8, 10.1, 12.2]
     rows = [[str(index + 1), str(y)] for index, y in enumerate(ys)]

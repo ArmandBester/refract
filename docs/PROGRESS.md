@@ -2652,4 +2652,10 @@ panel and trace counts. Result views update their residual plot caption.
   rounding noise cannot produce a value below the valid lower bound. Added a fixed
   unit test for the failing case `[1e-12, 1.5, 0.0]` and documented the clamp in
   `docs/stats/simple-linear-regression.md`.
+- Multiple linear regression now clamps R squared to at least zero. Weighted
+  nonlinear R squared clamps only tiny negative rounding values to zero, because
+  nonlinear models can legitimately fit worse than the weighted mean. Added fixed
+  unit tests for a 5-row multiple regression design and for the nonlinear linear
+  equation on the cancellation data, and updated the multiple linear regression,
+  nonlinear regression, and nonlinear model comparison docs.
 - The full backend test suite passes on commit `09ac8f3`.

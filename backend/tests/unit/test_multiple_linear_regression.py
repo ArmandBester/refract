@@ -76,6 +76,19 @@ def test_known_plane_coefficients() -> None:
     assert all(abs(residual) < 1e-9 for residual in result.y_results[0].diagnostics.residuals)
 
 
+def test_r_squared_is_clamped_to_zero_for_rounding_noise() -> None:
+    rows = [
+        ["0", "1", "0.1"],
+        ["1", "0", "1.5"],
+        ["2", "0", "0.1"],
+        ["3", "0", "1.5"],
+        ["4", "-1", "0.1"],
+    ]
+    fit = compute(rows).y_results[0].regression
+    assert fit.available
+    assert fit.r_squared == 0.0
+
+
 def test_missing_and_non_numeric_rows_are_listwise_per_y() -> None:
     inp = MultipleLinearRegressionInput(
         table_id=1,

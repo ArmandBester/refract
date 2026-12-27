@@ -32,7 +32,7 @@ Both models are fitted with the same nonlinear least-squares engine as nonlinear
 - `available`, equation key/label/formula, `n`, `parameter_count`, `fitted_parameter_count`, residual degrees of freedom, and resolved initial values. A custom equation has key `custom`, label `user-defined equation`, and formula `Y = <expression>`.
 - Parameter table: estimate, standard error, t statistic, p-value, confidence interval at `confidence_level`, and a `fixed` flag.
 - `observations`: valid X-Y pairs used by the fit (after weighting exclusions) as `{x, y}` points. `curve`: 100 equally spaced points over the observed X range with the fitted curve values. `residual_points`: one point per fitted pair with observed `x`, `fitted`, raw `residual = y - fitted`, and `standardized_residual = sqrt(w) * residual / residual_standard_error`.
-- Weighted residual sum of squares `rss = sum(w_i * (y_i - fitted_i)^2)`, weighted R squared around the weighted mean, adjusted R squared, and weighted residual standard error.
+- Weighted residual sum of squares `rss = sum(w_i * (y_i - fitted_i)^2)`, weighted R squared around the weighted mean (tiny negative rounding values clamped to `0`; larger negative values are kept), adjusted R squared, and weighted residual standard error.
 - `aic` and `aicc` with the base R `AIC(fit)` convention for Gaussian `nls`: R counts the residual variance as one parameter, so `K = fitted_parameter_count + 1`. The base R `logLik.nls` formula uses weighted residuals and the sum of log weights:
 
   `AIC = n * (log(2*pi) + 1 - log(n) - sum(log(w_i)) / n + log(WRSS)) + 2*K`

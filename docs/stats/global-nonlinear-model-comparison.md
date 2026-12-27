@@ -74,8 +74,10 @@ fitted parameter count, and `df = N - P`. For each model the result reports:
 - Parameter table entries: estimate, standard error from
   `inv(J'J) * WRSS / df` with weighted Jacobian `J`, t statistic, p-value,
   confidence interval at `confidence_level`, and a `fixed` flag.
-- Weighted pooled RSS, pooled weighted R squared around the weighted mean,
-  adjusted R squared, and residual standard error.
+- Weighted pooled RSS, pooled weighted R squared around the weighted mean
+  (tiny negative rounding values clamped to `0`; larger negative values are
+  kept), adjusted R squared, and residual standard error. Per-Y R squared uses
+  the same clamp.
 - `aic` and `aicc` using the same base R `AIC(fit)` convention as nonlinear
   model comparison: `K = fitted_parameter_count + 1` and
 

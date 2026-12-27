@@ -102,7 +102,13 @@ def weighted_fit_stats(
     rss = float(np.sum(weights * residuals**2))
     weighted_mean = float(np.sum(weights * ys) / np.sum(weights))
     tss = float(np.sum(weights * (ys - weighted_mean) ** 2))
-    return rss, (1.0 - rss / tss if tss > 0.0 else None)
+    if tss <= 0.0:
+        return rss, None
+    r_squared = 1.0 - rss / tss
+    # Nonlinear fits can be worse than the weighted mean; only absorb rounding noise.
+    if -1e-12 < r_squared < 0.0:
+        r_squared = 0.0
+    return rss, r_squared
 
 
 __all__ = [
