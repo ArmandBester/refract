@@ -17,8 +17,9 @@ from app.graphs.survival_models import (
     MAX_SURVIVAL_SERIES_COLORS,
     SurvivalGraphParams,
     SurvivalGraphResult,
+    SurvivalGraphStyle,
 )
-from app.stats.survival import _format_p_value, _format_statistic
+from app.stats.survival import format_p_value, format_statistic
 from app.stats.survival_models import (
     KaplanMeierCurve,
     KaplanMeierPoint,
@@ -106,8 +107,7 @@ def _escaped_lines(lines: list[str]) -> str:
     return "<br>".join(escape_text(line) for line in lines)
 
 
-def _annotation_payload(text: str, style: Any) -> tuple[dict[str, Any], int]:
-
+def _annotation_payload(text: str, style: SurvivalGraphStyle) -> tuple[dict[str, Any], int]:
     lines = _wrap_lines(text, _scaled_max_chars(style.font_size, _ANNOTATION_MAX_CHARS))
     payload = {
         "text": _escaped_lines(lines),
@@ -262,7 +262,7 @@ def compute_survival_graph(
                 if curve.median_survival is None:
                     parts.append(f"{curve.group} = not reached")
                 else:
-                    parts.append(f"{curve.group} = {_format_statistic(curve.median_survival)}")
+                    parts.append(f"{curve.group} = {format_statistic(curve.median_survival)}")
             text = "Median survival: " + ", ".join(parts)
             annotation, line_count = _annotation_payload(text, style)
             annotations.append(annotation)
@@ -277,9 +277,9 @@ def compute_survival_graph(
             ):
                 text = (
                     f"Log-rank: \u03c7\u00b2 = "
-                    f"{_format_statistic(log_rank.statistic)}, "
+                    f"{format_statistic(log_rank.statistic)}, "
                     f"df = {log_rank.df}, "
-                    f"p = {_format_p_value(log_rank.p_value)}"
+                    f"p = {format_p_value(log_rank.p_value)}"
                 )
             else:
                 text = "Log-rank test: not available"

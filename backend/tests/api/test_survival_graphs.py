@@ -229,6 +229,26 @@ def test_survival_settings_roundtrip_and_reset(app_factory) -> None:
         assert cleared.json() == {"table_id": table_id, "params": defaults, "saved": False}
 
 
+def test_survival_graph_endpoint_includes_annotations_when_enabled(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id, rows=_rows())
+        response = client.post(
+            f"/api/tables/{table['id']}/graphs/survival",
+            json={"show_median_annotations": True, "show_log_rank_annotation": True},
+        )
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert result["params"]["show_median_annotations"] is True
+        assert result["params"]["show_log_rank_annotation"] is True
+        annotations = result["figure"]["layout"]["annotations"]
+        assert len(annotations) == 2
+        assert annotations[0]["text"] == "Median survival: A = 3, B = 7"
+        assert annotations[1]["text"].startswith("Log-rank: ")
+        assert "df = 1, p = " in annotations[1]["text"]
+        assert all(annotation["showarrow"] is False for annotation in annotations)
+
+
 def test_survival_graph_export_matches_displayed_figure(app_factory, monkeypatch) -> None:
     original = survival_service.render_graph_export
     captured: list[object] = []

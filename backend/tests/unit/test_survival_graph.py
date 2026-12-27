@@ -12,9 +12,9 @@ from app.stats.survival import (
     SurvivalColumn,
     SurvivalInput,
     SurvivalParams,
-    _format_p_value,
-    _format_statistic,
     compute_survival,
+    format_p_value,
+    format_statistic,
 )
 
 
@@ -176,8 +176,8 @@ def test_survival_graph_median_and_log_rank_annotations() -> None:
     assert annotations[0]["text"] == "Median survival: A = 3, B = 2"
     log_rank = analysis.log_rank
     expected_log_rank = (
-        f"Log-rank: \u03c7\u00b2 = {_format_statistic(log_rank.statistic)}, "
-        f"df = {log_rank.df}, p = {_format_p_value(log_rank.p_value)}"
+        f"Log-rank: \u03c7\u00b2 = {format_statistic(log_rank.statistic)}, "
+        f"df = {log_rank.df}, p = {format_p_value(log_rank.p_value)}"
     )
     assert annotations[1]["text"] == expected_log_rank
     assert annotations[0]["xref"] == "paper"
@@ -210,5 +210,5 @@ def test_survival_graph_median_annotation_escapes_group_once() -> None:
     median = analysis.curves[0].median_survival
     assert median is not None
     assert annotations[0]["text"] == (
-        f"Median survival: A &amp; &lt;B&gt; = {_format_statistic(median)}"
+        f"Median survival: A &amp; &lt;B&gt; = {format_statistic(median)}"
     )

@@ -399,7 +399,7 @@ def _build_checks(result: SurvivalResult) -> list[AssumptionCheck]:
     return checks
 
 
-def _format_statistic(value: float | None) -> str:
+def format_statistic(value: float | None) -> str:
     if value is None or not math.isfinite(value):
         return "not available"
     if value == 0.0:
@@ -409,7 +409,7 @@ def _format_statistic(value: float | None) -> str:
     return f"{value:.6g}"
 
 
-def _format_p_value(value: float | None) -> str:
+def format_p_value(value: float | None) -> str:
     if value is None or not math.isfinite(value):
         return "not available"
     if value < 0.0001:
@@ -428,7 +428,7 @@ def _build_summary(result: SurvivalResult) -> str:
         f"across {result.rows.groups} group(s)."
     ]
     medians = ", ".join(
-        f"{curve.group} = {_format_statistic(curve.median_survival)}"
+        f"{curve.group} = {format_statistic(curve.median_survival)}"
         if curve.median_survival is not None
         else f"{curve.group} not reached"
         for curve in result.curves
@@ -444,8 +444,8 @@ def _build_summary(result: SurvivalResult) -> str:
         )
         parts.append(
             f"The log-rank test for a difference between groups is {decision} at "
-            f"alpha = {alpha} (chi-square = {_format_statistic(log_rank.statistic)}, "
-            f"df = {log_rank.df}, p = {_format_p_value(log_rank.p_value)})."
+            f"alpha = {alpha} (chi-square = {format_statistic(log_rank.statistic)}, "
+            f"df = {log_rank.df}, p = {format_p_value(log_rank.p_value)})."
         )
     else:
         parts.append(f"The log-rank test is not available: {log_rank.note}")
@@ -458,8 +458,8 @@ def _build_summary(result: SurvivalResult) -> str:
         )
         parts.append(
             f"The log-rank trend test across group scores is {decision} at "
-            f"alpha = {alpha} (chi-square = {_format_statistic(trend.statistic)}, "
-            f"df = {trend.df}, p = {_format_p_value(trend.p_value)})."
+            f"alpha = {alpha} (chi-square = {format_statistic(trend.statistic)}, "
+            f"df = {trend.df}, p = {format_p_value(trend.p_value)})."
         )
     else:
         parts.append(f"The log-rank trend test is not available: {trend.note}")
@@ -534,6 +534,8 @@ __all__ = [
     "SurvivalInputError",
     "SurvivalParams",
     "SurvivalResult",
+    "format_p_value",
+    "format_statistic",
     "compute_survival",
     "parse_survival_input",
 ]
