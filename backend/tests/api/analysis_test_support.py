@@ -6,6 +6,10 @@ from app.models import AnalysisCache
 from app.services.analysis_registry import ANALYSIS_SPECS, AnalysisSpec
 
 
+def memory_limit_rows() -> list[list[str]]:
+    return [[str(i)] for i in range(2000)]
+
+
 def disable_analysis_run(monkeypatch, *keys: str) -> list[str]:
     parent_calls: list[str] = []
 

@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 
 from app.models import AnalysisCache
 from app.services.analysis_registry import ANALYSIS_SPECS, AnalysisSpec
+from tests.api.analysis_test_support import memory_limit_rows
 
 
 @pytest.fixture
@@ -12,7 +13,7 @@ def app_factory(both_backends_app_factory):
     return both_backends_app_factory
 
 
-def _create_table(client) -> dict:
+def _create_table(client, rows: list[list[str]] | None = None) -> dict:
     project = client.post("/api/projects", json={"name": "Process pool"})
     assert project.status_code == 201
     created = client.post(
@@ -27,7 +28,7 @@ def _create_table(client) -> dict:
     table_id = created.json()["id"]
     updated = client.patch(
         f"/api/tables/{table_id}",
-        json={"rows": [["1"], ["2"], ["4"]]},
+        json={"rows": rows if rows is not None else [["1"], ["2"], ["4"]]},
     )
     assert updated.status_code == 200
     return updated.json()
@@ -78,7 +79,7 @@ def test_analysis_timeout_returns_504(app_factory) -> None:
 
 def test_analysis_memory_limit_returns_503(app_factory) -> None:
     with app_factory("single_user", analysis_memory_limit_mb=1) as client:
-        table = _create_table(client)
+        table = _create_table(client, memory_limit_rows())
         response = client.post(f"/api/tables/{table['id']}/analyses/descriptive")
         assert response.status_code == 503
         assert "memory limit" in response.json()["detail"]

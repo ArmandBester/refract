@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import pytest
 
-from tests.api.analysis_test_support import analysis_cache_count, disable_analysis_run
+from tests.api.analysis_test_support import (
+    analysis_cache_count,
+    disable_analysis_run,
+    memory_limit_rows,
+)
 
 
 @pytest.fixture
@@ -383,7 +387,7 @@ def test_column_graph_maps_analysis_timeout_and_memory_failure(app_factory) -> N
 
     with app_factory("single_user", analysis_memory_limit_mb=1) as client:
         project_id = _create_project(client)
-        table = _create_table(client, project_id, rows=[["1"], ["2"], ["4"]])
+        table = _create_table(client, project_id, rows=memory_limit_rows())
         response = client.post(f"/api/tables/{table['id']}/graphs/column")
         assert response.status_code == 503
         assert "memory limit" in response.json()["detail"]

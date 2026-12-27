@@ -6,6 +6,8 @@ from typing import Any
 
 import pytest
 
+from tests.api.analysis_test_support import memory_limit_rows
+
 
 @pytest.fixture
 def app_factory(both_backends_app_factory):
@@ -178,7 +180,7 @@ def test_async_job_timeout_and_memory_failures(app_factory) -> None:
         assert client.get(f"/api/analysis-jobs/{created['id']}/result").status_code == 504
 
     with app_factory("single_user", analysis_memory_limit_mb=1) as client:
-        table = _create_table(client)
+        table = _create_table(client, rows=memory_limit_rows())
         created = _create_job(client, table["id"])
         events = _stream_events(client, created["id"])
         assert events[-1][0] == "error"
