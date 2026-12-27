@@ -2317,3 +2317,32 @@ panel and trace counts. Result views update their residual plot caption.
   validation, saved analyses, jobs, and owner scoping.
 - Documented formulas, reference, and limits in `docs/stats/cox.md`; updated
   `docs/stats/survival.md` and ADR 0004.
+
+### Phase 4 — Survival tables: Kaplan-Meier confidence bands and at-risk table
+
+- Added `show_confidence_bands` and `show_at_risk_table` to
+  `SurvivalGraphParams`, both defaulting to `false`. Bands reuse the survival
+  analysis `ci_lower`/`ci_upper` as shaded step bands with no separate
+  confidence level. The at-risk table is a Plotly table trace under a shortened
+  y-axis domain.
+- Added checkboxes and state for both options in `SurvivalGraphPanel`, and
+  updated `SurvivalGraphParams` in the frontend API client.
+- Added unit and API tests for band and table traces, updated golden graph
+  tests and default-params checks, and updated `docs/stats/survival.md` and
+  ADR 0005.
+
+### Phase 4 — Survival tables: Kaplan-Meier annotations
+
+- Added `show_median_annotations` and `show_log_rank_annotation` to
+  `SurvivalGraphParams`, both defaulting to `false`. The annotations reuse the
+  survival analysis medians and log-rank result and sit at the top-left in
+  paper coordinates, with the median above the log-rank line. Unreached medians
+  show `not reached`; an unavailable log-rank test shows
+  `Log-rank test: not available`. Annotation text reuses the existing
+  statistic and p-value formatters.
+- Added annotation checkboxes to `SurvivalGraphPanel`, unit tests for
+  annotation text, defaults, unreached medians, and unavailable log-rank
+  results, and updated API tests, `docs/stats/survival.md`, and ADR 0005.
+- Fixed double escaping of group names in the median annotation: the text is
+  built unescaped and the annotation helper escapes each line once. Added a
+  test with a group name containing `&` and angle brackets.
