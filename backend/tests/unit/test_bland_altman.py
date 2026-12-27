@@ -201,6 +201,24 @@ def test_bland_altman_unavailable_and_extreme_values() -> None:
     assert "too large" in pairs_check.detail
     json.dumps(extreme.model_dump(), allow_nan=False)
 
+    extreme_three = compute_bland_altman(
+        _input(
+            [
+                ["1e308", "-1e308"],
+                ["-1e308", "1e308"],
+                ["1e308", "-1e308"],
+            ]
+        ),
+        BlandAltmanParams(),
+    )
+    assert extreme_three.available is False
+    assert extreme_three.proportional_available is False
+    extreme_check = next(
+        check for check in extreme_three.checks if check.name == "Proportional bias"
+    )
+    assert extreme_check.status == "not_applicable"
+    assert "too large" in extreme_check.detail
+
 
 def test_bland_altman_validation_errors() -> None:
     for kwargs in (

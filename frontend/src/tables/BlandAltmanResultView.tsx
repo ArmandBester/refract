@@ -139,6 +139,10 @@ export default function BlandAltmanResultView({
                   <dd>{formatNumber(result.proportional_slope)}</dd>
                 </div>
                 <div>
+                  <dt>Intercept</dt>
+                  <dd>{formatNumber(result.proportional_intercept)}</dd>
+                </div>
+                <div>
                   <dt>Slope standard error</dt>
                   <dd>{formatNumber(result.proportional_slope_standard_error)}</dd>
                 </div>

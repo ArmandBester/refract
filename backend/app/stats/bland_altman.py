@@ -337,6 +337,11 @@ def compute_bland_altman(
             df = None
             points = []
             notes.append("The values are too large to compute finite Bland-Altman statistics.")
+            if n >= 3:
+                proportional_reason = (
+                    "The proportional bias test is not available because the "
+                    "Bland-Altman statistics are too large."
+                )
         if available:
             if n < 3:
                 notes.append(proportional_reason)

@@ -19,7 +19,7 @@ option; to swap the reference and comparison, swap the column roles.
 
 | Option | Default | Allowed | Meaning |
 | --- | --- | --- | --- |
-| `confidence_level` | `0.95` | greater than 0, less than 1 | Confidence level for the bias CI, limits of agreement, and their CIs |
+| `confidence_level` | `0.95` | greater than 0, less than 1 | Confidence level for the bias CI, limits of agreement, their CIs, and the proportional bias slope CI |
 | `alpha` | `0.05` | greater than 0, less than 1 | Significance level for the bias = 0 and proportional bias wording in the summary and checks |
 
 All options are echoed in `result.params`.
