@@ -35,6 +35,7 @@ const DEFAULT_PARAMS: BlandAltmanGraphParams = {
   show_loa_lines: true,
   show_zero_line: true,
   show_annotations: true,
+  show_proportional_bias_annotation: false,
   style: DEFAULT_BLAND_ALTMAN_STYLE,
 };
 
@@ -96,6 +97,9 @@ function BlandAltmanGraphPanelContent({
   const [showAnnotationsDraft, setShowAnnotationsDraft] = useState(
     initialParams.show_annotations,
   );
+  const [showProportionalDraft, setShowProportionalDraft] = useState(
+    initialParams.show_proportional_bias_annotation,
+  );
   const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
     styleToDraft(initialParams.style),
   );
@@ -141,6 +145,7 @@ function BlandAltmanGraphPanelContent({
       show_loa_lines: showLoaDraft,
       show_zero_line: showZeroDraft,
       show_annotations: showAnnotationsDraft,
+      show_proportional_bias_annotation: showProportionalDraft,
       style: parsedStyle.style,
     };
     setFormError(null);
@@ -174,6 +179,7 @@ function BlandAltmanGraphPanelContent({
         setShowLoaDraft(defaults.show_loa_lines);
         setShowZeroDraft(defaults.show_zero_line);
         setShowAnnotationsDraft(defaults.show_annotations);
+        setShowProportionalDraft(defaults.show_proportional_bias_annotation);
         setStyleDraft(styleToDraft(defaults.style));
         setApplied(defaults);
         queryClient.setQueryData(["bland-altman-graph-settings", tableId], cleared);
@@ -276,6 +282,17 @@ function BlandAltmanGraphPanelContent({
               Summary annotation
             </label>
           </div>
+          <div>
+            <label htmlFor="bland-altman-graph-proportional" className="inline-check">
+              <input
+                id="bland-altman-graph-proportional"
+                type="checkbox"
+                checked={showProportionalDraft}
+                onChange={(event) => setShowProportionalDraft(event.target.checked)}
+              />
+              Proportional bias annotation
+            </label>
+          </div>
         </div>
 
         <GraphStyleControls
@@ -316,7 +333,8 @@ function BlandAltmanGraphPanelContent({
             {data.params.show_bias_line ? "on" : "off"}, limit lines{" "}
             {data.params.show_loa_lines ? "on" : "off"}, zero line{" "}
             {data.params.show_zero_line ? "on" : "off"}, summary annotation{" "}
-            {data.params.show_annotations ? "on" : "off"}.
+            {data.params.show_annotations ? "on" : "off"}, proportional bias annotation{" "}
+            {data.params.show_proportional_bias_annotation ? "on" : "off"}.
           </p>
           <PlotlyChart figure={data.figure} />
           <GraphExportControls

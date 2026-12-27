@@ -16,6 +16,7 @@ result.
 | `show_loa_lines` | `true` | boolean | Draw the horizontal lower and upper limit-of-agreement lines |
 | `show_zero_line` | `true` | boolean | Draw the dotted horizontal zero-difference line |
 | `show_annotations` | `true` | boolean | Add the bias and limits-of-agreement text at the top left |
+| `show_proportional_bias_annotation` | `false` | boolean | Add the proportional bias slope and p-value line to the top-left annotation |
 | `style` | `BlandAltmanGraphStyle` defaults | | Shared graph style plus `line_width` (0.5–10, default 2) |
 
 `BlandAltmanGraphStyle` sets default axis titles `Mean of measurements` and
@@ -32,7 +33,12 @@ result.
   - bias line: solid `style.color` with `style.line_width`;
   - limits of agreement: dashed `style.color` with `style.line_width`.
 - The top-left annotation shows `Bias = ...` and `LoA = lower to upper` (or
-  `Bland-Altman: not available` when the analysis is unavailable). User text is
+  `Bland-Altman: not available` when the analysis is unavailable). When
+  `show_proportional_bias_annotation` is true, it adds
+  `Proportional bias: slope = ..., p = ...` (or
+  `Proportional bias: slope = ..., p not available`, or
+  `Proportional bias: not available` when the check is unavailable). The
+  annotation appears when either annotation option is on. User text is
   HTML-escaped.
 - An unavailable analysis returns no points and no line shapes and adds the note
   `The Bland-Altman analysis is not available, so the graph has no points.`

@@ -36,6 +36,7 @@ _ROWS: list[list[str | None]] = [["1", "2"], ["2", "4"], ["3", "5"], ["4", "7"]]
 def test_bland_altman_graph_defaults_points_lines_and_axes() -> None:
     result = compute_bland_altman_graph(_analysis(_ROWS), BlandAltmanGraphParams())
     assert result.params == BlandAltmanGraphParams()
+    assert result.params.show_proportional_bias_annotation is False
     assert result.bias == pytest.approx(2.0)
     assert result.notes == []
     assert len(result.figure.data) == 1
@@ -65,8 +66,27 @@ def test_bland_altman_graph_defaults_points_lines_and_axes() -> None:
     assert layout["yaxis"]["title"]["text"] == "Difference (Y - X)"
     annotation = layout["annotations"][0]
     assert annotation["text"].startswith("Bias = 2<br>LoA = ")
+    assert "Proportional bias" not in annotation["text"]
     assert annotation["showarrow"] is False
     json.dumps(result.model_dump(), allow_nan=False)
+
+    annotated = compute_bland_altman_graph(
+        _analysis(_ROWS),
+        BlandAltmanGraphParams(show_proportional_bias_annotation=True),
+    )
+    text = annotated.figure.layout["annotations"][0]["text"]
+    assert text.startswith("Bias = 2<br>LoA = ")
+    assert "<br>Proportional bias: slope = 0.4706, p = " in text
+
+    proportional_only = compute_bland_altman_graph(
+        _analysis(_ROWS),
+        BlandAltmanGraphParams(
+            show_annotations=False,
+            show_proportional_bias_annotation=True,
+        ),
+    )
+    only_text = proportional_only.figure.layout["annotations"][0]["text"]
+    assert only_text.startswith("Proportional bias: slope = 0.4706, p = ")
 
 
 def test_bland_altman_graph_options_and_style() -> None:
@@ -118,6 +138,14 @@ def test_bland_altman_graph_unavailable_analysis() -> None:
     assert result.figure.layout["annotations"][0]["text"] == "Bland-Altman: not available"
     assert any("not available" in note for note in result.notes)
     assert result.bias is None
+
+    with_proportional = compute_bland_altman_graph(
+        _analysis([["1", "2"]]),
+        BlandAltmanGraphParams(show_proportional_bias_annotation=True),
+    )
+    assert with_proportional.figure.layout["annotations"][0]["text"] == (
+        "Bland-Altman: not available<br>Proportional bias: not available"
+    )
 
 
 def test_bland_altman_graph_validation_and_table_kind() -> None:

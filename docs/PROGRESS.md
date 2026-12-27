@@ -2448,3 +2448,23 @@ panel and trace counts. Result views update their residual plot caption.
   analyses, jobs, and owner scoping. Documented formulas, reference, and limits in
   `docs/stats/bland-altman.md` and `docs/graphs/bland-altman.md`; updated ADR 0004,
   0005, 0006, and 0007.
+
+### Phase 4 — Bland-Altman proportional bias check
+
+- Added a proportional bias check to `compute_bland_altman`: ordinary least
+  squares regression of the differences on the pair means with slope, intercept,
+  slope standard error, slope confidence interval, t, df `n - 2`, and p-value
+  for zero slope, using the existing `confidence_level` and `alpha`.
+  `proportional_available` is false with a note when there are fewer than three
+  pairs, the pair means have zero variance, or values overflow. Zero residuals
+  keep slope, intercept, and interval with slope SE 0 and null t/p. Added a
+  Proportional bias check and summary sentence.
+- Extended the R golden fixture with `proportional_bias.csv`, `equal_means.csv`,
+  and `three_pairs.csv`; `generate.R` uses base R `lm`, `summary`, and `confint`.
+  The golden test was extended first and now covers 12 cases.
+- Added `show_proportional_bias_annotation` (default false) to
+  `BlandAltmanGraphParams` and the graph annotation, with a checkbox in
+  `BlandAltmanGraphPanel`. Added the proportional bias table to
+  `BlandAltmanResultView` and updated unit, graph, and API tests and
+  `docs/stats/bland-altman.md`, `docs/graphs/bland-altman.md`, ADR 0004, and
+  ADR 0005.

@@ -15,12 +15,32 @@ __all__ = ["compute_bland_altman_graph"]
 _ZERO_COLOR = "#9aa5b1"
 
 
-def _annotation_text(analysis: BlandAltmanResult) -> str:
-    if not analysis.available or analysis.bias is None:
-        return escape_text("Bland-Altman: not available")
-    lines = [f"Bias = {analysis.bias:.4g}"]
-    if analysis.lower_loa is not None and analysis.upper_loa is not None:
-        lines.append(f"LoA = {analysis.lower_loa:.4g} to {analysis.upper_loa:.4g}")
+def _annotation_text(
+    analysis: BlandAltmanResult, *, include_summary: bool, include_proportional: bool
+) -> str | None:
+    lines: list[str] = []
+    if include_summary:
+        if not analysis.available or analysis.bias is None:
+            lines.append("Bland-Altman: not available")
+        else:
+            lines.append(f"Bias = {analysis.bias:.4g}")
+            if analysis.lower_loa is not None and analysis.upper_loa is not None:
+                lines.append(f"LoA = {analysis.lower_loa:.4g} to {analysis.upper_loa:.4g}")
+    if include_proportional:
+        if analysis.proportional_available and analysis.proportional_slope is not None:
+            if analysis.proportional_p_value is not None:
+                lines.append(
+                    f"Proportional bias: slope = {analysis.proportional_slope:.4g}, "
+                    f"p = {analysis.proportional_p_value:.4g}"
+                )
+            else:
+                lines.append(
+                    f"Proportional bias: slope = {analysis.proportional_slope:.4g}, p not available"
+                )
+        else:
+            lines.append("Proportional bias: not available")
+    if not lines:
+        return None
     return "<br>".join(escape_text(line) for line in lines)
 
 
@@ -81,10 +101,15 @@ def compute_bland_altman_graph(
     else:
         notes.append("The Bland-Altman analysis is not available, so the graph has no points.")
     layout = continuous_layout(style, shapes=shapes or None)
-    if params.show_annotations:
+    annotation_text = _annotation_text(
+        analysis,
+        include_summary=params.show_annotations,
+        include_proportional=params.show_proportional_bias_annotation,
+    )
+    if annotation_text is not None:
         layout["annotations"] = [
             {
-                "text": _annotation_text(analysis),
+                "text": annotation_text,
                 "xref": "paper",
                 "yref": "paper",
                 "x": 0.02,

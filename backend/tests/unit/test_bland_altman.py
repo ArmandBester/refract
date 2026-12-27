@@ -69,13 +69,25 @@ def test_bland_altman_defaults_and_summary() -> None:
     assert "statistically different from zero" in result.summary
     assert "limits of agreement" in result.summary
     assert result.notes == []
+    assert result.proportional_available is True
+    assert result.proportional_slope == pytest.approx(4.0 / 8.5)
+    assert result.proportional_intercept == pytest.approx(2.0 - (4.0 / 8.5) * 3.5)
+    assert result.proportional_slope_standard_error is not None
+    assert result.proportional_slope_ci_lower < result.proportional_slope
+    assert result.proportional_slope_ci_upper > result.proportional_slope
+    assert result.proportional_t is not None and result.proportional_t > 0
+    assert result.proportional_df == 2
+    assert result.proportional_p_value is not None and result.proportional_p_value < 0.05
+    assert "Proportional bias check" in result.summary
     assert [check.name for check in result.checks] == [
         "Numeric data",
         "Complete pairs",
+        "Proportional bias",
         "Independent pairs",
     ]
     assert all(check.status == "passed" for check in result.checks[:2])
-    assert result.checks[2].status == "not_applicable"
+    assert result.checks[2].status == "warning"
+    assert result.checks[3].status == "not_applicable"
     json.dumps(result.model_dump(), allow_nan=False)
 
 
@@ -89,10 +101,16 @@ def test_bland_altman_confidence_level_and_alpha_are_used() -> None:
     default_ci_width = default.bias_ci_upper - default.bias_ci_lower
     narrow_ci_width = narrow.bias_ci_upper - narrow.bias_ci_lower
     assert narrow_ci_width < default_ci_width
+    default_slope_width = default.proportional_slope_ci_upper - default.proportional_slope_ci_lower
+    narrow_slope_width = narrow.proportional_slope_ci_upper - narrow.proportional_slope_ci_lower
+    assert narrow_slope_width < default_slope_width
 
     strict = compute_bland_altman(_input(_ROWS), BlandAltmanParams(alpha=0.01))
     assert strict.bias_p_value == pytest.approx(default.bias_p_value)
+    assert strict.proportional_p_value == pytest.approx(default.proportional_p_value)
     assert "not statistically different from zero" in strict.summary
+    proportional_check = next(check for check in strict.checks if check.name == "Proportional bias")
+    assert proportional_check.status == "passed"
 
 
 def test_bland_altman_zero_sd_and_missing_pairs() -> None:
@@ -111,6 +129,15 @@ def test_bland_altman_zero_sd_and_missing_pairs() -> None:
     assert zero_sd.bias_p_value is None
     assert any("standard deviation of the differences is zero" in note for note in zero_sd.notes)
     assert "not available" in zero_sd.summary
+    assert zero_sd.proportional_available is True
+    assert zero_sd.proportional_slope == pytest.approx(0.0)
+    assert zero_sd.proportional_slope_standard_error == pytest.approx(0.0)
+    assert zero_sd.proportional_t is None
+    assert zero_sd.proportional_p_value is None
+    assert any("regression residuals are zero" in note for note in zero_sd.notes)
+    assert "the slope test is not available" in zero_sd.summary
+    zero_sd_check = next(check for check in zero_sd.checks if check.name == "Proportional bias")
+    assert zero_sd_check.status == "not_applicable"
 
     mixed = compute_bland_altman(
         _input([["1", "2"], ["2", "abc"], [None, "4"], ["3", "5"], ["4", "7"]]),
@@ -134,6 +161,23 @@ def test_bland_altman_unavailable_and_extreme_values() -> None:
     assert any("At least two" in note for note in single.notes)
     assert "not available" in single.summary
     assert any(check.status == "warning" for check in single.checks)
+    assert single.proportional_available is False
+    assert single.proportional_slope is None
+
+    two_pairs = compute_bland_altman(_input([["1", "2"], ["2", "4"]]), BlandAltmanParams())
+    assert two_pairs.available is True
+    assert two_pairs.proportional_available is False
+    assert two_pairs.proportional_slope is None
+    assert any("three complete pairs" in note for note in two_pairs.notes)
+
+    equal_means = compute_bland_altman(
+        _input([["8", "12"], ["9", "11"], ["10", "10"], ["11", "9"]]),
+        BlandAltmanParams(),
+    )
+    assert equal_means.available is True
+    assert equal_means.proportional_available is False
+    assert equal_means.proportional_slope is None
+    assert any("zero variance" in note for note in equal_means.notes)
 
     empty = compute_bland_altman(_input([[None, "2"], ["abc", None]]), BlandAltmanParams())
     assert empty.available is False
@@ -148,6 +192,8 @@ def test_bland_altman_unavailable_and_extreme_values() -> None:
     )
     assert extreme.available is False
     assert extreme.bias is None
+    assert extreme.proportional_available is False
+    assert extreme.proportional_slope is None
     assert extreme.points == []
     assert any("too large" in note for note in extreme.notes)
     pairs_check = next(check for check in extreme.checks if check.name == "Complete pairs")

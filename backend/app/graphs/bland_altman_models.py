@@ -32,6 +32,7 @@ class BlandAltmanGraphParams(BaseModel):
     show_loa_lines: bool = True
     show_zero_line: bool = True
     show_annotations: bool = True
+    show_proportional_bias_annotation: bool = False
     style: BlandAltmanGraphStyle = Field(default_factory=BlandAltmanGraphStyle)
 
 

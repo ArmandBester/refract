@@ -62,6 +62,15 @@ class BlandAltmanResult(BaseModel):
     lower_loa_ci_upper: float | None = None
     upper_loa_ci_lower: float | None = None
     upper_loa_ci_upper: float | None = None
+    proportional_available: bool = False
+    proportional_slope: float | None = None
+    proportional_intercept: float | None = None
+    proportional_slope_standard_error: float | None = None
+    proportional_slope_ci_lower: float | None = None
+    proportional_slope_ci_upper: float | None = None
+    proportional_t: float | None = None
+    proportional_df: int | None = None
+    proportional_p_value: float | None = None
     points: list[BlandAltmanPoint] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
     checks: list[AssumptionCheck]

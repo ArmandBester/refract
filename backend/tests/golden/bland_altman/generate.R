@@ -69,6 +69,15 @@ bland_altman_case <- function(file_name, confidence_level, alpha) {
   lower_ci_hi <- NA_real_
   upper_ci_lo <- NA_real_
   upper_ci_hi <- NA_real_
+  prop_available <- FALSE
+  prop_slope <- NA_real_
+  prop_intercept <- NA_real_
+  prop_se <- NA_real_
+  prop_ci_lo <- NA_real_
+  prop_ci_hi <- NA_real_
+  prop_t <- NA_real_
+  prop_df <- NA_integer_
+  prop_p <- NA_real_
   means <- numeric(0)
   differences <- numeric(0)
   if (available) {
@@ -98,6 +107,24 @@ bland_altman_case <- function(file_name, confidence_level, alpha) {
     lower_ci_hi <- lower + tcrit * se_limit
     upper_ci_lo <- upper - tcrit * se_limit
     upper_ci_hi <- upper + tcrit * se_limit
+    if (n >= 3 && var(means) > 0) {
+      fit <- lm(differences ~ means)
+      co <- summary(fit)$coefficients
+      ci <- confint(fit, "means", level = confidence_level)
+      prop_slope <- unname(co["means", "Estimate"])
+      prop_intercept <- unname(co["(Intercept)", "Estimate"])
+      prop_ci_lo <- ci[1, 1]
+      prop_ci_hi <- ci[1, 2]
+      prop_df <- n - 2L
+      if (all(residuals(fit) == 0)) {
+        prop_se <- 0
+      } else {
+        prop_se <- unname(co["means", "Std. Error"])
+        prop_t <- unname(co["means", "t value"])
+        prop_p <- unname(co["means", "Pr(>|t|)"])
+      }
+      prop_available <- TRUE
+    }
   }
   point_json <- if (n > 0) {
     paste(
@@ -139,6 +166,15 @@ bland_altman_case <- function(file_name, confidence_level, alpha) {
       '        "lower_loa_ci_upper": %s,\n',
       '        "upper_loa_ci_lower": %s,\n',
       '        "upper_loa_ci_upper": %s,\n',
+      '        "proportional_available": %s,\n',
+      '        "proportional_slope": %s,\n',
+      '        "proportional_intercept": %s,\n',
+      '        "proportional_slope_standard_error": %s,\n',
+      '        "proportional_slope_ci_lower": %s,\n',
+      '        "proportional_slope_ci_upper": %s,\n',
+      '        "proportional_t": %s,\n',
+      '        "proportional_df": %s,\n',
+      '        "proportional_p_value": %s,\n',
       '        "points": [\n        %s\n        ]\n',
       '      }\n',
       '    }'
@@ -152,6 +188,11 @@ bland_altman_case <- function(file_name, confidence_level, alpha) {
     if (is.na(df)) "null" else sprintf("%d", df),
     num(p_value), num(lower), num(upper),
     num(lower_ci_lo), num(lower_ci_hi), num(upper_ci_lo), num(upper_ci_hi),
+    tolower(as.character(prop_available)),
+    num(prop_slope), num(prop_intercept), num(prop_se),
+    num(prop_ci_lo), num(prop_ci_hi), num(prop_t),
+    if (is.na(prop_df)) "null" else sprintf("%d", prop_df),
+    num(prop_p),
     point_json
   )
 }
@@ -165,7 +206,10 @@ cases <- list(
   list(file = "missing_cells.csv", confidence_level = 0.95, alpha = 0.05),
   list(file = "one_pair.csv", confidence_level = 0.95, alpha = 0.05),
   list(file = "empty.csv", confidence_level = 0.95, alpha = 0.05),
-  list(file = "negative_bias.csv", confidence_level = 0.95, alpha = 0.05)
+  list(file = "negative_bias.csv", confidence_level = 0.95, alpha = 0.05),
+  list(file = "proportional_bias.csv", confidence_level = 0.95, alpha = 0.05),
+  list(file = "equal_means.csv", confidence_level = 0.95, alpha = 0.05),
+  list(file = "three_pairs.csv", confidence_level = 0.95, alpha = 0.05)
 )
 
 case_json <- vapply(

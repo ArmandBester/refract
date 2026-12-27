@@ -607,6 +607,15 @@ export interface BlandAltmanResult {
   lower_loa_ci_upper: number | null;
   upper_loa_ci_lower: number | null;
   upper_loa_ci_upper: number | null;
+  proportional_available: boolean;
+  proportional_slope: number | null;
+  proportional_intercept: number | null;
+  proportional_slope_standard_error: number | null;
+  proportional_slope_ci_lower: number | null;
+  proportional_slope_ci_upper: number | null;
+  proportional_t: number | null;
+  proportional_df: number | null;
+  proportional_p_value: number | null;
   points: BlandAltmanPoint[];
   notes: string[];
   checks: AssumptionCheck[];
@@ -3153,6 +3162,7 @@ export interface BlandAltmanGraphParams {
   show_loa_lines: boolean;
   show_zero_line: boolean;
   show_annotations: boolean;
+  show_proportional_bias_annotation: boolean;
   style: BlandAltmanGraphStyle;
 }
 

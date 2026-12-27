@@ -101,6 +101,45 @@ def test_bland_altman_golden_against_r() -> None:
             want["upper_loa_ci_upper"],
             label=f"{label}.upper_loa_ci_upper",
         )
+        assert result.proportional_available is want["proportional_available"], (
+            f"{label}: proportional_available"
+        )
+        _assert_close(
+            result.proportional_slope,
+            want["proportional_slope"],
+            label=f"{label}.proportional_slope",
+        )
+        _assert_close(
+            result.proportional_intercept,
+            want["proportional_intercept"],
+            label=f"{label}.proportional_intercept",
+        )
+        _assert_close(
+            result.proportional_slope_standard_error,
+            want["proportional_slope_standard_error"],
+            label=f"{label}.proportional_se",
+        )
+        _assert_close(
+            result.proportional_slope_ci_lower,
+            want["proportional_slope_ci_lower"],
+            label=f"{label}.proportional_ci_lower",
+        )
+        _assert_close(
+            result.proportional_slope_ci_upper,
+            want["proportional_slope_ci_upper"],
+            label=f"{label}.proportional_ci_upper",
+        )
+        _assert_close(
+            result.proportional_t,
+            want["proportional_t"],
+            label=f"{label}.proportional_t",
+        )
+        assert result.proportional_df == want["proportional_df"], f"{label}: proportional_df"
+        _assert_close(
+            result.proportional_p_value,
+            want["proportional_p_value"],
+            label=f"{label}.proportional_p",
+        )
         assert len(result.points) == len(want["points"]), f"{label}: point count"
         for point, want_point in zip(result.points, want["points"], strict=True):
             assert point.row_index == want_point["row_index"], f"{label}: row_index"

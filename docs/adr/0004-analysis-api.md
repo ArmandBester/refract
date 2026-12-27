@@ -74,8 +74,9 @@ to request computed results without moving any statistical logic into TypeScript
   where `null` thresholds mark `-Inf` and `+Inf`. Bland-Altman results echo the X and
   Y column indices and titles, complete/missing/non-numeric pair counts, bias, SD
   of differences, bias standard error, CI, t, df and p-value, limits of agreement
-  and their CIs, points (pair mean and difference `Y - X`), notes, checks, and a
-  summary.
+  and their CIs, the proportional bias regression (availability, slope,
+  intercept, slope standard error, slope CI, t, df, p-value), points (pair mean
+  and difference `Y - X`), notes, checks, and a summary.
 - **Persistence:** analysis endpoints still compute on demand and do not persist results.
   Slice 57 adds explicit saved analysis snapshots through `/api/tables/{table_id}/saved-analyses`
   and `/api/saved-analyses/{id}` using a table content fingerprint and the same pure compute

@@ -80,6 +80,9 @@ def test_bland_altman_analysis_saved_job_and_validation(app_factory) -> None:
         assert result["y_column_title"] == "Y"
         assert result["bias"] == pytest.approx(2.0)
         assert result["bias_df"] == 3
+        assert result["proportional_available"] is True
+        assert result["proportional_slope"] == pytest.approx(4.0 / 8.5)
+        assert result["proportional_df"] == 2
         assert len(result["points"]) == 4
         assert result["points"][0]["mean"] == pytest.approx(1.5)
         assert result["points"][0]["difference"] == pytest.approx(1.0)
@@ -168,6 +171,7 @@ def _graph_payload() -> dict:
         "show_loa_lines": True,
         "show_zero_line": False,
         "show_annotations": True,
+        "show_proportional_bias_annotation": True,
         "style": {
             "color": "#aa3300",
             "background_color": "#fafafa",
@@ -199,6 +203,7 @@ def test_bland_altman_graph_endpoint_settings_export_and_scoping(app_factory, mo
         assert result["params"]["show_loa_lines"] is True
         assert result["params"]["show_zero_line"] is True
         assert result["params"]["show_annotations"] is True
+        assert result["params"]["show_proportional_bias_annotation"] is False
         assert result["params"]["analysis"]["confidence_level"] == 0.95
         assert result["params"]["style"]["line_width"] == 2.0
         assert len(result["figure"]["data"]) == 1
@@ -211,6 +216,10 @@ def test_bland_altman_graph_endpoint_settings_export_and_scoping(app_factory, mo
         assert computed_result["params"] == custom
         assert len(computed_result["figure"]["layout"]["shapes"]) == 3
         assert computed_result["figure"]["layout"]["title"]["text"] == "Saved Bland-Altman"
+        assert (
+            "Proportional bias: slope = 0.4706, p = "
+            in (computed_result["figure"]["layout"]["annotations"][0]["text"])
+        )
 
         initial = client.get(f"/api/tables/{table_id}/graphs/bland-altman/settings")
         assert initial.status_code == 200

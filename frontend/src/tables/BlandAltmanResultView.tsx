@@ -129,6 +129,49 @@ export default function BlandAltmanResultView({
           </p>
         )}
 
+        {result.available && (
+          <>
+            <h4>Proportional bias</h4>
+            {result.proportional_available ? (
+              <dl className="stat-grid">
+                <div>
+                  <dt>Slope (differences on means)</dt>
+                  <dd>{formatNumber(result.proportional_slope)}</dd>
+                </div>
+                <div>
+                  <dt>Slope standard error</dt>
+                  <dd>{formatNumber(result.proportional_slope_standard_error)}</dd>
+                </div>
+                <div>
+                  <dt>{confidencePercent}% CI for slope</dt>
+                  <dd>
+                    {formatInterval(
+                      result.proportional_slope_ci_lower,
+                      result.proportional_slope_ci_upper,
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>t (slope = 0)</dt>
+                  <dd>{formatNumber(result.proportional_t)}</dd>
+                </div>
+                <div>
+                  <dt>df</dt>
+                  <dd>{formatNumber(result.proportional_df)}</dd>
+                </div>
+                <div>
+                  <dt>P value (slope = 0)</dt>
+                  <dd>{formatP(result.proportional_p_value)}</dd>
+                </div>
+              </dl>
+            ) : (
+              <p className="muted">
+                Proportional bias test is not available for these pairs.
+              </p>
+            )}
+          </>
+        )}
+
         {result.notes.length > 0 && (
           <ul className="descriptive-notes">
             {result.notes.map((note, index) => (

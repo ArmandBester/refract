@@ -61,11 +61,12 @@ and Grouped table graphs.
     line, and an optional AUC annotation; axes are fixed to `[0, 1.02]`.
   - `BlandAltmanGraphParams` for XY tables with exactly one X and one Y column
     (`analysis` = nested `BlandAltmanParams`, `show_bias_line`, `show_loa_lines`,
-    `show_zero_line`, `show_annotations`, and nested `BlandAltmanGraphStyle` with
+    `show_zero_line`, `show_annotations`, `show_proportional_bias_annotation`, and
+    nested `BlandAltmanGraphStyle` with
     `Mean of measurements`/`Difference (Y - X)` axis-title defaults and
     `line_width`). The graph plots pair means against differences `Y - X` from the
     validated Bland-Altman analysis, horizontal zero, bias, and limit-of-agreement
-    lines, and an optional bias/LoA annotation.
+    lines, and an optional bias/LoA and proportional bias annotation.
   - `ContingencyGraphParams` for Contingency tables (`graph_type` in `grouped`,
     `stacked`, `percent`; `percent_base` in `row`, `column`; `show_labels`;
     `show_expected_residuals`; and
