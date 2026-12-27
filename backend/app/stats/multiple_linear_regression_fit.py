@@ -130,7 +130,7 @@ def fit_multiple_linear(
     scaled_basis = vt.T / singular_values
     inverse_diagonal = np.sum(scaled_basis * scaled_basis, axis=1)
     variance_inflation_factors = np.sum(xs * xs, axis=0) * inverse_diagonal
-    slope_scaled = vt.T @ ((u.T @ ys) / singular_values)
+    slope_scaled = scaled_basis @ (u.T @ ys)
     residual_scaled = ys - xs @ slope_scaled
     rss_scaled = float(np.dot(residual_scaled, residual_scaled))
     tss_scaled = float(np.dot(ys, ys))
