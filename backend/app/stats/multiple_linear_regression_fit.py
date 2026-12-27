@@ -127,8 +127,9 @@ def fit_multiple_linear(
     if singular_values.size < k or float(singular_values[-1]) <= tolerance:
         return _unavailable("Predictors are collinear; regression is undefined.", n, k)
 
-    inverse = (vt.T / (singular_values * singular_values)) @ vt
-    variance_inflation_factors = np.sum(xs * xs, axis=0) * np.diag(inverse)
+    scaled_basis = vt.T / singular_values
+    inverse_diagonal = np.sum(scaled_basis * scaled_basis, axis=1)
+    variance_inflation_factors = np.sum(xs * xs, axis=0) * inverse_diagonal
     slope_scaled = vt.T @ ((u.T @ ys) / singular_values)
     residual_scaled = ys - xs @ slope_scaled
     rss_scaled = float(np.dot(residual_scaled, residual_scaled))
@@ -160,14 +161,15 @@ def fit_multiple_linear(
     t_critical = float(stats.t.ppf((1.0 + confidence_level) / 2.0, df))
 
     mean_scaled = x_means / x_scales
-    intercept_factor = 1.0 / n + float(np.dot(mean_scaled, inverse @ mean_scaled))
+    projection = scaled_basis.T @ mean_scaled
+    intercept_factor = 1.0 / n + float(np.dot(projection, projection))
     intercept_se = residual_root_scaled * y_scale * math.sqrt(intercept_factor)
     raw_coefficients: list[tuple[float, float]] = [(intercept, intercept_se)]
     for index in range(k):
         slope_se = (
             residual_root_scaled
             * y_scale
-            * math.sqrt(float(inverse[index, index]))
+            * math.sqrt(float(inverse_diagonal[index]))
             / float(x_scales[index])
         )
         raw_coefficients.append((float(slopes[index]), slope_se))
@@ -190,7 +192,7 @@ def fit_multiple_linear(
     r_squared = max(0.0, 1.0 - rss_scaled / tss_scaled) if tss_scaled > 0 else None
     adjusted_r_squared = 1.0 - (1.0 - r_squared) * (n - 1) / df if r_squared is not None else None
     f_statistic = (
-        ((tss_scaled - rss_scaled) / k) / (rss_scaled / df)
+        max(0.0, ((tss_scaled - rss_scaled) / k) / (rss_scaled / df))
         if rss_scaled > 0 and tss_scaled > 0
         else None
     )

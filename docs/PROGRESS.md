@@ -2658,4 +2658,11 @@ panel and trace counts. Result views update their residual plot caption.
   unit tests for a 5-row multiple regression design and for the nonlinear linear
   equation on the cancellation data, and updated the multiple linear regression,
   nonlinear regression, and nonlinear model comparison docs.
+- Multiple linear regression now computes the inverse diagonal and intercept
+  factor as nonnegative SVD sums of squares. This fixes a square-root domain
+  error on valid near-collinear inputs. Added a fixed 4-row test that checks for
+  finite, positive standard errors.
+- Multiple linear regression now clamps tiny negative F statistics from the R
+  squared rounding cancellation to zero. Added a fixed 5-row test that checks
+  `f_statistic == 0` and `f_p_value == 1`.
 - The full backend test suite passes on commit `09ac8f3`.

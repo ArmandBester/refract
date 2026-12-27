@@ -76,17 +76,44 @@ def test_known_plane_coefficients() -> None:
     assert all(abs(residual) < 1e-9 for residual in result.y_results[0].diagnostics.residuals)
 
 
-def test_r_squared_is_clamped_to_zero_for_rounding_noise() -> None:
-    rows = [
+def rounding_noise_rows() -> list[list[str | None]]:
+    return [
         ["0", "1", "0.1"],
         ["1", "0", "1.5"],
         ["2", "0", "0.1"],
         ["3", "0", "1.5"],
         ["4", "-1", "0.1"],
     ]
-    fit = compute(rows).y_results[0].regression
+
+
+def test_r_squared_is_clamped_to_zero_for_rounding_noise() -> None:
+    fit = compute(rounding_noise_rows()).y_results[0].regression
     assert fit.available
     assert fit.r_squared == 0.0
+
+
+def test_f_statistic_is_clamped_to_zero_for_rounding_noise() -> None:
+    fit = compute(rounding_noise_rows()).y_results[0].regression
+    assert fit.available
+    assert fit.f_statistic == 0.0
+    assert fit.f_p_value == 1.0
+
+
+def test_near_collinear_intercept_standard_error_does_not_crash() -> None:
+    rows = [
+        ["26930514527.78457", "150025963344.36606", "1"],
+        ["-107304561427.5513", "-597778040327.9891", "0"],
+        ["27968783154.057972", "155810006226.89505", "1"],
+        ["137798705814.4136", "767656465164.5173", "0"],
+    ]
+    fit = compute(rows).y_results[0].regression
+    assert fit.available
+    assert fit.residual_standard_error is not None
+    assert math.isfinite(fit.residual_standard_error)
+    assert fit.residual_standard_error > 0.0
+    for coefficient in fit.coefficients:
+        assert math.isfinite(coefficient.standard_error)
+        assert coefficient.standard_error > 0.0
 
 
 def test_missing_and_non_numeric_rows_are_listwise_per_y() -> None:

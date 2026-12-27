@@ -15,7 +15,7 @@ Both options are explicit and echoed in `result.params`.
 
 - Ordinary least-squares fit of `Y = intercept + b1*X1 + ... + bk*Xk`.
 - A coefficient table with the intercept and each predictor: estimate, standard error, t statistic, p-value, confidence interval at `confidence_level`, and predictor `vif` (variance inflation factor; `null` for the intercept).
-- R squared, adjusted R squared, residual standard error, overall F statistic, F p-value, and residual degrees of freedom (`n - k - 1`). R squared is clamped to at least `0`, so tiny negative values from floating-point rounding are reported as `0`.
+- R squared, adjusted R squared, residual standard error, overall F statistic, F p-value, and residual degrees of freedom (`n - k - 1`). R squared is clamped to at least `0`, so tiny negative values from floating-point rounding are reported as `0`. The F statistic is also clamped to at least `0`, so the same rounding gives `0` with p-value `1`.
 - Collinearity: for predictor `j`, `VIF_j = 1 / (1 - R_j^2)`, where `R_j^2` comes from regressing predictor `j` on the other predictors. Values above the fixed threshold `5` (`regression.vif_threshold`) are echoed in the result and give a collinearity warning check. The constant is a screening rule, not a failure of the fit.
 - Residual diagnostics: Shapiro-Wilk normality, a sign-based runs test, and residuals in valid-pair order. A valid pair is one row with all predictors and Y numeric.
 - `residual_points`: one point per fitted row with `fitted`, predictor `leverage` (`hatvalues`), raw `residual`, `standardized_residual` (`rstandard`: residual divided by `s * sqrt(1 - h)`), `cooks_distance`, `standardized_residual_flagged`, and `cooks_distance_flagged`. Cook's distance is `D = rstandard^2 * h / ((k + 1) * (1 - h))`. Standardized residuals and Cook's distance are `null` when residual standard error is zero or leverage is 1. The list is empty when the fit is not available.
@@ -31,7 +31,7 @@ Both options are explicit and echoed in `result.params`.
 - Constant Y: the fit is available with zero slopes, but R squared, adjusted R squared, and the F test are undefined (`null`); coefficient t statistics and p-values are `null`. Standardized residuals and Cook's distances are `null`, and no influence flags are set. VIF values are still computed from the predictors.
 - Zero residual variance: coefficient standard errors are zero, t statistics and p-values are `null`, and confidence intervals equal the estimates.
 - Per-Y complete rows: leverage, Cook's distance, flags, and VIF use the complete rows for that Y column, so they can differ between Y columns that exclude different rows.
-- Extreme finite values use centered and scaled predictors and response so the fit stays finite or returns an explicit unavailable note.
+- Extreme finite values use centered and scaled predictors and response so the fit stays finite or returns an explicit unavailable note. For near-collinear predictors that pass the collinearity check, the inverse diagonal and intercept factor use nonnegative SVD sums of squares, so rounding cannot make a standard-error input negative.
 - Rows are sorted into a canonical order for the numerical fit and then restored to input row order in all per-row outputs. Results therefore do not depend on row order, even when residuals are at floating-point noise level.
 
 ## Reference
