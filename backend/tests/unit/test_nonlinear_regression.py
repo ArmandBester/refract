@@ -10,6 +10,7 @@ from hypothesis import strategies as st
 from pydantic import ValidationError
 
 from app.stats.nonlinear_regression import compute_nonlinear_regression
+from app.stats.nonlinear_regression_covariance import jacobian_covariance
 from app.stats.nonlinear_regression_equations import (
     EQUATION_KEYS,
     EQUATIONS,
@@ -602,6 +603,23 @@ def test_near_collinear_fit_keeps_finite_standard_errors() -> None:
     assert len(fit.confidence_band) == 100
     assert len(fit.prediction_band) == 100
     json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_jacobian_covariance_rank_tolerance_boundary() -> None:
+    tolerance = max(4, 2) * float(np.finfo(float).eps)
+    accepted = np.zeros((4, 2), dtype=float)
+    accepted[0, 0] = 1.0
+    accepted[1, 1] = 4.0 * tolerance
+    covariance = jacobian_covariance(accepted, 1.0)
+    assert covariance is not None
+    assert bool(np.all(np.isfinite(covariance)))
+    assert covariance[0, 0] == pytest.approx(1.0)
+    assert covariance[1, 1] > 0.0
+
+    rejected = accepted.copy()
+    rejected[1, 1] = tolerance
+    assert jacobian_covariance(rejected, 1.0) is None
+    assert jacobian_covariance(accepted, -1.0) is None
 
 
 def test_weighted_fit_uses_weights_and_echoes_choice() -> None:
