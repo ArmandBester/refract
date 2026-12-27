@@ -163,17 +163,39 @@ def build_pca_biplot(result: PcaResult) -> FigurePayload | None:
                 "yref": "y",
                 "axref": "x",
                 "ayref": "y",
-                "text": escape_text(first.column),
+                "text": "",
                 "showarrow": True,
                 "arrowhead": 2,
                 "arrowsize": 1,
                 "arrowwidth": 1,
                 "arrowcolor": LOADING_COLOR,
+            }
+        )
+        annotations.append(
+            {
+                "x": x_value,
+                "y": y_value,
+                "xref": "x",
+                "yref": "y",
+                "text": escape_text(first.column),
+                "showarrow": False,
                 "font": {"size": 10, "color": LOADING_COLOR},
                 "xanchor": "left" if x_value >= 0 else "right",
                 "yanchor": "bottom" if y_value >= 0 else "top",
+                "xshift": 6 if x_value >= 0 else -6,
+                "yshift": 6 if y_value >= 0 else -6,
             }
         )
+    figure.add_trace(
+        go.Scatter(
+            x=[None],
+            y=[None],
+            mode="lines",
+            name="Loadings",
+            line={"color": LOADING_COLOR, "width": 1},
+            hoverinfo="skip",
+        )
+    )
     x_title = f"PC1 ({result.eigenvalues[0].proportion_of_variance * 100:.1f}% variance)"
     y_title = f"PC2 ({result.eigenvalues[1].proportion_of_variance * 100:.1f}% variance)"
     layout = _base_layout(

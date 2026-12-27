@@ -138,7 +138,7 @@ export default function TablePage() {
       />
       <SavedAnalysesSection tableId={table.id} revision={revision} />
       <SubsetPanel
-        key={`${table.id}:${columnsSignature}`}
+        key={`subset:${table.id}:${columnsSignature}`}
         tableId={table.id}
         projectId={table.project_id}
         tableName={table.name}
@@ -146,14 +146,14 @@ export default function TablePage() {
         rowCount={currentRowCount}
       />
       <ReshapePanel
-        key={`${table.id}:${columnsSignature}`}
+        key={`reshape:${table.id}:${columnsSignature}`}
         tableId={table.id}
         projectId={table.project_id}
         tableName={table.name}
         columns={currentColumns}
       />
       <ValueReshapePanel
-        key={`${table.id}:${columnsSignature}`}
+        key={`values:${table.id}:${columnsSignature}`}
         tableId={table.id}
         projectId={table.project_id}
         tableName={table.name}
@@ -274,7 +274,7 @@ export default function TablePage() {
             columns={currentColumns}
           />
           <PcaPanel
-            key={`${table.id}:${columnsSignature}`}
+            key={`pca:${table.id}:${columnsSignature}`}
             tableId={table.id}
             revision={revision}
             columns={currentColumns}

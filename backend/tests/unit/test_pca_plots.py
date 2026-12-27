@@ -98,14 +98,26 @@ def test_pca_plots_use_result_values_and_escape_variable_titles() -> None:
     assert scores["name"] == "Scores"
     assert scores["x"] == [score.scores[0] for score in result.scores]
     assert scores["y"] == [score.scores[1] for score in result.scores]
-    assert len(biplot.layout["annotations"]) == 3
-    for index, annotation in enumerate(biplot.layout["annotations"]):
-        assert annotation["x"] == result.loadings[0].loadings[index].loading
-        assert annotation["y"] == result.loadings[1].loadings[index].loading
-        assert annotation["ax"] == 0
-        assert annotation["ay"] == 0
-        assert annotation["showarrow"] is True
-        assert annotation["text"] == ["A&lt;1&gt;", "B", "C"][index]
+    assert len(biplot.data) == 2
+    assert biplot.data[1]["name"] == "Loadings"
+    assert len(biplot.layout["annotations"]) == 6
+    for index, title in enumerate(["A&lt;1&gt;", "B", "C"]):
+        arrow = biplot.layout["annotations"][2 * index]
+        label = biplot.layout["annotations"][2 * index + 1]
+        x_value = result.loadings[0].loadings[index].loading
+        y_value = result.loadings[1].loadings[index].loading
+        assert arrow["x"] == x_value
+        assert arrow["y"] == y_value
+        assert arrow["ax"] == 0
+        assert arrow["ay"] == 0
+        assert arrow["showarrow"] is True
+        assert arrow["text"] == ""
+        assert label["x"] == x_value
+        assert label["y"] == y_value
+        assert label["showarrow"] is False
+        assert label["text"] == title
+        assert label["xanchor"] == ("left" if x_value >= 0 else "right")
+        assert label["yanchor"] == ("bottom" if y_value >= 0 else "top")
     assert len(biplot.layout["shapes"]) == 2
     json.dumps(biplot.model_dump(), allow_nan=False)
 
