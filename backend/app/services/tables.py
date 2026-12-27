@@ -16,6 +16,12 @@ from app.api.schemas import (
 )
 from app.io.csv_import import CsvImportError, parse_delimited_text
 from app.models import DataTable, Project
+from app.services.calculated_columns import (
+    CalculatedColumnError,
+    apply_calculated_columns,
+    normalize_formula,
+)
+from app.stats.column_data import column_title
 
 
 class TableValidationError(ValueError):
@@ -23,14 +29,39 @@ class TableValidationError(ValueError):
 
 
 def _columns_to_dicts(columns: list[ColumnSpec]) -> list[dict[str, Any]]:
-    return [
-        {"title": column.title, "role": column.role, "group": column.group} for column in columns
-    ]
+    result: list[dict[str, Any]] = []
+    for column in columns:
+        item: dict[str, Any] = {
+            "title": column.title,
+            "role": column.role,
+            "group": column.group,
+        }
+        if column.formula is not None:
+            try:
+                item["formula"] = normalize_formula(column.formula)
+            except CalculatedColumnError as exc:
+                raise TableValidationError(str(exc)) from exc
+        result.append(item)
+    return result
+
+
+def _apply_calculated_columns(
+    kind: str, columns: list[dict[str, Any]], rows: list[list[str | None]]
+) -> list[list[str | None]]:
+    try:
+        return apply_calculated_columns(kind, columns, rows)
+    except CalculatedColumnError as exc:
+        raise TableValidationError(str(exc)) from exc
 
 
 def validate_columns(kind: TableKind, columns: list[dict[str, Any]]) -> None:
     if not columns:
         raise TableValidationError("A table needs at least one column")
+    if any(column.get("formula") is not None for column in columns):
+        if kind != "multiple_variables":
+            raise TableValidationError(
+                "Calculated columns are only supported for Multiple variables tables"
+            )
     roles = [column["role"] for column in columns]
     if kind == "xy":
         if any(role not in {"x", "y"} for role in roles):
@@ -228,6 +259,7 @@ def create_table(
     if row_count is None:
         row_count = 2 if payload.kind == "contingency" else 10
     rows: list[list[str | None]] = [[None] * len(columns) for _ in range(row_count)]
+    rows = _apply_calculated_columns(payload.kind, columns, rows)
     table = DataTable(
         project_id=project.id, name=payload.name, kind=payload.kind, columns=columns, rows=rows
     )
@@ -281,24 +313,14 @@ def import_table(
 
 def update_table(db: Session, table: DataTable, payload: TableUpdate) -> DataTable:
     kind: TableKind = table.kind  # type: ignore[assignment]
-    if payload.name is not None:
-        table.name = payload.name
-
     if payload.columns is not None:
         new_columns = _columns_to_dicts(payload.columns)
         validate_columns(kind, new_columns)
-        new_width = len(new_columns)
-        if payload.rows is None:
-            adjusted: list[list[str | None]] = []
-            for row in table.rows:
-                updated_row = list(row[:new_width])
-                updated_row.extend([None] * (new_width - len(updated_row)))
-                adjusted.append(updated_row)
-            table.rows = adjusted
-        table.columns = new_columns
+    else:
+        new_columns = table.columns
 
     if payload.rows is not None:
-        width = len(table.columns)
+        width = len(new_columns)
         for row_index, row in enumerate(payload.rows):
             if len(row) != width:
                 raise TableValidationError(
@@ -307,11 +329,29 @@ def update_table(db: Session, table: DataTable, payload: TableUpdate) -> DataTab
         if kind == "contingency":
             _validate_contingency_rows(width, payload.rows)
         if kind == "survival":
-            _validate_survival_rows(table.columns, payload.rows)
+            _validate_survival_rows(new_columns, payload.rows)
         if kind == "parts_of_whole":
             _validate_parts_of_whole_rows(payload.rows)
-        table.rows = [list(row) for row in payload.rows]
+        new_rows = [list(row) for row in payload.rows]
+    elif payload.columns is not None:
+        new_width = len(new_columns)
+        new_rows = []
+        for row in table.rows:
+            updated_row = list(row[:new_width])
+            updated_row.extend([None] * (new_width - len(updated_row)))
+            new_rows.append(updated_row)
+    else:
+        new_rows = table.rows
 
+    if payload.columns is not None or payload.rows is not None:
+        new_rows = _apply_calculated_columns(table.kind, new_columns, new_rows)
+
+    if payload.name is not None:
+        table.name = payload.name
+    if payload.columns is not None:
+        table.columns = new_columns
+    if payload.columns is not None or payload.rows is not None:
+        table.rows = new_rows
     db.commit()
     db.refresh(table)
     return table
@@ -328,6 +368,9 @@ def apply_cell_updates(db: Session, table: DataTable, updates: list[CellUpdate])
                 f"Cell (row {update.row + 1}, column {update.col + 1}) is outside the table "
                 f"({row_count} rows x {column_count} columns)"
             )
+        if table.columns[update.col].get("formula") is not None:
+            title = column_title(table.columns[update.col], update.col)
+            raise TableValidationError(f"Column '{title}' is a calculated column and is read-only")
         if contingency and table.columns[update.col].get("role") != "label":
             _validate_contingency_value(update.value, update.row, update.col)
         if table.kind == "survival":
@@ -336,6 +379,7 @@ def apply_cell_updates(db: Session, table: DataTable, updates: list[CellUpdate])
         if table.kind == "parts_of_whole" and table.columns[update.col].get("role") == "value":
             _validate_parts_of_whole_value(update.value, update.row)
         new_rows[update.row][update.col] = update.value
+    new_rows = _apply_calculated_columns(table.kind, table.columns, new_rows)
     table.rows = new_rows
     db.commit()
     db.refresh(table)

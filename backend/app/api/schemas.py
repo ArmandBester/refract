@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_serializer
 
 
 class UserOut(BaseModel):
@@ -67,6 +67,18 @@ class ColumnSpec(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     role: ColumnRole
     group: str | None = Field(default=None, max_length=200)
+    formula: str | None = Field(default=None, max_length=1000)
+
+    @model_serializer(mode="plain")
+    def _serialize(self) -> dict[str, Any]:
+        data: dict[str, Any] = {
+            "title": self.title,
+            "role": self.role,
+            "group": self.group,
+        }
+        if self.formula is not None:
+            data["formula"] = self.formula
+        return data
 
 
 class TableCreate(BaseModel):

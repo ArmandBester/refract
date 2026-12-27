@@ -47,6 +47,7 @@ export interface ColumnSpec {
   title: string;
   role: ColumnRole;
   group: string | null;
+  formula?: string | null;
 }
 
 export interface TableSummary {

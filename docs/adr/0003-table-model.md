@@ -1,7 +1,7 @@
 # ADR 0003: Table storage model and API
 
 - **Status:** Accepted
-- **Date:** 2026-12-20 (updated 2026-12-27 for the Multiple variables table kind)
+- **Date:** 2026-12-20 (updated 2026-12-27 for the Multiple variables table kind and calculated columns)
 
 ## Context
 
@@ -35,6 +35,13 @@ so the schema should stay simple while leaving room for new kinds and roles.
     characters so `multiple_variables` fits.
   - `group` is an optional free-text replicate/group header label (rendered as grouped
     column headers in Glide Data Grid).
+  - `formula` is an optional field on Multiple variables `value` columns. It holds a
+    same-row expression that references columns as `[Title]`, uses the safe AST
+    evaluator, and is recomputed on the server after every table change. Calculated
+    cells are stored in `rows` as text and are read-only through batch cell updates.
+    Cycles, unknown or ambiguous references, and formulas on other table kinds return
+    HTTP 422. See `docs/formulas/calculated-columns.md`. Formulas are stored in the
+    existing `columns` JSON, so no migration is needed.
 - **API (all owner-scoped through the parent project):**
   - `GET /api/projects/{project_id}/tables` — summaries with dimensions.
   - `POST /api/projects/{project_id}/tables` — create with kind-specific defaults

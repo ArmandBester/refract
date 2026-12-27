@@ -26,6 +26,7 @@ MAX_PARAMETER_NAME_LENGTH = 32
 NAME_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 Evaluator = Callable[[np.ndarray, dict[str, float]], np.ndarray]
+FormulaEvaluator = Callable[[np.ndarray], np.ndarray]
 Value = float | np.ndarray
 NodeFunction = Callable[[dict[str, Value]], Value]
 
@@ -107,7 +108,12 @@ def validate_parameter_names(parameters: Sequence[str]) -> tuple[str, ...]:
 
 
 def _validate_tree(
-    node: ast.AST, allowed_names: set[str], depth: int, counter: list[int]
+    node: ast.AST,
+    allowed_names: set[str],
+    depth: int,
+    counter: list[int],
+    *,
+    allow_x: bool = True,
 ) -> set[str]:
     depth += 1
     if depth > MAX_AST_DEPTH:
@@ -117,7 +123,7 @@ def _validate_tree(
         raise SafeExpressionError(f"Expression has more than {MAX_AST_NODES} syntax nodes.")
     used: set[str] = set()
     if isinstance(node, ast.Expression):
-        return _validate_tree(node.body, allowed_names, depth, counter)
+        return _validate_tree(node.body, allowed_names, depth, counter, allow_x=allow_x)
     if isinstance(node, ast.Constant):
         if isinstance(node.value, bool) or not isinstance(node.value, (int, float)):
             raise SafeExpressionError("Only numeric constants are allowed.")
@@ -128,6 +134,8 @@ def _validate_tree(
         if node.id == "pi":
             return used
         if node.id == "X":
+            if not allow_x:
+                raise SafeExpressionError("X is not available in column formulas.")
             return used
         if node.id not in allowed_names:
             raise SafeExpressionError(f"Unknown name in expression: {node.id!r}.")
@@ -136,12 +144,12 @@ def _validate_tree(
     if isinstance(node, ast.UnaryOp):
         if not isinstance(node.op, (ast.UAdd, ast.USub)):
             raise SafeExpressionError("Only unary + and - are allowed.")
-        return _validate_tree(node.operand, allowed_names, depth, counter)
+        return _validate_tree(node.operand, allowed_names, depth, counter, allow_x=allow_x)
     if isinstance(node, ast.BinOp):
         if type(node.op) not in _BINARY_OPERATORS:
             raise SafeExpressionError("Only +, -, *, /, and ** operators are allowed.")
-        used |= _validate_tree(node.left, allowed_names, depth, counter)
-        used |= _validate_tree(node.right, allowed_names, depth, counter)
+        used |= _validate_tree(node.left, allowed_names, depth, counter, allow_x=allow_x)
+        used |= _validate_tree(node.right, allowed_names, depth, counter, allow_x=allow_x)
         return used
     if isinstance(node, ast.Call):
         if not isinstance(node.func, ast.Name):
@@ -154,7 +162,7 @@ def _validate_tree(
             raise SafeExpressionError(f"Function {node.func.id!r} requires exactly one argument.")
         if any(isinstance(argument, ast.Starred) for argument in node.args):
             raise SafeExpressionError("Starred arguments are not allowed.")
-        return _validate_tree(node.args[0], allowed_names, depth, counter)
+        return _validate_tree(node.args[0], allowed_names, depth, counter, allow_x=allow_x)
     raise SafeExpressionError(f"Syntax is not allowed: {type(node).__name__}.")
 
 
@@ -240,6 +248,84 @@ def compile_expression(expression: str, parameters: Sequence[str]) -> Evaluator:
     return evaluate
 
 
+def _rewrite_formula(expression: str, column_titles: Sequence[str]) -> tuple[str, tuple[int, ...]]:
+    title_indices: dict[str, list[int]] = {}
+    for index, title in enumerate(column_titles):
+        title_indices.setdefault(title.strip(), []).append(index)
+    parts: list[str] = []
+    references: list[int] = []
+    names: dict[int, str] = {}
+    cursor = 0
+    while cursor < len(expression):
+        character = expression[cursor]
+        if character == "]":
+            raise SafeExpressionError("Unexpected closing bracket in column formula.")
+        if character != "[":
+            parts.append(character)
+            cursor += 1
+            continue
+        end = expression.find("]", cursor + 1)
+        if end == -1:
+            raise SafeExpressionError("Column reference is not closed.")
+        title = expression[cursor + 1 : end].strip()
+        if not title:
+            raise SafeExpressionError("Column reference cannot be empty.")
+        if "[" in title:
+            raise SafeExpressionError("Column reference cannot contain '['.")
+        indices = title_indices.get(title)
+        if not indices:
+            raise SafeExpressionError(f"Formula refers to unknown column: {title!r}.")
+        if len(indices) > 1:
+            raise SafeExpressionError(f"Column reference {title!r} matches more than one column.")
+        index = indices[0]
+        if index not in names:
+            names[index] = f"_formula_{len(names)}"
+            references.append(index)
+        parts.append(f"({names[index]})")
+        cursor = end + 1
+    return "".join(parts), tuple(references)
+
+
+def compile_formula(
+    expression: str, column_titles: Sequence[str]
+) -> tuple[tuple[int, ...], FormulaEvaluator]:
+    """Compile a column formula that references columns as ``[Title]``."""
+    if not isinstance(expression, str):
+        raise SafeExpressionError("Expression must be a string.")
+    raw = expression.strip()
+    if not raw:
+        raise SafeExpressionError("Expression must not be empty.")
+    if len(raw) > MAX_EXPRESSION_LENGTH:
+        raise SafeExpressionError(f"Expression is longer than {MAX_EXPRESSION_LENGTH} characters.")
+    rewritten, references = _rewrite_formula(raw, column_titles)
+    try:
+        tree = ast.parse(rewritten, mode="eval")
+    except SyntaxError as error:
+        raise SafeExpressionError(f"Expression could not be parsed: {error.msg}.") from error
+    allowed_names = {f"_formula_{index}" for index in range(len(references))}
+    _validate_tree(tree, allowed_names, 0, [0], allow_x=False)
+    compiled = _compile_node(tree)
+    title_count = len(column_titles)
+
+    def evaluate(values: np.ndarray) -> np.ndarray:
+        matrix = np.asarray(values, dtype=float)
+        if matrix.ndim != 2 or matrix.shape[1] != title_count:
+            raise SafeExpressionError(
+                "Formula input must be a 2D array with one column per table column."
+            )
+        row_count = matrix.shape[0]
+        env: dict[str, Value] = {
+            f"_formula_{position}": matrix[:, column_index]
+            for position, column_index in enumerate(references)
+        }
+        with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+            result = compiled(env)
+            broadcast = np.broadcast_to(np.asarray(result, dtype=float), (row_count,))
+            return np.array(broadcast, dtype=float)
+
+    return references, evaluate
+
+
 __all__ = [
     "ALLOWED_FUNCTIONS",
     "MAX_AST_DEPTH",
@@ -249,6 +335,7 @@ __all__ = [
     "RESERVED_NAMES",
     "SafeExpressionError",
     "compile_expression",
+    "compile_formula",
     "parse_expression",
     "validate_parameter_names",
 ]

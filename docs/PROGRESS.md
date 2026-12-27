@@ -1350,7 +1350,7 @@ panel and trace counts. Result views update their residual plot caption.
    intervals (slice 65), ROUT robust nonlinear fitting with outlier removal
    (slice 66), nonlinear parameter comparison between two datasets (slice 67),
    and user-defined equations through the safe evaluator (slice 68).
-4. Phase 4 is complete: parts-of-whole tables with pie/donut graphs, ROC curves, and Bland-Altman plots. Phase 5 is in progress: the Multiple variables table kind and logistic regression are complete.
+4. Phase 4 is complete: parts-of-whole tables with pie/donut graphs, ROC curves, and Bland-Altman plots. Phase 5 is in progress: the Multiple variables table kind, logistic regression, and calculated columns are complete.
 5. Track Mean/SD/N summary-statistic entry as a later product slice.
 
 ## Known issues / follow-ups
@@ -2508,3 +2508,24 @@ panel and trace counts. Result views update their residual plot caption.
 - Added `LogisticRegressionPanel` and `LogisticRegressionResultView` and showed the
   panel on Multiple variables table pages. Added `docs/stats/logistic-regression.md`
   and updated ADR 0004.
+
+### Phase 5 — Calculated columns on Multiple variables tables
+
+- Added optional `formula` on Multiple variables `value` columns. Formulas use
+  same-row `[Column title]` references, the safe AST evaluator operators and functions,
+  and an optional leading `=`. Unknown or ambiguous references, unsafe syntax, blank
+  formulas, cycles, and formulas on other table kinds return HTTP 422.
+- Added `app/services/calculated_columns.py` for normalization, dependency order,
+  cycle detection, vectorized evaluation, 12-significant-digit formatting, and blank
+  cells for missing, text, or non-finite row results. Computed values are stored in
+  rows and recomputed on create, cell updates, row/column patches, and batch cell
+  updates. Calculated cells are read-only through the cell update endpoint, and
+  renaming or deleting a referenced column is rejected.
+- Added frontend formula input for the active column on Multiple variables tables,
+  read-only calculated cells, paste skipping of calculated cells, and server refresh
+  of calculated cells after source edits and structure changes. Updated ADR 0003 and
+  added `docs/formulas/calculated-columns.md`.
+- Added unit tests for formula parsing and evaluation, safe syntax rejection,
+  references, formatting, dependencies, forward references, and cycles, plus API tests
+  for creation, recompute, read-only cells, formula changes, rename/delete rejection,
+  cycles, unsafe and blank formulas, and wrong table kinds.

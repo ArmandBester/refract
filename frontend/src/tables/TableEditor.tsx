@@ -177,6 +177,28 @@ export default function TableEditor({
 
   const bumpHistory = () => setHistoryVersion((version) => version + 1);
 
+  const mergeCalculatedRows = useCallback((freshRows: Rows) => {
+    const formulaColumns = columnsRef.current
+      .map((column, index) => (column.formula ? index : -1))
+      .filter((index) => index >= 0);
+    if (formulaColumns.length === 0) return;
+    const nextRows = cloneRows(rowsRef.current);
+    const rowCount = Math.min(nextRows.length, freshRows.length);
+    for (let rowIndex = 0; rowIndex < rowCount; rowIndex += 1) {
+      for (const columnIndex of formulaColumns) {
+        nextRows[rowIndex][columnIndex] = freshRows[rowIndex]?.[columnIndex] ?? null;
+      }
+    }
+    rowsRef.current = nextRows;
+    setRows(nextRows);
+  }, []);
+
+  const refreshCalculatedCells = useCallback(async () => {
+    if (!columnsRef.current.some((column) => Boolean(column.formula))) return;
+    const fresh = await getTable(tableId);
+    mergeCalculatedRows(fresh.rows);
+  }, [mergeCalculatedRows, tableId]);
+
   const resync = useCallback(() => {
     void getTable(tableId)
       .then((fresh) => {
@@ -237,18 +259,19 @@ export default function TableEditor({
     (changes: CellChange[]) => {
       if (changes.length === 0) return;
       pushHistory({ type: "cells", changes });
-      enqueue(() =>
-        updateCells(
+      enqueue(async () => {
+        await updateCells(
           tableId,
           changes.map((change) => ({
             row: change.row,
             col: change.col,
             value: change.after,
           })),
-        ),
-      );
+        );
+        await refreshCalculatedCells();
+      });
     },
-    [enqueue, pushHistory, tableId],
+    [enqueue, pushHistory, refreshCalculatedCells, tableId],
   );
 
   const applyCells = useCallback(
@@ -276,10 +299,16 @@ export default function TableEditor({
       onStructureChangeRef.current?.(after.columns, after.rows.length);
       if (record) {
         pushHistory({ type: "structure", before, after });
-        enqueue(() => updateTable(tableId, { columns: after.columns, rows: after.rows }));
+        enqueue(async () => {
+          const saved = await updateTable(tableId, {
+            columns: after.columns,
+            rows: after.rows,
+          });
+          mergeCalculatedRows(saved.rows);
+        });
       }
     },
-    [enqueue, pushHistory, tableId],
+    [enqueue, mergeCalculatedRows, pushHistory, tableId],
   );
 
   const sendCells = useCallback(
@@ -289,9 +318,14 @@ export default function TableEditor({
         col: change.col,
         value: change[direction],
       }));
-      if (updates.length > 0) enqueue(() => updateCells(tableId, updates));
+      if (updates.length > 0) {
+        enqueue(async () => {
+          await updateCells(tableId, updates);
+          await refreshCalculatedCells();
+        });
+      }
     },
-    [enqueue, tableId],
+    [enqueue, refreshCalculatedCells, tableId],
   );
 
   const undo = useCallback(() => {
@@ -311,15 +345,16 @@ export default function TableEditor({
       setRows(rowsRef.current);
       onStructureChangeRef.current?.(columnsRef.current, rowsRef.current.length);
       setSelection(makeSelection());
-      enqueue(() =>
-        updateTable(tableId, {
+      enqueue(async () => {
+        const saved = await updateTable(tableId, {
           columns: entry.before.columns,
           rows: entry.before.rows,
-        }),
-      );
+        });
+        mergeCalculatedRows(saved.rows);
+      });
     }
     bumpHistory();
-  }, [enqueue, sendCells, tableId]);
+  }, [enqueue, mergeCalculatedRows, sendCells, tableId]);
 
   const redo = useCallback(() => {
     const entry = futureRef.current.pop();
@@ -338,15 +373,16 @@ export default function TableEditor({
       setRows(rowsRef.current);
       onStructureChangeRef.current?.(columnsRef.current, rowsRef.current.length);
       setSelection(makeSelection());
-      enqueue(() =>
-        updateTable(tableId, {
+      enqueue(async () => {
+        const saved = await updateTable(tableId, {
           columns: entry.after.columns,
           rows: entry.after.rows,
-        }),
-      );
+        });
+        mergeCalculatedRows(saved.rows);
+      });
     }
     bumpHistory();
-  }, [enqueue, sendCells, tableId]);
+  }, [enqueue, mergeCalculatedRows, sendCells, tableId]);
 
   const undoRef = useRef(undo);
   const redoRef = useRef(redo);
@@ -402,15 +438,16 @@ export default function TableEditor({
         kind: GridCellKind.Text,
         data: value,
         displayData: value,
-        allowOverlay: true,
+        allowOverlay: !columns[col]?.formula,
       };
     },
-    [rows],
+    [columns, rows],
   );
 
   const onCellEdited: NonNullable<DataEditorProps["onCellEdited"]> = useCallback(
     (cell: Item, newValue: EditableGridCell) => {
       const [col, row] = cell;
+      if (columnsRef.current[col]?.formula) return;
       const before = rowsRef.current[row]?.[col] ?? null;
       const raw = newValue.data;
       const after =
@@ -449,7 +486,9 @@ export default function TableEditor({
         }
         values.forEach((rowValues, rowOffset) => {
           rowValues.forEach((raw, colOffset) => {
-            nextRows[targetRow + rowOffset][targetCol + colOffset] = normalizeCell(raw);
+            const col = targetCol + colOffset;
+            if (nextColumns[col]?.formula) return;
+            nextRows[targetRow + rowOffset][col] = normalizeCell(raw);
           });
         });
         applyStructure(nextColumns, nextRows);
@@ -462,6 +501,7 @@ export default function TableEditor({
         rowValues.forEach((raw, colOffset) => {
           const col = targetCol + colOffset;
           const row = targetRow + rowOffset;
+          if (currentColumns[col]?.formula) return;
           const before = currentRows[row]?.[col] ?? null;
           const after = normalizeCell(raw);
           if (before !== after) changes.push({ row, col, before, after });
@@ -488,15 +528,28 @@ export default function TableEditor({
   const [draftTitle, setDraftTitle] = useState(() => columns[0]?.title ?? "");
   const [draftGroup, setDraftGroup] = useState(() => columns[0]?.group ?? "");
   const [draftRole, setDraftRole] = useState<ColumnRole>(() => columns[0]?.role ?? "value");
+  const [draftFormula, setDraftFormula] = useState(() => columns[0]?.formula ?? "");
   const activeColumn = columns[activeCol];
 
   useEffect(() => {
     setDraftTitle(activeColumn?.title ?? "");
     setDraftGroup(activeColumn?.group ?? "");
     setDraftRole(activeColumn?.role ?? "value");
-  }, [activeCol, activeColumn?.title, activeColumn?.group, activeColumn?.role]);
+    setDraftFormula(activeColumn?.formula ?? "");
+  }, [
+    activeCol,
+    activeColumn?.title,
+    activeColumn?.group,
+    activeColumn?.role,
+    activeColumn?.formula,
+  ]);
 
-  const commitColumnEdit = (patch: { title?: string; group?: string; role?: ColumnRole }) => {
+  const commitColumnEdit = (patch: {
+    title?: string;
+    group?: string;
+    role?: ColumnRole;
+    formula?: string | null;
+  }) => {
     if (!activeColumn) return;
     const title = (patch.title ?? activeColumn.title).trim();
     if (!title) {
@@ -508,15 +561,24 @@ export default function TableEditor({
     const group = groupText === "" ? null : groupText;
     const canEditRole = kind === "xy" || (kind === "survival" && activeCol >= 2);
     const role = canEditRole ? (patch.role ?? activeColumn.role) : activeColumn.role;
+    const rawFormula = patch.formula !== undefined ? patch.formula : (activeColumn.formula ?? null);
+    let formula: string | null = null;
+    if (rawFormula !== null) {
+      let text = rawFormula.trim();
+      if (text.startsWith("=")) text = text.slice(1).trim();
+      formula = text === "" ? null : text;
+    }
+    const currentFormula = activeColumn.formula ?? null;
     if (
       title === activeColumn.title &&
       group === activeColumn.group &&
-      role === activeColumn.role
+      role === activeColumn.role &&
+      formula === currentFormula
     ) {
       return;
     }
     const nextColumns = columns.map((column, index) =>
-      index === activeCol ? { title, role, group } : column,
+      index === activeCol ? { title, role, group, formula } : column,
     );
     const validation = columnsValid(kind, nextColumns);
     if (validation) {
@@ -524,9 +586,11 @@ export default function TableEditor({
       setDraftRole(activeColumn.role);
       setDraftTitle(activeColumn.title);
       setDraftGroup(activeColumn.group ?? "");
+      setDraftFormula(activeColumn.formula ?? "");
       return;
     }
     setError(null);
+    setDraftFormula(formula ?? "");
     applyStructure(nextColumns, rowsRef.current);
   };
 
@@ -674,6 +738,21 @@ export default function TableEditor({
               </select>
             </label>
           )}
+          {kind === "multiple_variables" && (
+            <label>
+              Formula
+              <input
+                value={draftFormula}
+                maxLength={1000}
+                placeholder="=[Column 1] + [Column 2]"
+                onChange={(event) => setDraftFormula(event.target.value)}
+                onBlur={() => commitColumnEdit({ formula: draftFormula })}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") event.currentTarget.blur();
+                }}
+              />
+            </label>
+          )}
         </div>
       )}
 
@@ -703,7 +782,9 @@ export default function TableEditor({
       </div>
       <p className="muted">
         Paste ranges copied from a spreadsheet. Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z or
-        Ctrl+Y redoes. Select a cell to edit its column settings.
+        Ctrl+Y redoes. Select a cell to edit its column settings. On Multiple variables
+        tables, enter a formula such as =[Column 1] + [Column 2] to make a column
+        calculated; calculated cells are read-only.
       </p>
     </div>
   );
