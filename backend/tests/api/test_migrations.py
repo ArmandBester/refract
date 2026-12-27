@@ -52,6 +52,8 @@ def test_migrations_upgrade_fresh_database(
     assert "graph_export_defaults" in table_columns
     assert "graph_settings" in table_columns
     assert "volcano_graph_settings" in table_columns
+    assert "roc_graph_settings" in table_columns
+    assert "bland_altman_graph_settings" in table_columns
     assert "version" in saved_columns
     assert {"claimed", "skipped", "cancel_requested"} <= job_columns
     assert {"project_id", "name", "expression", "parameters"} <= custom_equation_columns

@@ -43,6 +43,7 @@ EXPECTED_KEYS = {
     "cox",
     "parts-of-whole",
     "roc",
+    "bland-altman",
 }
 
 

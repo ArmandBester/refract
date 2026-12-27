@@ -1,0 +1,293 @@
+{
+  "cases": [
+    {
+      "name": "basic-0.95-0.05",
+      "input_file": "basic.csv",
+      "params": {"confidence_level": 0.94999999999999996, "alpha": 0.050000000000000003},
+      "result": {
+        "available": true,
+        "n_pairs": 12,
+        "missing_pairs": 0,
+        "non_numeric_pairs": 0,
+        "bias": 1.25,
+        "sd_differences": 1.815338686155987,
+        "bias_standard_error": 0.52404313956125037,
+        "bias_ci_lower": 0.09658882657785639,
+        "bias_ci_upper": 2.4034111734221439,
+        "bias_t": 2.3852998076581051,
+        "bias_df": 11,
+        "bias_p_value": 0.036160701686199614,
+        "lower_loa": -2.3079984446079944,
+        "upper_loa": 4.8079984446079944,
+        "lower_loa_ci_lower": -4.3372618174382715,
+        "lower_loa_ci_upper": -0.27873507177771772,
+        "upper_loa_ci_lower": 2.7787350717777177,
+        "upper_loa_ci_upper": 6.8372618174382715,
+        "points": [
+        {"row_index": 0, "mean": 100.5, "difference": 1},
+        {"row_index": 1, "mean": 106.5, "difference": 3},
+        {"row_index": 2, "mean": 109.5, "difference": -1},
+        {"row_index": 3, "mean": 116.5, "difference": 3},
+        {"row_index": 4, "mean": 121.5, "difference": 3},
+        {"row_index": 5, "mean": 124.5, "difference": -1},
+        {"row_index": 6, "mean": 131, "difference": 2},
+        {"row_index": 7, "mean": 136.5, "difference": 3},
+        {"row_index": 8, "mean": 139.5, "difference": -1},
+        {"row_index": 9, "mean": 145.5, "difference": 1},
+        {"row_index": 10, "mean": 151.5, "difference": 3},
+        {"row_index": 11, "mean": 154.5, "difference": -1}
+        ]
+      }
+    },
+    {
+      "name": "basic-0.9-0.01",
+      "input_file": "basic.csv",
+      "params": {"confidence_level": 0.90000000000000002, "alpha": 0.01},
+      "result": {
+        "available": true,
+        "n_pairs": 12,
+        "missing_pairs": 0,
+        "non_numeric_pairs": 0,
+        "bias": 1.25,
+        "sd_differences": 1.815338686155987,
+        "bias_standard_error": 0.52404313956125037,
+        "bias_ci_lower": 0.30887888131594615,
+        "bias_ci_upper": 2.191121118684054,
+        "bias_t": 2.3852998076581051,
+        "bias_df": 11,
+        "bias_p_value": 0.036160701686199614,
+        "lower_loa": -1.7359664220689943,
+        "upper_loa": 4.2359664220689943,
+        "lower_loa_ci_lower": -3.2167752623092936,
+        "lower_loa_ci_upper": -0.25515758182869486,
+        "upper_loa_ci_lower": 2.7551575818286951,
+        "upper_loa_ci_upper": 5.7167752623092936,
+        "points": [
+        {"row_index": 0, "mean": 100.5, "difference": 1},
+        {"row_index": 1, "mean": 106.5, "difference": 3},
+        {"row_index": 2, "mean": 109.5, "difference": -1},
+        {"row_index": 3, "mean": 116.5, "difference": 3},
+        {"row_index": 4, "mean": 121.5, "difference": 3},
+        {"row_index": 5, "mean": 124.5, "difference": -1},
+        {"row_index": 6, "mean": 131, "difference": 2},
+        {"row_index": 7, "mean": 136.5, "difference": 3},
+        {"row_index": 8, "mean": 139.5, "difference": -1},
+        {"row_index": 9, "mean": 145.5, "difference": 1},
+        {"row_index": 10, "mean": 151.5, "difference": 3},
+        {"row_index": 11, "mean": 154.5, "difference": -1}
+        ]
+      }
+    },
+    {
+      "name": "small-0.95-0.05",
+      "input_file": "small.csv",
+      "params": {"confidence_level": 0.94999999999999996, "alpha": 0.050000000000000003},
+      "result": {
+        "available": true,
+        "n_pairs": 4,
+        "missing_pairs": 0,
+        "non_numeric_pairs": 0,
+        "bias": 1.25,
+        "sd_differences": 1.707825127659933,
+        "bias_standard_error": 0.8539125638299665,
+        "bias_ci_lower": -1.4675308837960153,
+        "bias_ci_upper": 3.9675308837960155,
+        "bias_t": 1.4638501094227998,
+        "bias_df": 3,
+        "bias_p_value": 0.23944259863600273,
+        "lower_loa": -2.097275742105988,
+        "upper_loa": 4.597275742105988,
+        "lower_loa_ci_lower": -7.2254030851989004,
+        "lower_loa_ci_upper": 3.0308516009869244,
+        "upper_loa_ci_lower": -0.53085160098692441,
+        "upper_loa_ci_upper": 9.7254030851989004,
+        "points": [
+        {"row_index": 0, "mean": 11, "difference": 2},
+        {"row_index": 1, "mean": 10.5, "difference": -1},
+        {"row_index": 2, "mean": 13.5, "difference": 3},
+        {"row_index": 3, "mean": 13.5, "difference": 1}
+        ]
+      }
+    },
+    {
+      "name": "two_pairs-0.95-0.05",
+      "input_file": "two_pairs.csv",
+      "params": {"confidence_level": 0.94999999999999996, "alpha": 0.050000000000000003},
+      "result": {
+        "available": true,
+        "n_pairs": 2,
+        "missing_pairs": 0,
+        "non_numeric_pairs": 0,
+        "bias": 0.60000000000000009,
+        "sd_differences": 0.14142135623730964,
+        "bias_standard_error": 0.10000000000000009,
+        "bias_ci_lower": -0.67062047361747046,
+        "bias_ci_upper": 1.8706204736174707,
+        "bias_t": 5.9999999999999956,
+        "bias_df": 1,
+        "bias_p_value": 0.10513691342250692,
+        "lower_loa": 0.32281923513006433,
+        "upper_loa": 0.8771807648699359,
+        "lower_loa_ci_lower": -2.4729670495076297,
+        "lower_loa_ci_upper": 3.1186055197677582,
+        "upper_loa_ci_lower": -1.9186055197677581,
+        "upper_loa_ci_upper": 3.6729670495076299,
+        "points": [
+        {"row_index": 0, "mean": 1.25, "difference": 0.5},
+        {"row_index": 1, "mean": 2.3500000000000001, "difference": 0.70000000000000018}
+        ]
+      }
+    },
+    {
+      "name": "zero_sd-0.95-0.05",
+      "input_file": "zero_sd.csv",
+      "params": {"confidence_level": 0.94999999999999996, "alpha": 0.050000000000000003},
+      "result": {
+        "available": true,
+        "n_pairs": 4,
+        "missing_pairs": 0,
+        "non_numeric_pairs": 0,
+        "bias": 2,
+        "sd_differences": 0,
+        "bias_standard_error": 0,
+        "bias_ci_lower": 2,
+        "bias_ci_upper": 2,
+        "bias_t": null,
+        "bias_df": 3,
+        "bias_p_value": null,
+        "lower_loa": 2,
+        "upper_loa": 2,
+        "lower_loa_ci_lower": 2,
+        "lower_loa_ci_upper": 2,
+        "upper_loa_ci_lower": 2,
+        "upper_loa_ci_upper": 2,
+        "points": [
+        {"row_index": 0, "mean": 2, "difference": 2},
+        {"row_index": 1, "mean": 3, "difference": 2},
+        {"row_index": 2, "mean": 4, "difference": 2},
+        {"row_index": 3, "mean": 5, "difference": 2}
+        ]
+      }
+    },
+    {
+      "name": "missing_cells-0.95-0.05",
+      "input_file": "missing_cells.csv",
+      "params": {"confidence_level": 0.94999999999999996, "alpha": 0.050000000000000003},
+      "result": {
+        "available": true,
+        "n_pairs": 4,
+        "missing_pairs": 2,
+        "non_numeric_pairs": 1,
+        "bias": 1.125,
+        "sd_differences": 0.8539125638299665,
+        "bias_standard_error": 0.42695628191498325,
+        "bias_ci_lower": -0.23376544189800758,
+        "bias_ci_upper": 2.4837654418980075,
+        "bias_t": 2.6349301969610397,
+        "bias_df": 3,
+        "bias_p_value": 0.077994326430226121,
+        "lower_loa": -0.548637871052994,
+        "upper_loa": 2.798637871052994,
+        "lower_loa_ci_lower": -3.1127015425994502,
+        "lower_loa_ci_upper": 2.0154258004934622,
+        "upper_loa_ci_lower": 0.23457419950653779,
+        "upper_loa_ci_upper": 5.3627015425994502,
+        "points": [
+        {"row_index": 0, "mean": 10.5, "difference": 1},
+        {"row_index": 3, "mean": 14.75, "difference": 1.5},
+        {"row_index": 4, "mean": 16, "difference": 0},
+        {"row_index": 6, "mean": 19, "difference": 2}
+        ]
+      }
+    },
+    {
+      "name": "one_pair-0.95-0.05",
+      "input_file": "one_pair.csv",
+      "params": {"confidence_level": 0.94999999999999996, "alpha": 0.050000000000000003},
+      "result": {
+        "available": false,
+        "n_pairs": 1,
+        "missing_pairs": 0,
+        "non_numeric_pairs": 0,
+        "bias": null,
+        "sd_differences": null,
+        "bias_standard_error": null,
+        "bias_ci_lower": null,
+        "bias_ci_upper": null,
+        "bias_t": null,
+        "bias_df": null,
+        "bias_p_value": null,
+        "lower_loa": null,
+        "upper_loa": null,
+        "lower_loa_ci_lower": null,
+        "lower_loa_ci_upper": null,
+        "upper_loa_ci_lower": null,
+        "upper_loa_ci_upper": null,
+        "points": [
+        
+        ]
+      }
+    },
+    {
+      "name": "empty-0.95-0.05",
+      "input_file": "empty.csv",
+      "params": {"confidence_level": 0.94999999999999996, "alpha": 0.050000000000000003},
+      "result": {
+        "available": false,
+        "n_pairs": 0,
+        "missing_pairs": 1,
+        "non_numeric_pairs": 1,
+        "bias": null,
+        "sd_differences": null,
+        "bias_standard_error": null,
+        "bias_ci_lower": null,
+        "bias_ci_upper": null,
+        "bias_t": null,
+        "bias_df": null,
+        "bias_p_value": null,
+        "lower_loa": null,
+        "upper_loa": null,
+        "lower_loa_ci_lower": null,
+        "lower_loa_ci_upper": null,
+        "upper_loa_ci_lower": null,
+        "upper_loa_ci_upper": null,
+        "points": [
+        
+        ]
+      }
+    },
+    {
+      "name": "negative_bias-0.95-0.05",
+      "input_file": "negative_bias.csv",
+      "params": {"confidence_level": 0.94999999999999996, "alpha": 0.050000000000000003},
+      "result": {
+        "available": true,
+        "n_pairs": 5,
+        "missing_pairs": 0,
+        "non_numeric_pairs": 0,
+        "bias": -2,
+        "sd_differences": 0.70710678118654757,
+        "bias_standard_error": 0.31622776601683794,
+        "bias_ci_lower": -2.8779890330850826,
+        "bias_ci_upper": -1.122010966914917,
+        "bias_t": -6.3245553203367582,
+        "bias_df": 4,
+        "bias_p_value": 0.0031982021523353082,
+        "lower_loa": -3.3859038243496773,
+        "upper_loa": -0.61409617565032248,
+        "lower_loa_ci_lower": -5.005052665389023,
+        "lower_loa_ci_upper": -1.7667549833103315,
+        "upper_loa_ci_lower": -2.2332450166896685,
+        "upper_loa_ci_upper": 1.0050526653890233,
+        "points": [
+        {"row_index": 0, "mean": 19, "difference": -2},
+        {"row_index": 1, "mean": 24.5, "difference": -1},
+        {"row_index": 2, "mean": 28.5, "difference": -3},
+        {"row_index": 3, "mean": 34, "difference": -2},
+        {"row_index": 4, "mean": 39, "difference": -2}
+        ]
+      }
+    }
+  ]
+}
+

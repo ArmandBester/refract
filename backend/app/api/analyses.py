@@ -17,6 +17,10 @@ from app.jobs.analysis_executor import (
 )
 from app.models import DataTable, User
 from app.services import tables as table_service
+from app.stats.bland_altman_models import (
+    BlandAltmanParams,
+    BlandAltmanResult,
+)
 from app.stats.compare_slopes_intercepts_models import (
     CompareSlopesInterceptsParams,
     CompareSlopesInterceptsResult,
@@ -294,6 +298,22 @@ def roc_analysis(
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else RocParams()
     return _run_analysis(db, executor, table, "roc", resolved, RocResult)
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/bland-altman",
+    response_model=BlandAltmanResult,
+)
+def bland_altman_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    executor: AnalysisExecutorDep,
+    params: BlandAltmanParams | None = Body(default=None),
+) -> BlandAltmanResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else BlandAltmanParams()
+    return _run_analysis(db, executor, table, "bland-altman", resolved, BlandAltmanResult)
 
 
 @router.post(

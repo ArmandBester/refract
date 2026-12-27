@@ -17,6 +17,13 @@ from app.graphs.residual_plots import (
     build_simple_linear_residual_plot,
 )
 from app.models import DataTable
+from app.stats.bland_altman import (
+    BlandAltmanColumn,
+    BlandAltmanInput,
+    BlandAltmanParams,
+    BlandAltmanResult,
+    compute_bland_altman,
+)
 from app.stats.column_data import column_title
 from app.stats.compare_slopes_intercepts import compute_compare_slopes_intercepts
 from app.stats.compare_slopes_intercepts_models import (
@@ -419,6 +426,30 @@ def table_to_roc_input(table: DataTable) -> RocInput:
 def roc_table(table: DataTable, params: RocParams) -> RocResult:
     """Run the ROC analysis on a table snapshot."""
     return compute_roc(table_to_roc_input(table), params)
+
+
+def table_to_bland_altman_input(table: DataTable) -> BlandAltmanInput:
+    columns: list[BlandAltmanColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        columns.append(
+            BlandAltmanColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+            )
+        )
+    return BlandAltmanInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def bland_altman_table(table: DataTable, params: BlandAltmanParams) -> BlandAltmanResult:
+    """Run the Bland-Altman agreement analysis on a table snapshot."""
+    return compute_bland_altman(table_to_bland_altman_input(table), params)
 
 
 def table_to_survival_input(table: DataTable) -> SurvivalInput:
@@ -1300,6 +1331,8 @@ __all__ = [
     "parts_of_whole_table",
     "roc_table",
     "table_to_roc_input",
+    "bland_altman_table",
+    "table_to_bland_altman_input",
     "table_to_parts_of_whole_input",
     "table_to_survival_input",
     "dunn_posthoc_table",

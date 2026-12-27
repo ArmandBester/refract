@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from app.models import DataTable
 from app.services import analyses as analysis_service
+from app.stats.bland_altman_models import BlandAltmanParams
 from app.stats.compare_slopes_intercepts_models import CompareSlopesInterceptsParams
 from app.stats.contingency import ContingencyParams
 from app.stats.cox import CoxParams
@@ -97,6 +98,12 @@ ANALYSIS_SPECS: dict[str, AnalysisSpec] = {
         analysis_service.parts_of_whole_table,
     ),
     "roc": AnalysisSpec("roc", "ROC curve analysis", RocParams, analysis_service.roc_table),
+    "bland-altman": AnalysisSpec(
+        "bland-altman",
+        "Bland-Altman analysis",
+        BlandAltmanParams,
+        analysis_service.bland_altman_table,
+    ),
     "rout": AnalysisSpec("rout", "ROUT outlier detection", RoutParams, analysis_service.rout_table),
     "two-group": AnalysisSpec(
         "two-group", "Two-group comparison", TwoGroupParams, analysis_service.two_group_table

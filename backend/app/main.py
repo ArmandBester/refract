@@ -14,6 +14,7 @@ from app.api import (
     analyses,
     analysis_jobs,
     auth,
+    bland_altman_graphs,
     contingency_graphs,
     custom_equations,
     exports,
@@ -109,6 +110,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(survival_graphs.router)
     app.include_router(pie_graphs.router)
     app.include_router(roc_graphs.router)
+    app.include_router(bland_altman_graphs.router)
     app.include_router(exports.router)
     app.include_router(saved_analyses.router)
 

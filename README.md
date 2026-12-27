@@ -190,6 +190,10 @@ jobs and receive progress and results over Server-Sent Events. Defaults are
   validation.
 - [docs/graphs/xy.md](docs/graphs/xy.md) — XY scatter/line graphs, row ordering, and
   validation.
+- [docs/graphs/bland-altman.md](docs/graphs/bland-altman.md) — Bland-Altman graph,
+  options, lines, and settings.
+- [docs/stats/bland-altman.md](docs/stats/bland-altman.md) — Bland-Altman agreement
+  analysis, limits of agreement, formulas, and R validation.
 - [docs/graphs/grouped.md](docs/graphs/grouped.md) — Grouped bar graphs, replicate
   grouping, and validation.
 - [docs/graphs/volcano.md](docs/graphs/volcano.md) — Volcano plots from multiple t

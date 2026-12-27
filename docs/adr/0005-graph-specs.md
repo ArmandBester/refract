@@ -1,7 +1,7 @@
 # ADR 0005: Graph specs and backend-built Plotly figures
 
 - **Status:** Accepted
-- **Date:** 2026-12-27 (updated for ROC graphs; earlier update 2026-12-25 for executor-backed graph analyses)
+- **Date:** 2026-12-27 (updated for ROC and Bland-Altman graphs; earlier update 2026-12-25 for executor-backed graph analyses)
 
 ## Context
 
@@ -59,6 +59,13 @@ and Grouped table graphs.
     `line_width`). The graph plots one line trace of `1 - specificity` against
     `sensitivity` from the validated ROC analysis, an optional dashed chance
     line, and an optional AUC annotation; axes are fixed to `[0, 1.02]`.
+  - `BlandAltmanGraphParams` for XY tables with exactly one X and one Y column
+    (`analysis` = nested `BlandAltmanParams`, `show_bias_line`, `show_loa_lines`,
+    `show_zero_line`, `show_annotations`, and nested `BlandAltmanGraphStyle` with
+    `Mean of measurements`/`Difference (Y - X)` axis-title defaults and
+    `line_width`). The graph plots pair means against differences `Y - X` from the
+    validated Bland-Altman analysis, horizontal zero, bias, and limit-of-agreement
+    lines, and an optional bias/LoA annotation.
   - `ContingencyGraphParams` for Contingency tables (`graph_type` in `grouped`,
     `stacked`, `percent`; `percent_base` in `row`, `column`; `show_labels`;
     `show_expected_residuals`; and
@@ -72,7 +79,8 @@ and Grouped table graphs.
     according to `percent_base`. Zero-total rows or columns plot zero
     percentages with a note. It runs no statistical test.
 - **Endpoint convention:** `POST /api/tables/{table_id}/graphs/<graph_key>`, with keys
-  `column`, `xy`, `grouped`, `volcano`, `contingency`, `survival`, `pie`, and `roc`. The optional JSON body follows ADR 0004. Missing or
+  `column`, `xy`, `grouped`, `volcano`, `contingency`, `survival`, `pie`, `roc`, and
+  `bland-altman`. The optional JSON body follows ADR 0004. Missing or
   unowned tables return 404; invalid params return 422; a table whose kind does not
   match the route returns 422 with a plain-language detail. Graph results are rebuilt
   from the current saved table on demand; their underlying analysis results use the
@@ -80,7 +88,8 @@ and Grouped table graphs.
   separately via `/graphs/<graph_key>/settings` (ADR 0007).
 - **Pure graph functions:** `compute_column_graph`, `compute_xy_graph`,
   `compute_grouped_graph`,   `compute_volcano_graph`, `compute_contingency_graph`,
-  `compute_survival_graph`, `compute_pie_graph`, and `compute_roc_graph` compute everything in Python,
+  `compute_survival_graph`, `compute_pie_graph`, `compute_roc_graph`, and
+  `compute_bland_altman_graph` compute everything in Python,
   build the figure, and return the echoed params, figure JSON, per-family metadata
   (column, XY series, grouped availability/counts/notes, or volcano points/groups),
   and table-level notes. Column, Grouped, and Volcano builders take precomputed
@@ -92,6 +101,8 @@ and Grouped table graphs.
   the pie graph runs the parts-of-whole analysis, and the ROC graph runs the ROC
   analysis.
   through `AnalysisExecutor` and builds step curves and censor mark traces from the
+  validated result. The Bland-Altman graph runs the Bland-Altman analysis through
+  `AnalysisExecutor` and builds the marker trace, lines, and annotation from the
   validated result.
 - **No client-side statistics:** Column summaries, error bars, quartiles, Tukey
   whiskers, outlier markers, violin density, QQ points/reference lines, and histogram
@@ -137,7 +148,7 @@ and Grouped table graphs.
 - **Frontend:** `GraphPanel.tsx` (Column), `XyGraphPanel.tsx` (XY), and
   `GroupedGraphPanel.tsx` (Grouped), `ContingencyGraphPanel.tsx` (Contingency),
   `SurvivalGraphPanel.tsx` (Survival), `PieGraphPanel.tsx` (Parts of whole),
-  `RocGraphPanel.tsx` (ROC), and
+  `RocGraphPanel.tsx` (ROC), `BlandAltmanGraphPanel.tsx` (Bland-Altman), and
   `VolcanoPanel.tsx` (Volcano) send explicit graph options through TanStack Query
   on each save revision and form submit; `PlotlyChart.tsx` renders the figure with
   Plotly.js using `responsive: true` and `displaylogo: false`, purging the plot on

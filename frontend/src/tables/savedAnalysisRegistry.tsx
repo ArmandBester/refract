@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import type {
+  BlandAltmanResult,
   CompareSlopesInterceptsResult,
   ContingencyResult,
   CoxResult,
@@ -40,6 +41,7 @@ import type {
   TwoGroupResult,
   TwoWayAnovaResult,
 } from "../api/client";
+import BlandAltmanResultView from "./BlandAltmanResultView";
 import CompareSlopesInterceptsResultView from "./CompareSlopesInterceptsResultView";
 import ContingencyResultView from "./ContingencyResultView";
 import CoxResultView from "./CoxResultView";
@@ -89,6 +91,9 @@ const VIEWS: Record<string, (result: unknown) => ReactNode> = {
   ),
   cox: (result) => <CoxResultView result={result as CoxResult} />,
   roc: (result) => <RocResultView result={result as RocResult} />,
+  "bland-altman": (result) => (
+    <BlandAltmanResultView result={result as BlandAltmanResult} />
+  ),
   rout: (result) => <RoutResultView result={result as RoutResult} />,
   "two-group": (result) => <TwoGroupResultView result={result as TwoGroupResult} />,
   "multiple-t-tests": (result) => (

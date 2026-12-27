@@ -3,6 +3,8 @@ import { useCallback, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { ApiError, getTable, type ColumnSpec } from "../api/client";
+import BlandAltmanGraphPanel from "./BlandAltmanGraphPanel";
+import BlandAltmanPanel from "./BlandAltmanPanel";
 import CompareSlopesInterceptsPanel from "./CompareSlopesInterceptsPanel";
 import DemingRegressionPanel from "./DemingRegressionPanel";
 import DescriptivePanel from "./DescriptivePanel";
@@ -159,6 +161,12 @@ export default function TablePage() {
           )}
           {xColumnCount === 1 && yColumnCount === 1 && (
             <DemingRegressionPanel tableId={table.id} revision={revision} />
+          )}
+          {xColumnCount === 1 && yColumnCount === 1 && (
+            <BlandAltmanGraphPanel tableId={table.id} revision={revision} />
+          )}
+          {xColumnCount === 1 && yColumnCount === 1 && (
+            <BlandAltmanPanel tableId={table.id} revision={revision} />
           )}
           {xColumnCount === 1 && yColumnCount === 2 && (
             <CompareSlopesInterceptsPanel tableId={table.id} revision={revision} />

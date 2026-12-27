@@ -1,7 +1,7 @@
 # ADR 0004: On-demand analysis endpoint convention
 
 - **Status:** Accepted
-- **Date:** 2026-12-20 (updated 2026-12-27 for Phase 4 ROC curves; earlier update 2026-12-23 for Phase 2 one-way ANOVA, Tukey HSD, Games-Howell, Tamhane T2, Dunnett, Kruskal-Wallis, Dunn post-hoc, Friedman, Nemenyi, two-way ANOVA, one-way repeated-measures ANOVA, repeated-measures two-way ANOVA, repeated-measures simple effects, and repeated-measures post-hoc pairwise tests)
+- **Date:** 2026-12-20 (updated 2026-12-27 for Phase 4 ROC curves and Bland-Altman plots; earlier update 2026-12-23 for Phase 2 one-way ANOVA, Tukey HSD, Games-Howell, Tamhane T2, Dunnett, Kruskal-Wallis, Dunn post-hoc, Friedman, Nemenyi, two-way ANOVA, one-way repeated-measures ANOVA, repeated-measures two-way ANOVA, repeated-measures simple effects, and repeated-measures post-hoc pairwise tests)
 
 ## Context
 
@@ -35,7 +35,8 @@ to request computed results without moving any statistical logic into TypeScript
   `repeated-measures-simple-effects`, `repeated-measures-posthoc`,
   `repeated-measures-mixed-model`, `deming-regression`,
   `compare-slopes-intercepts`, `nonlinear-regression`,
-  `nonlinear-model-comparison`, `survival`, `cox`, `parts-of-whole`, and `roc`. Each endpoint
+  `nonlinear-model-comparison`, `survival`, `cox`, `parts-of-whole`, `roc`, and
+  `bland-altman`. Each endpoint
   loads the owner-scoped
   table through its project, converts it to the analysis input snapshot, and calls the
   pure compute function. Missing or unowned tables return 404; analysis input errors
@@ -70,7 +71,11 @@ to request computed results without moving any statistical logic into TypeScript
   all resolved `groups` plus the selected `negative_group` and `positive_group`,
   AUC, DeLong standard error, confidence interval, z statistic and p-value for
   AUC = 0.5, and the ROC curve points (threshold, sensitivity, specificity),
-  where `null` thresholds mark `-Inf` and `+Inf`.
+  where `null` thresholds mark `-Inf` and `+Inf`. Bland-Altman results echo the X and
+  Y column indices and titles, complete/missing/non-numeric pair counts, bias, SD
+  of differences, bias standard error, CI, t, df and p-value, limits of agreement
+  and their CIs, points (pair mean and difference `Y - X`), notes, checks, and a
+  summary.
 - **Persistence:** analysis endpoints still compute on demand and do not persist results.
   Slice 57 adds explicit saved analysis snapshots through `/api/tables/{table_id}/saved-analyses`
   and `/api/saved-analyses/{id}` using a table content fingerprint and the same pure compute
@@ -87,7 +92,9 @@ to request computed results without moving any statistical logic into TypeScript
   repeated-measures post-hoc, Dunn post-hoc,
   ROC graph, ROC analysis, and volcano graph panels. XY tables render simple linear regression, Deming
   regression, compare slopes and intercepts, nonlinear regression, nonlinear model
-  comparison, global nonlinear model comparison, and XY graph panels. Each panel calls its
+  comparison, global nonlinear model comparison, and XY graph panels, plus
+  Bland-Altman graph and analysis panels when the table has exactly one X and one
+  Y column. Each panel calls its
   endpoint through TanStack Query after
   each successful save revision and when the user submits explicit analysis options.
   The frontend only renders returned values; it never computes statistics.
@@ -102,6 +109,8 @@ to request computed results without moving any statistical logic into TypeScript
   options and reports each slice's proportion and percent of the total. ROC
   analysis runs on Column and Grouped tables and compares a positive (case) group
   with a negative (control) group; higher values indicate the positive group.
+  Bland-Altman analysis runs on XY tables with exactly one X (reference) and one
+  Y (comparison) column; the difference is fixed as `Y - X`.
 - Analysis endpoints are automatically owner-scoped via the existing table lookup.
 - Recomputation is synchronous for Phase 1 table sizes (≤10,000 rows); the jobs layer
   with timeouts/memory limits will take over when slower analyses arrive.

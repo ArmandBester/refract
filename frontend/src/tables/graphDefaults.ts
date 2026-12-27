@@ -1,5 +1,6 @@
 import {
   ApiError,
+  type BlandAltmanGraphStyle,
   type ContingencyGraphStyle,
   type GraphPointShape,
   type GraphStyle,
@@ -88,6 +89,13 @@ export const DEFAULT_ROC_STYLE: RocGraphStyle = {
   ...BASE_STYLE,
   x_axis_title: "1 - specificity",
   y_axis_title: "Sensitivity",
+  line_width: 2,
+};
+
+export const DEFAULT_BLAND_ALTMAN_STYLE: BlandAltmanGraphStyle = {
+  ...BASE_STYLE,
+  x_axis_title: "Mean of measurements",
+  y_axis_title: "Difference (Y - X)",
   line_width: 2,
 };
 
@@ -231,6 +239,21 @@ export function parseXyGraphStyleDraft(
 export function parseRocGraphStyleDraft(
   draft: GraphStyleDraft,
 ): StyleParseResult<RocGraphStyle> {
+  const base = parseBaseStyleDraft(draft);
+  if (base.error !== null) return base;
+  const lineWidth = parseNumber(draft.line_width, 0.5, 10);
+  if (lineWidth === null) {
+    return { style: null, error: "Line width must be between 0.5 and 10." };
+  }
+  return {
+    style: { ...base.style, line_width: lineWidth },
+    error: null,
+  };
+}
+
+export function parseBlandAltmanGraphStyleDraft(
+  draft: GraphStyleDraft,
+): StyleParseResult<BlandAltmanGraphStyle> {
   const base = parseBaseStyleDraft(draft);
   if (base.error !== null) return base;
   const lineWidth = parseNumber(draft.line_width, 0.5, 10);

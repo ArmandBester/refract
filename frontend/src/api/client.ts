@@ -569,6 +569,57 @@ export function computeRoc(
   return runAnalysisJob<RocResult>(tableId, "roc", params);
 }
 
+export interface BlandAltmanParams {
+  confidence_level: number;
+  alpha: number;
+}
+
+export interface BlandAltmanPoint {
+  row_index: number;
+  mean: number;
+  difference: number;
+}
+
+export interface BlandAltmanResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: BlandAltmanParams;
+  x_column_index: number;
+  x_column_title: string;
+  y_column_index: number;
+  y_column_title: string;
+  n_pairs: number;
+  missing_pairs: number;
+  non_numeric_pairs: number;
+  available: boolean;
+  bias: number | null;
+  sd_differences: number | null;
+  bias_standard_error: number | null;
+  bias_ci_lower: number | null;
+  bias_ci_upper: number | null;
+  bias_t: number | null;
+  bias_df: number | null;
+  bias_p_value: number | null;
+  lower_loa: number | null;
+  upper_loa: number | null;
+  lower_loa_ci_lower: number | null;
+  lower_loa_ci_upper: number | null;
+  upper_loa_ci_lower: number | null;
+  upper_loa_ci_upper: number | null;
+  points: BlandAltmanPoint[];
+  notes: string[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeBlandAltman(
+  tableId: number | string,
+  params: BlandAltmanParams,
+): Promise<BlandAltmanResult> {
+  return runAnalysisJob<BlandAltmanResult>(tableId, "bland-altman", params);
+}
+
 export type CoxTies = "efron" | "breslow";
 
 export interface CoxParams {
@@ -3092,6 +3143,50 @@ export function computeRocGraph(
   });
 }
 
+export interface BlandAltmanGraphStyle extends GraphStyle {
+  line_width: number;
+}
+
+export interface BlandAltmanGraphParams {
+  analysis: BlandAltmanParams;
+  show_bias_line: boolean;
+  show_loa_lines: boolean;
+  show_zero_line: boolean;
+  show_annotations: boolean;
+  style: BlandAltmanGraphStyle;
+}
+
+export interface BlandAltmanGraphResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: BlandAltmanGraphParams;
+  figure: FigurePayload;
+  bias: number | null;
+  lower_loa: number | null;
+  upper_loa: number | null;
+  notes: string[];
+}
+
+export interface BlandAltmanGraphSettingsResult {
+  table_id: number;
+  params: BlandAltmanGraphParams;
+  saved: boolean;
+}
+
+export function computeBlandAltmanGraph(
+  tableId: number | string,
+  params: BlandAltmanGraphParams,
+): Promise<BlandAltmanGraphResult> {
+  return apiFetch<BlandAltmanGraphResult>(
+    `/api/tables/${tableId}/graphs/bland-altman`,
+    {
+      method: "POST",
+      body: JSON.stringify(params),
+    },
+  );
+}
+
 export type GraphExportFormat = "png" | "svg" | "pdf";
 
 export interface GraphExportParams {
@@ -3279,6 +3374,21 @@ export function exportRocGraph(
 ): Promise<GraphExportFile> {
   return apiFetchFile(
     `/api/tables/${tableId}/graphs/roc/export`,
+    {
+      method: "POST",
+      body: JSON.stringify({ graph, export: exportParams }),
+    },
+    `graph.${exportParams.format}`,
+  );
+}
+
+export function exportBlandAltmanGraph(
+  tableId: number | string,
+  graph: BlandAltmanGraphParams,
+  exportParams: GraphExportParams,
+): Promise<GraphExportFile> {
+  return apiFetchFile(
+    `/api/tables/${tableId}/graphs/bland-altman/export`,
     {
       method: "POST",
       body: JSON.stringify({ graph, export: exportParams }),
@@ -3585,6 +3695,33 @@ export function clearRocGraphSettings(
 ): Promise<RocGraphSettingsResult> {
   return apiFetch<RocGraphSettingsResult>(
     `/api/tables/${tableId}/graphs/roc/settings`,
+    { method: "DELETE" },
+  );
+}
+
+export function getBlandAltmanGraphSettings(
+  tableId: number | string,
+): Promise<BlandAltmanGraphSettingsResult> {
+  return apiFetch<BlandAltmanGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/bland-altman/settings`,
+  );
+}
+
+export function saveBlandAltmanGraphSettings(
+  tableId: number | string,
+  params: BlandAltmanGraphParams,
+): Promise<BlandAltmanGraphSettingsResult> {
+  return apiFetch<BlandAltmanGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/bland-altman/settings`,
+    { method: "PUT", body: JSON.stringify(params) },
+  );
+}
+
+export function clearBlandAltmanGraphSettings(
+  tableId: number | string,
+): Promise<BlandAltmanGraphSettingsResult> {
+  return apiFetch<BlandAltmanGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/bland-altman/settings`,
     { method: "DELETE" },
   );
 }
