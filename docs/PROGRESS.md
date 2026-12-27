@@ -2676,9 +2676,10 @@ panel and trace counts. Result views update their residual plot caption.
   and global nonlinear model comparison docs.
 - Added an R golden case with near-collinear X values (`input_near_collinear_linear.csv`)
   that checks the SVD covariance standard errors, t statistics, p-values, and
-  confidence intervals against base R `nls`. The rank-deficient Gaussian case is
-  already covered by a unit test. Added a direct unit test for the
-  `max(n, p) * machine_epsilon * largest_singular_value` rank-tolerance boundary.
+  confidence intervals against base R `nls`. Poorly determined fits are covered
+  by `test_poorly_determined_fit_omits_confidence_band_with_note`. Added a
+  direct unit test for the `max(n, p) * machine_epsilon * largest_singular_value`
+  rank-tolerance boundary.
 - Audited the remaining matrix inverse, solve, and square-root sites in `app/stats`:
   all are guarded (LinAlgError handling, nonnegative variance checks, clamping);
   no unguarded square-root site was found.
