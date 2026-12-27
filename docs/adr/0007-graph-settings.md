@@ -56,8 +56,9 @@ Options considered:
     kind or invalid params with 422,
     stores the JSON, and returns the echoed params with `saved: true`. Volcano and
     ROC settings accept only Column and Grouped tables; Bland-Altman settings
-    accept only XY tables with exactly one X and one Y column; Contingency,
-    Survival, and Pie settings accept only their own table kinds.
+    accept only XY tables (compute and export also require exactly one X and one
+    Y column); Contingency, Survival, and Pie settings accept only their own
+    table kinds.
   - `DELETE` clears saved settings and returns built-in defaults with `saved: false`.
   - Missing or unowned tables return 404. Saving settings does not alter table cells
     or export defaults.

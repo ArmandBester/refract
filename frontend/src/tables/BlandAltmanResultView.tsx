@@ -1,11 +1,9 @@
 import type { BlandAltmanResult } from "../api/client";
-import { checkStatusLabel, formatNumber } from "./nonlinearComparisonFormat";
-
-function formatP(value: number | null): string {
-  if (value === null) return "—";
-  if (value !== 0 && Math.abs(value) < 0.0001) return value.toExponential(3);
-  return formatNumber(value, 4);
-}
+import {
+  checkStatusLabel,
+  formatNumber,
+  formatP,
+} from "./nonlinearComparisonFormat";
 
 function formatInterval(lower: number | null, upper: number | null): string {
   if (lower === null || upper === null) return "—";

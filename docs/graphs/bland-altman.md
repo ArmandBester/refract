@@ -45,9 +45,10 @@ result.
 - `POST /api/tables/{table_id}/graphs/bland-altman/export`
 - `GET|PUT|DELETE /api/tables/{table_id}/graphs/bland-altman/settings`
 
-Only XY tables with exactly one X and one Y column are accepted; other table
-kinds or column shapes return 422. Missing or unowned tables return 404.
-Bland-Altman graph settings use the dedicated
+Only XY tables are accepted; other table kinds return 422. Graph compute and
+export also require exactly one X and one Y column and return 422 for other
+column shapes; settings endpoints check only the table kind (the same as ROC).
+Missing or unowned tables return 404. Bland-Altman graph settings use the dedicated
 `tables.bland_altman_graph_settings` column (migration
 `0017_bland_altman_graph_settings`) so they never overwrite the primary XY graph
 settings or ROC settings on the same table.

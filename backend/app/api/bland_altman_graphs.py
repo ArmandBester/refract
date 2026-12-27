@@ -1,45 +1,18 @@
 from __future__ import annotations
 
-from collections.abc import Iterator
-from contextlib import contextmanager
-
-from fastapi import APIRouter, Body, HTTPException, Response, status
+from fastapi import APIRouter, Body, Response
 
 from app.api.deps import AnalysisExecutorDep, CurrentUser, DbDep
-from app.api.graph_common import export_response, get_owned_table
+from app.api.graph_common import export_response, get_owned_table, graph_errors
 from app.graphs.bland_altman_models import (
     BlandAltmanGraphExportRequest,
     BlandAltmanGraphParams,
     BlandAltmanGraphResult,
     BlandAltmanGraphSettingsResult,
 )
-from app.graphs.export import GraphExportError
-from app.graphs.models import GraphInputError
-from app.jobs.analysis_executor import (
-    AnalysisInputError,
-    AnalysisMemoryLimitError,
-    AnalysisTimeoutError,
-    AnalysisWorkerError,
-)
 from app.services import bland_altman_graphs as graph_service
 
 router = APIRouter(tags=["graphs"])
-
-
-@contextmanager
-def _graph_errors() -> Iterator[None]:
-    try:
-        yield
-    except (GraphInputError, AnalysisInputError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
-        ) from exc
-    except AnalysisTimeoutError as exc:
-        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=str(exc)) from exc
-    except (AnalysisMemoryLimitError, AnalysisWorkerError, GraphExportError) as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
-        ) from exc
 
 
 @router.post(
@@ -55,7 +28,7 @@ def bland_altman_graph(
 ) -> BlandAltmanGraphResult:
     table = get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else BlandAltmanGraphParams()
-    with _graph_errors():
+    with graph_errors():
         return graph_service.bland_altman_graph_table(db, executor, table, resolved)
 
 
@@ -69,7 +42,7 @@ def export_bland_altman_graph(
 ) -> Response:
     table = get_owned_table(current_user, db, table_id)
     resolved = payload if payload is not None else BlandAltmanGraphExportRequest()
-    with _graph_errors():
+    with graph_errors():
         rendered = graph_service.export_bland_altman_graph_table(
             db, executor, table, resolved.graph, resolved.export
         )
@@ -86,7 +59,7 @@ def get_bland_altman_graph_settings(
     db: DbDep,
 ) -> BlandAltmanGraphSettingsResult:
     table = get_owned_table(current_user, db, table_id)
-    with _graph_errors():
+    with graph_errors():
         return graph_service.get_bland_altman_graph_settings(table)
 
 
@@ -101,7 +74,7 @@ def save_bland_altman_graph_settings(
     db: DbDep,
 ) -> BlandAltmanGraphSettingsResult:
     table = get_owned_table(current_user, db, table_id)
-    with _graph_errors():
+    with graph_errors():
         return graph_service.save_bland_altman_graph_settings(db, table, payload)
 
 
@@ -115,5 +88,5 @@ def clear_bland_altman_graph_settings(
     db: DbDep,
 ) -> BlandAltmanGraphSettingsResult:
     table = get_owned_table(current_user, db, table_id)
-    with _graph_errors():
+    with graph_errors():
         return graph_service.clear_bland_altman_graph_settings(db, table)

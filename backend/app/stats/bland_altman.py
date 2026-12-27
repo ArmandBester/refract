@@ -75,12 +75,20 @@ def _build_checks(result: BlandAltmanResult) -> list[AssumptionCheck]:
                 detail=f"The analysis used {result.n_pairs} complete pair(s).",
             )
         )
-    else:
+    elif result.n_pairs < 2:
         checks.append(
             AssumptionCheck(
                 name="Complete pairs",
                 status="warning",
                 detail="At least two complete numeric pairs are required.",
+            )
+        )
+    else:
+        checks.append(
+            AssumptionCheck(
+                name="Complete pairs",
+                status="warning",
+                detail="The values are too large to compute finite Bland-Altman statistics.",
             )
         )
     checks.append(

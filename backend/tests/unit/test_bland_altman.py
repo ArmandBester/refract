@@ -150,6 +150,9 @@ def test_bland_altman_unavailable_and_extreme_values() -> None:
     assert extreme.bias is None
     assert extreme.points == []
     assert any("too large" in note for note in extreme.notes)
+    pairs_check = next(check for check in extreme.checks if check.name == "Complete pairs")
+    assert pairs_check.status == "warning"
+    assert "too large" in pairs_check.detail
     json.dumps(extreme.model_dump(), allow_nan=False)
 
 
