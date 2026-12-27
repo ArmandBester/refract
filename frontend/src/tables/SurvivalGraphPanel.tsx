@@ -372,7 +372,11 @@ function SurvivalGraphPanelContent({
         <div className="graph-results">
           <p className="muted">
             Options used: line width {data.params.style.line_width}, censor tick
-            size {data.params.style.censor_tick_size}.
+            size {data.params.style.censor_tick_size}, confidence bands{" "}
+            {data.params.show_confidence_bands ? "on" : "off"}, at-risk table{" "}
+            {data.params.show_at_risk_table ? "on" : "off"}, median annotations{" "}
+            {data.params.show_median_annotations ? "on" : "off"}, log-rank
+            annotation {data.params.show_log_rank_annotation ? "on" : "off"}.
           </p>
           <PlotlyChart figure={data.figure} />
           <GraphExportControls
