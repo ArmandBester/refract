@@ -36,6 +36,7 @@ import OneSamplePanel from "./OneSamplePanel";
 import OneWayAnovaPanel from "./OneWayAnovaPanel";
 import TwoGroupPanel from "./TwoGroupPanel";
 import RoutPanel from "./RoutPanel";
+import ReshapePanel from "./ReshapePanel";
 import SavedAnalysesSection from "./SavedAnalysesSection";
 import SubsetPanel from "./SubsetPanel";
 import TableEditor from "./TableEditor";
@@ -139,6 +140,12 @@ export default function TablePage() {
         tableName={table.name}
         columns={currentColumns}
         rowCount={currentRowCount}
+      />
+      <ReshapePanel
+        tableId={table.id}
+        projectId={table.project_id}
+        tableName={table.name}
+        columns={currentColumns}
       />
       {table.kind === "column" ? (
         <>

@@ -1350,7 +1350,7 @@ panel and trace counts. Result views update their residual plot caption.
    intervals (slice 65), ROUT robust nonlinear fitting with outlier removal
    (slice 66), nonlinear parameter comparison between two datasets (slice 67),
    and user-defined equations through the safe evaluator (slice 68).
-4. Phase 4 is complete: parts-of-whole tables with pie/donut graphs, ROC curves, and Bland-Altman plots. Phase 5 is in progress: the Multiple variables table kind, logistic regression, calculated columns, and table subsets are complete.
+4. Phase 4 is complete: parts-of-whole tables with pie/donut graphs, ROC curves, and Bland-Altman plots. Phase 5 is in progress: the Multiple variables table kind, logistic regression, calculated columns, table subsets, and table reshape are complete.
 5. Track Mean/SD/N summary-statistic entry as a later product slice.
 
 ## Known issues / follow-ups
@@ -2550,3 +2550,26 @@ panel and trace counts. Result views update their residual plot caption.
   AND conditions, unselected condition columns, and formula references, plus API tests
   for creation, source immutability, listing, formula retention/rejection, validation,
   table-kind column rules, and owner scoping.
+
+### Phase 5 — Table reshape (data wrangling, part 2)
+
+- Added `POST /api/tables/{table_id}/reshape` to create a new table in the same project
+  with a different table kind. The request sets an explicit `name`, `target_kind`, and
+  one mapping per source column (`source_column_index`, `title`, `role`, `group`). Each
+  source column must be mapped exactly once; titles are trimmed and must not be blank,
+  and blank group text becomes `null`. Rows and cell text are copied in the mapped
+  column order, so this slice changes the table kind and column metadata, not the values
+  (no pivot, unpivot, or transpose).
+- Added `app/services/table_reshape.py` and `create_table_reshape` in the tables
+  service. The new columns use the target kind rules, target kind cell rules are
+  validated (contingency counts, survival time/event, parts-of-whole values), and
+  calculated columns keep formulas only for `multiple_variables` targets, where they
+  are recomputed on the new rows. The source table is unchanged; zero-row results are
+  allowed.
+- Added `ReshapePanel` on the table page with new name, target kind, and per-column
+  title, role, and group inputs, a new-table link, and project table-list invalidation.
+  Added `docs/tables/table-reshape.md`, updated ADR 0003 and AGENTS.md.
+- Added unit tests for mapping order, title/group trimming, role assignment, formula
+  metadata, and mapping validation, plus API tests for creation, source immutability,
+  listing, formula retention/recompute/rejection, target-kind column and cell rules,
+  validation errors, and owner scoping.

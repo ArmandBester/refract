@@ -274,6 +274,29 @@ export function createTableSubset(
   });
 }
 
+export interface TableReshapeColumn {
+  source_column_index: number;
+  title: string;
+  role: ColumnRole;
+  group: string | null;
+}
+
+export interface TableReshapeParams {
+  name: string;
+  target_kind: TableKind;
+  columns: TableReshapeColumn[];
+}
+
+export function createTableReshape(
+  tableId: number | string,
+  params: TableReshapeParams,
+): Promise<TableData> {
+  return apiFetch<TableData>(`/api/tables/${tableId}/reshape`, {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
+
 export function deleteTable(id: number): Promise<void> {
   return apiFetch<void>(`/api/tables/${id}`, { method: "DELETE" });
 }

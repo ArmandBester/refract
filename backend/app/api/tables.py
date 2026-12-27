@@ -9,6 +9,7 @@ from app.api.schemas import (
     TableCreate,
     TableImportRequest,
     TableOut,
+    TableReshapeRequest,
     TableSubsetRequest,
     TableSummaryOut,
     TableUpdate,
@@ -101,6 +102,27 @@ def create_table_subset(
     table = _owned_table(table_id, current_user, db)
     try:
         created = table_service.create_table_subset(db, table, payload)
+    except TableValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+    return TableOut.model_validate(created)
+
+
+@router.post(
+    "/api/tables/{table_id}/reshape",
+    response_model=TableOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_table_reshape(
+    table_id: int,
+    payload: TableReshapeRequest,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> TableOut:
+    table = _owned_table(table_id, current_user, db)
+    try:
+        created = table_service.create_table_reshape(db, table, payload)
     except TableValidationError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)

@@ -119,6 +119,19 @@ class TableSubsetRequest(BaseModel):
     conditions: list[TableSubsetCondition] = Field(max_length=500)
 
 
+class TableReshapeColumn(BaseModel):
+    source_column_index: int = Field(ge=0)
+    title: str = Field(min_length=1, max_length=200)
+    role: ColumnRole
+    group: str | None = Field(default=None, max_length=200)
+
+
+class TableReshapeRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    target_kind: TableKind
+    columns: list[TableReshapeColumn] = Field(min_length=1, max_length=500)
+
+
 class TableUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     columns: list[ColumnSpec] | None = Field(default=None, min_length=1, max_length=500)

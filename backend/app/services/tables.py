@@ -12,6 +12,7 @@ from app.api.schemas import (
     TableCreate,
     TableImportRequest,
     TableKind,
+    TableReshapeRequest,
     TableSubsetRequest,
     TableUpdate,
 )
@@ -22,6 +23,7 @@ from app.services.calculated_columns import (
     apply_calculated_columns,
     normalize_formula,
 )
+from app.services.table_reshape import TableReshapeError, build_table_reshape
 from app.services.table_subset import TableSubsetError, build_table_subset
 from app.stats.column_data import column_title
 
@@ -328,6 +330,36 @@ def create_table_subset(db: Session, table: DataTable, params: TableSubsetReques
         project_id=table.project_id,
         name=name,
         kind=table.kind,
+        columns=columns,
+        rows=rows,
+    )
+    db.add(new_table)
+    db.commit()
+    db.refresh(new_table)
+    return new_table
+
+
+def create_table_reshape(db: Session, table: DataTable, params: TableReshapeRequest) -> DataTable:
+    name = params.name.strip()
+    if not name:
+        raise TableValidationError("Table name cannot be blank")
+    kind: TableKind = params.target_kind
+    try:
+        columns, rows = build_table_reshape(table.columns, table.rows, params)
+    except TableReshapeError as exc:
+        raise TableValidationError(str(exc)) from exc
+    validate_columns(kind, columns)
+    if kind == "contingency":
+        _validate_contingency_rows(len(columns), rows)
+    if kind == "survival":
+        _validate_survival_rows(columns, rows)
+    if kind == "parts_of_whole":
+        _validate_parts_of_whole_rows(rows)
+    rows = _apply_calculated_columns(kind, columns, rows)
+    new_table = DataTable(
+        project_id=table.project_id,
+        name=name,
+        kind=kind,
         columns=columns,
         rows=rows,
     )
