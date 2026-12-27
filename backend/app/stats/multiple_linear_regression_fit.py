@@ -102,6 +102,15 @@ def fit_multiple_linear(
             k,
         )
 
+    # Sort rows into a canonical order so results do not depend on row order.
+    # Per-row outputs are restored to the input order before returning.
+    sort_keys = tuple([response, *(predictors[:, j] for j in range(k - 1, -1, -1))])
+    row_order = np.lexsort(sort_keys)
+    row_inverse = np.argsort(row_order)
+    row_inverse_indices = row_inverse.tolist()
+    predictors = predictors[row_order]
+    response = response[row_order]
+
     x_means = predictors.mean(axis=0)
     y_mean = float(response.mean())
     centered = predictors - x_means
@@ -188,6 +197,13 @@ def fit_multiple_linear(
         else None
     )
     f_p_value = float(stats.f.sf(f_statistic, k, df)) if f_statistic is not None else None
+
+    fitted = fitted[row_inverse]
+    leverage = leverage[row_inverse]
+    residuals = residuals[row_inverse]
+    standardized_residuals = [standardized_residuals[i] for i in row_inverse_indices]
+    cooks_distances = [cooks_distances[i] for i in row_inverse_indices]
+
     fit = MultipleLinearFit(
         available=True,
         n=n,

@@ -32,6 +32,7 @@ Both options are explicit and echoed in `result.params`.
 - Zero residual variance: coefficient standard errors are zero, t statistics and p-values are `null`, and confidence intervals equal the estimates.
 - Per-Y complete rows: leverage, Cook's distance, flags, and VIF use the complete rows for that Y column, so they can differ between Y columns that exclude different rows.
 - Extreme finite values use centered and scaled predictors and response so the fit stays finite or returns an explicit unavailable note.
+- Rows are sorted into a canonical order for the numerical fit and then restored to input row order in all per-row outputs. Results therefore do not depend on row order, even when residuals are at floating-point noise level.
 
 ## Reference
 

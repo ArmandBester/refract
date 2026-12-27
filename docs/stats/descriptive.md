@@ -72,6 +72,9 @@ note, while other statistics that remain representable are still returned. Every
 field is guaranteed to be finite or `null`, so results always serialize as strict JSON.
 When two distinct values are closer than the resolution of `frequency_bins` equal-width
 edges at their magnitude, some bin edges may coincide; counts always still sum to `n`.
+The scaled mean is kept consistent with the reported mean, so derived values such as the
+coefficient of variation stay invariant under value reordering even with strong
+cancellation.
 
 To reduce underflow/overflow at extreme scales, skewness and kurtosis are computed on
 `(x - m) / s`. A non-finite result is returned as `null` with an explanatory note.

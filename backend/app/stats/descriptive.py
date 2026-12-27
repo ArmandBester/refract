@@ -285,6 +285,9 @@ def _analyze_column(
     except OverflowError:
         direct_mean = math.inf
     mean = direct_mean if math.isfinite(direct_mean) else mean_scaled * scale
+    # Keep the scaled mean consistent with the reported mean so permutation and
+    # cancellation cannot flip derived values such as the coefficient of variation.
+    mean_scaled = mean / scale if scale > 0 else 0.0
     q1_scaled, median_scaled, q3_scaled = (
         float(value) for value in np.quantile(arr_scaled, [0.25, 0.5, 0.75], method="linear")
     )
