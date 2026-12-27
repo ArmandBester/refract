@@ -12,6 +12,7 @@ from app.api.schemas import (
     TableCreate,
     TableImportRequest,
     TableKind,
+    TableSubsetRequest,
     TableUpdate,
 )
 from app.io.csv_import import CsvImportError, parse_delimited_text
@@ -21,6 +22,7 @@ from app.services.calculated_columns import (
     apply_calculated_columns,
     normalize_formula,
 )
+from app.services.table_subset import TableSubsetError, build_table_subset
 from app.stats.column_data import column_title
 
 
@@ -309,6 +311,30 @@ def import_table(
     db.commit()
     db.refresh(table)
     return table
+
+
+def create_table_subset(db: Session, table: DataTable, params: TableSubsetRequest) -> DataTable:
+    name = params.name.strip()
+    if not name:
+        raise TableValidationError("Table name cannot be blank")
+    kind: TableKind = table.kind  # type: ignore[assignment]
+    try:
+        columns, rows = build_table_subset(table.columns, table.rows, params)
+    except TableSubsetError as exc:
+        raise TableValidationError(str(exc)) from exc
+    validate_columns(kind, columns)
+    rows = _apply_calculated_columns(kind, columns, rows)
+    new_table = DataTable(
+        project_id=table.project_id,
+        name=name,
+        kind=table.kind,
+        columns=columns,
+        rows=rows,
+    )
+    db.add(new_table)
+    db.commit()
+    db.refresh(new_table)
+    return new_table
 
 
 def update_table(db: Session, table: DataTable, payload: TableUpdate) -> DataTable:

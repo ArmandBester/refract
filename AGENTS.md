@@ -22,6 +22,7 @@ Project -> Data tables (8 kinds) -> Analyses -> Results -> Graphs -> Layouts.
 - Changing data or parameters invalidates dependents, which recompute in the background and push updates to the browser.
 - Projects can store up to 50 named saved custom equations (unique names per project, case-insensitive). Entries keep only the safe expression and parameter names. Forms copy them; analyses and graph settings keep their own copies.
 - Calculated columns are optional `formula` fields on Multiple variables table columns. Formulas use same-row `[Column title]` references through the safe AST evaluator, reject cycles and broken references, and store computed text values in rows. See `docs/formulas/calculated-columns.md`.
+- Table subsets create a new table in the same project from explicit columns, row selection, and AND conditions through `POST /api/tables/{table_id}/subset`; the source table is unchanged. See `docs/tables/table-subsets.md`.
 
 ## Conventions
 - Layout: backend/app/{api,core,db,models,services,stats,fitting,graphs,io,jobs}, backend/tests/{unit,golden,api}, frontend/, docker/, docs/{adr,stats}.

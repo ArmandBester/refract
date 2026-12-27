@@ -1,7 +1,7 @@
 # ADR 0003: Table storage model and API
 
 - **Status:** Accepted
-- **Date:** 2026-12-20 (updated 2026-12-27 for the Multiple variables table kind and calculated columns)
+- **Date:** 2026-12-20 (updated 2026-12-27 for the Multiple variables table kind, calculated columns, and table subsets)
 
 ## Context
 
@@ -51,6 +51,12 @@ so the schema should stay simple while leaving room for new kinds and roles.
   - `GET|PATCH|DELETE /api/tables/{table_id}` — fetch, structural update/rename, delete.
   - `PATCH /api/tables/{table_id}/cells` — batch sparse cell updates; rejects any
     out-of-bounds cell atomically with 422.
+  - `POST /api/tables/{table_id}/subset` — create a new table in the same project
+    from explicit column indices, row selection (`all`, zero-based half-open `range`,
+    or unique `indices`), and AND conditions. Conditions use structured operators and
+    text values. Selected columns are validated for the table kind; calculated columns
+    keep their formula only when all referenced columns are selected. See
+    `docs/tables/table-subsets.md`.
 - **CSV/TSV import:** pure parser in `app/io/csv_import.py`: trims cells, maps empty
   cells to `null`, drops empty/trailing rows, pads short rows, auto-detects tab,
   semicolon, or comma when asked, BOM-tolerant. Limits: 10,000 rows, 500 columns,

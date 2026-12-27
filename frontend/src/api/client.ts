@@ -235,6 +235,45 @@ export function updateCells(
   });
 }
 
+export type TableSubsetOperator =
+  | "equals"
+  | "not_equals"
+  | "less_than"
+  | "less_than_or_equal"
+  | "greater_than"
+  | "greater_than_or_equal"
+  | "contains";
+
+export interface TableRowSelection {
+  mode: "all" | "range" | "indices";
+  row_start?: number | null;
+  row_end?: number | null;
+  row_indices?: number[] | null;
+}
+
+export interface TableSubsetCondition {
+  column_index: number;
+  operator: TableSubsetOperator;
+  value: string;
+}
+
+export interface TableSubsetParams {
+  name: string;
+  column_indices: number[];
+  row_selection: TableRowSelection;
+  conditions: TableSubsetCondition[];
+}
+
+export function createTableSubset(
+  tableId: number | string,
+  params: TableSubsetParams,
+): Promise<TableData> {
+  return apiFetch<TableData>(`/api/tables/${tableId}/subset`, {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
+
 export function deleteTable(id: number): Promise<void> {
   return apiFetch<void>(`/api/tables/${id}`, { method: "DELETE" });
 }

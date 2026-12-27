@@ -88,6 +88,37 @@ class TableCreate(BaseModel):
     columns: list[ColumnSpec] | None = Field(default=None, min_length=1, max_length=500)
 
 
+TableSubsetOperator = Literal[
+    "equals",
+    "not_equals",
+    "less_than",
+    "less_than_or_equal",
+    "greater_than",
+    "greater_than_or_equal",
+    "contains",
+]
+
+
+class TableRowSelection(BaseModel):
+    mode: Literal["all", "range", "indices"]
+    row_start: int | None = Field(default=None, ge=0)
+    row_end: int | None = Field(default=None, ge=0)
+    row_indices: list[int] | None = Field(default=None, max_length=10_000)
+
+
+class TableSubsetCondition(BaseModel):
+    column_index: int = Field(ge=0)
+    operator: TableSubsetOperator
+    value: str = Field(min_length=1, max_length=5000)
+
+
+class TableSubsetRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    column_indices: list[int] = Field(min_length=1, max_length=500)
+    row_selection: TableRowSelection
+    conditions: list[TableSubsetCondition] = Field(max_length=500)
+
+
 class TableUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     columns: list[ColumnSpec] | None = Field(default=None, min_length=1, max_length=500)

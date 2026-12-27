@@ -1350,7 +1350,7 @@ panel and trace counts. Result views update their residual plot caption.
    intervals (slice 65), ROUT robust nonlinear fitting with outlier removal
    (slice 66), nonlinear parameter comparison between two datasets (slice 67),
    and user-defined equations through the safe evaluator (slice 68).
-4. Phase 4 is complete: parts-of-whole tables with pie/donut graphs, ROC curves, and Bland-Altman plots. Phase 5 is in progress: the Multiple variables table kind, logistic regression, and calculated columns are complete.
+4. Phase 4 is complete: parts-of-whole tables with pie/donut graphs, ROC curves, and Bland-Altman plots. Phase 5 is in progress: the Multiple variables table kind, logistic regression, calculated columns, and table subsets are complete.
 5. Track Mean/SD/N summary-statistic entry as a later product slice.
 
 ## Known issues / follow-ups
@@ -2529,3 +2529,24 @@ panel and trace counts. Result views update their residual plot caption.
   references, formatting, dependencies, forward references, and cycles, plus API tests
   for creation, recompute, read-only cells, formula changes, rename/delete rejection,
   cycles, unsafe and blank formulas, and wrong table kinds.
+
+### Phase 5 — Table subsets (data wrangling, part 1)
+
+- Added `POST /api/tables/{table_id}/subset` to create a new table in the same project
+  from explicit selected column indices, explicit row selection (`all`, zero-based
+  half-open `range`, or unique ordered `indices`), and AND conditions. Conditions use
+  structured operators (`equals`, `not_equals`, ordering comparisons, `contains`) and
+  text values; missing cells never match, numeric comparisons require finite numbers,
+  and ordering operators reject non-numeric values. Conditions apply after row
+  selection and may use unselected columns.
+- Added `app/services/table_subset.py` and `create_table_subset` in the tables service.
+  Selected columns are validated for the table kind, calculated columns keep formulas
+  only when all referenced columns are selected, and kept formulas are recomputed on
+  the new rows. The source table is unchanged; zero-row results are allowed.
+- Added `SubsetPanel` on the table page with column checkboxes, row mode controls,
+  condition rows, a new-table link, and project table-list invalidation. Added
+  `docs/tables/table-subsets.md`, updated ADR 0003 and AGENTS.md.
+- Added unit tests for column/row validation, all condition operators, missing cells,
+  AND conditions, unselected condition columns, and formula references, plus API tests
+  for creation, source immutability, listing, formula retention/rejection, validation,
+  table-kind column rules, and owner scoping.

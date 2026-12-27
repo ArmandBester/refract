@@ -37,6 +37,7 @@ import OneWayAnovaPanel from "./OneWayAnovaPanel";
 import TwoGroupPanel from "./TwoGroupPanel";
 import RoutPanel from "./RoutPanel";
 import SavedAnalysesSection from "./SavedAnalysesSection";
+import SubsetPanel from "./SubsetPanel";
 import TableEditor from "./TableEditor";
 import FisherLSDPanel from "./FisherLSDPanel";
 import HolmSidakPanel from "./HolmSidakPanel";
@@ -132,6 +133,13 @@ export default function TablePage() {
         onStructureChange={handleStructureChange}
       />
       <SavedAnalysesSection tableId={table.id} revision={revision} />
+      <SubsetPanel
+        tableId={table.id}
+        projectId={table.project_id}
+        tableName={table.name}
+        columns={currentColumns}
+        rowCount={currentRowCount}
+      />
       {table.kind === "column" ? (
         <>
           <GraphPanel tableId={table.id} revision={revision} />

@@ -9,6 +9,7 @@ from app.api.schemas import (
     TableCreate,
     TableImportRequest,
     TableOut,
+    TableSubsetRequest,
     TableSummaryOut,
     TableUpdate,
 )
@@ -84,6 +85,27 @@ def import_table(
     if table is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
     return TableOut.model_validate(table)
+
+
+@router.post(
+    "/api/tables/{table_id}/subset",
+    response_model=TableOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_table_subset(
+    table_id: int,
+    payload: TableSubsetRequest,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> TableOut:
+    table = _owned_table(table_id, current_user, db)
+    try:
+        created = table_service.create_table_subset(db, table, payload)
+    except TableValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+    return TableOut.model_validate(created)
 
 
 @router.get("/api/tables/{table_id}", response_model=TableOut)
