@@ -297,6 +297,46 @@ export function createTableReshape(
   });
 }
 
+export interface WideToLongValueColumn {
+  source_column_index: number;
+  label: string;
+}
+
+export interface TableWideToLongParams {
+  name: string;
+  key_column_indices: number[];
+  value_columns: WideToLongValueColumn[];
+  name_column_title: string;
+  value_column_title: string;
+}
+
+export function createTableWideToLong(
+  tableId: number | string,
+  params: TableWideToLongParams,
+): Promise<TableData> {
+  return apiFetch<TableData>(`/api/tables/${tableId}/wide-to-long`, {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
+
+export interface TableLongToWideParams {
+  name: string;
+  key_column_indices: number[];
+  name_column_index: number;
+  value_column_index: number;
+}
+
+export function createTableLongToWide(
+  tableId: number | string,
+  params: TableLongToWideParams,
+): Promise<TableData> {
+  return apiFetch<TableData>(`/api/tables/${tableId}/long-to-wide`, {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
+
 export function deleteTable(id: number): Promise<void> {
   return apiFetch<void>(`/api/tables/${id}`, { method: "DELETE" });
 }

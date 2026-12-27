@@ -39,6 +39,7 @@ import RoutPanel from "./RoutPanel";
 import ReshapePanel from "./ReshapePanel";
 import SavedAnalysesSection from "./SavedAnalysesSection";
 import SubsetPanel from "./SubsetPanel";
+import ValueReshapePanel from "./ValueReshapePanel";
 import TableEditor from "./TableEditor";
 import FisherLSDPanel from "./FisherLSDPanel";
 import HolmSidakPanel from "./HolmSidakPanel";
@@ -144,6 +145,13 @@ export default function TablePage() {
         rowCount={currentRowCount}
       />
       <ReshapePanel
+        key={`${table.id}:${columnsSignature}`}
+        tableId={table.id}
+        projectId={table.project_id}
+        tableName={table.name}
+        columns={currentColumns}
+      />
+      <ValueReshapePanel
         key={`${table.id}:${columnsSignature}`}
         tableId={table.id}
         projectId={table.project_id}

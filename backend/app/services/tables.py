@@ -12,9 +12,11 @@ from app.api.schemas import (
     TableCreate,
     TableImportRequest,
     TableKind,
+    TableLongToWideRequest,
     TableReshapeRequest,
     TableSubsetRequest,
     TableUpdate,
+    TableWideToLongRequest,
 )
 from app.io.csv_import import CsvImportError, parse_delimited_text
 from app.models import DataTable, Project
@@ -25,6 +27,11 @@ from app.services.calculated_columns import (
 )
 from app.services.table_reshape import TableReshapeError, build_table_reshape
 from app.services.table_subset import TableSubsetError, build_table_subset
+from app.services.table_value_reshape import (
+    TableValueReshapeError,
+    build_long_to_wide,
+    build_wide_to_long,
+)
 from app.stats.column_data import column_title
 
 
@@ -357,6 +364,58 @@ def create_table_reshape(db: Session, table: DataTable, params: TableReshapeRequ
     validate_columns(kind, columns)
     _validate_kind_rows(kind, columns, rows)
     rows = _apply_calculated_columns(kind, columns, rows)
+    new_table = DataTable(
+        project_id=table.project_id,
+        name=name,
+        kind=kind,
+        columns=columns,
+        rows=rows,
+    )
+    db.add(new_table)
+    db.commit()
+    db.refresh(new_table)
+    return new_table
+
+
+def create_table_wide_to_long(
+    db: Session, table: DataTable, params: TableWideToLongRequest
+) -> DataTable:
+    name = params.name.strip()
+    if not name:
+        raise TableValidationError("Table name cannot be blank")
+    kind: TableKind = "multiple_variables"
+    try:
+        columns, rows = build_wide_to_long(table.columns, table.rows, params)
+    except TableValueReshapeError as exc:
+        raise TableValidationError(str(exc)) from exc
+    validate_columns(kind, columns)
+    _validate_kind_rows(kind, columns, rows)
+    new_table = DataTable(
+        project_id=table.project_id,
+        name=name,
+        kind=kind,
+        columns=columns,
+        rows=rows,
+    )
+    db.add(new_table)
+    db.commit()
+    db.refresh(new_table)
+    return new_table
+
+
+def create_table_long_to_wide(
+    db: Session, table: DataTable, params: TableLongToWideRequest
+) -> DataTable:
+    name = params.name.strip()
+    if not name:
+        raise TableValidationError("Table name cannot be blank")
+    kind: TableKind = "grouped"
+    try:
+        columns, rows = build_long_to_wide(table.columns, table.rows, params)
+    except TableValueReshapeError as exc:
+        raise TableValidationError(str(exc)) from exc
+    validate_columns(kind, columns)
+    _validate_kind_rows(kind, columns, rows)
     new_table = DataTable(
         project_id=table.project_id,
         name=name,

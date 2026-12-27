@@ -132,6 +132,26 @@ class TableReshapeRequest(BaseModel):
     columns: list[TableReshapeColumn] = Field(min_length=1, max_length=500)
 
 
+class WideToLongValueColumn(BaseModel):
+    source_column_index: int = Field(ge=0)
+    label: str = Field(min_length=1, max_length=200)
+
+
+class TableWideToLongRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    key_column_indices: list[int] = Field(max_length=500)
+    value_columns: list[WideToLongValueColumn] = Field(min_length=1, max_length=500)
+    name_column_title: str = Field(min_length=1, max_length=200)
+    value_column_title: str = Field(min_length=1, max_length=200)
+
+
+class TableLongToWideRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    key_column_indices: list[int] = Field(max_length=500)
+    name_column_index: int = Field(ge=0)
+    value_column_index: int = Field(ge=0)
+
+
 class TableUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     columns: list[ColumnSpec] | None = Field(default=None, min_length=1, max_length=500)

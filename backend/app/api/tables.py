@@ -8,11 +8,13 @@ from app.api.schemas import (
     CellsUpdateRequest,
     TableCreate,
     TableImportRequest,
+    TableLongToWideRequest,
     TableOut,
     TableReshapeRequest,
     TableSubsetRequest,
     TableSummaryOut,
     TableUpdate,
+    TableWideToLongRequest,
 )
 from app.models import DataTable
 from app.services import projects as project_service
@@ -123,6 +125,48 @@ def create_table_reshape(
     table = _owned_table(table_id, current_user, db)
     try:
         created = table_service.create_table_reshape(db, table, payload)
+    except TableValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+    return TableOut.model_validate(created)
+
+
+@router.post(
+    "/api/tables/{table_id}/wide-to-long",
+    response_model=TableOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_table_wide_to_long(
+    table_id: int,
+    payload: TableWideToLongRequest,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> TableOut:
+    table = _owned_table(table_id, current_user, db)
+    try:
+        created = table_service.create_table_wide_to_long(db, table, payload)
+    except TableValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+    return TableOut.model_validate(created)
+
+
+@router.post(
+    "/api/tables/{table_id}/long-to-wide",
+    response_model=TableOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_table_long_to_wide(
+    table_id: int,
+    payload: TableLongToWideRequest,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> TableOut:
+    table = _owned_table(table_id, current_user, db)
+    try:
+        created = table_service.create_table_long_to_wide(db, table, payload)
     except TableValidationError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)

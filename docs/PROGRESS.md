@@ -1,6 +1,6 @@
 # Refract progress
 
-_Last updated: 2026-12-26_
+_Last updated: 2026-12-27_
 
 ## Done
 
@@ -2575,3 +2575,30 @@ panel and trace counts. Result views update their residual plot caption.
   source immutability, listing, formula retention/recompute/reference rejection/
   target-kind rejection, target-kind column and cell rules, validation errors, and
   owner scoping.
+
+### Phase 5 — Table value reshape (data wrangling, part 3)
+
+- Added `POST /api/tables/{table_id}/wide-to-long` to create a Multiple variables
+  table by stacking chosen value columns into one value column with an explicit
+  label column and explicit name and value column titles. Key columns are copied
+  as value columns. Added `POST /api/tables/{table_id}/long-to-wide` to create a
+  Grouped table where unique name values become columns (title and group equal to
+  the name, first-appearance order) and unique key tuples become rows. Rows and key
+  cells are copied as they are; missing cells stay `null`. Keys and names are
+  compared as trimmed text, and an empty cell is one `null` key.
+- Added `app/services/table_value_reshape.py` (`build_wide_to_long`,
+  `build_long_to_wide`, `TableValueReshapeError`) and `create_table_wide_to_long`
+  and `create_table_long_to_wide` in the tables service. Both operations reject
+  invalid indices, repeats, key/value overlaps, unlisted source columns, blank
+  labels or titles, blank name cells, and duplicate key and name pairs with HTTP
+  422. Results are limited to 10,000 rows and 500 columns. Source calculated
+  columns are copied as plain values without formulas. The source table is
+  unchanged.
+- Added `ValueReshapePanel` on the table page with a layout switch, new name,
+  key and value column choices, label and title inputs, a new-table link, and
+  project table-list invalidation. Added `docs/tables/table-value-reshape.md`;
+  updated `docs/tables/table-reshape.md`, ADR 0003, and AGENTS.md.
+- Added unit tests for row and column order, labels, `null` cells, empty keys,
+  trimmed matching, formula removal, limits, and validation, plus API tests for
+  creation, source immutability, listing, calculated value copy, validation
+  errors, and owner scoping.

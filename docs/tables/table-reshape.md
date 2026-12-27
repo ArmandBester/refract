@@ -3,8 +3,8 @@
 Table reshape creates a new table in the same project from an existing table, with a
 chosen table kind. The target kind may be the same as the source kind (for example, to
 reorder or rename columns). The source table is not changed. Rows and cell text are
-copied as they are: this slice changes the table kind and column metadata, not the
-values. It does not pivot, unpivot, or transpose.
+copied as they are: this operation changes the table kind and column metadata, not the
+values. To pivot or unpivot values, see `docs/tables/table-value-reshape.md`.
 
 ## API
 

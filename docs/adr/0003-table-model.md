@@ -1,7 +1,7 @@
 # ADR 0003: Table storage model and API
 
 - **Status:** Accepted
-- **Date:** 2026-12-20 (updated 2026-12-27 for the Multiple variables table kind, calculated columns, table subsets, and table reshape)
+- **Date:** 2026-12-20 (updated 2026-12-27 for the Multiple variables table kind, calculated columns, table subsets, table reshape, and table value reshape)
 
 ## Context
 
@@ -63,6 +63,14 @@ so the schema should stay simple while leaving room for new kinds and roles.
     group; rows are copied as they are. Target kind column and cell rules are
     validated, and calculated columns keep formulas only for `multiple_variables`
     target tables. See `docs/tables/table-reshape.md`.
+  - `POST /api/tables/{table_id}/wide-to-long` — create a Multiple variables table by
+    stacking chosen value columns into one value column with an explicit label
+    column; key columns are copied as value columns. `POST
+    /api/tables/{table_id}/long-to-wide` — create a Grouped table where unique name
+    values become columns (title and group equal to the name) and unique key tuples
+    become rows. Duplicate key and name pairs return 422; formulas are not kept;
+    results are limited to 10,000 rows and 500 columns. See
+    `docs/tables/table-value-reshape.md`.
 - **CSV/TSV import:** pure parser in `app/io/csv_import.py`: trims cells, maps empty
   cells to `null`, drops empty/trailing rows, pads short rows, auto-detects tab,
   semicolon, or comma when asked, BOM-tolerant. Limits: 10,000 rows, 500 columns,
