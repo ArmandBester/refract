@@ -53,6 +53,8 @@ def test_formula_compiles_references_and_rejects_unknown_or_x() -> None:
         compile_formula("[] + 1", columns)
     with pytest.raises(SafeExpressionError, match="not available in column formulas"):
         compile_formula("X + 1", columns)
+    with pytest.raises(SafeExpressionError, match="Unknown name"):
+        compile_formula("_formula_0 + [Column 1]", columns)
     with pytest.raises(SafeExpressionError):
         compile_formula("__import__('os').system('echo bad')", columns)
     with pytest.raises(SafeExpressionError):

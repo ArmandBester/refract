@@ -248,10 +248,15 @@ def compile_expression(expression: str, parameters: Sequence[str]) -> Evaluator:
     return evaluate
 
 
-def _rewrite_formula(expression: str, column_titles: Sequence[str]) -> tuple[str, tuple[int, ...]]:
+def _rewrite_formula(
+    expression: str, column_titles: Sequence[str]
+) -> tuple[str, tuple[int, ...], str]:
     title_indices: dict[str, list[int]] = {}
     for index, title in enumerate(column_titles):
         title_indices.setdefault(title.strip(), []).append(index)
+    prefix = "_formula_"
+    while re.search(rf"(?<![A-Za-z0-9_]){re.escape(prefix)}[0-9]+(?![A-Za-z0-9_])", expression):
+        prefix += "_"
     parts: list[str] = []
     references: list[int] = []
     names: dict[int, str] = {}
@@ -279,11 +284,11 @@ def _rewrite_formula(expression: str, column_titles: Sequence[str]) -> tuple[str
             raise SafeExpressionError(f"Column reference {title!r} matches more than one column.")
         index = indices[0]
         if index not in names:
-            names[index] = f"_formula_{len(names)}"
+            names[index] = f"{prefix}{len(names)}"
             references.append(index)
         parts.append(f"({names[index]})")
         cursor = end + 1
-    return "".join(parts), tuple(references)
+    return "".join(parts), tuple(references), prefix
 
 
 def compile_formula(
@@ -297,12 +302,12 @@ def compile_formula(
         raise SafeExpressionError("Expression must not be empty.")
     if len(raw) > MAX_EXPRESSION_LENGTH:
         raise SafeExpressionError(f"Expression is longer than {MAX_EXPRESSION_LENGTH} characters.")
-    rewritten, references = _rewrite_formula(raw, column_titles)
+    rewritten, references, prefix = _rewrite_formula(raw, column_titles)
     try:
         tree = ast.parse(rewritten, mode="eval")
     except SyntaxError as error:
         raise SafeExpressionError(f"Expression could not be parsed: {error.msg}.") from error
-    allowed_names = {f"_formula_{index}" for index in range(len(references))}
+    allowed_names = {f"{prefix}{index}" for index in range(len(references))}
     _validate_tree(tree, allowed_names, 0, [0], allow_x=False)
     compiled = _compile_node(tree)
     title_count = len(column_titles)
@@ -315,7 +320,7 @@ def compile_formula(
             )
         row_count = matrix.shape[0]
         env: dict[str, Value] = {
-            f"_formula_{position}": matrix[:, column_index]
+            f"{prefix}{position}": matrix[:, column_index]
             for position, column_index in enumerate(references)
         }
         with np.errstate(over="ignore", invalid="ignore", divide="ignore"):

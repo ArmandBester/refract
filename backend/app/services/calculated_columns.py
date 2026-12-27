@@ -34,10 +34,7 @@ def _format_number(value: float) -> str | None:
         return None
     if value == 0.0:
         return "0"
-    text = f"{value:.12g}"
-    if text == "-0":
-        return "0"
-    return text
+    return f"{value:.12g}"
 
 
 def _topological_order(
