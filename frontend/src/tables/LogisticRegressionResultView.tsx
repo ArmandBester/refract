@@ -55,7 +55,8 @@ export default function LogisticRegressionResultView({
     <div className="descriptive-results">
       <p className="muted">
         Options used: alpha {params.alpha}, confidence level {confidencePercent}%.
-        Outcome: {result.outcome ? `${result.outcome.column} (reference ${result.outcome.reference_level}, event ${result.outcome.event_level})` : "—"}.
+        Outcome: {result.outcome.column} (reference {result.outcome.reference_level}, event{" "}
+        {result.outcome.event_level}).
         Predictors: {predictors || "—"}.
       </p>
 

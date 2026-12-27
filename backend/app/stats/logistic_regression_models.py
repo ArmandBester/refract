@@ -84,7 +84,7 @@ class LogisticRegressionResult(BaseModel):
     table_name: str
     kind: str
     params: LogisticRegressionParams
-    outcome: LogisticOutcome | None = None
+    outcome: LogisticOutcome
     predictors: list[LogisticPredictor] = Field(default_factory=list)
     available: bool
     note: str | None = None

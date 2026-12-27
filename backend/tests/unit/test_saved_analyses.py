@@ -91,6 +91,33 @@ def test_input_fingerprint_tracks_only_analysis_inputs() -> None:
     assert input_fingerprint(table, "descriptive", {}) != changed_row
 
 
+def test_input_fingerprint_ignores_unselected_columns_for_logistic_regression() -> None:
+    table = DataTable(
+        id=1,
+        project_id=1,
+        name="Three columns",
+        kind="multiple_variables",
+        columns=[
+            {"title": "Outcome", "role": "value", "group": None},
+            {"title": "Predictor", "role": "value", "group": None},
+            {"title": "Unused", "role": "value", "group": None},
+        ],
+        rows=[["0", "3", "5"], ["1", "4", "6"]],
+    )
+    params = {
+        "outcome_column": 0,
+        "predictor_columns": [1],
+        "reference_levels": [{"column_index": 0, "level": "0"}],
+    }
+    original = input_fingerprint(table, "logistic-regression", params)
+
+    table.rows[0][2] = "500"
+    assert input_fingerprint(table, "logistic-regression", params) == original
+
+    table.rows[0][1] = "300"
+    assert input_fingerprint(table, "logistic-regression", params) != original
+
+
 def test_input_fingerprint_ignores_unrelated_column_for_two_group() -> None:
     table = DataTable(
         id=1,

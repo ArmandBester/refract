@@ -1220,7 +1220,13 @@ def multiple_linear_regression_table(
 def table_to_logistic_regression_input(table: DataTable) -> LogisticRegressionInput:
     columns: list[LogisticRegressionColumn] = []
     for index, column in enumerate(table.columns):
-        columns.append(LogisticRegressionColumn(title=column_title(column, index), role="value"))
+        role = column.get("role")
+        columns.append(
+            LogisticRegressionColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+            )
+        )
     return LogisticRegressionInput(
         table_id=table.id,
         table_name=table.name,

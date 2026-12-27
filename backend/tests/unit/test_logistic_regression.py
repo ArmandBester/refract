@@ -309,7 +309,14 @@ def test_unavailable_cases_return_notes_and_checks() -> None:
 
     constant_rows = [["0", "A", "3.1"], ["1", "A", "4.2"]] * 6
     constant = compute_logistic_regression(
-        make_input(constant_rows), make_params(predictor_columns=[1])
+        make_input(constant_rows),
+        make_params(
+            predictor_columns=[1],
+            reference_levels=[
+                LogisticRegressionReferenceLevel(column_index=0, level="0"),
+                LogisticRegressionReferenceLevel(column_index=1, level="A"),
+            ],
+        ),
     )
     assert constant.available is False
     assert constant.note is not None and "at least two levels" in constant.note

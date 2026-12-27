@@ -4106,7 +4106,7 @@ export interface LogisticRegressionResult {
   table_name: string;
   kind: TableKind;
   params: LogisticRegressionParams;
-  outcome: LogisticOutcome | null;
+  outcome: LogisticOutcome;
   predictors: LogisticPredictor[];
   available: boolean;
   note: string | null;

@@ -28,7 +28,6 @@ def _format_p_value(value: float | None) -> str:
 def build_logistic_summary(result: LogisticRegressionResult) -> str:
     if not result.available:
         return f"Logistic regression is not available: {result.note}"
-    assert result.outcome is not None
     alpha = result.params.alpha
     parts = [
         f"Logistic regression was fit to {result.n_rows_used} complete row(s) "

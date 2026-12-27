@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
+from typing import Literal
 
 import numpy as np
 from scipy import stats
 
 from app.stats.column_data import cell_at, classify_cell
 from app.stats.logistic_regression_checks import build_logistic_checks
-from app.stats.logistic_regression_fit import fit_logistic
+from app.stats.logistic_regression_fit import COMPUTE_NOTE, fit_logistic
 from app.stats.logistic_regression_models import (
     LogisticCoefficient,
     LogisticOutcome,
@@ -21,6 +23,16 @@ from app.stats.logistic_regression_models import (
     LogisticRegressionResult,
 )
 from app.stats.logistic_regression_summary import build_logistic_summary
+
+
+@dataclass(frozen=True)
+class _CoefficientMeta:
+    term: str
+    column_index: int | None
+    column: str | None
+    coding: Literal["numeric", "categorical"] | None
+    level: str | None
+    reference_level: str | None
 
 
 def _cell_text(row: list[str | None], index: int) -> str:
@@ -36,7 +48,7 @@ def _reference_map(params: LogisticRegressionParams) -> dict[int, str]:
             raise LogisticRegressionInputError("Reference levels cannot be blank.")
         if entry.column_index in references:
             raise LogisticRegressionInputError(
-                f"Column {entry.column_index + 1} has more than one reference level."
+                f"Column index {entry.column_index} has more than one reference level."
             )
         references[entry.column_index] = level
     return references
@@ -55,7 +67,7 @@ def _validate_selection(
         raise LogisticRegressionInputError("Multiple variables tables only allow value columns.")
     column_count = len(data.columns)
     outcome_index = params.outcome_column
-    if outcome_index >= column_count:
+    if outcome_index < 0 or outcome_index >= column_count:
         raise LogisticRegressionInputError(
             f"Outcome column index {outcome_index} is outside the table."
         )
@@ -81,12 +93,98 @@ def _is_numeric_column(used_rows: list[list[str | None]], index: int) -> bool:
     return all(kind == "value" for kind in kinds)
 
 
+def _prepare_predictors(
+    data: LogisticRegressionInput,
+    used_rows: list[list[str | None]],
+    predictor_indices: list[int],
+    references: dict[int, str],
+) -> list[tuple[LogisticPredictor, list[float] | None]]:
+    prepared: list[tuple[LogisticPredictor, list[float] | None]] = []
+    for index in predictor_indices:
+        title = data.columns[index].title
+        if _is_numeric_column(used_rows, index):
+            if index in references:
+                raise LogisticRegressionInputError(
+                    f"Column '{title}' is numeric; do not choose a reference level."
+                )
+            values = [float(_cell_text(row, index)) for row in used_rows]
+            predictor = LogisticPredictor(column_index=index, column=title, coding="numeric")
+            prepared.append((predictor, values))
+        else:
+            levels = sorted({_cell_text(row, index) for row in used_rows})
+            if index not in references:
+                raise LogisticRegressionInputError(
+                    f"Categorical predictor '{title}' needs an explicit reference level."
+                )
+            reference = references[index]
+            if reference not in levels:
+                raise LogisticRegressionInputError(
+                    f"Reference level '{reference}' for predictor '{title}' is not in the "
+                    f"data levels: {', '.join(levels)}."
+                )
+            predictor = LogisticPredictor(
+                column_index=index,
+                column=title,
+                coding="categorical",
+                levels=levels,
+                reference_level=reference,
+            )
+            prepared.append((predictor, None))
+    return prepared
+
+
+def _build_design(
+    prepared: list[tuple[LogisticPredictor, list[float] | None]],
+    used_rows: list[list[str | None]],
+) -> tuple[list[np.ndarray], list[_CoefficientMeta]]:
+    design_columns: list[np.ndarray] = [np.ones(len(used_rows), dtype=float)]
+    coefficient_meta: list[_CoefficientMeta] = [
+        _CoefficientMeta("Intercept", None, None, None, None, None)
+    ]
+    for predictor, numeric_values in prepared:
+        if predictor.coding == "numeric":
+            assert numeric_values is not None
+            design_columns.append(np.asarray(numeric_values, dtype=float))
+            coefficient_meta.append(
+                _CoefficientMeta(
+                    predictor.column,
+                    predictor.column_index,
+                    predictor.column,
+                    "numeric",
+                    None,
+                    None,
+                )
+            )
+        else:
+            reference = predictor.reference_level
+            assert reference is not None
+            for level in predictor.levels:
+                if level == reference:
+                    continue
+                indicator = [
+                    1.0 if _cell_text(row, predictor.column_index) == level else 0.0
+                    for row in used_rows
+                ]
+                design_columns.append(np.asarray(indicator, dtype=float))
+                coefficient_meta.append(
+                    _CoefficientMeta(
+                        f"{predictor.column}: {level} vs {reference}",
+                        predictor.column_index,
+                        predictor.column,
+                        "categorical",
+                        level,
+                        reference,
+                    )
+                )
+    return design_columns, coefficient_meta
+
+
 def _unavailable_result(
     data: LogisticRegressionInput,
     params: LogisticRegressionParams,
     note: str,
     *,
-    outcome: LogisticOutcome | None,
+    outcome: LogisticOutcome,
     predictors: list[LogisticPredictor],
     n_rows_used: int,
     n_rows_excluded: int,
@@ -141,12 +239,11 @@ def compute_logistic_regression(
             f"Outcome column '{outcome_title}' must have exactly two levels; "
             f"found {len(outcome_levels)}."
         )
-    if outcome_index in references:
-        outcome_reference = references[outcome_index]
-    else:
+    if outcome_index not in references:
         raise LogisticRegressionInputError(
             f"Outcome column '{outcome_title}' needs an explicit reference level."
         )
+    outcome_reference = references[outcome_index]
     if outcome_reference not in outcome_levels:
         raise LogisticRegressionInputError(
             f"Reference level '{outcome_reference}' for outcome column '{outcome_title}' "
@@ -167,76 +264,14 @@ def compute_logistic_regression(
     n_events = int(np.sum(response == 1.0))
     n_non_events = len(used_rows) - n_events
 
-    predictors: list[LogisticPredictor] = []
-    design_columns: list[np.ndarray] = [np.ones(len(used_rows), dtype=float)]
-    coefficient_meta: list[
-        tuple[str, int | None, str | None, str | None, str | None, str | None]
-    ] = [("Intercept", None, None, None, None, None)]
-    for index in predictor_indices:
-        title = data.columns[index].title
-        if _is_numeric_column(used_rows, index):
-            if index in references:
-                raise LogisticRegressionInputError(
-                    f"Column '{title}' is numeric; do not choose a reference level."
-                )
-            predictors.append(LogisticPredictor(column_index=index, column=title, coding="numeric"))
-            values = [float(_cell_text(row, index)) for row in used_rows]
-            design_columns.append(np.asarray(values, dtype=float))
-            coefficient_meta.append((title, index, title, "numeric", None, None))
-        else:
-            levels = sorted({_cell_text(row, index) for row in used_rows})
-            if len(levels) < 2:
-                return _unavailable_result(
-                    data,
-                    params,
-                    f"Categorical predictor '{title}' needs at least two levels.",
-                    outcome=outcome,
-                    predictors=predictors,
-                    n_rows_used=len(used_rows),
-                    n_rows_excluded=n_rows_excluded,
-                    n_events=n_events,
-                    n_non_events=n_non_events,
-                )
-            if index not in references:
-                raise LogisticRegressionInputError(
-                    f"Categorical predictor '{title}' needs an explicit reference level."
-                )
-            reference = references[index]
-            if reference not in levels:
-                raise LogisticRegressionInputError(
-                    f"Reference level '{reference}' for predictor '{title}' is not in the "
-                    f"data levels: {', '.join(levels)}."
-                )
-            predictors.append(
-                LogisticPredictor(
-                    column_index=index,
-                    column=title,
-                    coding="categorical",
-                    levels=levels,
-                    reference_level=reference,
-                )
-            )
-            for level in levels:
-                if level == reference:
-                    continue
-                indicator = [1.0 if _cell_text(row, index) == level else 0.0 for row in used_rows]
-                design_columns.append(np.asarray(indicator, dtype=float))
-                coefficient_meta.append(
-                    (
-                        f"{title}: {level} vs {reference}",
-                        index,
-                        title,
-                        "categorical",
-                        level,
-                        reference,
-                    )
-                )
+    prepared = _prepare_predictors(data, used_rows, predictor_indices, references)
+    predictors = [predictor for predictor, _values in prepared]
 
-    if n_events == 0 or n_non_events == 0:
+    def unavailable(note: str) -> LogisticRegressionResult:
         return _unavailable_result(
             data,
             params,
-            "Logistic regression needs both outcome levels in the complete rows.",
+            note,
             outcome=outcome,
             predictors=predictors,
             n_rows_used=len(used_rows),
@@ -245,35 +280,27 @@ def compute_logistic_regression(
             n_non_events=n_non_events,
         )
 
+    for predictor in predictors:
+        if predictor.coding == "categorical" and len(predictor.levels) < 2:
+            return unavailable(
+                f"Categorical predictor '{predictor.column}' needs at least two levels."
+            )
+
+    if n_events == 0 or n_non_events == 0:
+        return unavailable("Logistic regression needs both outcome levels in the complete rows.")
+
+    design_columns, coefficient_meta = _build_design(prepared, used_rows)
     parameter_count = len(coefficient_meta)
     if len(used_rows) <= parameter_count:
-        return _unavailable_result(
-            data,
-            params,
+        return unavailable(
             f"At least {parameter_count + 1} complete rows are required for "
-            f"{parameter_count} parameters; found {len(used_rows)}.",
-            outcome=outcome,
-            predictors=predictors,
-            n_rows_used=len(used_rows),
-            n_rows_excluded=n_rows_excluded,
-            n_events=n_events,
-            n_non_events=n_non_events,
+            f"{parameter_count} parameters; found {len(used_rows)}."
         )
 
     design = np.column_stack(design_columns)
     fit = fit_logistic(design, response)
     if not fit.available:
-        return _unavailable_result(
-            data,
-            params,
-            fit.note or "Logistic regression could not be computed for these data.",
-            outcome=outcome,
-            predictors=predictors,
-            n_rows_used=len(used_rows),
-            n_rows_excluded=n_rows_excluded,
-            n_events=n_events,
-            n_non_events=n_non_events,
-        )
+        return unavailable(fit.note or COMPUTE_NOTE)
 
     z_critical = float(stats.norm.ppf(1.0 - (1.0 - params.confidence_level) / 2.0))
     coefficients: list[LogisticCoefficient] = []
@@ -289,26 +316,30 @@ def compute_logistic_regression(
             or_ci_lower = math.exp(ci_lower)
             or_ci_upper = math.exp(ci_upper)
         except OverflowError:
-            return _unavailable_result(
-                data,
-                params,
-                "Logistic regression could not be computed for these data.",
-                outcome=outcome,
-                predictors=predictors,
-                n_rows_used=len(used_rows),
-                n_rows_excluded=n_rows_excluded,
-                n_events=n_events,
-                n_non_events=n_non_events,
+            return unavailable(COMPUTE_NOTE)
+        if not all(
+            math.isfinite(value)
+            for value in (
+                estimate,
+                standard_error,
+                z_value,
+                p_value,
+                ci_lower,
+                ci_upper,
+                odds_ratio,
+                or_ci_lower,
+                or_ci_upper,
             )
-        term_value, coef_column_index, coef_column, coef_coding, coef_level, coef_reference = meta
+        ):
+            return unavailable(COMPUTE_NOTE)
         coefficients.append(
             LogisticCoefficient(
-                term=term_value,
-                column_index=coef_column_index,
-                column=coef_column,
-                coding=coef_coding,  # type: ignore[arg-type]
-                level=coef_level,
-                reference_level=coef_reference,
+                term=meta.term,
+                column_index=meta.column_index,
+                column=meta.column,
+                coding=meta.coding,
+                level=meta.level,
+                reference_level=meta.reference_level,
                 estimate=estimate,
                 standard_error=standard_error,
                 z=z_value,
@@ -331,17 +362,7 @@ def compute_logistic_regression(
         math.isfinite(value)
         for value in (log_likelihood, null_log_likelihood, llr_statistic, llr_p_value)
     ):
-        return _unavailable_result(
-            data,
-            params,
-            "Logistic regression could not be computed for these data.",
-            outcome=outcome,
-            predictors=predictors,
-            n_rows_used=len(used_rows),
-            n_rows_excluded=n_rows_excluded,
-            n_events=n_events,
-            n_non_events=n_non_events,
-        )
+        return unavailable(COMPUTE_NOTE)
 
     result = LogisticRegressionResult(
         table_id=data.table_id,

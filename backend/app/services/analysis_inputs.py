@@ -68,4 +68,21 @@ def analysis_input_fingerprint(
         indices = _two_group_columns(kind, columns, params)
         if len(indices) < len(columns):
             rows = [[row[index] if index < len(row) else None for index in indices] for row in rows]
+    if analysis_key == "logistic-regression":
+        outcome = params.get("outcome_column")
+        predictors = params.get("predictor_columns")
+        if (
+            isinstance(outcome, int)
+            and isinstance(predictors, list)
+            and all(isinstance(index, int) for index in predictors)
+        ):
+            indices = sorted({outcome, *predictors})
+            if (
+                indices
+                and all(0 <= index < len(columns) for index in indices)
+                and len(indices) < len(columns)
+            ):
+                rows = [
+                    [row[index] if index < len(row) else None for index in indices] for row in rows
+                ]
     return full_table_fingerprint(kind, columns, rows)

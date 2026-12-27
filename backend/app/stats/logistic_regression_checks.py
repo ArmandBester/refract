@@ -30,25 +30,16 @@ def build_logistic_checks(result: LogisticRegressionResult) -> list[AssumptionCh
             )
         )
 
-    if result.outcome is not None:
-        checks.append(
-            AssumptionCheck(
-                name="Binary outcome",
-                status="passed",
-                detail=(
-                    f"Outcome '{result.outcome.column}' uses '{result.outcome.reference_level}' "
-                    f"as the reference level and '{result.outcome.event_level}' as the event."
-                ),
-            )
+    checks.append(
+        AssumptionCheck(
+            name="Binary outcome",
+            status="passed",
+            detail=(
+                f"Outcome '{result.outcome.column}' uses '{result.outcome.reference_level}' "
+                f"as the reference level and '{result.outcome.event_level}' as the event."
+            ),
         )
-    else:
-        checks.append(
-            AssumptionCheck(
-                name="Binary outcome",
-                status="not_applicable",
-                detail="The outcome column is not available.",
-            )
-        )
+    )
 
     if result.n_events == 0 or result.n_non_events == 0:
         checks.append(
