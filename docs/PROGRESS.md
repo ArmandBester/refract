@@ -1350,7 +1350,7 @@ panel and trace counts. Result views update their residual plot caption.
    intervals (slice 65), ROUT robust nonlinear fitting with outlier removal
    (slice 66), nonlinear parameter comparison between two datasets (slice 67),
    and user-defined equations through the safe evaluator (slice 68).
-4. Phase 4 is in progress: parts-of-whole tables with pie/donut graphs, ROC curves, and Bland-Altman plots are complete.
+4. Phase 4 is complete: parts-of-whole tables with pie/donut graphs, ROC curves, and Bland-Altman plots. Phase 5 is in progress: the Multiple variables table kind is complete.
 5. Track Mean/SD/N summary-statistic entry as a later product slice.
 
 ## Known issues / follow-ups
@@ -2468,3 +2468,17 @@ panel and trace counts. Result views update their residual plot caption.
   `BlandAltmanResultView` and updated unit, graph, and API tests and
   `docs/stats/bland-altman.md`, `docs/graphs/bland-altman.md`, ADR 0004, and
   ADR 0005.
+
+### Phase 5 — Multiple variables table kind
+
+- Added the `multiple_variables` table kind for mixed numeric and text columns.
+  Columns keep role `value`; cells accept any text with no row-level type checks.
+  New tables default to three value columns (`Column 1` to `Column 3`) and 10 rows.
+  Create, rename, delete, structural patches, cell updates, and CSV/TSV import work
+  with the existing table routes; CSV import assigns role `value` to every column.
+- Added migration `0018_widen_table_kind` to grow `tables.kind` from 16 to 32
+  characters, and updated the model and API schema.
+- Added API tests for defaults, role validation, mixed numeric/text cells, CSV
+  import, rename/delete, and owner scoping, plus a migration column-length check.
+- Added the kind to the frontend table creation and import selectors, table page
+  label, and kind routing (no analysis or graph panels yet). Updated ADR 0003.

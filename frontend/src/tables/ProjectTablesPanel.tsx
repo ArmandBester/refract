@@ -19,6 +19,7 @@ const KIND_LABELS: Record<TableKind, string> = {
   contingency: "Contingency",
   survival: "Survival",
   parts_of_whole: "Parts of whole",
+  multiple_variables: "Multiple variables",
 };
 
 function errorMessage(error: unknown): string {
@@ -169,6 +170,7 @@ export default function ProjectTablesPanel({ projectId }: { projectId: number })
               <option value="contingency">Contingency</option>
               <option value="survival">Survival</option>
               <option value="parts_of_whole">Parts of whole</option>
+              <option value="multiple_variables">Multiple variables</option>
             </select>
           </div>
           <button type="submit" disabled={createMutation.isPending}>
@@ -214,7 +216,8 @@ export default function ProjectTablesPanel({ projectId }: { projectId: number })
                 <option value="grouped">Grouped</option>
                 <option value="contingency">Contingency</option>
                 <option value="survival">Survival</option>
-              <option value="parts_of_whole">Parts of whole</option>
+                <option value="parts_of_whole">Parts of whole</option>
+                <option value="multiple_variables">Multiple variables</option>
               </select>
             </div>
           </div>

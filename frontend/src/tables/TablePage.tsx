@@ -61,6 +61,7 @@ const KIND_LABELS = {
   contingency: "Contingency",
   survival: "Survival",
   parts_of_whole: "Parts of whole",
+  multiple_variables: "Multiple variables",
 } as const;
 
 function errorMessage(error: unknown): string {
@@ -237,7 +238,7 @@ export default function TablePage() {
           <PieGraphPanel tableId={table.id} revision={revision} />
           <PartsOfWholePanel tableId={table.id} revision={revision} />
         </>
-      ) : (
+      ) : table.kind === "multiple_variables" ? null : (
         <>
           <GroupedGraphPanel tableId={table.id} revision={revision} />
           <TwoGroupPanel tableId={table.id} revision={revision} />

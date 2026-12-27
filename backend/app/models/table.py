@@ -25,7 +25,7 @@ class DataTable(Base):
         ForeignKey("projects.id", ondelete="CASCADE"), index=True
     )
     name: Mapped[str] = mapped_column(String(200))
-    kind: Mapped[str] = mapped_column(String(16))
+    kind: Mapped[str] = mapped_column(String(32))
     columns: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     rows: Mapped[list[list[str | None]]] = mapped_column(JSON, default=list)
     graph_export_defaults: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)

@@ -1,7 +1,7 @@
 # ADR 0003: Table storage model and API
 
 - **Status:** Accepted
-- **Date:** 2026-12-20
+- **Date:** 2026-12-20 (updated 2026-12-27 for the Multiple variables table kind)
 
 ## Context
 
@@ -15,7 +15,8 @@ so the schema should stay simple while leaving room for new kinds and roles.
 
 - **Database shape:** a `tables` row belongs to a project (`project_id`, `ON DELETE
   CASCADE`) and stores:
-  - `kind`: `column`, `xy`, or `grouped`;
+  - `kind`: `column`, `xy`, `grouped`, `contingency`, `survival`, `parts_of_whole`, or
+    `multiple_variables`;
   - `columns`: ordered JSON list of `{title, role, group}`;
   - `rows`: rectangular JSON matrix of string cells or `null`, width equal to
     `len(columns)`;
@@ -23,6 +24,15 @@ so the schema should stay simple while leaving room for new kinds and roles.
 - **Kinds and roles:**
   - `column` and `grouped`: all columns have role `value`.
   - `xy`: columns have role `x` or `y`, with at least one of each.
+  - `parts_of_whole`: a `label` column first and one `value` column.
+  - `contingency`, `survival`, `roc`, and `bland-altman` use their own roles as
+    documented in their analysis and graph docs.
+  - `multiple_variables` (Phase 5): all columns have role `value`, with three default
+    columns (`Column 1` to `Column 3`) and 10 rows. Cells hold any text, so a column
+    can contain numbers, labels, or a mix. The table does not force a column type in
+    this slice; later analyses will choose variable columns and categorical reference
+    levels. Migration `0018_widen_table_kind` grows `tables.kind` from 16 to 32
+    characters so `multiple_variables` fits.
   - `group` is an optional free-text replicate/group header label (rendered as grouped
     column headers in Glide Data Grid).
 - **API (all owner-scoped through the parent project):**

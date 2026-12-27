@@ -30,7 +30,8 @@ export type TableKind =
   | "grouped"
   | "contingency"
   | "survival"
-  | "parts_of_whole";
+  | "parts_of_whole"
+  | "multiple_variables";
 export type ColumnRole =
   | "x"
   | "y"

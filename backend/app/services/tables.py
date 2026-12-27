@@ -63,6 +63,9 @@ def validate_columns(kind: TableKind, columns: list[dict[str, Any]]) -> None:
                 "Survival tables need a time column first, an event column second, "
                 "and optional group and covariate columns after event"
             )
+    elif kind == "multiple_variables":
+        if any(role != "value" for role in roles):
+            raise TableValidationError("Multiple variables tables only allow value columns")
     elif any(role != "value" for role in roles):
         raise TableValidationError("Column and grouped tables only allow value columns")
 
@@ -94,6 +97,12 @@ def default_columns(kind: TableKind) -> list[dict[str, Any]]:
         return [
             {"title": "Label", "role": "label", "group": None},
             {"title": "Value", "role": "value", "group": None},
+        ]
+    if kind == "multiple_variables":
+        return [
+            {"title": "Column 1", "role": "value", "group": None},
+            {"title": "Column 2", "role": "value", "group": None},
+            {"title": "Column 3", "role": "value", "group": None},
         ]
     return [
         {"title": "Column 1", "role": "value", "group": None},
