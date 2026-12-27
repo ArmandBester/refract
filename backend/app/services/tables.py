@@ -328,6 +328,23 @@ def import_table(
     return table
 
 
+def _insert_derived_table(
+    db: Session,
+    table: DataTable,
+    name: str,
+    kind: TableKind,
+    columns: list[dict[str, Any]],
+    rows: list[list[str | None]],
+) -> DataTable:
+    new_table = DataTable(
+        project_id=table.project_id, name=name, kind=kind, columns=columns, rows=rows
+    )
+    db.add(new_table)
+    db.commit()
+    db.refresh(new_table)
+    return new_table
+
+
 def create_table_subset(db: Session, table: DataTable, params: TableSubsetRequest) -> DataTable:
     name = params.name.strip()
     if not name:
@@ -339,17 +356,7 @@ def create_table_subset(db: Session, table: DataTable, params: TableSubsetReques
         raise TableValidationError(str(exc)) from exc
     validate_columns(kind, columns)
     rows = _apply_calculated_columns(kind, columns, rows)
-    new_table = DataTable(
-        project_id=table.project_id,
-        name=name,
-        kind=table.kind,
-        columns=columns,
-        rows=rows,
-    )
-    db.add(new_table)
-    db.commit()
-    db.refresh(new_table)
-    return new_table
+    return _insert_derived_table(db, table, name, kind, columns, rows)
 
 
 def create_table_reshape(db: Session, table: DataTable, params: TableReshapeRequest) -> DataTable:
@@ -364,17 +371,7 @@ def create_table_reshape(db: Session, table: DataTable, params: TableReshapeRequ
     validate_columns(kind, columns)
     _validate_kind_rows(kind, columns, rows)
     rows = _apply_calculated_columns(kind, columns, rows)
-    new_table = DataTable(
-        project_id=table.project_id,
-        name=name,
-        kind=kind,
-        columns=columns,
-        rows=rows,
-    )
-    db.add(new_table)
-    db.commit()
-    db.refresh(new_table)
-    return new_table
+    return _insert_derived_table(db, table, name, kind, columns, rows)
 
 
 def create_table_wide_to_long(
@@ -390,17 +387,7 @@ def create_table_wide_to_long(
         raise TableValidationError(str(exc)) from exc
     validate_columns(kind, columns)
     _validate_kind_rows(kind, columns, rows)
-    new_table = DataTable(
-        project_id=table.project_id,
-        name=name,
-        kind=kind,
-        columns=columns,
-        rows=rows,
-    )
-    db.add(new_table)
-    db.commit()
-    db.refresh(new_table)
-    return new_table
+    return _insert_derived_table(db, table, name, kind, columns, rows)
 
 
 def create_table_long_to_wide(
@@ -416,17 +403,7 @@ def create_table_long_to_wide(
         raise TableValidationError(str(exc)) from exc
     validate_columns(kind, columns)
     _validate_kind_rows(kind, columns, rows)
-    new_table = DataTable(
-        project_id=table.project_id,
-        name=name,
-        kind=kind,
-        columns=columns,
-        rows=rows,
-    )
-    db.add(new_table)
-    db.commit()
-    db.refresh(new_table)
-    return new_table
+    return _insert_derived_table(db, table, name, kind, columns, rows)
 
 
 def update_table(db: Session, table: DataTable, payload: TableUpdate) -> DataTable:

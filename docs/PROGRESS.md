@@ -2590,8 +2590,8 @@ panel and trace counts. Result views update their residual plot caption.
   `build_long_to_wide`, `TableValueReshapeError`) and `create_table_wide_to_long`
   and `create_table_long_to_wide` in the tables service. Both operations reject
   invalid indices, repeats, key/value overlaps, unlisted source columns, blank
-  labels or titles, blank name cells, and duplicate key and name pairs with HTTP
-  422. Results are limited to 10,000 rows and 500 columns. Source calculated
+  labels or titles, duplicate value labels, blank name cells, and duplicate key
+  and name pairs with HTTP 422. Results are limited to 10,000 rows and 500 columns. Source calculated
   columns are copied as plain values without formulas. The source table is
   unchanged.
 - Added `ValueReshapePanel` on the table page with a layout switch, new name,

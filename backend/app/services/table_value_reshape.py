@@ -85,6 +85,8 @@ def build_wide_to_long(
         if not label:
             raise TableValueReshapeError("Value column label cannot be blank.")
         labels.append(label)
+    if len(set(labels)) != len(labels):
+        raise TableValueReshapeError("Value column labels cannot repeat.")
     new_columns = [
         {"title": _column_heading(columns[index], index), "role": "value", "group": None}
         for index in keys
@@ -123,6 +125,13 @@ def build_long_to_wide(
         raise TableValueReshapeError(
             "A source column cannot be both a key column and a value column."
         )
+    covered = set(keys) | {name_index, value_index}
+    for index in range(column_count):
+        if index not in covered:
+            raise TableValueReshapeError(
+                f"Source column {index + 1} must be a key column, the name column, "
+                "or the value column."
+            )
     names: list[str] = []
     key_order: list[tuple[str | None, ...]] = []
     key_cells: dict[tuple[str | None, ...], list[str | None]] = {}

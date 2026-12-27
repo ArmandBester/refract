@@ -194,6 +194,15 @@ def test_wide_to_long_validates_indices_and_columns() -> None:
                 value_columns=[(1, "  "), (2, "C")],
             ),
         )
+    with pytest.raises(TableValueReshapeError, match="labels cannot repeat"):
+        build_wide_to_long(
+            columns,
+            rows,
+            _wide_request(
+                key_column_indices=[0],
+                value_columns=[(1, "B"), (2, " B ")],
+            ),
+        )
     with pytest.raises(TableValueReshapeError, match="title cannot be blank"):
         build_wide_to_long(
             columns,
@@ -331,6 +340,8 @@ def test_long_to_wide_validates_indices() -> None:
             rows,
             _long_request(key_column_indices=[0], name_column_index=1, value_column_index=1),
         )
+    with pytest.raises(TableValueReshapeError, match="must be a key column, the name column"):
+        build_long_to_wide(columns, rows, _long_request(key_column_indices=[]))
 
 
 def test_long_to_wide_rejects_blank_name_and_duplicate_pairs() -> None:

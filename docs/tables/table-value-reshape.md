@@ -26,7 +26,8 @@ Request fields:
 - `value_column_title`: title of the new value column; trimmed, must not be blank.
 
 Each source column must be a key column or a value column, exactly once. Repeats,
-an overlap, an unlisted column, or an out-of-range index return HTTP 422.
+an overlap, an unlisted column, an out-of-range index, or two value labels that are
+equal after trimming return HTTP 422.
 
 The result has one row for each source row and each value column, in source row
 order and then value column order. Key cells are copied as they are. The name column
@@ -44,9 +45,10 @@ Request fields:
 - `name_column_index`: column whose values become the new column titles and groups.
 - `value_column_index`: column whose cells fill the new columns.
 
-The name and value columns must differ and must not be key columns. A blank name
-cell returns HTTP 422 with the row number. Two rows with the same key and name
-return HTTP 422 with both row numbers; this slice does not aggregate.
+The name and value columns must differ and must not be key columns. Each source
+column must be a key column, the name column, or the value column, exactly once. A
+blank name cell returns HTTP 422 with the row number. Two rows with the same key
+and name return HTTP 422 with both row numbers; this slice does not aggregate.
 
 Unique key tuples become the rows, in first-appearance order. Unique name values
 become columns, in first-appearance order, with `title` and `group` both set to the
@@ -71,7 +73,8 @@ first-appearance key cells are kept as they are. A missing (key, name) pair is a
 
 - `backend/tests/unit/test_table_value_reshape.py` covers row and column order,
   labels, `null` cells, empty keys, trimmed matching, formula removal, the 10,000
-  row and 500 column limits, and validation.
+  row and 500 column limits, and validation (including unlisted columns and
+  repeated labels).
 - `backend/tests/api/test_table_value_reshape.py` covers creation, source
   immutability, project listing, calculated value copy, validation errors, and
   owner scoping.

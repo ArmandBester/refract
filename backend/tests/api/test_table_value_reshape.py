@@ -221,6 +221,13 @@ def test_value_reshape_validation_and_owner_scoping(app_factory) -> None:
                     {"source_column_index": 1, "label": "A"},
                 ],
             },
+            {
+                **valid_wide,
+                "value_columns": [
+                    {"source_column_index": 1, "label": "A"},
+                    {"source_column_index": 2, "label": " A "},
+                ],
+            },
             {**valid_wide, "name_column_title": "   "},
             {**valid_wide, "value_column_title": "   "},
             {
@@ -242,6 +249,7 @@ def test_value_reshape_validation_and_owner_scoping(app_factory) -> None:
             {**valid_long, "name_column_index": 7},
             {**valid_long, "value_column_index": 7},
             {**valid_long, "name_column_index": 1, "value_column_index": 1},
+            {**valid_long, "key_column_indices": []},
         ]
         for body in invalid_long:
             response = client.post(long_endpoint, json=body)
