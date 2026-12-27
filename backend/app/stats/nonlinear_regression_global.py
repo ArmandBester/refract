@@ -280,12 +280,10 @@ def fit_global_nonlinear(
     note: str | None = None
     candidate_covariance = jacobian_covariance(jacobian, sigma2)
     if candidate_covariance is not None:
-        diagonal = np.diag(candidate_covariance)
-        if bool(np.all(diagonal >= 0.0)):
-            candidate = np.sqrt(diagonal)
-            if bool(np.all(np.isfinite(candidate))):
-                standard_errors = [float(value) for value in candidate]
-                covariance_matrix = candidate_covariance
+        standard_errors = [
+            float(value) for value in np.sqrt(np.diag(candidate_covariance))
+        ]
+        covariance_matrix = candidate_covariance
     if standard_errors is None:
         note = (
             "Parameter standard errors could not be computed because the fit is poorly determined."
