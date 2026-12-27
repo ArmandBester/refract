@@ -172,7 +172,9 @@ def compute_simple_linear_regression(
             slope_hi = slope + tc * slope_se
             intercept_lo = intercept - tc * intercept_se
             intercept_hi = intercept + tc * intercept_se
-            r_squared = 1.0 - fit.rss / fit.syy if fit.syy > 0 else None
+            r_squared = (
+                max(0.0, 1.0 - fit.rss / fit.syy) if fit.syy > 0 else None
+            )
             if r_squared is not None:
                 adj_r_squared = 1.0 - (1.0 - r_squared) * (n - 1) / (n - 2)
             if residual_var > 0:

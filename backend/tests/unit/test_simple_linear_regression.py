@@ -52,6 +52,13 @@ def test_known_reference_values() -> None:
     assert r.n_pairs == 5
 
 
+def test_r_squared_is_clamped_to_zero_for_rounding_noise() -> None:
+    pairs = list(enumerate([1e-12, 1.5, 0.0]))
+    fit = yr(pairs).regression
+    assert fit.available
+    assert fit.r_squared == 0.0
+
+
 def test_missing_and_non_numeric_pairs() -> None:
     inp = SimpleLinearRegressionInput(
         table_id=1,

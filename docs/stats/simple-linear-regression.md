@@ -10,6 +10,8 @@ This analysis is available for XY tables. It pairs one X column with every Y col
 - Spearman rank correlation `rho` and p-value.
 - Ordinary least-squares slope and intercept, standard errors, t statistics, p-values, and confidence intervals.
 - R squared, adjusted R squared, residual standard error, F statistic, and F p-value.
+  R squared is clamped to `[0, 1]`, so tiny negative values from floating-point
+  rounding are reported as `0`.
 - Residual diagnostics: Shapiro-Wilk normality and a sign-based runs test.
 - Outlier and influence diagnostics per valid pair: standardized residual
   (`rstandard`), leverage (`hatvalues`), and Cook's distance (`cooks.distance`).
