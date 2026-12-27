@@ -2636,3 +2636,20 @@ panel and trace counts. Result views update their residual plot caption.
 - Added `PcaPanel` and `PcaResultView` on Multiple variables table pages, client types
   and `computePca`, saved-analysis result rendering, and analysis table/figure exports.
   Added `docs/stats/pca.md` and updated ADR 0004 and AGENTS.md.
+
+### Backend numerical robustness fixes
+
+- Descriptive coefficient of variation now scales the reported mean consistently, so
+  cancellation no longer makes `cv_percent` depend on row order or become `null`.
+  Added a fixed cancellation unit test and documented the behavior in
+  `docs/stats/descriptive.md`.
+- Multiple linear regression now sorts rows into a canonical order for the fit and
+  restores input row order in all per-row outputs. Near-collinear fits therefore give
+  row-order-invariant standard errors, and shuffled rows keep per-row outputs aligned.
+  Added fixed unit tests and documented the behavior in
+  `docs/stats/multiple-linear-regression.md`.
+- Simple linear regression now clamps `r_squared` to at least zero, so floating-point
+  rounding noise cannot produce a value below the valid lower bound. Added a fixed
+  unit test for the failing case `[1e-12, 1.5, 0.0]` and documented the clamp in
+  `docs/stats/simple-linear-regression.md`.
+- The full backend test suite passes on commit `09ac8f3`.
