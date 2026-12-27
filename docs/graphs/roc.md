@@ -27,7 +27,7 @@ all come from the same backend result.
   no hover text and no legend entry.
 - Axes are fixed to `[0, 1.02]` with ticks every 0.2; titles come from the
   style model and are HTML-escaped.
-- The AUC annotation shows `AUC = 0.8000 (CI 0.5159742349 to 1.0000)` when a
+- The AUC annotation shows `AUC = 0.8000 (CI 0.5160 to 1.0000)` when a
   DeLong interval is available, `AUC = 0.8000` when only the AUC is available,
   and `AUC: not available` for an unavailable analysis.
 - An unavailable analysis returns no curve trace, keeps the optional diagonal,

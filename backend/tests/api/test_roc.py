@@ -253,6 +253,8 @@ def test_roc_graph_endpoint_settings_export_and_scoping(app_factory, monkeypatch
 
         for payload in (
             {"analysis": {"positive_group": 1, "negative_group": 1}},
+            {"analysis": {"positive_group": 2}},
+            {"analysis": {"negative_group": 2}},
             {"analysis": {"alpha": 0}},
             {"style": {"line_width": 0.1}},
             {"style": {"color": "red"}},

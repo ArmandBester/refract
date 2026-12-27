@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+
 from fastapi import APIRouter, Body, HTTPException, Response, status
 
 from app.api.deps import AnalysisExecutorDep, CurrentUser, DbDep
@@ -12,13 +15,31 @@ from app.graphs.roc_models import (
     RocGraphResult,
     RocGraphSettingsResult,
 )
+from app.jobs.analysis_executor import (
+    AnalysisInputError,
+    AnalysisMemoryLimitError,
+    AnalysisTimeoutError,
+    AnalysisWorkerError,
+)
 from app.services import roc_graphs as graph_service
 
 router = APIRouter(tags=["graphs"])
 
 
-def _unprocessable(exc: GraphInputError) -> HTTPException:
-    return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc))
+@contextmanager
+def _graph_errors() -> Iterator[None]:
+    try:
+        yield
+    except (GraphInputError, AnalysisInputError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+    except AnalysisTimeoutError as exc:
+        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=str(exc)) from exc
+    except (AnalysisMemoryLimitError, AnalysisWorkerError, GraphExportError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+        ) from exc
 
 
 @router.post(
@@ -34,10 +55,8 @@ def roc_graph(
 ) -> RocGraphResult:
     table = get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else RocGraphParams()
-    try:
+    with _graph_errors():
         return graph_service.roc_graph_table(db, executor, table, resolved)
-    except GraphInputError as exc:
-        raise _unprocessable(exc) from exc
 
 
 @router.post("/api/tables/{table_id}/graphs/roc/export")
@@ -50,16 +69,10 @@ def export_roc_graph(
 ) -> Response:
     table = get_owned_table(current_user, db, table_id)
     resolved = payload if payload is not None else RocGraphExportRequest()
-    try:
+    with _graph_errors():
         rendered = graph_service.export_roc_graph_table(
             db, executor, table, resolved.graph, resolved.export
         )
-    except GraphInputError as exc:
-        raise _unprocessable(exc) from exc
-    except GraphExportError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
-        ) from exc
     return export_response(rendered)
 
 
@@ -73,10 +86,8 @@ def get_roc_graph_settings(
     db: DbDep,
 ) -> RocGraphSettingsResult:
     table = get_owned_table(current_user, db, table_id)
-    try:
+    with _graph_errors():
         return graph_service.get_roc_graph_settings(table)
-    except GraphInputError as exc:
-        raise _unprocessable(exc) from exc
 
 
 @router.put(
@@ -90,10 +101,8 @@ def save_roc_graph_settings(
     db: DbDep,
 ) -> RocGraphSettingsResult:
     table = get_owned_table(current_user, db, table_id)
-    try:
+    with _graph_errors():
         return graph_service.save_roc_graph_settings(db, table, payload)
-    except GraphInputError as exc:
-        raise _unprocessable(exc) from exc
 
 
 @router.delete(
@@ -106,7 +115,5 @@ def clear_roc_graph_settings(
     db: DbDep,
 ) -> RocGraphSettingsResult:
     table = get_owned_table(current_user, db, table_id)
-    try:
+    with _graph_errors():
         return graph_service.clear_roc_graph_settings(db, table)
-    except GraphInputError as exc:
-        raise _unprocessable(exc) from exc

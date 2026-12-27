@@ -141,7 +141,9 @@ def test_roc_unavailable_when_group_has_no_values() -> None:
     assert result.positive_group.non_numeric == 1
     assert any("non-numeric" in note for note in result.notes)
     assert "not available" in result.summary
-    assert any(check.status == "warning" for check in result.checks)
+    numeric_check = next(check for check in result.checks if check.name == "Numeric data")
+    assert numeric_check.status == "warning"
+    assert "Positive (1)" in numeric_check.detail
     assert any(check.status == "not_applicable" for check in result.checks)
 
 

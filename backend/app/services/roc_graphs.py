@@ -15,8 +15,6 @@ from app.jobs.analysis_executor import AnalysisExecutor, validate_analysis_resul
 from app.models import DataTable
 from app.stats.roc_models import RocResult
 
-_SETTINGS_FIELD = "roc_graph_settings"
-
 
 def _require_roc_table(table: DataTable) -> None:
     if table.kind not in {"column", "grouped"}:
@@ -52,11 +50,10 @@ def export_roc_graph_table(
 
 
 def _stored_roc_settings(table: DataTable) -> RocGraphParams | None:
-    raw = getattr(table, _SETTINGS_FIELD)
-    if raw is None:
+    if table.roc_graph_settings is None:
         return None
     try:
-        return RocGraphParams.model_validate(raw)
+        return RocGraphParams.model_validate(table.roc_graph_settings)
     except ValidationError:
         return None
 
@@ -77,7 +74,7 @@ def save_roc_graph_settings(
     db: Session, table: DataTable, params: RocGraphParams
 ) -> RocGraphSettingsResult:
     _require_roc_table(table)
-    setattr(table, _SETTINGS_FIELD, params.model_dump(mode="json"))
+    table.roc_graph_settings = params.model_dump(mode="json")
     db.commit()
     db.refresh(table)
     return RocGraphSettingsResult(table_id=table.id, params=params, saved=True)
@@ -85,7 +82,7 @@ def save_roc_graph_settings(
 
 def clear_roc_graph_settings(db: Session, table: DataTable) -> RocGraphSettingsResult:
     _require_roc_table(table)
-    setattr(table, _SETTINGS_FIELD, None)
+    table.roc_graph_settings = None
     db.commit()
     db.refresh(table)
     return RocGraphSettingsResult(

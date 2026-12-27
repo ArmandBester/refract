@@ -30,7 +30,7 @@ from app.stats.roc_models import (
 )
 
 
-def _resolve_groups(data: RocInput) -> list[RocGroup]:
+def _resolve_groups(data: RocInput) -> list[tuple[RocGroup, list[float]]]:
     raw: list[tuple[str, tuple[int, ...]]]
     if data.kind == "column":
         raw = [
@@ -46,32 +46,29 @@ def _resolve_groups(data: RocInput) -> list[RocGroup]:
         ]
     else:
         raise RocInputError("ROC analysis is supported for Column and Grouped tables.")
-    groups: list[RocGroup] = []
+    resolved: list[tuple[RocGroup, list[float]]] = []
     for index, (title, column_indices) in enumerate(raw):
         parsed = parse_pooled_group(data.rows, column_indices)
-        groups.append(
-            RocGroup(
-                group_index=index,
-                title=title,
-                column_indices=list(column_indices),
-                n=len(parsed.values),
-                missing=parsed.missing,
-                non_numeric=parsed.non_numeric,
-            )
+        group = RocGroup(
+            group_index=index,
+            title=title,
+            column_indices=list(column_indices),
+            n=len(parsed.values),
+            missing=parsed.missing,
+            non_numeric=parsed.non_numeric,
         )
-    return groups
+        resolved.append((group, parsed.values))
+    return resolved
 
 
-def _selected_group(groups: list[RocGroup], *, field_name: str, index: int) -> RocGroup:
+def _selected_group(
+    groups: list[tuple[RocGroup, list[float]]], *, field_name: str, index: int
+) -> tuple[RocGroup, list[float]]:
     if index >= len(groups):
         raise RocInputError(
             f"{field_name} = {index} is out of range; this table has {len(groups)} groups."
         )
     return groups[index]
-
-
-def _group_values(data: RocInput, group: RocGroup) -> list[float]:
-    return parse_pooled_group(data.rows, group.column_indices).values
 
 
 def _roc_points(negative: list[float], positive: list[float]) -> list[RocPoint]:
@@ -109,13 +106,31 @@ def _delong(negative: list[float], positive: list[float]) -> tuple[float, float 
 
 
 def _build_checks(result: RocResult) -> list[AssumptionCheck]:
-    checks = [
-        AssumptionCheck(
-            name="Numeric data",
-            status="passed",
-            detail="Each group contains numeric values; blank and non-numeric cells are ignored.",
-        )
+    non_numeric_groups = [
+        f"{group.title} ({group.non_numeric})"
+        for group in (result.negative_group, result.positive_group)
+        if group.non_numeric > 0
     ]
+    if non_numeric_groups:
+        checks = [
+            AssumptionCheck(
+                name="Numeric data",
+                status="warning",
+                detail=(
+                    "Non-numeric or non-finite cells were ignored in: "
+                    + ", ".join(non_numeric_groups)
+                    + "."
+                ),
+            )
+        ]
+    else:
+        checks = [
+            AssumptionCheck(
+                name="Numeric data",
+                status="passed",
+                detail="Every non-empty cell in the selected groups was numeric and finite.",
+            )
+        ]
     if result.available:
         checks.append(
             AssumptionCheck(
@@ -197,18 +212,16 @@ def _build_summary(result: RocResult) -> str:
 
 def compute_roc(data: RocInput, params: RocParams) -> RocResult:
     """Compute the ROC curve, AUC, DeLong CI, and z test on a table snapshot."""
-    groups = _resolve_groups(data)
-    if len(groups) < 2:
+    resolved = _resolve_groups(data)
+    if len(resolved) < 2:
         raise RocInputError("At least two groups are required for a ROC analysis.")
-    negative_group = _selected_group(
-        groups, field_name="negative_group", index=params.negative_group
+    negative_group, negative = _selected_group(
+        resolved, field_name="negative_group", index=params.negative_group
     )
-    positive_group = _selected_group(
-        groups, field_name="positive_group", index=params.positive_group
+    positive_group, positive = _selected_group(
+        resolved, field_name="positive_group", index=params.positive_group
     )
-
-    negative = _group_values(data, negative_group)
-    positive = _group_values(data, positive_group)
+    groups = [group for group, _values in resolved]
     notes: list[str] = []
     for group in (negative_group, positive_group):
         if group.non_numeric > 0:
