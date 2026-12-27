@@ -572,6 +572,38 @@ def test_r_squared_is_clamped_to_zero_for_rounding_noise() -> None:
     assert fit.r_squared == 0.0
 
 
+def near_collinear_two_phase_rows() -> list[list[str | None]]:
+    xs = np.linspace(0.0, 10.0, 12)
+    ys = 1.0 + 5.0 * np.exp(-0.5 * xs) + 3.0 * np.exp(-(0.5 + 1e-7) * xs)
+    return [[repr(float(x)), repr(float(y))] for x, y in zip(xs, ys, strict=True)]
+
+
+def test_near_collinear_fit_keeps_finite_standard_errors() -> None:
+    result = compute(
+        near_collinear_two_phase_rows(),
+        equation="two_phase_decay",
+        initial_values={
+            "Plateau": 1.0,
+            "Span1": 5.0,
+            "k1": 0.499,
+            "Span2": 3.0,
+            "k2": 0.500001,
+        },
+    )
+    fit = result.y_results[0].fit
+    assert fit.available is True
+    assert fit.residual_standard_error is not None
+    assert math.isfinite(fit.residual_standard_error)
+    assert fit.residual_standard_error > 0.0
+    for parameter in fit.parameters:
+        assert parameter.standard_error is not None
+        assert math.isfinite(parameter.standard_error)
+        assert parameter.standard_error > 0.0
+    assert len(fit.confidence_band) == 100
+    assert len(fit.prediction_band) == 100
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
 def test_weighted_fit_uses_weights_and_echoes_choice() -> None:
     ys = [2.1, 3.9, 6.2, 7.8, 10.1, 12.2]
     rows = [[str(index + 1), str(y)] for index, y in enumerate(ys)]

@@ -10,6 +10,7 @@ from scipy import stats
 from scipy.optimize import least_squares
 
 from app.stats.common import ResidualDiagnostics, shapiro_wilk, sign_runs_test
+from app.stats.nonlinear_regression_covariance import jacobian_covariance
 from app.stats.nonlinear_regression_custom import CustomEquation, resolve_equation
 from app.stats.nonlinear_regression_equations import (
     NonlinearEquation,
@@ -277,16 +278,14 @@ def fit_global_nonlinear(
     standard_errors: list[float] | None = None
     covariance_matrix: np.ndarray | None = None
     note: str | None = None
-    try:
-        candidate_covariance = np.linalg.inv(jacobian.T @ jacobian) * sigma2
+    candidate_covariance = jacobian_covariance(jacobian, sigma2)
+    if candidate_covariance is not None:
         diagonal = np.diag(candidate_covariance)
         if bool(np.all(diagonal >= 0.0)):
             candidate = np.sqrt(diagonal)
             if bool(np.all(np.isfinite(candidate))):
                 standard_errors = [float(value) for value in candidate]
                 covariance_matrix = candidate_covariance
-    except np.linalg.LinAlgError:
-        standard_errors = None
     if standard_errors is None:
         note = (
             "Parameter standard errors could not be computed because the fit is poorly determined."

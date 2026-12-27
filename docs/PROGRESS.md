@@ -2666,3 +2666,11 @@ panel and trace counts. Result views update their residual plot caption.
   squared rounding cancellation to zero. Added a fixed 5-row test that checks
   `f_statistic == 0` and `f_p_value == 1`.
 - The full backend test suite passes on commit `09ac8f3`.
+- Nonlinear regression, shared-parameter global nonlinear regression, and global
+  nonlinear model comparison now compute parameter standard errors and covariance
+  from the Jacobian SVD (`J = U S V^T`, covariance `V S^-2 V^T * sigma^2`) through
+  the shared `jacobian_covariance` helper. Near-collinear fits above the rank
+  threshold keep finite positive standard errors instead of failing on a negative
+  rounding term from `inv(J^T J)`. Added near-collinear unit tests for all three
+  fits with nearly equal two-phase decay rates, and updated the nonlinear regression
+  and global nonlinear model comparison docs.

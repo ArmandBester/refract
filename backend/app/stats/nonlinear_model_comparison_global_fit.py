@@ -21,6 +21,7 @@ from app.stats.nonlinear_model_comparison_global_models import (
     GlobalNonlinearModelSpec,
 )
 from app.stats.nonlinear_model_comparison_stats import information_criteria
+from app.stats.nonlinear_regression_covariance import jacobian_covariance
 from app.stats.nonlinear_regression_custom import resolve_equation
 from app.stats.nonlinear_regression_equations import default_initial_values
 from app.stats.nonlinear_regression_fit import CURVE_GRID_POINTS, near_bound
@@ -274,15 +275,13 @@ def fit_global_comparison_model(
     jacobian = np.asarray(result.jac, dtype=float)
     standard_errors: list[float] | None = None
     note: str | None = None
-    try:
-        candidate_covariance = np.linalg.inv(jacobian.T @ jacobian) * sigma2
+    candidate_covariance = jacobian_covariance(jacobian, sigma2)
+    if candidate_covariance is not None:
         diagonal = np.diag(candidate_covariance)
         if bool(np.all(diagonal >= 0.0)):
             candidate = np.sqrt(diagonal)
             if bool(np.all(np.isfinite(candidate))):
                 standard_errors = [float(value) for value in candidate]
-    except np.linalg.LinAlgError:
-        standard_errors = None
     if standard_errors is None:
         note = (
             "Parameter standard errors could not be computed because the fit is poorly determined."

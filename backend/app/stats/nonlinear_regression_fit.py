@@ -10,6 +10,7 @@ import numpy as np
 from scipy import stats
 from scipy.optimize import least_squares
 
+from app.stats.nonlinear_regression_covariance import jacobian_covariance
 from app.stats.nonlinear_regression_custom import CustomEquation, resolve_equation
 from app.stats.nonlinear_regression_equation_definitions import equation_x_excluded
 from app.stats.nonlinear_regression_equations import (
@@ -273,16 +274,14 @@ def fit_nonlinear(
     if fitted_count > 0:
         assert result is not None
         jacobian = np.asarray(result.jac, dtype=float)
-        try:
-            candidate_covariance = np.linalg.inv(jacobian.T @ jacobian) * sigma2
+        candidate_covariance = jacobian_covariance(jacobian, sigma2)
+        if candidate_covariance is not None:
             diagonal = np.diag(candidate_covariance)
             if bool(np.all(diagonal >= 0.0)):
                 candidate = np.sqrt(diagonal)
                 if bool(np.all(np.isfinite(candidate))):
                     standard_errors = [float(value) for value in candidate]
                     covariance_matrix = candidate_covariance
-        except np.linalg.LinAlgError:
-            standard_errors = None
         if standard_errors is None:
             note = (
                 "Parameter standard errors could not be computed because the fit is "

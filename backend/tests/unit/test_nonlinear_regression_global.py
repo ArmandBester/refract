@@ -421,6 +421,40 @@ def test_global_missing_and_non_numeric_counts_are_reported_per_y() -> None:
     json.dumps(result.model_dump(), allow_nan=False)
 
 
+def test_near_collinear_global_fit_keeps_finite_standard_errors() -> None:
+    xs = np.linspace(0.0, 10.0, 12)
+    ys1 = 1.0 + 5.0 * np.exp(-0.5 * xs) + 3.0 * np.exp(-(0.5 + 1e-7) * xs)
+    ys2 = ys1 + np.linspace(-0.05, 0.05, 12)
+    rows = [
+        [repr(float(x)), repr(float(y1)), repr(float(y2))]
+        for x, y1, y2 in zip(xs, ys1, ys2, strict=True)
+    ]
+    result = compute(
+        rows,
+        equation="two_phase_decay",
+        shared_parameters=["Span1"],
+        initial_values={
+            "Plateau": 1.0,
+            "Span1": 5.0,
+            "k1": 0.499,
+            "Span2": 3.0,
+            "k2": 0.500001,
+        },
+    )
+    fit = result.global_fit
+    assert fit is not None and fit.available is True
+    parameters = [
+        *fit.parameters,
+        *(parameter for yr in result.global_y_results for parameter in yr.parameters),
+    ]
+    for parameter in parameters:
+        assert parameter.standard_error is not None
+        assert math.isfinite(parameter.standard_error)
+        assert parameter.standard_error > 0.0
+    assert all(len(yr.confidence_band) == 100 for yr in result.global_y_results)
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
 FLOATS = st.floats(
     min_value=-20,
     max_value=20,

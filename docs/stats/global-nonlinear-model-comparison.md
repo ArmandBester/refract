@@ -73,7 +73,9 @@ fitted parameter count, and `df = N - P`. For each model the result reports:
 - `observations`: one entry per Y column with the weighted-in observed X/Y `points` shared by both models.
 - Parameter table entries: estimate, standard error from
   `inv(J'J) * WRSS / df` with weighted Jacobian `J`, t statistic, p-value,
-  confidence interval at `confidence_level`, and a `fixed` flag.
+  confidence interval at `confidence_level`, and a `fixed` flag. The inverse uses
+  the SVD `J = U S V^T` as `V S^-2 V^T`, so near-collinear fits above the rank
+  threshold keep finite positive standard errors.
 - Weighted pooled RSS, pooled weighted R squared around the weighted mean
   (tiny negative rounding values clamped to `0`; larger negative values are
   kept), adjusted R squared, and residual standard error. Per-Y R squared uses

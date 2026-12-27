@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+import math
 
+import numpy as np
 import pytest
 from pydantic import ValidationError
 
@@ -350,6 +352,45 @@ def test_invalid_table_input_raises_input_error() -> None:
     )
     with pytest.raises(GlobalNonlinearModelComparisonInputError, match="exactly one X"):
         compute_global_nonlinear_model_comparison(two_x, global_params())
+
+
+def test_near_collinear_global_models_keep_finite_standard_errors() -> None:
+    xs = np.linspace(0.0, 10.0, 12)
+    ys1 = 1.0 + 5.0 * np.exp(-0.5 * xs) + 3.0 * np.exp(-(0.5 + 1e-7) * xs)
+    ys2 = ys1 + np.linspace(-0.05, 0.05, 12)
+    rows = [
+        [repr(float(x)), repr(float(y1)), repr(float(y2))]
+        for x, y1, y2 in zip(xs, ys1, ys2, strict=True)
+    ]
+    spec = GlobalNonlinearModelSpec(
+        equation="two_phase_decay",
+        shared_parameters=[],
+        initial_values={
+            "Plateau": 1.0,
+            "Span1": 5.0,
+            "k1": 0.499,
+            "Span2": 3.0,
+            "k2": 0.500001,
+        },
+    )
+    result = compute_global_nonlinear_model_comparison(
+        make_input(rows),
+        global_params(model_a=spec, model_b=spec, nested="none"),
+    )
+    for model in (result.model_a, result.model_b):
+        assert model.available is True
+        assert model.residual_standard_error is not None
+        assert math.isfinite(model.residual_standard_error)
+        assert model.residual_standard_error > 0.0
+        parameters = [
+            *model.parameters,
+            *(p for yr in model.y_results for p in yr.parameters),
+        ]
+        for parameter in parameters:
+            assert parameter.standard_error is not None
+            assert math.isfinite(parameter.standard_error)
+            assert parameter.standard_error > 0.0
+    json.dumps(result.model_dump(), allow_nan=False)
 
 
 def test_bounds_and_fixed_values_are_echoed_and_apply_to_all_copies() -> None:
