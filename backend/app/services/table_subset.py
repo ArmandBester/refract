@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
 from app.api.schemas import TableRowSelection, TableSubsetCondition, TableSubsetRequest
 from app.fitting.safe_expr import SafeExpressionError, compile_formula
 from app.services.calculated_columns import CalculatedColumnError, normalize_formula
-from app.stats.column_data import cell_at, column_title
+from app.stats.column_data import cell_at, classify_cell, column_title
 
 ORDERING_OPERATORS = {
     "less_than",
@@ -22,19 +21,9 @@ class TableSubsetError(ValueError):
     """Raised when a subset request cannot be applied to a table."""
 
 
-def _parse_finite(text: str) -> float | None:
-    try:
-        value = float(text)
-    except ValueError:
-        return None
-    if not math.isfinite(value):
-        return None
-    return value
-
-
-def _cell_text(row: list[str | None], index: int) -> str:
-    value = cell_at(row, index)
-    return "" if value is None else value.strip()
+def _finite_number(text: str) -> float | None:
+    kind, value = classify_cell(text)
+    return value if kind == "value" else None
 
 
 def _row_indices(selection: TableRowSelection, row_count: int) -> list[int]:
@@ -80,7 +69,7 @@ def _validate_conditions(conditions: list[TableSubsetCondition], column_count: i
         target = condition.value.strip()
         if not target:
             raise TableSubsetError("Condition value cannot be blank.")
-        if condition.operator in ORDERING_OPERATORS and _parse_finite(target) is None:
+        if condition.operator in ORDERING_OPERATORS and _finite_number(target) is None:
             raise TableSubsetError(
                 f"Condition value {target!r} must be a finite number for "
                 f"operator {condition.operator!r}."
@@ -96,15 +85,15 @@ def _condition_matches(cell: str | None, condition: TableSubsetCondition) -> boo
     if operator == "contains":
         return target in text
     if operator in {"equals", "not_equals"}:
-        cell_number = _parse_finite(text)
-        target_number = _parse_finite(target)
+        cell_number = _finite_number(text)
+        target_number = _finite_number(target)
         if cell_number is not None and target_number is not None:
             matched = cell_number == target_number
         else:
             matched = text == target
         return matched if operator == "equals" else not matched
-    cell_number = _parse_finite(text)
-    target_number = _parse_finite(target)
+    cell_number = _finite_number(text)
+    target_number = _finite_number(target)
     assert target_number is not None
     if cell_number is None:
         return False
@@ -137,8 +126,7 @@ def _select_columns(
         formula = column.get("formula")
         if formula is not None:
             try:
-                expression = normalize_formula(formula) if isinstance(formula, str) else ""
-                references, _evaluate = compile_formula(expression, titles)
+                references, _evaluate = compile_formula(normalize_formula(formula), titles)
             except (CalculatedColumnError, SafeExpressionError) as exc:
                 raise TableSubsetError(
                     f"Calculated column '{titles[index]}' has an invalid formula: {exc}"

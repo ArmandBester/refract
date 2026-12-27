@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import pytest
 
+from app.models import DataTable
+
 
 @pytest.fixture
 def app_factory(both_backends_app_factory):
@@ -119,6 +121,27 @@ def test_subset_keeps_formula_only_with_all_references_and_recomputes(app_factor
         subset = response.json()
         assert subset["columns"][2]["formula"] == "[Age] + [Score]"
         assert subset["rows"] == table["rows"]
+
+        with client.app.state.session_factory() as db:
+            source = db.get(DataTable, table["id"])
+            assert source is not None
+            stale_rows = [list(row) for row in source.rows]
+            stale_rows[0][2] = "999"
+            source.rows = stale_rows
+            db.commit()
+
+        recomputed = client.post(
+            f"/api/tables/{table['id']}/subset",
+            json={
+                "name": "Recomputed",
+                "column_indices": [0, 1, 2],
+                "row_selection": {"mode": "range", "row_start": 0, "row_end": 1},
+                "conditions": [],
+            },
+        )
+        assert recomputed.status_code == 201, recomputed.text
+        assert recomputed.json()["rows"] == [["10", "5", "15"]]
+        assert client.get(f"/api/tables/{table['id']}").json()["rows"][0][2] == "999"
 
         dropped_reference = client.post(
             f"/api/tables/{table['id']}/subset",

@@ -179,16 +179,13 @@ export default function SubsetPanel({
 
   return (
     <section className="card descriptive-panel">
-      <div className="row">
-        <div>
-          <h2>Create subset table</h2>
-          <p className="muted">
-            Select columns, rows, and optional conditions. All conditions must match.
-            Missing cells do not match a condition. A new table is created in this
-            project, and the source table is unchanged.
-          </p>
-        </div>
-        {mutation.isPending && <span className="muted">Creating…</span>}
+      <div>
+        <h2>Create subset table</h2>
+        <p className="muted">
+          Select columns, rows, and optional conditions. All conditions must match.
+          Missing cells do not match a condition. A new table is created in this
+          project, and the source table is unchanged.
+        </p>
       </div>
 
       <form className="stack descriptive-controls" onSubmit={submit}>
