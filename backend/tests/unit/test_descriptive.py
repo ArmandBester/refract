@@ -298,6 +298,15 @@ def test_extreme_finite_values_remain_json_safe() -> None:
     assert sum(bin_.count for bin_ in result.columns[0].frequency) == 3
 
 
+def test_cv_is_stable_under_cancellation() -> None:
+    values = [1.0, -1.0, 1.401298464324817e-45]
+    forward = run_values(values)
+    backward = run_values(list(reversed(values)))
+    assert forward.cv_percent == pytest.approx(2.14087153905894e47, rel=1e-8)
+    assert backward.cv_percent is not None
+    assert backward.cv_percent == pytest.approx(forward.cv_percent, rel=1e-8)
+
+
 def test_checks_and_plain_language_summary() -> None:
     normal = [2.1, 3.4, 1.8, 2.9, 3.2, 2.5, 4.1, 2.2, 3.0, 2.7, 1.9, 3.8, 2.4, 3.1, 2.8]
     normal_result = run_rows(["Normal"], [[str(v)] for v in normal])

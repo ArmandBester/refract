@@ -227,6 +227,47 @@ def test_extreme_finite_values_stay_json_safe() -> None:
             assert value is None or math.isfinite(value)
 
 
+def test_near_collinear_standard_errors_are_row_order_invariant() -> None:
+    values = [1.0, 0.0, 0.0, 0.0, 0.0]
+    second = [8.029662432070721e-207, 0.0, 0.0, 0.0, 0.0]
+    rows = [[str(i + 1), str(second[i]), str(values[i])] for i in range(len(values))]
+    forward = compute(rows).y_results[0].regression
+    backward = compute(list(reversed(rows))).y_results[0].regression
+    assert forward.available and backward.available
+    assert forward.residual_standard_error is not None
+    assert forward.residual_standard_error > 0
+    assert len(forward.coefficients) == len(backward.coefficients) == 3
+    for got, want in zip(forward.coefficients, backward.coefficients, strict=True):
+        assert got.estimate == pytest.approx(want.estimate, rel=1e-8, abs=1e-10)
+        assert got.standard_error == pytest.approx(want.standard_error, rel=1e-8, abs=1e-10)
+
+
+def test_shuffled_rows_restore_per_row_outputs() -> None:
+    rows = sample_rows()
+    order = [7, 2, 11, 0, 5, 9, 1, 8, 3, 10, 4, 6]
+    forward = compute(rows).y_results[0]
+    shuffled = compute([rows[index] for index in order]).y_results[0]
+    assert forward.regression.available and shuffled.regression.available
+    assert len(shuffled.residual_points) == len(order)
+    assert shuffled.diagnostics.residuals == pytest.approx(
+        [forward.diagnostics.residuals[index] for index in order], rel=1e-8, abs=1e-10
+    )
+    for new_index, old_index in enumerate(order):
+        got = shuffled.residual_points[new_index]
+        want = forward.residual_points[old_index]
+        assert got.fitted == pytest.approx(want.fitted, rel=1e-8, abs=1e-10)
+        assert got.leverage == pytest.approx(want.leverage, rel=1e-8, abs=1e-10)
+        assert got.residual == pytest.approx(want.residual, rel=1e-8, abs=1e-10)
+        assert want.standardized_residual is not None
+        assert got.standardized_residual == pytest.approx(
+            want.standardized_residual, rel=1e-8, abs=1e-10
+        )
+        assert want.cooks_distance is not None
+        assert got.cooks_distance == pytest.approx(want.cooks_distance, rel=1e-8, abs=1e-10)
+        assert got.standardized_residual_flagged is want.standardized_residual_flagged
+        assert got.cooks_distance_flagged is want.cooks_distance_flagged
+
+
 FLOATS = st.floats(
     min_value=-50,
     max_value=50,
