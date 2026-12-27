@@ -8,7 +8,7 @@ from app.api.schemas import TableReshapeColumn, TableReshapeRequest
 from app.services.table_reshape import TableReshapeError, build_table_reshape
 
 
-def _columns(*specs: tuple[str, str, str | None]) -> list[dict[str, Any]]:
+def _columns(*specs: tuple[str, str, str | None, str | None]) -> list[dict[str, Any]]:
     return [
         {
             "title": title,
@@ -50,7 +50,7 @@ def test_reshape_reorders_and_renames_columns_and_rows() -> None:
         target_kind="multiple_variables",
         mapping=_mapping(
             (2, "  Sum  ", "value", "  "),
-            (0, "Label", "value", "Batch"),
+            (0, "A", "value", "Batch"),
             (1, "B", "value", " Rep "),
         ),
     )
@@ -59,7 +59,7 @@ def test_reshape_reorders_and_renames_columns_and_rows() -> None:
 
     assert new_columns == [
         {"title": "Sum", "role": "value", "group": None, "formula": "[A] + [B]"},
-        {"title": "Label", "role": "value", "group": "Batch"},
+        {"title": "A", "role": "value", "group": "Batch"},
         {"title": "B", "role": "value", "group": "Rep"},
     ]
     assert new_rows == [
@@ -158,3 +158,64 @@ def test_reshape_keeps_formula_metadata_for_remapped_columns() -> None:
 
     assert new_columns[0]["formula"] == "[A] * 2"
     assert new_rows == [["6", "3"]]
+
+
+def test_reshape_rejects_formula_reference_changes() -> None:
+    columns = _columns(
+        ("A", "value", None, None),
+        ("B", "value", None, None),
+        ("Total", "value", None, "[A] + [B]"),
+    )
+    rows = [["1", "2", "3"]]
+
+    with pytest.raises(TableReshapeError, match="same columns"):
+        build_table_reshape(
+            columns,
+            rows,
+            _request(
+                target_kind="multiple_variables",
+                mapping=_mapping(
+                    (0, "Years", "value", None),
+                    (1, "B", "value", None),
+                    (2, "Total", "value", None),
+                ),
+            ),
+        )
+    with pytest.raises(TableReshapeError, match="same columns"):
+        build_table_reshape(
+            columns,
+            rows,
+            _request(
+                target_kind="multiple_variables",
+                mapping=_mapping(
+                    (1, "A", "value", None),
+                    (0, "B", "value", None),
+                    (2, "Total", "value", None),
+                ),
+            ),
+        )
+
+
+def test_reshape_allows_renaming_the_calculated_column_itself() -> None:
+    columns = _columns(
+        ("A", "value", None, None),
+        ("Total", "value", None, "[A] * 2"),
+    )
+    rows = [["3", "6"]]
+    params = _request(
+        target_kind="multiple_variables",
+        mapping=_mapping(
+            (0, "A", "value", None),
+            (1, "Double", "value", None),
+        ),
+    )
+
+    new_columns, new_rows = build_table_reshape(columns, rows, params)
+
+    assert new_columns[1] == {
+        "title": "Double",
+        "role": "value",
+        "group": None,
+        "formula": "[A] * 2",
+    }
+    assert new_rows == [["3", "6"]]

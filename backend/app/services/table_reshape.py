@@ -5,7 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 from app.api.schemas import TableReshapeRequest
-from app.stats.column_data import cell_at
+from app.fitting.safe_expr import SafeExpressionError, compile_formula
+from app.services.calculated_columns import CalculatedColumnError, normalize_formula
+from app.stats.column_data import cell_at, column_title
 
 
 class TableReshapeError(ValueError):
@@ -50,6 +52,46 @@ def _mapped_columns(
     return mapped
 
 
+def _validate_formulas(
+    source_columns: list[dict[str, Any]],
+    new_columns: list[dict[str, Any]],
+    source_indices: list[int],
+) -> None:
+    if not any(column.get("formula") is not None for column in new_columns):
+        return
+    source_titles = [
+        column_title(column, index).strip() for index, column in enumerate(source_columns)
+    ]
+    new_titles = [column_title(column, index).strip() for index, column in enumerate(new_columns)]
+    source_to_new = {
+        source_index: new_index for new_index, source_index in enumerate(source_indices)
+    }
+    for index, column in enumerate(new_columns):
+        formula = column.get("formula")
+        if formula is None:
+            continue
+        try:
+            expression = normalize_formula(formula)
+            source_refs, _source_evaluate = compile_formula(expression, source_titles)
+        except (CalculatedColumnError, SafeExpressionError) as exc:
+            raise TableReshapeError(
+                f"Calculated column '{new_titles[index]}' has an invalid formula: {exc}"
+            ) from exc
+        try:
+            new_refs, _new_evaluate = compile_formula(expression, new_titles)
+        except SafeExpressionError as exc:
+            raise TableReshapeError(
+                f"Calculated column '{new_titles[index]}' formula must refer to the same "
+                "columns after reshape; check renamed column titles."
+            ) from exc
+        mapped_refs = tuple(source_to_new[source_index] for source_index in source_refs)
+        if mapped_refs != new_refs:
+            raise TableReshapeError(
+                f"Calculated column '{new_titles[index]}' formula must refer to the same "
+                "columns after reshape; check renamed column titles."
+            )
+
+
 def build_table_reshape(
     columns: list[dict[str, Any]],
     rows: list[list[str | None]],
@@ -58,6 +100,8 @@ def build_table_reshape(
     """Validate a reshape request and return the new columns and rows."""
     indices = _source_indices(params, len(columns))
     new_columns = _mapped_columns(columns, params)
+    if params.target_kind == "multiple_variables":
+        _validate_formulas(columns, new_columns, indices)
     new_rows = [[cell_at(row, index) for index in indices] for row in rows]
     return new_columns, new_rows
 

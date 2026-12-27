@@ -209,6 +209,17 @@ def _validate_parts_of_whole_rows(rows: list[list[str | None]]) -> None:
         _validate_parts_of_whole_value(row[1] if len(row) > 1 else None, row_index)
 
 
+def _validate_kind_rows(
+    kind: TableKind, columns: list[dict[str, Any]], rows: list[list[str | None]]
+) -> None:
+    if kind == "contingency":
+        _validate_contingency_rows(len(columns), rows)
+    if kind == "survival":
+        _validate_survival_rows(columns, rows)
+    if kind == "parts_of_whole":
+        _validate_parts_of_whole_rows(rows)
+
+
 def _import_role(kind: TableKind, index: int) -> str:
     if kind == "parts_of_whole":
         return "label" if index == 0 else "value"
@@ -296,12 +307,7 @@ def import_table(
         for index, title in enumerate(titles)
     ]
     validate_columns(payload.kind, columns)
-    if payload.kind == "contingency":
-        _validate_contingency_rows(len(columns), rows)
-    if payload.kind == "survival":
-        _validate_survival_rows(columns, rows)
-    if payload.kind == "parts_of_whole":
-        _validate_parts_of_whole_rows(rows)
+    _validate_kind_rows(payload.kind, columns, rows)
     table = DataTable(
         project_id=project.id,
         name=payload.name,
@@ -349,12 +355,7 @@ def create_table_reshape(db: Session, table: DataTable, params: TableReshapeRequ
     except TableReshapeError as exc:
         raise TableValidationError(str(exc)) from exc
     validate_columns(kind, columns)
-    if kind == "contingency":
-        _validate_contingency_rows(len(columns), rows)
-    if kind == "survival":
-        _validate_survival_rows(columns, rows)
-    if kind == "parts_of_whole":
-        _validate_parts_of_whole_rows(rows)
+    _validate_kind_rows(kind, columns, rows)
     rows = _apply_calculated_columns(kind, columns, rows)
     new_table = DataTable(
         project_id=table.project_id,
@@ -384,12 +385,7 @@ def update_table(db: Session, table: DataTable, payload: TableUpdate) -> DataTab
                 raise TableValidationError(
                     f"Row {row_index + 1} has {len(row)} cells; expected {width}"
                 )
-        if kind == "contingency":
-            _validate_contingency_rows(width, payload.rows)
-        if kind == "survival":
-            _validate_survival_rows(new_columns, payload.rows)
-        if kind == "parts_of_whole":
-            _validate_parts_of_whole_rows(payload.rows)
+        _validate_kind_rows(kind, new_columns, payload.rows)
         new_rows = [list(row) for row in payload.rows]
     elif payload.columns is not None:
         new_width = len(new_columns)

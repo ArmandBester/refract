@@ -1,9 +1,10 @@
 # Table reshape
 
 Table reshape creates a new table in the same project from an existing table, with a
-different table kind. The source table is not changed. Rows and cell text are copied
-as they are: this slice changes the table kind and column metadata, not the values.
-It does not pivot, unpivot, or transpose.
+chosen table kind. The target kind may be the same as the source kind (for example, to
+reorder or rename columns). The source table is not changed. Rows and cell text are
+copied as they are: this slice changes the table kind and column metadata, not the
+values. It does not pivot, unpivot, or transpose.
 
 ## API
 
@@ -34,7 +35,10 @@ out-of-range indices return HTTP 422.
   return HTTP 422.
 - Calculated columns keep their `formula` only when the target kind is
   `multiple_variables`. Other target kinds return HTTP 422. Kept formulas are
-  recomputed on the new rows by the normal calculated-column rules.
+  recomputed on the new rows by the normal calculated-column rules. A formula must
+  refer to the same source columns after reshape: renaming a referenced column, or
+  giving another column its old title, returns HTTP 422. Renaming the calculated
+  column itself is allowed.
 
 The new table keeps the source project. A zero-row result is allowed. The source
 table and its revision are unchanged.
@@ -51,7 +55,8 @@ table and its revision are unchanged.
 ## Tests
 
 - `backend/tests/unit/test_table_reshape.py` covers column reorder, title and group
-  trimming, role assignment, formula metadata, and mapping validation.
+  trimming, role assignment, formula metadata and reference checks, and mapping
+  validation.
 - `backend/tests/api/test_table_reshape.py` covers creation, source immutability,
-  project listing, formula retention and rejection, target-kind column rules,
-  target-kind cell rules, validation errors, and owner scoping.
+  project listing, formula retention, recompute, reference rejection and target-kind
+  rejection, target-kind column and cell rules, validation errors, and owner scoping.

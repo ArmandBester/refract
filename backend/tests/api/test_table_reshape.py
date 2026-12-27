@@ -213,6 +213,21 @@ def test_reshape_keeps_and_recomputes_formulas_for_multiple_variables(app_factor
         assert reshaped["rows"][0] == ["15", "10", "5"]
         assert client.get(f"/api/tables/{table['id']}").json()["rows"][0][2] == "999"
 
+        renamed = client.post(
+            f"/api/tables/{table['id']}/reshape",
+            json={
+                "name": "Renamed",
+                "target_kind": "multiple_variables",
+                "columns": _mapping(
+                    (0, "Years", "value", None),
+                    (1, "Score", "value", None),
+                    (2, "Total", "value", None),
+                ),
+            },
+        )
+        assert renamed.status_code == 422
+        assert "same columns" in renamed.json()["detail"]
+
         not_allowed = client.post(
             f"/api/tables/{table['id']}/reshape",
             json={

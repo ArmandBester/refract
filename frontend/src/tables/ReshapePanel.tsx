@@ -116,9 +116,9 @@ export default function ReshapePanel({
   return (
     <section className="card descriptive-panel">
       <div>
-        <h2>Reshape into another table kind</h2>
+        <h2>Reshape table</h2>
         <p className="muted">
-          Choose a new table kind and set the title, role, and group for each column.
+          Choose a table kind and set the title, role, and group for each column.
           Rows and cells are copied as they are. A new table is created in this
           project, and the source table is unchanged.
         </p>

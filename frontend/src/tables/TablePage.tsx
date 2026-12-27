@@ -109,6 +109,7 @@ export default function TablePage() {
     structure?.tableId === table.id ? structure.columns : table.columns;
   const currentRowCount =
     structure?.tableId === table.id ? structure.rowCount : table.rows.length;
+  const columnsSignature = JSON.stringify(currentColumns);
   const xColumnCount = currentColumns.filter((column) => column.role === "x").length;
   const yColumnCount = currentColumns.filter((column) => column.role === "y").length;
   const contingencyColumnTitles = currentColumns
@@ -135,6 +136,7 @@ export default function TablePage() {
       />
       <SavedAnalysesSection tableId={table.id} revision={revision} />
       <SubsetPanel
+        key={`${table.id}:${columnsSignature}`}
         tableId={table.id}
         projectId={table.project_id}
         tableName={table.name}
@@ -142,6 +144,7 @@ export default function TablePage() {
         rowCount={currentRowCount}
       />
       <ReshapePanel
+        key={`${table.id}:${columnsSignature}`}
         tableId={table.id}
         projectId={table.project_id}
         tableName={table.name}

@@ -2554,22 +2554,24 @@ panel and trace counts. Result views update their residual plot caption.
 ### Phase 5 — Table reshape (data wrangling, part 2)
 
 - Added `POST /api/tables/{table_id}/reshape` to create a new table in the same project
-  with a different table kind. The request sets an explicit `name`, `target_kind`, and
-  one mapping per source column (`source_column_index`, `title`, `role`, `group`). Each
-  source column must be mapped exactly once; titles are trimmed and must not be blank,
-  and blank group text becomes `null`. Rows and cell text are copied in the mapped
-  column order, so this slice changes the table kind and column metadata, not the values
-  (no pivot, unpivot, or transpose).
+  with a chosen table kind, which may be the same as the source kind. The request sets
+  an explicit `name`, `target_kind`, and one mapping per source column
+  (`source_column_index`, `title`, `role`, `group`). Each source column must be mapped
+  exactly once; titles are trimmed and must not be blank, and blank group text becomes
+  `null`. Rows and cell text are copied in the mapped column order, so this slice
+  changes the table kind and column metadata, not the values (no pivot, unpivot, or
+  transpose).
 - Added `app/services/table_reshape.py` and `create_table_reshape` in the tables
   service. The new columns use the target kind rules, target kind cell rules are
   validated (contingency counts, survival time/event, parts-of-whole values), and
   calculated columns keep formulas only for `multiple_variables` targets, where they
-  are recomputed on the new rows. The source table is unchanged; zero-row results are
-  allowed.
+  must still refer to the same source columns and are recomputed on the new rows. The
+  source table is unchanged; zero-row results are allowed.
 - Added `ReshapePanel` on the table page with new name, target kind, and per-column
   title, role, and group inputs, a new-table link, and project table-list invalidation.
   Added `docs/tables/table-reshape.md`, updated ADR 0003 and AGENTS.md.
 - Added unit tests for mapping order, title/group trimming, role assignment, formula
-  metadata, and mapping validation, plus API tests for creation, source immutability,
-  listing, formula retention/recompute/rejection, target-kind column and cell rules,
-  validation errors, and owner scoping.
+  metadata and reference checks, and mapping validation, plus API tests for creation,
+  source immutability, listing, formula retention/recompute/reference rejection/
+  target-kind rejection, target-kind column and cell rules, validation errors, and
+  owner scoping.
