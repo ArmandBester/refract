@@ -71,14 +71,6 @@ def parse_parts_of_whole_input(
     return slices, ignored
 
 
-def format_value(value: float) -> str:
-    return f"{value:.6g}"
-
-
-def format_percent(percent: float) -> str:
-    return f"{percent:.4g}%"
-
-
 def _build_checks(result: PartsOfWholeResult) -> list[AssumptionCheck]:
     checks = [
         AssumptionCheck(
@@ -145,13 +137,10 @@ def _build_summary(result: PartsOfWholeResult) -> str:
             "so no proportions can be computed."
         )
     parts = ", ".join(
-        f"{slice_.label} = {format_value(slice_.value)} ({format_percent(slice_.percent or 0.0)})"
+        f"{slice_.label} = {slice_.value:.6g} ({slice_.percent or 0.0:.4g}%)"
         for slice_ in result.slices
     )
-    return (
-        f"The total of {result.rows.used_rows} slice(s) is {format_value(result.total)}. "
-        f"Slices: {parts}."
-    )
+    return f"The total of {result.rows.used_rows} slice(s) is {result.total:.6g}. Slices: {parts}."
 
 
 def compute_parts_of_whole(
@@ -202,7 +191,5 @@ __all__ = [
     "PartsOfWholeParams",
     "PartsOfWholeResult",
     "compute_parts_of_whole",
-    "format_percent",
-    "format_value",
     "parse_parts_of_whole_input",
 ]

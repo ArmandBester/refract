@@ -19,7 +19,7 @@ def compute_pie_graph(analysis: PartsOfWholeResult, params: PieGraphParams) -> P
     """Build a pie or donut figure from the validated parts-of-whole analysis."""
     style = params.style
     notes = list(analysis.notes)
-    if not analysis.available or not analysis.slices:
+    if not analysis.available:
         notes.append("The table has no non-zero slices to plot.")
     if len(analysis.slices) > MAX_PIE_SERIES_COLORS:
         notes.append(
@@ -29,7 +29,7 @@ def compute_pie_graph(analysis: PartsOfWholeResult, params: PieGraphParams) -> P
         )
 
     figure = go.Figure()
-    if analysis.available and analysis.slices:
+    if analysis.available:
         labels = [escape_text(slice_.label) for slice_ in analysis.slices]
         values = [slice_.value for slice_ in analysis.slices]
         colors = [
@@ -49,7 +49,7 @@ def compute_pie_graph(analysis: PartsOfWholeResult, params: PieGraphParams) -> P
             )
         )
 
-    layout = style_layout(style, showlegend=params.show_legend and bool(analysis.slices))
+    layout = style_layout(style, showlegend=params.show_legend and analysis.available)
     payload = serialize_figure(figure, layout)
     return PieGraphResult(
         table_id=analysis.table_id,
