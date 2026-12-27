@@ -259,6 +259,7 @@ def test_pie_graph_endpoint_settings_export_and_scoping(app_factory, monkeypatch
             {"hole": 0.0},
             {"hole": 1.0},
             {"graph_type": "bar"},
+            {"style": {"series_colors": []}},
             {"style": {"series_colors": ["red"]}},
             {"style": {"series_colors": ["#112233"] * 51}},
         ):

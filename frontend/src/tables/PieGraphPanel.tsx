@@ -107,14 +107,17 @@ function PieGraphPanelContent({
   });
   const data = resultQuery.data;
   const sliceLabels = data?.labels ?? [];
-  const resolvedSeriesColors = sliceLabels
-    .slice(0, MAX_SERIES_COLORS)
-    .map((_label, index) => seriesColors[index] ?? styleDraft.color);
+  const resolvedSeriesColors =
+    sliceLabels.length > 0
+      ? sliceLabels
+          .slice(0, MAX_SERIES_COLORS)
+          .map((_label, index) => seriesColors[index] ?? styleDraft.color)
+      : seriesColors.slice(0, MAX_SERIES_COLORS);
 
   const applyParams = (event: FormEvent) => {
     event.preventDefault();
     const hole = Number(holeDraft);
-    if (graphTypeDraft === "donut" && (!Number.isFinite(hole) || hole <= 0 || hole >= 1)) {
+    if (!Number.isFinite(hole) || hole <= 0 || hole >= 1) {
       setFormError("Donut hole must be greater than 0 and less than 1.");
       return;
     }
@@ -129,7 +132,7 @@ function PieGraphPanelContent({
     }
     const nextParams: PieGraphParams = {
       graph_type: graphTypeDraft,
-      hole: Number.isFinite(hole) && hole > 0 && hole < 1 ? hole : DEFAULT_PARAMS.hole,
+      hole,
       show_labels: showLabelsDraft,
       show_legend: showLegendDraft,
       style: { ...parsedStyle.style, series_colors: resolvedSeriesColors },

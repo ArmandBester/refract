@@ -82,8 +82,8 @@ and Grouped table graphs.
   analyses through `AnalysisExecutor`, validates the worker result, and passes it to
   the pure builder. XY regression and nonlinear fitting stay in the graph builder.
   The contingency count graph parses counts with the shared contingency parser and
-  does not call `AnalysisExecutor`. The survival and pie graphs run the survival
-  and parts-of-whole analyses
+  does not call `AnalysisExecutor`. The survival graph runs the survival analysis
+  and the pie graph runs the parts-of-whole analysis.
   through `AnalysisExecutor` and builds step curves and censor mark traces from the
   validated result.
 - **No client-side statistics:** Column summaries, error bars, quartiles, Tukey

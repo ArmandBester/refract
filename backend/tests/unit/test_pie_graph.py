@@ -91,6 +91,7 @@ def test_pie_graph_escapes_labels_and_validates_style() -> None:
     result = compute_pie_graph(_analysis([["A & <B>", "1"]]), PieGraphParams())
     assert result.figure.data[0]["labels"] == ["A &amp; &lt;B&gt;"]
     for style in (
+        {"series_colors": []},
         {"series_colors": ["red"]},
         {"series_colors": ["#112233"] * 51},
     ):

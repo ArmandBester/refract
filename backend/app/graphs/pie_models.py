@@ -41,6 +41,7 @@ class PieGraphStyle(GraphStyle):
 
     series_colors: list[Annotated[str, Field(pattern=HexColor)]] = Field(
         default_factory=lambda: list(DEFAULT_PIE_COLORS),
+        min_length=1,
         max_length=MAX_PIE_SERIES_COLORS,
     )
 
