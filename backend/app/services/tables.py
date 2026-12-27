@@ -44,6 +44,11 @@ def validate_columns(kind: TableKind, columns: list[dict[str, Any]]) -> None:
             )
         if len(columns) < 3:
             raise TableValidationError("Contingency tables need at least two count columns")
+    elif kind == "parts_of_whole":
+        if len(columns) != 2 or roles[0] != "label" or roles[1] != "value":
+            raise TableValidationError(
+                "Parts-of-whole tables need a label column first and one value column"
+            )
     elif kind == "survival":
         tail = roles[2:]
         valid_tail = all(role in {"group", "covariate"} for role in tail)
@@ -84,6 +89,11 @@ def default_columns(kind: TableKind) -> list[dict[str, Any]]:
             {"title": "Time", "role": "time", "group": None},
             {"title": "Event", "role": "event", "group": None},
             {"title": "Group", "role": "group", "group": None},
+        ]
+    if kind == "parts_of_whole":
+        return [
+            {"title": "Label", "role": "label", "group": None},
+            {"title": "Value", "role": "value", "group": None},
         ]
     return [
         {"title": "Column 1", "role": "value", "group": None},
@@ -136,7 +146,28 @@ def _validate_survival_rows(columns: list[dict[str, Any]], rows: list[list[str |
             _validate_survival_value(column.get("role"), value, row_index)
 
 
+def _validate_parts_of_whole_value(value: str | None, row_index: int) -> None:
+    if value is None:
+        return
+    text = value.strip()
+    if text == "":
+        return
+    try:
+        parsed = float(text)
+    except ValueError:
+        parsed = math.nan
+    if not math.isfinite(parsed) or parsed < 0.0:
+        raise TableValidationError(f"Value in row {row_index + 1} must be a non-negative number")
+
+
+def _validate_parts_of_whole_rows(rows: list[list[str | None]]) -> None:
+    for row_index, row in enumerate(rows):
+        _validate_parts_of_whole_value(row[1] if len(row) > 1 else None, row_index)
+
+
 def _import_role(kind: TableKind, index: int) -> str:
+    if kind == "parts_of_whole":
+        return "label" if index == 0 else "value"
     if kind == "xy":
         return "x" if index == 0 else "y"
     if kind == "contingency" and index == 0:
@@ -224,6 +255,8 @@ def import_table(
         _validate_contingency_rows(len(columns), rows)
     if payload.kind == "survival":
         _validate_survival_rows(columns, rows)
+    if payload.kind == "parts_of_whole":
+        _validate_parts_of_whole_rows(rows)
     table = DataTable(
         project_id=project.id,
         name=payload.name,
@@ -266,6 +299,8 @@ def update_table(db: Session, table: DataTable, payload: TableUpdate) -> DataTab
             _validate_contingency_rows(width, payload.rows)
         if kind == "survival":
             _validate_survival_rows(table.columns, payload.rows)
+        if kind == "parts_of_whole":
+            _validate_parts_of_whole_rows(payload.rows)
         table.rows = [list(row) for row in payload.rows]
 
     db.commit()
@@ -289,6 +324,8 @@ def apply_cell_updates(db: Session, table: DataTable, updates: list[CellUpdate])
         if table.kind == "survival":
             role = table.columns[update.col].get("role")
             _validate_survival_value(role, update.value, update.row)
+        if table.kind == "parts_of_whole" and table.columns[update.col].get("role") == "value":
+            _validate_parts_of_whole_value(update.value, update.row)
         new_rows[update.row][update.col] = update.value
     table.rows = new_rows
     db.commit()

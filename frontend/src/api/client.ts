@@ -24,7 +24,13 @@ export interface Project {
   updated_at: string;
 }
 
-export type TableKind = "column" | "xy" | "grouped" | "contingency" | "survival";
+export type TableKind =
+  | "column"
+  | "xy"
+  | "grouped"
+  | "contingency"
+  | "survival"
+  | "parts_of_whole";
 export type ColumnRole =
   | "x"
   | "y"
@@ -475,6 +481,42 @@ export function computeSurvival(
   params: SurvivalParams,
 ): Promise<SurvivalResult> {
   return runAnalysisJob<SurvivalResult>(tableId, "survival", params);
+}
+
+export type PartsOfWholeParams = Record<string, never>;
+
+export interface PartsOfWholeRows {
+  total_rows: number;
+  used_rows: number;
+  ignored_rows: number;
+}
+
+export interface PartsOfWholeSlice {
+  label: string;
+  value: number;
+  proportion: number | null;
+  percent: number | null;
+}
+
+export interface PartsOfWholeResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: PartsOfWholeParams;
+  available: boolean;
+  total: number;
+  rows: PartsOfWholeRows;
+  slices: PartsOfWholeSlice[];
+  notes: string[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computePartsOfWhole(
+  tableId: number | string,
+  params: PartsOfWholeParams,
+): Promise<PartsOfWholeResult> {
+  return runAnalysisJob<PartsOfWholeResult>(tableId, "parts-of-whole", params);
 }
 
 export type CoxTies = "efron" | "breslow";
@@ -2919,6 +2961,47 @@ export function computeSurvivalGraph(
   );
 }
 
+export type PieGraphType = "pie" | "donut";
+
+export interface PieGraphStyle extends GraphStyle {
+  series_colors: string[];
+}
+
+export interface PieGraphParams {
+  graph_type: PieGraphType;
+  hole: number;
+  show_labels: boolean;
+  show_legend: boolean;
+  style: PieGraphStyle;
+}
+
+export interface PieGraphResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: PieGraphParams;
+  figure: FigurePayload;
+  labels: string[];
+  values: number[];
+  notes: string[];
+}
+
+export interface PieGraphSettingsResult {
+  table_id: number;
+  params: PieGraphParams;
+  saved: boolean;
+}
+
+export function computePieGraph(
+  tableId: number | string,
+  params: PieGraphParams,
+): Promise<PieGraphResult> {
+  return apiFetch<PieGraphResult>(`/api/tables/${tableId}/graphs/pie`, {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
+
 export type GraphExportFormat = "png" | "svg" | "pdf";
 
 export interface GraphExportParams {
@@ -3076,6 +3159,21 @@ export function exportSurvivalGraph(
 ): Promise<GraphExportFile> {
   return apiFetchFile(
     `/api/tables/${tableId}/graphs/survival/export`,
+    {
+      method: "POST",
+      body: JSON.stringify({ graph, export: exportParams }),
+    },
+    `graph.${exportParams.format}`,
+  );
+}
+
+export function exportPieGraph(
+  tableId: number | string,
+  graph: PieGraphParams,
+  exportParams: GraphExportParams,
+): Promise<GraphExportFile> {
+  return apiFetchFile(
+    `/api/tables/${tableId}/graphs/pie/export`,
     {
       method: "POST",
       body: JSON.stringify({ graph, export: exportParams }),
@@ -3328,6 +3426,33 @@ export function clearSurvivalGraphSettings(
 ): Promise<SurvivalGraphSettingsResult> {
   return apiFetch<SurvivalGraphSettingsResult>(
     `/api/tables/${tableId}/graphs/survival/settings`,
+    { method: "DELETE" },
+  );
+}
+
+export function getPieGraphSettings(
+  tableId: number | string,
+): Promise<PieGraphSettingsResult> {
+  return apiFetch<PieGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/pie/settings`,
+  );
+}
+
+export function savePieGraphSettings(
+  tableId: number | string,
+  params: PieGraphParams,
+): Promise<PieGraphSettingsResult> {
+  return apiFetch<PieGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/pie/settings`,
+    { method: "PUT", body: JSON.stringify(params) },
+  );
+}
+
+export function clearPieGraphSettings(
+  tableId: number | string,
+): Promise<PieGraphSettingsResult> {
+  return apiFetch<PieGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/pie/settings`,
     { method: "DELETE" },
   );
 }

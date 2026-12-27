@@ -72,6 +72,11 @@ function defaultColumn(kind: TableKind, index: number): ColumnSpec {
     if (index === 0) return { title: "Row", role: "label", group: null };
     return { title: `Column ${index}`, role: "value", group: null };
   }
+  if (kind === "parts_of_whole") {
+    return index === 0
+      ? { title: "Label", role: "label", group: null }
+      : { title: "Value", role: "value", group: null };
+  }
   if (kind === "survival") {
     if (index === 0) return { title: "Time", role: "time", group: null };
     if (index === 1) return { title: "Event", role: "event", group: null };
@@ -104,6 +109,14 @@ function columnsValid(kind: TableKind, columns: ColumnSpec[]): string | null {
     }
     if (columns.length < 3) {
       return "Contingency tables need at least two count columns.";
+    }
+  }
+  if (kind === "parts_of_whole") {
+    if (columns.length !== 2) {
+      return "Parts-of-whole tables need exactly two columns.";
+    }
+    if (columns[0]?.role !== "label" || columns[1]?.role !== "value") {
+      return "Parts-of-whole tables need the label column first and the value column second.";
     }
   }
   if (kind === "survival") {
@@ -581,17 +594,21 @@ export default function TableEditor({
         >
           − Last row
         </button>
-        <button type="button" className="secondary" onClick={addColumn}>
-          + Column
-        </button>
-        <button
-          type="button"
-          className="secondary"
-          onClick={removeActiveColumn}
-          disabled={columns.length <= 1}
-        >
-          − Active column
-        </button>
+        {kind !== "parts_of_whole" && (
+          <>
+            <button type="button" className="secondary" onClick={addColumn}>
+              + Column
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              onClick={removeActiveColumn}
+              disabled={columns.length <= 1}
+            >
+              − Active column
+            </button>
+          </>
+        )}
         <span className="muted" aria-live="polite">
           {saving ? "Saving…" : "All changes saved"}
         </span>

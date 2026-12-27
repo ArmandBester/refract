@@ -48,6 +48,11 @@ and Grouped table graphs.
     from the Kaplan-Meier confidence limits, an optional at-risk table, and
     optional text annotations for each group's median survival time and the
     log-rank test. The y axis is fixed from 0 to 1.02.
+  - `PieGraphParams` for Parts-of-whole tables (`graph_type` in `pie`, `donut`;
+    `hole` in (0, 1) used only for donuts; `show_labels`; `show_legend`; and
+    nested `PieGraphStyle` with a default 10-color `series_colors` palette of up
+    to 50 hex colors that repeats for extra slices). The graph plots one pie
+    trace from the validated parts-of-whole analysis in slice order.
   - `ContingencyGraphParams` for Contingency tables (`graph_type` in `grouped`,
     `stacked`, `percent`; `percent_base` in `row`, `column`; `show_labels`;
     `show_expected_residuals`; and
@@ -61,15 +66,15 @@ and Grouped table graphs.
     according to `percent_base`. Zero-total rows or columns plot zero
     percentages with a note. It runs no statistical test.
 - **Endpoint convention:** `POST /api/tables/{table_id}/graphs/<graph_key>`, with keys
-  `column`, `xy`, `grouped`, `volcano`, `contingency`, and `survival`. The optional JSON body follows ADR 0004. Missing or
+  `column`, `xy`, `grouped`, `volcano`, `contingency`, `survival`, and `pie`. The optional JSON body follows ADR 0004. Missing or
   unowned tables return 404; invalid params return 422; a table whose kind does not
   match the route returns 422 with a plain-language detail. Graph results are rebuilt
   from the current saved table on demand; their underlying analysis results use the
   analysis process pool and cache (ADR 0010). Applied per-table settings are persisted
   separately via `/graphs/<graph_key>/settings` (ADR 0007).
 - **Pure graph functions:** `compute_column_graph`, `compute_xy_graph`,
-  `compute_grouped_graph`,   `compute_volcano_graph`, `compute_contingency_graph`, and
-  `compute_survival_graph` compute everything in Python,
+  `compute_grouped_graph`,   `compute_volcano_graph`, `compute_contingency_graph`,
+  `compute_survival_graph`, and `compute_pie_graph` compute everything in Python,
   build the figure, and return the echoed params, figure JSON, per-family metadata
   (column, XY series, grouped availability/counts/notes, or volcano points/groups),
   and table-level notes. Column, Grouped, and Volcano builders take precomputed
@@ -77,7 +82,8 @@ and Grouped table graphs.
   analyses through `AnalysisExecutor`, validates the worker result, and passes it to
   the pure builder. XY regression and nonlinear fitting stay in the graph builder.
   The contingency count graph parses counts with the shared contingency parser and
-  does not call `AnalysisExecutor`. The survival graph runs the survival analysis
+  does not call `AnalysisExecutor`. The survival and pie graphs run the survival
+  and parts-of-whole analyses
   through `AnalysisExecutor` and builds step curves and censor mark traces from the
   validated result.
 - **No client-side statistics:** Column summaries, error bars, quartiles, Tukey
@@ -123,7 +129,7 @@ and Grouped table graphs.
   HTML-escaped.
 - **Frontend:** `GraphPanel.tsx` (Column), `XyGraphPanel.tsx` (XY), and
   `GroupedGraphPanel.tsx` (Grouped), `ContingencyGraphPanel.tsx` (Contingency),
-  `SurvivalGraphPanel.tsx` (Survival), and
+  `SurvivalGraphPanel.tsx` (Survival), `PieGraphPanel.tsx` (Parts of whole), and
   `VolcanoPanel.tsx` (Volcano) send explicit graph options through TanStack Query
   on each save revision and form submit; `PlotlyChart.tsx` renders the figure with
   Plotly.js using `responsive: true` and `displaylogo: false`, purging the plot on

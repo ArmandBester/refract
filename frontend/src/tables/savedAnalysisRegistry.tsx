@@ -24,6 +24,7 @@ import type {
   NonlinearRegressionResult,
   OneSampleResult,
   OneWayAnovaResult,
+  PartsOfWholeResult,
   RepeatedMeasuresAnovaResult,
   RepeatedMeasuresMixedModelResult,
   RepeatedMeasuresPosthocResult,
@@ -61,6 +62,7 @@ import NonlinearParameterComparisonResultView from "./NonlinearParameterComparis
 import NonlinearRegressionResultView from "./NonlinearRegressionResultView";
 import OneSampleResultView from "./OneSampleResultView";
 import OneWayAnovaResultView from "./OneWayAnovaResultView";
+import PartsOfWholeResultView from "./PartsOfWholeResultView";
 import RepeatedMeasuresAnovaResultView from "./RepeatedMeasuresAnovaResultView";
 import RepeatedMeasuresMixedModelResultView from "./RepeatedMeasuresMixedModelResultView";
 import RepeatedMeasuresPosthocResultView from "./RepeatedMeasuresPosthocResultView";
@@ -80,6 +82,9 @@ const VIEWS: Record<string, (result: unknown) => ReactNode> = {
   "one-sample": (result) => <OneSampleResultView result={result as OneSampleResult} />,
   contingency: (result) => <ContingencyResultView result={result as ContingencyResult} />,
   survival: (result) => <SurvivalResultView result={result as SurvivalResult} />,
+  "parts-of-whole": (result) => (
+    <PartsOfWholeResultView result={result as PartsOfWholeResult} />
+  ),
   cox: (result) => <CoxResultView result={result as CoxResult} />,
   rout: (result) => <RoutResultView result={result as RoutResult} />,
   "two-group": (result) => <TwoGroupResultView result={result as TwoGroupResult} />,

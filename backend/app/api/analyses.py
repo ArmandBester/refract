@@ -109,6 +109,10 @@ from app.stats.one_way_anova import (
     OneWayAnovaParams,
     OneWayAnovaResult,
 )
+from app.stats.parts_of_whole import (
+    PartsOfWholeParams,
+    PartsOfWholeResult,
+)
 from app.stats.repeated_measures_anova import (
     RepeatedMeasuresAnovaParams,
     RepeatedMeasuresAnovaResult,
@@ -254,6 +258,22 @@ def cox_analysis(
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else CoxParams()
     return _run_analysis(db, executor, table, "cox", resolved, CoxResult)
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/parts-of-whole",
+    response_model=PartsOfWholeResult,
+)
+def parts_of_whole_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    executor: AnalysisExecutorDep,
+    params: PartsOfWholeParams | None = Body(default=None),
+) -> PartsOfWholeResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else PartsOfWholeParams()
+    return _run_analysis(db, executor, table, "parts-of-whole", resolved, PartsOfWholeResult)
 
 
 @router.post(

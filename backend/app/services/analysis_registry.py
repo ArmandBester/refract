@@ -37,6 +37,7 @@ from app.stats.nonlinear_parameter_comparison_models import (
 from app.stats.nonlinear_regression_models import NonlinearRegressionParams
 from app.stats.one_sample import OneSampleParams
 from app.stats.one_way_anova import OneWayAnovaParams
+from app.stats.parts_of_whole import PartsOfWholeParams
 from app.stats.repeated_measures_anova import RepeatedMeasuresAnovaParams
 from app.stats.repeated_measures_mixed_model import RepeatedMeasuresMixedModelParams
 from app.stats.repeated_measures_posthoc import RepeatedMeasuresPosthocParams
@@ -87,6 +88,12 @@ ANALYSIS_SPECS: dict[str, AnalysisSpec] = {
         "Cox proportional hazards",
         CoxParams,
         analysis_service.cox_table,
+    ),
+    "parts-of-whole": AnalysisSpec(
+        "parts-of-whole",
+        "Parts-of-whole analysis",
+        PartsOfWholeParams,
+        analysis_service.parts_of_whole_table,
     ),
     "rout": AnalysisSpec("rout", "ROUT outlier detection", RoutParams, analysis_service.rout_table),
     "two-group": AnalysisSpec(

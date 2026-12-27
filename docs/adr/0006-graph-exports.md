@@ -41,7 +41,7 @@ not inflated.
   `scale = dpi / 96` so raster dimensions approximate `inches * dpi`; SVG and PDF stay
   vector at the logical physical size (96 CSS px/in for SVG, 72 pt/in for PDF), so DPI
   affects PNG resolution only. This behavior is documented in `docs/graphs/export.md`.
-- **Routes:** `POST /api/tables/{table_id}/graphs/<column|xy|grouped|volcano|contingency>/export` with body
+- **Routes:** `POST /api/tables/{table_id}/graphs/<column|xy|grouped|volcano|contingency|survival|pie>/export` with body
   `{ "graph": <existing graph params>, "export": <GraphExportParams> }`. Responses are
   binary with correct media type, sanitized `attachment` filename, params header, and
   `Cache-Control: no-store`. Missing/unowned tables → 404; invalid graph/export params

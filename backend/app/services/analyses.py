@@ -180,6 +180,13 @@ from app.stats.one_way_anova import (
     OneWayAnovaResult,
     compute_one_way_anova,
 )
+from app.stats.parts_of_whole import (
+    PartsOfWholeColumn,
+    PartsOfWholeInput,
+    PartsOfWholeParams,
+    PartsOfWholeResult,
+    compute_parts_of_whole,
+)
 from app.stats.repeated_measures_anova import (
     RepeatedMeasuresAnovaColumn,
     RepeatedMeasuresAnovaInput,
@@ -353,6 +360,32 @@ def table_to_contingency_input(table: DataTable) -> ContingencyInput:
 def contingency_table(table: DataTable, params: ContingencyParams) -> ContingencyResult:
     """Run the contingency table analysis on a table snapshot."""
     return compute_contingency(table_to_contingency_input(table), params)
+
+
+def table_to_parts_of_whole_input(table: DataTable) -> PartsOfWholeInput:
+    columns: list[PartsOfWholeColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            PartsOfWholeColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return PartsOfWholeInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def parts_of_whole_table(table: DataTable, params: PartsOfWholeParams) -> PartsOfWholeResult:
+    """Run the parts-of-whole analysis on a table snapshot."""
+    return compute_parts_of_whole(table_to_parts_of_whole_input(table), params)
 
 
 def table_to_survival_input(table: DataTable) -> SurvivalInput:
@@ -1231,6 +1264,8 @@ __all__ = [
     "describe_table",
     "survival_table",
     "table_to_cox_input",
+    "parts_of_whole_table",
+    "table_to_parts_of_whole_input",
     "table_to_survival_input",
     "dunn_posthoc_table",
     "dunnett_table",

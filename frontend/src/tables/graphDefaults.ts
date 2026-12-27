@@ -3,6 +3,7 @@ import {
   type ContingencyGraphStyle,
   type GraphPointShape,
   type GraphStyle,
+  type PieGraphStyle,
   type SurvivalGraphStyle,
   type VolcanoGraphStyle,
   type XyGraphStyle,
@@ -67,6 +68,24 @@ export const DEFAULT_SURVIVAL_STYLE: SurvivalGraphStyle = {
   line_width: 2,
   censor_tick_size: 0.02,
   series_colors: [],
+};
+
+export const DEFAULT_PIE_COLORS = [
+  "#2f6f9f",
+  "#b23a48",
+  "#3f8f5f",
+  "#d18b2c",
+  "#6f5f9f",
+  "#2f9f9f",
+  "#9f5f2f",
+  "#5f7f3f",
+  "#9f2f7f",
+  "#7f7f3f",
+];
+
+export const DEFAULT_PIE_STYLE: PieGraphStyle = {
+  ...BASE_STYLE,
+  series_colors: [...DEFAULT_PIE_COLORS],
 };
 
 export interface XySeriesStyleDraft {

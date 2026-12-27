@@ -41,6 +41,7 @@ EXPECTED_KEYS = {
     "contingency",
     "survival",
     "cox",
+    "parts-of-whole",
 }
 
 

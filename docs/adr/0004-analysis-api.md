@@ -35,7 +35,7 @@ to request computed results without moving any statistical logic into TypeScript
   `repeated-measures-simple-effects`, `repeated-measures-posthoc`,
   `repeated-measures-mixed-model`, `deming-regression`,
   `compare-slopes-intercepts`, `nonlinear-regression`,
-  `nonlinear-model-comparison`, `survival`, and `cox`. Each endpoint
+  `nonlinear-model-comparison`, `survival`, `cox`, and `parts-of-whole`. Each endpoint
   loads the owner-scoped
   table through its project, converts it to the analysis input snapshot, and calls the
   pure compute function. Missing or unowned tables return 404; analysis input errors
@@ -75,7 +75,8 @@ to request computed results without moving any statistical logic into TypeScript
 - **Frontend:** for Column tables the table page renders descriptive, one-sample,
   two-group, multiple-t-test, one-way-ANOVA, Tukey HSD,   Games-Howell, Tamhane T2, Dunnett,   Kruskal-Wallis, Friedman, Nemenyi, Dunn post-hoc,
   volcano graph, and ROUT panels. Survival tables render a survival graph panel,
-  Kaplan-Meier and log-rank panel, and Cox proportional-hazards panel. Grouped tables render a grouped graph panel,
+  Kaplan-Meier and log-rank panel, and Cox proportional-hazards panel. Parts-of-whole
+  tables render a pie graph panel and a parts-of-whole analysis panel. Grouped tables render a grouped graph panel,
   two-group, multiple-t-test, one-way-ANOVA, Tukey HSD, Games-Howell, Tamhane T2,
   Dunnett, Kruskal-Wallis, Friedman, Nemenyi, repeated-measures ANOVA,
   repeated-measures two-way ANOVA, repeated-measures simple effects,
@@ -92,7 +93,9 @@ to request computed results without moving any statistical logic into TypeScript
 - The frontend and future graph specs consume a single backend-owned result schema.
 - Survival tables allow optional group and covariate columns after the event
   column. Kaplan-Meier ignores covariates; Cox regression uses all group and
-  covariate columns with first-seen reference levels.
+  covariate columns with first-seen reference levels. Parts-of-whole tables have a
+  label column first and one non-negative numeric value column; the analysis has no
+  options and reports each slice's proportion and percent of the total.
 - Analysis endpoints are automatically owner-scoped via the existing table lookup.
 - Recomputation is synchronous for Phase 1 table sizes (≤10,000 rows); the jobs layer
   with timeouts/memory limits will take over when slower analyses arrive.

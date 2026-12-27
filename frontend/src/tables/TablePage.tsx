@@ -22,6 +22,8 @@ import GroupedGraphPanel from "./GroupedGraphPanel";
 import ContingencyGraphPanel from "./ContingencyGraphPanel";
 import ContingencyPanel from "./ContingencyPanel";
 import CoxPanel from "./CoxPanel";
+import PieGraphPanel from "./PieGraphPanel";
+import PartsOfWholePanel from "./PartsOfWholePanel";
 import SurvivalGraphPanel from "./SurvivalGraphPanel";
 import SurvivalPanel from "./SurvivalPanel";
 import KruskalWallisPanel from "./KruskalWallisPanel";
@@ -54,6 +56,7 @@ const KIND_LABELS = {
   grouped: "Grouped",
   contingency: "Contingency",
   survival: "Survival",
+  parts_of_whole: "Parts of whole",
 } as const;
 
 function errorMessage(error: unknown): string {
@@ -216,6 +219,11 @@ export default function TablePage() {
           <SurvivalGraphPanel tableId={table.id} revision={revision} />
           <SurvivalPanel tableId={table.id} revision={revision} />
           <CoxPanel tableId={table.id} revision={revision} />
+        </>
+      ) : table.kind === "parts_of_whole" ? (
+        <>
+          <PieGraphPanel tableId={table.id} revision={revision} />
+          <PartsOfWholePanel tableId={table.id} revision={revision} />
         </>
       ) : (
         <>
