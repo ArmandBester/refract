@@ -73,6 +73,10 @@ from app.stats.kruskal_wallis import (
     KruskalWallisParams,
     KruskalWallisResult,
 )
+from app.stats.logistic_regression_models import (
+    LogisticRegressionParams,
+    LogisticRegressionResult,
+)
 from app.stats.multiple_linear_regression_models import (
     MultipleLinearRegressionParams,
     MultipleLinearRegressionResult,
@@ -409,6 +413,28 @@ def multiple_linear_regression_analysis(
         "multiple-linear-regression",
         resolved,
         MultipleLinearRegressionResult,
+    )
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/logistic-regression",
+    response_model=LogisticRegressionResult,
+)
+def logistic_regression_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    executor: AnalysisExecutorDep,
+    params: LogisticRegressionParams,
+) -> LogisticRegressionResult:
+    table = _get_owned_table(current_user, db, table_id)
+    return _run_analysis(
+        db,
+        executor,
+        table,
+        "logistic-regression",
+        params,
+        LogisticRegressionResult,
     )
 
 

@@ -116,6 +116,13 @@ from app.stats.kruskal_wallis import (
     KruskalWallisResult,
     compute_kruskal_wallis,
 )
+from app.stats.logistic_regression import compute_logistic_regression
+from app.stats.logistic_regression_models import (
+    LogisticRegressionColumn,
+    LogisticRegressionInput,
+    LogisticRegressionParams,
+    LogisticRegressionResult,
+)
 from app.stats.multiple_linear_regression import (
     compute_multiple_linear_regression,
 )
@@ -1210,6 +1217,26 @@ def multiple_linear_regression_table(
     return _with_plots(result, {"residual_plot": build_multiple_linear_residual_plot(result)})
 
 
+def table_to_logistic_regression_input(table: DataTable) -> LogisticRegressionInput:
+    columns: list[LogisticRegressionColumn] = []
+    for index, column in enumerate(table.columns):
+        columns.append(LogisticRegressionColumn(title=column_title(column, index), role="value"))
+    return LogisticRegressionInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def logistic_regression_table(
+    table: DataTable, params: LogisticRegressionParams
+) -> LogisticRegressionResult:
+    """Run logistic regression on a Multiple variables table snapshot."""
+    return compute_logistic_regression(table_to_logistic_regression_input(table), params)
+
+
 def table_to_nonlinear_regression_input(
     table: DataTable,
 ) -> NonlinearRegressionInput:
@@ -1349,6 +1376,7 @@ __all__ = [
     "games_howell_table",
     "kruskal_wallis_table",
     "multiple_linear_regression_table",
+    "logistic_regression_table",
     "multiple_t_table",
     "global_nonlinear_model_comparison_table",
     "nonlinear_model_comparison_table",
@@ -1369,6 +1397,7 @@ __all__ = [
     "table_to_games_howell_input",
     "table_to_kruskal_wallis_input",
     "table_to_multiple_linear_regression_input",
+    "table_to_logistic_regression_input",
     "table_to_multiple_t_input",
     "table_to_nonlinear_parameter_comparison_input",
     "table_to_nonlinear_regression_input",

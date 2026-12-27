@@ -29,6 +29,7 @@ EXPECTED_KEYS = {
     "deming-regression",
     "compare-slopes-intercepts",
     "multiple-linear-regression",
+    "logistic-regression",
     "nonlinear-regression",
     "nonlinear-model-comparison",
     "nonlinear-parameter-comparison",

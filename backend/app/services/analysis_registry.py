@@ -24,6 +24,7 @@ from app.stats.friedman import FriedmanParams
 from app.stats.games_howell import GamesHowellParams
 from app.stats.holm_sidak import HolmSidakParams
 from app.stats.kruskal_wallis import KruskalWallisParams
+from app.stats.logistic_regression_models import LogisticRegressionParams
 from app.stats.multiple_linear_regression_models import MultipleLinearRegressionParams
 from app.stats.multiple_t import MultipleTParams
 from app.stats.nemenyi import NemenyiParams
@@ -202,6 +203,12 @@ ANALYSIS_SPECS: dict[str, AnalysisSpec] = {
         "Multiple linear regression",
         MultipleLinearRegressionParams,
         analysis_service.multiple_linear_regression_table,
+    ),
+    "logistic-regression": AnalysisSpec(
+        "logistic-regression",
+        "Logistic regression",
+        LogisticRegressionParams,
+        analysis_service.logistic_regression_table,
     ),
     "nonlinear-regression": AnalysisSpec(
         "nonlinear-regression",

@@ -3,7 +3,7 @@
 Refract is licensed under **AGPL-3.0**. Every dependency must be license-compatible and
 is recorded here before use.
 
-Inventory generated on 2026-12-20 and updated 2026-12-21 from the resolved environments
+Inventory generated on 2026-12-20 and updated 2026-12-27 from the resolved environments
 (`backend/uv.lock`, `frontend/pnpm-lock.yaml`). Transitive packages are grouped by
 license; re-run the audit commands at the bottom when dependencies change.
 
@@ -40,11 +40,13 @@ they are used:
   Chromium, with MIT-licensed `choreographer`, `logistro`, and `platformdirs`
   dependencies plus `simplejson` (MIT OR AFL-2.1, used under MIT). See ADRs 0005 and
   0006. Update this file before each addition.
-- **Scientific Python:** NumPy and SciPy are BSD-3-Clause (NumPy ships permissive
-  bundled components under BSD-3-Clause/0BSD/MIT/Zlib/CC0-1.0); Hypothesis is MPL-2.0
-  and test-only. R is used only to generate committed golden fixtures (GPL R packages
-  are test tooling, not distributed or linked with Refract). Update this file before
-  each addition.
+- **Scientific Python:** NumPy, SciPy, statsmodels, and pandas are BSD-3-Clause
+  (NumPy ships permissive bundled components under BSD-3-Clause/0BSD/MIT/Zlib/CC0-1.0);
+  patsy and wrapt are BSD-2-Clause; formulaic and interface-meta are MIT;
+  python-dateutil is BSD-3-Clause; tzdata is Apache-2.0; Hypothesis is MPL-2.0 and
+  test-only. R is used only to generate committed golden fixtures (GPL R packages are
+  test tooling, not distributed or linked with Refract). Update this file before each
+  addition.
 
 ## Backend (Python) — direct dependencies
 
@@ -60,6 +62,7 @@ they are used:
 | argon2-cffi | 25.1.0 | MIT |
 | numpy | 2.5.5 | BSD-3-Clause (bundled permissive licenses) |
 | scipy | 1.18.1 | BSD-3-Clause |
+| statsmodels | 0.15.0 | BSD-3-Clause |
 | plotly | 6.9.0 | MIT |
 | kaleido | 1.5.2 | MIT |
 | pytest (dev) | 8.4.2 | MIT |
@@ -71,19 +74,20 @@ they are used:
 
 ## Backend — resolved dependencies (grouped by license)
 
-All 58 resolved backend distributions (direct and transitive) fall into these groups:
+All 66 resolved backend distributions (direct and transitive) fall into these groups:
 
-- **MIT (31):** alembic, annotated-doc, annotated-types, anyio, argon2-cffi,
-  argon2-cffi-bindings, choreographer, fastapi, h11, httptools, iniconfig, kaleido,
-  librt, logistro, Mako, mypy, mypy_extensions, narwhals, platformdirs, plotly, pluggy,
-  pydantic, pydantic-settings, pydantic_core, pytest, PyYAML, ruff, SQLAlchemy,
-  typing-inspection, uvloop, watchfiles
-- **BSD-3-Clause (14):** click, httpcore, httpx, idna, MarkupSafe, numpy-typing-compat,
-  optype, pycparser, python-dotenv, scipy, scipy-stubs, starlette, uvicorn, websockets
-- **BSD-2-Clause (1):** Pygments
+- **MIT (33):** alembic, annotated-doc, annotated-types, anyio, argon2-cffi,
+  argon2-cffi-bindings, choreographer, fastapi, formulaic, h11, httptools, iniconfig,
+  interface-meta, kaleido, librt, logistro, Mako, mypy, mypy_extensions, narwhals,
+  platformdirs, plotly, pluggy, pydantic, pydantic-settings, pydantic_core, pytest,
+  PyYAML, ruff, SQLAlchemy, typing-inspection, uvloop, watchfiles
+- **BSD-3-Clause (17):** click, httpcore, httpx, idna, MarkupSafe, numpy-typing-compat,
+  optype, pandas, pycparser, python-dateutil, python-dotenv, scipy, scipy-stubs,
+  starlette, statsmodels, uvicorn, websockets
+- **BSD-2-Clause (3):** Pygments, patsy, wrapt
 - **LGPL-3.0-only (2):** psycopg, psycopg-binary
 - **MPL-2.0 (3):** certifi, hypothesis, pathspec
-- **Apache-2.0 (2):** opentelemetry-api, sortedcontainers
+- **Apache-2.0 (3):** opentelemetry-api, sortedcontainers, tzdata
 - **Apache-2.0 OR BSD-2-Clause (1):** packaging
 - **MIT-0 (1):** cffi
 - **PSF-2.0 (1):** typing_extensions

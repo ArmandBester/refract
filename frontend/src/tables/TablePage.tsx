@@ -47,6 +47,7 @@ import TrendTestPanel from "./TrendTestPanel";
 import NewmanKeulsPanel from "./NewmanKeulsPanel";
 import VolcanoPanel from "./VolcanoPanel";
 import MultipleLinearRegressionPanel from "./MultipleLinearRegressionPanel";
+import LogisticRegressionPanel from "./LogisticRegressionPanel";
 import GlobalNonlinearModelComparisonPanel from "./GlobalNonlinearModelComparisonPanel";
 import NonlinearModelComparisonPanel from "./NonlinearModelComparisonPanel";
 import NonlinearParameterComparisonPanel from "./NonlinearParameterComparisonPanel";
@@ -238,7 +239,13 @@ export default function TablePage() {
           <PieGraphPanel tableId={table.id} revision={revision} />
           <PartsOfWholePanel tableId={table.id} revision={revision} />
         </>
-      ) : table.kind === "multiple_variables" ? null : (
+      ) : table.kind === "multiple_variables" ? (
+        <LogisticRegressionPanel
+          tableId={table.id}
+          revision={revision}
+          columns={currentColumns}
+        />
+      ) : (
         <>
           <GroupedGraphPanel tableId={table.id} revision={revision} />
           <TwoGroupPanel tableId={table.id} revision={revision} />

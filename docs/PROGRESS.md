@@ -1350,7 +1350,7 @@ panel and trace counts. Result views update their residual plot caption.
    intervals (slice 65), ROUT robust nonlinear fitting with outlier removal
    (slice 66), nonlinear parameter comparison between two datasets (slice 67),
    and user-defined equations through the safe evaluator (slice 68).
-4. Phase 4 is complete: parts-of-whole tables with pie/donut graphs, ROC curves, and Bland-Altman plots. Phase 5 is in progress: the Multiple variables table kind is complete.
+4. Phase 4 is complete: parts-of-whole tables with pie/donut graphs, ROC curves, and Bland-Altman plots. Phase 5 is in progress: the Multiple variables table kind and logistic regression are complete.
 5. Track Mean/SD/N summary-statistic entry as a later product slice.
 
 ## Known issues / follow-ups
@@ -2482,3 +2482,29 @@ panel and trace counts. Result views update their residual plot caption.
   import, rename/delete, and owner scoping, plus a migration column-length check.
 - Added the kind to the frontend table creation and import selectors, table page
   label, and kind routing (no analysis or graph panels yet). Updated ADR 0003.
+
+### Phase 5 — Logistic regression on Multiple variables tables
+
+- Added analysis `logistic-regression` for `multiple_variables` tables. The user picks
+  one binary outcome column and one or more predictor columns. Columns are detected as
+  numeric when every non-missing value parses as a finite number; otherwise they are
+  categorical. Every categorical column, including the outcome, needs an explicit
+  reference level. The result echoes the outcome levels, predictor coding, levels,
+  reference levels, listwise row counts, coefficients (log odds, standard error, Wald
+  z, p-value, confidence interval, odds ratio and interval), log-likelihoods,
+  deviances, AIC, McFadden pseudo-R squared, and the likelihood-ratio test.
+- Fit uses statsmodels 0.15.0 `Logit` (BSD-3-Clause, added to dependencies and
+  `docs/licenses.md`). Complete or quasi-complete separation and non-convergence
+  return an unavailable result with a note. Assumption checks cover complete rows,
+  binary outcome, both classes, reference levels, events per coefficient (warning
+  below 10), convergence/separation, and independence.
+- Added golden fixture `backend/tests/golden/logistic_regression/` from base R 4.6.2
+  `glm(family = binomial())` with 8 cases (numeric predictors, narrow CI, single
+  predictor, outcome not first, categorical reference, two categorical references,
+  missing rows, complete separation). The golden test checks both R values and a
+  statsmodels `Logit` fit on the same encoded design. Added unit and API tests,
+  including saved analyses and input validation, and added the analysis to the
+  registry, service, and `/api/tables/{table_id}/analyses/logistic-regression`.
+- Added `LogisticRegressionPanel` and `LogisticRegressionResultView` and showed the
+  panel on Multiple variables table pages. Added `docs/stats/logistic-regression.md`
+  and updated ADR 0004.

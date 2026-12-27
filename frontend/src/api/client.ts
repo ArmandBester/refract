@@ -4054,6 +4054,90 @@ export function computeMultipleLinearRegression(
   return runAnalysisJob<MultipleLinearRegressionResult>(tableId, "multiple-linear-regression", params);
 }
 
+export interface LogisticRegressionReferenceLevel {
+  column_index: number;
+  level: string;
+}
+
+export interface LogisticRegressionParams {
+  outcome_column: number;
+  predictor_columns: number[];
+  reference_levels: LogisticRegressionReferenceLevel[];
+  confidence_level: number;
+  alpha: number;
+}
+
+export interface LogisticOutcome {
+  column_index: number;
+  column: string;
+  levels: string[];
+  reference_level: string;
+  event_level: string;
+}
+
+export interface LogisticPredictor {
+  column_index: number;
+  column: string;
+  coding: "numeric" | "categorical";
+  levels: string[];
+  reference_level: string | null;
+}
+
+export interface LogisticCoefficient {
+  term: string;
+  column_index: number | null;
+  column: string | null;
+  coding: "numeric" | "categorical" | null;
+  level: string | null;
+  reference_level: string | null;
+  estimate: number;
+  standard_error: number;
+  z: number;
+  p_value: number;
+  ci_lower: number;
+  ci_upper: number;
+  odds_ratio: number;
+  or_ci_lower: number;
+  or_ci_upper: number;
+}
+
+export interface LogisticRegressionResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: LogisticRegressionParams;
+  outcome: LogisticOutcome | null;
+  predictors: LogisticPredictor[];
+  available: boolean;
+  note: string | null;
+  n_rows_used: number;
+  n_rows_excluded: number;
+  n_events: number;
+  n_non_events: number;
+  residual_degrees_of_freedom: number | null;
+  coefficients: LogisticCoefficient[];
+  log_likelihood: number | null;
+  null_log_likelihood: number | null;
+  null_deviance: number | null;
+  residual_deviance: number | null;
+  aic: number | null;
+  mcfadden_r2: number | null;
+  overall: {
+    statistic: number | null;
+    df: number | null;
+    p_value: number | null;
+  };
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeLogisticRegression(
+  tableId: number | string,
+  params: LogisticRegressionParams,
+): Promise<LogisticRegressionResult> {
+  return runAnalysisJob<LogisticRegressionResult>(tableId, "logistic-regression", params);
+}
+
 export type NonlinearCiMethod = "wald" | "profile";
 
 export type NonlinearRobustMethod = "none" | "rout";
