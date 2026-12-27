@@ -3072,25 +3072,6 @@
         }
       }]
   }
-  ],
-  "rank_deficient_cases": [
-    {
-    "input": "input_singular_gradient.csv",
-    "params": {
-      "equation": "gaussian",
-      "confidence_level": 0.95,
-      "alpha": 0.05,
-      "fixed_values": null,
-      "bounds": null,
-      "interpolation_y": null,
-      "weight_by": "none",
-      "ci_method": "wald",
-      "robust_method": "none",
-      "rout_q": 0.01,
-      "initial_values": {"Baseline": 1, "Amplitude": 1, "Mean": 3, "SD": 1}
-    },
-    "r_error": "singular gradient"
-  }
   ]
 }
 

@@ -365,15 +365,6 @@ cases <- list(
   )
 )
 
-rank_deficient_cases <- list(
-  list(
-    input = "input_singular_gradient.csv",
-    equation = "gaussian",
-    formula_rhs = "Baseline + Amplitude * exp(-0.5 * ((x - Mean) / SD)^2)",
-    start = c(Baseline = 1, Amplitude = 1, Mean = 3, SD = 1)
-  )
-)
-
 confidence_level <- 0.95
 alpha <- 0.05
 case_entries <- character(length(cases))
@@ -1460,65 +1451,10 @@ for (i in seq_along(global_cases)) {
   )
 }
 
-rank_deficient_entries <- character(length(rank_deficient_cases))
-for (i in seq_along(rank_deficient_cases)) {
-  case <- rank_deficient_cases[[i]]
-  data <- read.csv(file.path(base_dir, case$input), check.names = FALSE)
-  x <- as.numeric(data[["X"]])
-  y <- as.numeric(data[["Y"]])
-  fitted <- tryCatch(
-    nls(
-      as.formula(paste("y ~", case$formula_rhs)),
-      data = data.frame(x = x, y = y),
-      start = case$start,
-      control = nls.control(maxiter = 200, minFactor = 1e-12)
-    ),
-    error = function(e) e
-  )
-  if (!inherits(fitted, "error")) {
-    stop("Expected R nls to fail for rank-deficient case ", case$input)
-  }
-  r_error <- gsub('"', '\\\\"', conditionMessage(fitted))
-  start_json <- paste(
-    vapply(
-      names(case$start),
-      function(name) sprintf('"%s": %.17g', name, case$start[[name]]),
-      character(1)
-    ),
-    collapse = ", "
-  )
-  rank_deficient_entries[i] <- sprintf(
-    '{
-    "input": "%s",
-    "params": {
-      "equation": "%s",
-      "confidence_level": %g,
-      "alpha": %g,
-      "fixed_values": null,
-      "bounds": null,
-      "interpolation_y": null,
-      "weight_by": "none",
-      "ci_method": "wald",
-      "robust_method": "none",
-      "rout_q": 0.01,
-      "initial_values": {%s}
-    },
-    "r_error": "%s"
-  }',
-    case$input,
-    case$equation,
-    confidence_level,
-    alpha,
-    start_json,
-    r_error
-  )
-}
-
 expected <- sprintf(
-  '{\n  "cases": [\n    %s\n  ],\n  "global_cases": [\n    %s\n  ],\n  "rank_deficient_cases": [\n    %s\n  ]\n}\n',
+  '{\n  "cases": [\n    %s\n  ],\n  "global_cases": [\n    %s\n  ]\n}\n',
   paste(case_entries, collapse = ",\n    "),
-  paste(global_entries, collapse = ",\n    "),
-  paste(rank_deficient_entries, collapse = ",\n    ")
+  paste(global_entries, collapse = ",\n    ")
 )
 
 writeLines(expected, out_path)

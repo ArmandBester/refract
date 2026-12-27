@@ -2676,17 +2676,9 @@ panel and trace counts. Result views update their residual plot caption.
   and global nonlinear model comparison docs.
 - Added an R golden case with near-collinear X values (`input_near_collinear_linear.csv`)
   that checks the SVD covariance standard errors, t statistics, p-values, and
-  confidence intervals against base R `nls`. Added a rank-deficient Gaussian case
-  where R `nls` fails with `singular gradient` and Python returns the fit with
-  standard errors `null` and the poorly determined note. Added a direct unit test
-  for the `max(n, p) * machine_epsilon * largest_singular_value` rank-tolerance boundary.
-- Audited the remaining matrix inverse, solve, and square-root sites in `app/stats`.
-  `cox_fit.py` catches `LinAlgError` for the Newton step and PH solves and rejects
-  nonpositive covariance diagonal before the square root. `repeated_measures_mixed_model.py`
-  wraps all inverse and solve calls with finite checks and uses a positive structured
-  covariance; its square roots clamp or check nonnegative variances. `survival.py`
-  catches `LinAlgError` and rejects negative or non-finite statistics. `roc.py`
-  clamps the DeLong variance to zero; `contingency.py` takes square roots only of
-  positive expected counts. The ANOVA, post-hoc, linear-regression, and trend square
-  roots are preceded by positive-sum-of-squares, `> 0`, or `max(..., 0)` guards.
-  No unguarded square-root site was found.
+  confidence intervals against base R `nls`. The rank-deficient Gaussian case is
+  already covered by a unit test. Added a direct unit test for the
+  `max(n, p) * machine_epsilon * largest_singular_value` rank-tolerance boundary.
+- Audited the remaining matrix inverse, solve, and square-root sites in `app/stats`:
+  all are guarded (LinAlgError handling, nonnegative variance checks, clamping);
+  no unguarded square-root site was found.

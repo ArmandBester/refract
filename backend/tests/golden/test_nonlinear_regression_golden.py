@@ -362,38 +362,6 @@ def _assert_diagnostics(diag, want_diag) -> None:
         _assert_close(actual, expected_value, label="diagnostic_residual", atol=1e-5)
 
 
-def test_rank_deficient_fit_reports_poorly_determined_against_r_failure() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
-    cases = expected["rank_deficient_cases"]
-    assert len(cases) == 1
-    for case in cases:
-        assert "singular gradient" in case["r_error"]
-        data = NonlinearRegressionInput(
-            table_id=1,
-            table_name="golden rank deficient",
-            kind="xy",
-            columns=[
-                NonlinearRegressionColumn(title="X", role="x"),
-                NonlinearRegressionColumn(title="Y", role="y"),
-            ],
-            rows=_load_input(case["input"]),
-        )
-        result = compute_nonlinear_regression(data, NonlinearRegressionParams(**case["params"]))
-        fit = result.y_results[0].fit
-        assert fit.available is True
-        assert fit.note is not None and "poorly determined" in fit.note
-        for parameter in fit.parameters:
-            if parameter.fixed:
-                continue
-            assert parameter.standard_error is None
-            assert parameter.t is None
-            assert parameter.p_value is None
-            assert parameter.ci_lower is None
-            assert parameter.ci_upper is None
-        assert fit.confidence_band == []
-        assert fit.prediction_band == []
-
-
 def test_nonlinear_regression_global_golden_against_r_nls() -> None:
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
     assert len(expected["global_cases"]) == 7
