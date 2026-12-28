@@ -12,7 +12,7 @@ from app.stats.survival import (
     SurvivalParams,
     compute_survival,
 )
-from tests.golden.golden_checks import assert_close_sequence, load_table
+from tests.golden.golden_checks import assert_close_sequence, load_expected, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "survival"
 
@@ -61,7 +61,7 @@ def _segments(xs: list[Any], ys: list[Any]) -> list[tuple[float, float, float, f
 
 
 def test_survival_graph_step_and_censor_marks_match_r_golden() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     assert len(expected["cases"]) >= 10
     tick = SurvivalGraphParams().style.censor_tick_size
 

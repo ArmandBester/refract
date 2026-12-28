@@ -15,7 +15,7 @@ from app.stats.nonlinear_regression_models import (
     NonlinearRegressionColumn,
     NonlinearRegressionInput,
 )
-from tests.golden.golden_checks import assert_close, load_table
+from tests.golden.golden_checks import assert_close, load_expected, load_table
 from tests.golden.nonlinear_golden_checks import (
     assert_curve,
     assert_parameters,
@@ -141,7 +141,7 @@ def _assert_model(got: Any, want: Any) -> None:
 
 
 def test_global_nonlinear_model_comparison_golden_against_r_nls() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     assert len(expected["cases"]) == 10
     inputs: dict[str, NonlinearRegressionInput] = {}
     for case in expected["cases"]:
@@ -206,7 +206,7 @@ def test_global_nonlinear_model_comparison_golden_against_r_nls() -> None:
 
 
 def test_global_nonlinear_model_comparison_residual_plot_golden_against_r_nls() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     inputs: dict[str, NonlinearRegressionInput] = {}
     for case in expected["cases"]:
         if case["input"] not in inputs:
@@ -288,7 +288,7 @@ def test_global_nonlinear_model_comparison_residual_plot_golden_against_r_nls() 
 
 
 def test_global_nonlinear_model_comparison_plot_golden_against_r_nls() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     inputs: dict[str, NonlinearRegressionInput] = {}
     for case in expected["cases"]:
         if case["input"] not in inputs:

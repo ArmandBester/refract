@@ -9,17 +9,10 @@ from app.graphs.models import (
     GroupedGraphInput,
     GroupedGraphParams,
 )
-from tests.golden.golden_checks import assert_close, load_table
+from tests.golden.golden_checks import assert_close, load_expected, load_table
 from tests.unit.graph_analysis_support import build_grouped_graph as compute_grouped_graph
 
 GOLDEN_DIR = Path(__file__).parent / "descriptive"
-
-
-def _load_expected() -> dict[str, Any]:
-    expected: dict[str, Any] = json.loads(
-        (GOLDEN_DIR / "expected.json").read_text(encoding="utf-8")
-    )
-    return expected
 
 
 def _graph(
@@ -52,7 +45,7 @@ def _assert_close(actual: float, expected: float, *, label: str) -> None:
 
 def test_grouped_bars_match_r_golden_descriptive_values() -> None:
     titles, rows = load_table(GOLDEN_DIR)
-    expected = _load_expected()
+    expected = load_expected(GOLDEN_DIR)
     confidence_level = float(expected["params"]["confidence_level"])
 
     mean_sd = _graph(

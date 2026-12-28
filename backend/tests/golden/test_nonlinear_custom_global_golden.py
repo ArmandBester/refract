@@ -13,7 +13,7 @@ from app.stats.nonlinear_regression_models import (
     NonlinearRegressionInput,
     NonlinearRegressionParams,
 )
-from tests.golden.golden_checks import assert_close, load_rows
+from tests.golden.golden_checks import assert_close, load_expected, load_rows
 from tests.golden.nonlinear_golden_checks import (
     assert_band,
     assert_curve,
@@ -30,7 +30,7 @@ GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden" / "nonlinear_custom_
 
 
 def test_nonlinear_custom_global_golden_against_r_nls() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     assert len(expected["cases"]) == 5
     for case in expected["cases"]:
         params = NonlinearRegressionParams(**case["params"])
@@ -168,7 +168,7 @@ def test_nonlinear_custom_global_golden_against_r_nls() -> None:
 
 
 def test_custom_global_fit_plot_golden_against_r_nls() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     for case in expected["cases"]:
         params = NonlinearRegressionParams(**case["params"])
         data = NonlinearRegressionInput(
@@ -252,7 +252,7 @@ def test_custom_global_fit_plot_golden_against_r_nls() -> None:
 
 
 def test_custom_global_residual_plot_golden_against_r_nls() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     for case in expected["cases"]:
         params = NonlinearRegressionParams(**case["params"])
         data = NonlinearRegressionInput(
@@ -274,7 +274,7 @@ def test_custom_global_residual_plot_golden_against_r_nls() -> None:
 
 
 def test_xy_custom_global_graph_golden_against_r_nls() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     for case in expected["cases"]:
         params = case["params"]
         rows = load_rows(GOLDEN_DIR, case["input"])

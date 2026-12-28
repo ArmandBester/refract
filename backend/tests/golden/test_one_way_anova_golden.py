@@ -11,7 +11,7 @@ from app.stats.one_way_anova import (
     OneWayAnovaParams,
     compute_one_way_anova,
 )
-from tests.golden.golden_checks import assert_close, assert_normality, load_table
+from tests.golden.golden_checks import assert_close, assert_normality, load_expected, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "one_way_anova"
 
@@ -59,7 +59,7 @@ def _build_input(
 def test_one_way_anova_golden_against_r() -> None:
     """Compare ordinary and Welch ANOVA results with R-generated values."""
     titles, rows = load_table(GOLDEN_DIR)
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     assert len(expected["cases"]) >= 10
 
     for case in expected["cases"]:

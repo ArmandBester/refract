@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from app.stats.rout import RoutInput, RoutParams, RoutPoint, compute_rout
-from tests.golden.golden_checks import assert_close, load_table
+from tests.golden.golden_checks import assert_close, load_expected, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "rout"
 
@@ -50,7 +50,7 @@ def _check_point(actual: RoutPoint, expected: dict[str, Any], *, label: str) -> 
 def test_rout_golden_against_r() -> None:
     """Compare ROUT centers, flags, residuals, tests, and trimmed stats with R."""
     titles, rows = load_table(GOLDEN_DIR)
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     assert len(expected["cases"]) >= 2
 
     for case in expected["cases"]:

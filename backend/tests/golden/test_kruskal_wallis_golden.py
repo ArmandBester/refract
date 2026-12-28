@@ -11,7 +11,7 @@ from app.stats.kruskal_wallis import (
     KruskalWallisParams,
     compute_kruskal_wallis,
 )
-from tests.golden.golden_checks import assert_close, assert_normality, load_table
+from tests.golden.golden_checks import assert_close, assert_normality, load_expected, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "kruskal_wallis"
 
@@ -58,7 +58,7 @@ def _build_input(
 def test_kruskal_wallis_golden_against_r() -> None:
     """Compare Kruskal-Wallis results with R-generated values."""
     _, rows = load_table(GOLDEN_DIR)
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     assert len(expected["cases"]) >= 10
 
     for case in expected["cases"]:

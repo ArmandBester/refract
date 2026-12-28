@@ -10,7 +10,7 @@ from app.stats.repeated_measures_simple_effects import (
     RepeatedMeasuresSimpleEffectsParams,
     compute_repeated_measures_simple_effects,
 )
-from tests.golden.golden_checks import assert_close, load_rows
+from tests.golden.golden_checks import assert_close, load_expected, load_rows
 
 GOLDEN_DIR = Path(__file__).parent / "repeated_measures_simple_effects"
 
@@ -52,7 +52,7 @@ def _build_input(
 def test_repeated_measures_simple_effects_golden_against_r() -> None:
     """Compare repeated-measures simple effects and comparisons with base R/emmeans."""
     rows = load_rows(GOLDEN_DIR)
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     assert len(expected["cases"]) >= 10
 
     for case in expected["cases"]:

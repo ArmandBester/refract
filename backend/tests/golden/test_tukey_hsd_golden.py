@@ -11,7 +11,7 @@ from app.stats.tukey_hsd import (
     TukeyHsdParams,
     compute_tukey_hsd,
 )
-from tests.golden.golden_checks import assert_close, assert_normality, load_rows
+from tests.golden.golden_checks import assert_close, assert_normality, load_expected, load_rows
 
 GOLDEN_DIR = Path(__file__).parent / "tukey_hsd"
 
@@ -58,7 +58,7 @@ def _build_input(
 def test_tukey_hsd_golden_against_r() -> None:
     """Compare Tukey HSD results with base R TukeyHSD() and qtukey() values."""
     rows = load_rows(GOLDEN_DIR)
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     assert len(expected["cases"]) >= 12
 
     for case in expected["cases"]:

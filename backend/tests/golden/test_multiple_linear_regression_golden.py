@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 
 from app.graphs.residual_plots import build_multiple_linear_residual_plot
@@ -8,7 +7,7 @@ from app.stats.multiple_linear_regression_models import (
     MultipleLinearRegressionInput,
     MultipleLinearRegressionParams,
 )
-from tests.golden.golden_checks import assert_close, load_rows
+from tests.golden.golden_checks import assert_close, load_expected, load_rows
 from tests.golden.residual_plot_checks import (
     assert_order_trace,
     assert_qq_trace,
@@ -30,7 +29,7 @@ def _assert_close(
 
 
 def test_multiple_linear_regression_golden() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     rows = load_rows(GOLDEN_DIR)
     for case in expected["cases"]:
         params = MultipleLinearRegressionParams(**case["params"])
@@ -178,7 +177,7 @@ def test_multiple_linear_regression_golden() -> None:
 
 
 def test_multiple_linear_regression_residual_plot_golden_against_r_lm() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     case = expected["cases"][0]
     rows = load_rows(GOLDEN_DIR)
     result = compute_multiple_linear_regression(

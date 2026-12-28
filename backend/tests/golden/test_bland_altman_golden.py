@@ -9,7 +9,7 @@ from app.stats.bland_altman import (
     BlandAltmanParams,
     compute_bland_altman,
 )
-from tests.golden.golden_checks import assert_close, load_table
+from tests.golden.golden_checks import assert_close, load_expected, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "bland_altman"
 
@@ -34,7 +34,7 @@ def _input(file_name: str) -> BlandAltmanInput:
 
 
 def test_bland_altman_golden_against_r() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     assert len(expected["cases"]) >= 8
 
     for case in expected["cases"]:

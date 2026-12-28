@@ -8,7 +8,12 @@ from app.graphs.contingency import compute_contingency_graph
 from app.graphs.contingency_models import ContingencyGraphParams, ContingencyGraphStyle
 from app.stats.contingency import format_p_value, format_statistic
 from app.stats.contingency_models import ContingencyColumn, ContingencyInput
-from tests.golden.golden_checks import assert_close, assert_close_sequence, load_table
+from tests.golden.golden_checks import (
+    assert_close,
+    assert_close_sequence,
+    load_expected,
+    load_table,
+)
 
 GOLDEN_DIR = Path(__file__).parent / "contingency"
 
@@ -33,7 +38,7 @@ def _input(
 
 
 def test_contingency_graph_counts_match_r_golden() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     assert len(expected["cases"]) >= 10
 
     for case in expected["cases"]:
@@ -70,7 +75,7 @@ def test_contingency_graph_counts_match_r_golden() -> None:
 
 
 def test_contingency_graph_stacked_and_percent_match_r_golden() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
 
     for case in expected["cases"]:
         data = _input(case["input_file"])
@@ -149,7 +154,7 @@ def test_contingency_graph_stacked_and_percent_match_r_golden() -> None:
 
 
 def test_contingency_graph_horizontal_matches_r_golden() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
 
     for case in expected["cases"]:
         data = _input(case["input_file"])
@@ -207,7 +212,7 @@ def test_contingency_graph_horizontal_matches_r_golden() -> None:
 
 
 def test_contingency_graph_chi_square_matches_r_golden() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
 
     for case in expected["cases"]:
         data = _input(case["input_file"])
@@ -289,7 +294,7 @@ def test_contingency_graph_long_title_wraps_with_r_fixture_counts() -> None:
 
 
 def test_contingency_graph_fisher_exact_matches_r_golden() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
 
     for case in expected["cases"]:
         data = _input(case["input_file"])
@@ -324,7 +329,7 @@ def test_contingency_graph_fisher_exact_matches_r_golden() -> None:
 
 
 def test_contingency_graph_expected_and_residuals_match_r_golden() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
 
     for case in expected["cases"]:
         data = _input(case["input_file"])

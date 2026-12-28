@@ -10,7 +10,7 @@ from app.stats.survival import (
     SurvivalParams,
     compute_survival,
 )
-from tests.golden.golden_checks import assert_close, load_table
+from tests.golden.golden_checks import assert_close, load_expected, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "survival"
 
@@ -33,7 +33,7 @@ def _input(file_name: str) -> SurvivalInput:
 
 
 def test_survival_golden_against_r() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     assert len(expected["cases"]) >= 13
 
     for case in expected["cases"]:

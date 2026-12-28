@@ -11,7 +11,7 @@ from app.stats.trend_test import (
     TrendTestParams,
     compute_trend_test,
 )
-from tests.golden.golden_checks import assert_close, assert_normality, load_rows
+from tests.golden.golden_checks import assert_close, assert_normality, load_expected, load_rows
 
 GOLDEN_DIR = Path(__file__).parent / "trend_test"
 
@@ -58,7 +58,7 @@ def _build_input(
 def test_trend_test_golden_against_r() -> None:
     """Compare trend test results with base R formulas."""
     rows = load_rows(GOLDEN_DIR)
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     assert len(expected["cases"]) >= 12
 
     for case in expected["cases"]:

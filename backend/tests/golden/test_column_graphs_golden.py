@@ -5,17 +5,15 @@ from pathlib import Path
 from typing import Any
 
 from app.graphs.models import ColumnGraphInput, ColumnGraphParams
-from tests.golden.golden_checks import assert_close, assert_close_sequence, load_table
+from tests.golden.golden_checks import (
+    assert_close,
+    assert_close_sequence,
+    load_expected,
+    load_table,
+)
 from tests.unit.graph_analysis_support import build_column_graph as compute_column_graph
 
 GOLDEN_DIR = Path(__file__).parent / "descriptive"
-
-
-def _load_expected() -> dict[str, Any]:
-    expected: dict[str, Any] = json.loads(
-        (GOLDEN_DIR / "expected.json").read_text(encoding="utf-8")
-    )
-    return expected
 
 
 def _graph(
@@ -60,7 +58,7 @@ def _assert_close(actual: float, expected: float, *, label: str) -> None:
 
 def test_column_graphs_match_r_golden_descriptive_values() -> None:
     titles, rows = load_table(GOLDEN_DIR)
-    expected = _load_expected()
+    expected = load_expected(GOLDEN_DIR)
     confidence_level = float(expected["params"]["confidence_level"])
     frequency_bins = int(expected["params"]["frequency_bins"])
 

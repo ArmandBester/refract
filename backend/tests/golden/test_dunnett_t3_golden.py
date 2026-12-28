@@ -11,7 +11,7 @@ from app.stats.dunnett_t3 import (
     DunnettT3Params,
     compute_dunnett_t3,
 )
-from tests.golden.golden_checks import assert_close, assert_normality, load_rows
+from tests.golden.golden_checks import assert_close, assert_normality, load_expected, load_rows
 
 GOLDEN_DIR = Path(__file__).parent / "dunnett_t3"
 
@@ -58,7 +58,7 @@ def _build_input(
 def test_dunnett_t3_golden_against_r() -> None:
     """Compare Dunnett T3 results with base R formula values matching PMCMRplus."""
     rows = load_rows(GOLDEN_DIR)
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     assert len(expected["cases"]) >= 12
 
     for case in expected["cases"]:

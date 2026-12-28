@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import json
 import math
 from collections.abc import Sequence
 from pathlib import Path
@@ -17,6 +18,10 @@ def load_table(
 
 def load_rows(golden_dir: Path, name: str = "input.csv") -> list[list[str | None]]:
     return load_table(golden_dir, name)[1]
+
+
+def load_expected(golden_dir: Path, name: str = "expected.json") -> Any:
+    return json.loads((golden_dir / name).read_text(encoding="utf-8"))
 
 
 def assert_close(

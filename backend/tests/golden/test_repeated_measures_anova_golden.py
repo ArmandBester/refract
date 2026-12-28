@@ -11,7 +11,7 @@ from app.stats.repeated_measures_anova import (
     RepeatedMeasuresAnovaParams,
     compute_repeated_measures_anova,
 )
-from tests.golden.golden_checks import assert_close, assert_normality, load_table
+from tests.golden.golden_checks import assert_close, assert_normality, load_expected, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "repeated_measures_anova"
 
@@ -57,7 +57,7 @@ def _build_input(
 def test_repeated_measures_anova_golden_against_r() -> None:
     """Compare repeated-measures ANOVA results with R-generated values."""
     _, rows = load_table(GOLDEN_DIR)
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     assert len(expected["cases"]) >= 12
 
     for case in expected["cases"]:

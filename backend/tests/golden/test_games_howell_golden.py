@@ -11,7 +11,7 @@ from app.stats.games_howell import (
     GamesHowellParams,
     compute_games_howell,
 )
-from tests.golden.golden_checks import assert_close, assert_normality, load_rows
+from tests.golden.golden_checks import assert_close, assert_normality, load_expected, load_rows
 
 GOLDEN_DIR = Path(__file__).parent / "games_howell"
 
@@ -58,7 +58,7 @@ def _build_input(
 def test_games_howell_golden_against_r() -> None:
     """Compare Games-Howell results with base R ptukey/qtukey formula values."""
     rows = load_rows(GOLDEN_DIR)
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     assert len(expected["cases"]) >= 12
 
     for case in expected["cases"]:

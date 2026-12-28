@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 from app.stats.deming_regression import compute_deming_regression
@@ -9,7 +8,7 @@ from app.stats.deming_regression_models import (
     DemingRegressionInput,
     DemingRegressionParams,
 )
-from tests.golden.golden_checks import assert_close, load_rows
+from tests.golden.golden_checks import assert_close, load_expected, load_rows
 
 GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden" / "deming_regression"
 
@@ -19,7 +18,7 @@ def _assert_close(actual: float | None, expected: float | None, *, label: str) -
 
 
 def test_deming_regression_golden() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     rows = load_rows(GOLDEN_DIR)
     data = DemingRegressionInput(
         table_id=1,

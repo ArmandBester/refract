@@ -6,7 +6,7 @@ from pathlib import Path
 from app.graphs.bracket_models import TukeyHsdBracketSource
 from app.graphs.models import ColumnGraphInput, ColumnGraphParams
 from app.stats.tukey_hsd_models import TukeyHsdParams
-from tests.golden.golden_checks import assert_close, load_table
+from tests.golden.golden_checks import assert_close, load_expected, load_table
 from tests.unit.graph_analysis_support import build_column_graph as compute_column_graph
 
 GOLDEN_DIR = Path(__file__).parent / "brackets"
@@ -14,7 +14,7 @@ GOLDEN_DIR = Path(__file__).parent / "brackets"
 
 def test_bracket_stars_match_r_tukey_reference() -> None:
     titles, rows = load_table(GOLDEN_DIR)
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     assert len(expected["cases"]) >= 3
 
     for case in expected["cases"]:

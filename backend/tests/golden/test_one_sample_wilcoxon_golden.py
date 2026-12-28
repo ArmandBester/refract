@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import numpy as np
@@ -8,7 +7,7 @@ import numpy as np
 from app.stats.column_data import parse_numeric_column, power_of_two_scale
 from app.stats.one_sample import OneSampleParams
 from app.stats.one_sample_wilcoxon import compute_wilcoxon_test
-from tests.golden.golden_checks import assert_close, load_table
+from tests.golden.golden_checks import assert_close, load_expected, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "one_sample_wilcoxon"
 
@@ -31,7 +30,7 @@ def _rescale(value: float | None, scale: float) -> float | None:
 def test_one_sample_wilcoxon_golden_against_r() -> None:
     """Call the Wilcoxon helper directly and compare with base R wilcox.test."""
     titles, rows = load_table(GOLDEN_DIR)
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     assert len(expected["cases"]) >= 4
 
     for case in expected["cases"]:

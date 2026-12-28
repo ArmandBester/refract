@@ -13,7 +13,7 @@ from app.stats.logistic_regression_models import (
     LogisticRegressionInput,
     LogisticRegressionParams,
 )
-from tests.golden.golden_checks import assert_close, load_table
+from tests.golden.golden_checks import assert_close, load_expected, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "logistic_regression"
 
@@ -44,7 +44,7 @@ def _statsmodels_fit(case: dict[str, Any]) -> Any:
 
 
 def test_logistic_regression_golden_against_r() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     assert len(expected["cases"]) >= 8
     case_names = {case["name"] for case in expected["cases"]}
     assert {
@@ -166,7 +166,7 @@ def test_logistic_regression_golden_against_r() -> None:
 
 
 def test_logistic_regression_golden_against_statsmodels() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     for case in expected["cases"]:
         label = case["name"]
         params = LogisticRegressionParams(**case["params"])

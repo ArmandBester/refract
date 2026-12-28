@@ -10,7 +10,7 @@ from app.stats.dunn import (
     DunnPosthocParams,
     compute_dunn_posthoc,
 )
-from tests.golden.golden_checks import assert_close, load_rows
+from tests.golden.golden_checks import assert_close, load_expected, load_rows
 
 GOLDEN_DIR = Path(__file__).parent / "dunn_posthoc"
 
@@ -53,7 +53,7 @@ def _build_input(
 def test_dunn_posthoc_golden_against_r() -> None:
     """Compare Dunn post-hoc results with dunn.test and base R p.adjust values."""
     rows = load_rows(GOLDEN_DIR)
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     assert len(expected["cases"]) >= 10
 
     for case in expected["cases"]:

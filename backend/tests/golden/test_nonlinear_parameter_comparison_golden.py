@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import math
 from pathlib import Path
 from typing import Any
@@ -11,7 +10,7 @@ from app.stats.nonlinear_parameter_comparison_models import (
     NonlinearParameterComparisonInput,
     NonlinearParameterComparisonParams,
 )
-from tests.golden.golden_checks import load_rows
+from tests.golden.golden_checks import load_expected, load_rows
 
 GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden" / "nonlinear_parameter_comparison"
 NOTE = (
@@ -45,7 +44,7 @@ def _parameter(fit: Any, name: str) -> Any:
 
 
 def test_nonlinear_parameter_comparison_golden() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     assert len(expected["cases"]) == 6
     for case in expected["cases"]:
         params = NonlinearParameterComparisonParams(**case["params"])

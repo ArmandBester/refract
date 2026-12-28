@@ -17,7 +17,7 @@ from app.stats.nonlinear_regression_models import (
     NonlinearRegressionInput,
     NonlinearRegressionParams,
 )
-from tests.golden.golden_checks import assert_close, load_rows, load_table
+from tests.golden.golden_checks import assert_close, load_expected, load_rows, load_table
 from tests.golden.nonlinear_golden_checks import (
     assert_band,
     assert_curve,
@@ -35,7 +35,7 @@ GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden" / "nonlinear_regress
 
 
 def test_nonlinear_regression_golden_against_r_nls() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     assert len(expected["cases"]) == 40
     for case in expected["cases"]:
         params = NonlinearRegressionParams(**case["params"])
@@ -147,7 +147,7 @@ def _load_global_input() -> NonlinearRegressionInput:
 
 
 def test_nonlinear_regression_global_golden_against_r_nls() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     assert len(expected["global_cases"]) == 7
     data = _load_global_input()
     for case in expected["global_cases"]:
@@ -289,7 +289,7 @@ def test_nonlinear_regression_global_golden_against_r_nls() -> None:
 
 
 def test_nonlinear_regression_residual_plot_golden_against_r_nls() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     for case in expected["cases"]:
         params = NonlinearRegressionParams(**case["params"])
         data = NonlinearRegressionInput(
@@ -341,7 +341,7 @@ def test_nonlinear_regression_residual_plot_golden_against_r_nls() -> None:
 
 
 def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
-    expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected = load_expected(GOLDEN_DIR)
     header, rows = load_table(GOLDEN_DIR, "input_global.csv")
     graph_data = XyGraphInput(
         table_id=1,
