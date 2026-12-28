@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$repo_root"
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 if ! command -v Rscript >/dev/null 2>&1; then
   echo "Rscript is required to run golden generators." >&2
@@ -30,8 +29,4 @@ fi
 
 echo "Running golden tests"
 cd backend
-if [[ -x .venv/bin/python ]]; then
-  .venv/bin/python -m pytest tests/golden
-else
-  uv run pytest tests/golden
-fi
+uv run python -m pytest tests/golden
