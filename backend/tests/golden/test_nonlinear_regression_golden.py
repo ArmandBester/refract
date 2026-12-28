@@ -43,8 +43,6 @@ def test_nonlinear_regression_golden_against_r_nls() -> None:
         assert params.robust_method == case["params"]["robust_method"]
         assert params.rout_q == case["params"]["rout_q"]
         profile = params.ci_method == "profile"
-        ci_atol = 1e-4 if profile else 1e-5
-        ci_rtol = 1e-3 if profile else 1e-4
         data = NonlinearRegressionInput(
             table_id=1,
             table_name="golden",
@@ -79,33 +77,7 @@ def test_nonlinear_regression_golden_against_r_nls() -> None:
             assert fit.fitted_parameter_count == want_fit["fitted_parameter_count"]
             assert fit.residual_degrees_of_freedom == want_fit["residual_degrees_of_freedom"]
             assert fit.initial_values == want_fit["initial_values"]
-            assert len(fit.parameters) == len(want_fit["parameters"])
-            for got_param, want_param in zip(fit.parameters, want_fit["parameters"], strict=True):
-                assert got_param.name == want_param["name"]
-                assert got_param.fixed is want_param["fixed"]
-                for field in ("estimate", "standard_error"):
-                    assert_close(
-                        getattr(got_param, field),
-                        want_param[field],
-                        label=f"{got_param.name}.{field}",
-                        atol=1e-5,
-                    )
-                for field in ("ci_lower", "ci_upper"):
-                    assert_close(
-                        getattr(got_param, field),
-                        want_param[field],
-                        label=f"{got_param.name}.{field}",
-                        atol=ci_atol,
-                        rtol=ci_rtol,
-                    )
-                for field in ("t", "p_value"):
-                    assert_close(
-                        getattr(got_param, field),
-                        want_param[field],
-                        label=f"{got_param.name}.{field}",
-                        atol=2e-4,
-                        rtol=1e-3,
-                    )
+            assert_parameters(fit.parameters, want_fit["parameters"], profile=profile)
             assert_close(fit.r_squared, want_fit["r_squared"], label="r_squared")
             assert_close(
                 fit.adjusted_r_squared,
@@ -117,10 +89,7 @@ def test_nonlinear_regression_golden_against_r_nls() -> None:
                 want_fit["residual_standard_error"],
                 label="residual_standard_error",
             )
-            assert len(fit.curve) == len(want_fit["curve"])
-            for actual_point, want_point in zip(fit.curve, want_fit["curve"], strict=True):
-                assert_close(actual_point.x, want_point["x"], label="curve.x")
-                assert_close(actual_point.y, want_point["y"], label="curve.y")
+            assert_curve(fit.curve, want_fit["curve"])
             assert_band(
                 fit.confidence_band,
                 want_fit["confidence_band"],

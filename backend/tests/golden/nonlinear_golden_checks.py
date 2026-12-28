@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import math
 from pathlib import Path
+from typing import Any
 
 from tests.golden.residual_plot_checks import (
     assert_order_trace,
@@ -35,8 +36,8 @@ def assert_close(
 
 
 def assert_diagnostics(
-    got,
-    want,
+    got: Any,
+    want: Any,
     *,
     label: str,
     shapiro_atol: float = 1e-5,
@@ -87,8 +88,8 @@ def assert_diagnostics(
 
 
 def assert_band(
-    got_band,
-    want_band,
+    got_band: Any,
+    want_band: Any,
     *,
     label: str,
     x_rtol: float = 1e-9,
@@ -102,8 +103,8 @@ def assert_band(
 
 
 def assert_residual_points(
-    got_points,
-    want_points,
+    got_points: Any,
+    want_points: Any,
     *,
     label: str,
     x_rtol: float = 1e-9,
@@ -141,7 +142,7 @@ def assert_residual_points(
         )
 
 
-def assert_graph_band(lower_trace: dict, upper_trace: dict, want, *, label: str, name: str) -> None:
+def assert_graph_band(lower_trace: dict[str, Any], upper_trace: dict[str, Any], want: Any, *, label: str, name: str) -> None:
     assert upper_trace["name"] == name
     assert upper_trace["fill"] == "tonexty"
     assert len(lower_trace["y"]) == len(want)
@@ -153,9 +154,9 @@ def assert_graph_band(lower_trace: dict, upper_trace: dict, want, *, label: str,
 
 
 def assert_residual_plot(
-    plot,
+    plot: Any,
     x_title: str,
-    panels,
+    panels: Any,
     *,
     x_rtol: float = 1e-9,
     x_atol: float = 1e-10,
@@ -211,8 +212,8 @@ def assert_residual_plot(
 
 
 def assert_rout(
-    got,
-    want,
+    got: Any,
+    want: Any,
     *,
     q_rtol: float = 1e-4,
     q_atol: float = 1e-6,
@@ -274,8 +275,8 @@ def assert_rout(
 
 
 def assert_parameters(
-    got_parameters,
-    want_parameters,
+    got_parameters: Any,
+    want_parameters: Any,
     *,
     profile: bool = False,
     label_prefix: str | None = None,
@@ -330,8 +331,8 @@ def assert_parameters(
 
 
 def assert_curve(
-    got_curve,
-    want_curve,
+    got_curve: Any,
+    want_curve: Any,
     *,
     label_prefix: str = "curve",
     x_rtol: float = 1e-4,
@@ -358,8 +359,8 @@ def assert_curve(
 
 
 def assert_interpolations(
-    got_points,
-    want_points,
+    got_points: Any,
+    want_points: Any,
     *,
     label_prefix: str = "interpolation",
     target_y_rtol: float = 1e-4,

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+from typing import Any
 
 
 def _axis_key(prefix: str, index: int) -> str:
@@ -14,7 +15,7 @@ def assert_close(actual: float, expected: float, *, label: str, atol: float = 1e
     )
 
 
-def assert_order_trace(trace, want_order, *, atol: float = 1e-3) -> None:
+def assert_order_trace(trace: Any, want_order: Any, *, atol: float = 1e-3) -> None:
     """Check residual-order trace values against R order positions and values."""
     assert len(trace["x"]) == len(want_order)
     for index, want in enumerate(want_order):
@@ -27,7 +28,7 @@ def assert_order_trace(trace, want_order, *, atol: float = 1e-3) -> None:
         )
 
 
-def assert_qq_trace(trace, want_qq, *, atol: float = 1e-3) -> None:
+def assert_qq_trace(trace: Any, want_qq: Any, *, atol: float = 1e-3) -> None:
     """Check normal Q-Q trace values against R qnorm(ppoints) coordinates."""
     assert len(trace["x"]) == len(want_qq)
     for index, want in enumerate(want_qq):
@@ -45,7 +46,7 @@ def assert_qq_trace(trace, want_qq, *, atol: float = 1e-3) -> None:
         )
 
 
-def assert_residual_plot_layout(plot, x_title: str, blocks: int) -> None:
+def assert_residual_plot_layout(plot: Any, x_title: str, blocks: int) -> None:
     """Check the shared four-panel residual layout, axes, and JSON safety."""
     assert plot.layout["showlegend"] is True
     assert plot.layout["template"] == {}
