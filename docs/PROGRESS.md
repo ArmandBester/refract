@@ -2754,3 +2754,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: JSON expected references. Extended `scripts/check_golden_fixtures.py` so JSON fixture files referenced by `expected.json` must exist and count as used, not only CSV references. Added focused guard tests for missing JSON references and used JSON references. Unit tests and both guard scripts passed.
 
 - Slice: Broader shared-loader guard. Extended `scripts/check_golden_shared_loaders.py` to catch `read_*` methods, extra NumPy and SciPy readers, reader imports, helper references, and `getattr` reader calls. Added a named `EXEMPTIONS` map keyed by relative file and read name, with focused tests. Unit tests and both guard scripts passed.
+
+- Slice: Shared loader shape checks. Extended `backend/tests/golden/golden_checks.py` so `load_table` rejects empty and uneven CSV files and `load_json` rejects non-object JSON roots, with the file path in each error. Added focused loader tests and verified the golden suite. Unit tests, golden suite, and mypy passed.

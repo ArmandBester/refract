@@ -11,9 +11,21 @@ from typing import Any, cast
 def load_table(
     golden_dir: Path, name: str = "input.csv"
 ) -> tuple[list[str], list[list[str | None]]]:
-    with (golden_dir / name).open(newline="", encoding="utf-8") as handle:
+    path = golden_dir / name
+    with path.open(newline="", encoding="utf-8") as handle:
         rows = list(csv.reader(handle))
-    return rows[0], [[cell if cell != "" else None for cell in row] for row in rows[1:]]
+    if not rows or not rows[0]:
+        raise ValueError(f"{path}: CSV file is empty")
+    expected_width = len(rows[0])
+    normalized_rows: list[list[str | None]] = []
+    for row_number, row in enumerate(rows[1:], start=2):
+        if len(row) != expected_width:
+            raise ValueError(
+                f"{path}: row {row_number} has the wrong number of columns: "
+                f"{len(row)} instead of {expected_width}"
+            )
+        normalized_rows.append([cell if cell != "" else None for cell in row])
+    return rows[0], normalized_rows
 
 
 def load_rows(golden_dir: Path, name: str = "input.csv") -> list[list[str | None]]:
@@ -21,7 +33,11 @@ def load_rows(golden_dir: Path, name: str = "input.csv") -> list[list[str | None
 
 
 def load_json(golden_dir: Path, name: str = "expected.json") -> dict[str, Any]:
-    return cast(dict[str, Any], json.loads((golden_dir / name).read_text(encoding="utf-8")))
+    path = golden_dir / name
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"{path}: JSON root must be an object, got {type(data).__name__}")
+    return cast(dict[str, Any], data)
 
 
 def load_expected(golden_dir: Path) -> dict[str, Any]:

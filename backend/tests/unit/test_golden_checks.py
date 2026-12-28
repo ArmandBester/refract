@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from tests.golden.golden_checks import load_expected, load_json, load_rows, load_table
 
 
@@ -50,3 +52,36 @@ def test_load_json_reads_named_fixture(tmp_path: Path) -> None:
         "replicates": 2,
         "values": [1, 2, 3],
     }
+
+
+def test_load_table_rejects_empty_csv(tmp_path: Path) -> None:
+    path = tmp_path / "input.csv"
+    path.write_text("", encoding="utf-8")
+
+    with pytest.raises(ValueError) as error:
+        load_table(tmp_path)
+
+    assert str(path) in str(error.value)
+    assert "CSV file is empty" in str(error.value)
+
+
+def test_load_table_rejects_uneven_csv(tmp_path: Path) -> None:
+    path = tmp_path / "input.csv"
+    path.write_text("X,Y\n1\n", encoding="utf-8")
+
+    with pytest.raises(ValueError) as error:
+        load_table(tmp_path)
+
+    assert str(path) in str(error.value)
+    assert "row 2 has the wrong number of columns: 1 instead of 2" in str(error.value)
+
+
+def test_load_json_rejects_non_object_root(tmp_path: Path) -> None:
+    path = tmp_path / "values.json"
+    path.write_text("[1, 2, 3]", encoding="utf-8")
+
+    with pytest.raises(ValueError) as error:
+        load_json(tmp_path, "values.json")
+
+    assert str(path) in str(error.value)
+    assert "JSON root must be an object, got list" in str(error.value)
