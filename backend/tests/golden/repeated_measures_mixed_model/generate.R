@@ -34,6 +34,12 @@ subj_obs <- length(unique(long$subject[!is.na(long$y)]))
 k <- length(conditions)
 lrt <- as.numeric(a$`L.Ratio`[2])
 pval <- as.numeric(a$`p-value`[2])
+loglik_null <- as.numeric(logLik(m0))
+loglik_full <- as.numeric(logLik(m1))
+aic_value <- as.numeric(AIC(m1))
+bic_value <- as.numeric(BIC(m1))
+subject_sd <- sqrt(subject_var)
+residual_sd <- sqrt(residual_var)
 
 # Estimated marginal means and pairwise contrasts from fixed effects and vcov.
 b <- fixef(m1)
@@ -186,6 +192,27 @@ missingness_patterns_json <- paste(vapply(ord, function(i) {
   )
 }, character(1)), collapse = ", ")
 
+group_summaries_json <- paste(vapply(seq_along(conditions), function(i) {
+  raw <- rows[[i]]
+  missing_count <- sum(is.na(raw))
+  numeric_values <- suppressWarnings(as.numeric(as.character(raw)))
+  non_numeric_count <- sum(!is.na(raw) & !is.finite(numeric_values))
+  x <- numeric_values[!is.na(numeric_values) & is.finite(numeric_values)]
+  n <- length(x)
+  m <- if (n >= 1) mean(x) else NA_real_
+  s <- if (n >= 2) sd(x) else NA_real_
+  med <- if (n >= 1) median(x) else NA_real_
+  sw <- if (n >= 3 && is.finite(s) && s > 0) shapiro.test(x) else NULL
+  sw_available <- if (is.null(sw)) "false" else "true"
+  sw_stat <- if (is.null(sw)) "null" else sprintf("%.17g", as.numeric(sw$statistic))
+  sw_p <- if (is.null(sw)) "null" else sprintf("%.17g", as.numeric(sw$p.value))
+  sprintf(
+    '{"group_index": %d, "title": "%s", "column_index": %d, "n": %d, "missing": %d, "non_numeric": %d, "mean": %.17g, "sd": %.17g, "median": %.17g, "normality": {"available": %s, "statistic": %s, "p_value": %s}, "notes": []}',
+    i - 1L, conditions[i], i - 1L, n, missing_count, non_numeric_count,
+    m, s, med, sw_available, sw_stat, sw_p
+  )
+}, character(1)), collapse = ", ")
+
 json <- sprintf(
 '{
       "name": "%s",
@@ -194,6 +221,7 @@ json <- sprintf(
       "expected_kind": "grouped",
       "input_columns": [%s],
       "groups": [%s],
+      "group_summaries": [%s],
       "rows": {
         "total_rows": %d,
         "subjects": %d,
@@ -204,13 +232,38 @@ json <- sprintf(
       },
       "variance": {
         "subject": %.17g,
-        "residual": %.17g
+        "residual": %.17g,
+        "subject_sd": %.17g,
+        "residual_sd": %.17g
       },
-      "likelihood_ratio": {
+      "variance_components": [
+        {"source": "Subjects (random intercept)", "variance": %.17g, "sd": %.17g},
+        {"source": "Residual", "variance": %.17g, "sd": %.17g}
+      ],
+      "random_effects": [
+        {"source": "Subjects (random intercept)", "variance": %.17g, "sd": %.17g}
+      ],
+      "omnibus": {
+        "available": true,
         "statistic": %.17g,
         "df": %d,
-        "p_value": %.17g
+        "p_value": %.17g,
+        "subjects": %d,
+        "num_groups": %d,
+        "observations": %d
       },
+      "likelihood_ratio": {
+        "available": true,
+        "statistic": %.17g,
+        "df": %d,
+        "p_value": %.17g,
+        "log_likelihood_null": %.17g,
+        "log_likelihood_full": %.17g
+      },
+      "log_likelihood_null": %.17g,
+      "log_likelihood_full": %.17g,
+      "aic": %.17g,
+      "bic": %.17g,
       "fixed_effects": [%s],
       "contrasts": [%s],
       "residuals": [%s],
@@ -230,7 +283,14 @@ json <- sprintf(
   paste(vapply(seq_along(conditions), function(i) {
     sprintf('{"group_index": %d, "title": "%s", "column_index": %d}', i - 1L, conditions[i], i - 1L)
   }, character(1)), collapse = ", "),
-  nrow(rows), subj_obs, k, obs, miss, subject_var, residual_var, lrt, k - 1L, pval,
+  group_summaries_json,
+  nrow(rows), subj_obs, k, obs, miss,
+  subject_var, residual_var, subject_sd, residual_sd,
+  subject_var, subject_sd, residual_var, residual_sd,
+  subject_var, subject_sd,
+  lrt, k - 1L, pval, subj_obs, k, obs,
+  lrt, k - 1L, pval, loglik_null, loglik_full,
+  loglik_null, loglik_full, aic_value, bic_value,
   emm_json, contrasts_json, residuals_json, influence_json, subject_random_effects_json,
   residual_normality_stat, residual_normality_p,
   residual_homogeneity_stat, residual_homogeneity_df, residual_homogeneity_p,

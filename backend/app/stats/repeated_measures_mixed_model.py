@@ -222,9 +222,7 @@ def _fit_model(
                     trace = (count - 1) / sigma2 + 1.0 / denominator
                     gradient_sigma += 0.5 * (trace - float(weighted_residual @ weighted_residual))
                     total_weighted = float(np.sum(weighted_residual))
-                    gradient_tau += 0.5 * (
-                        count / denominator - total_weighted * total_weighted
-                    )
+                    gradient_tau += 0.5 * (count / denominator - total_weighted * total_weighted)
                 if quadratic <= 0.0 or raw_residual_sum_squares <= exact_fit_tolerance:
                     return None
                 log_likelihood = -0.5 * (
@@ -409,6 +407,15 @@ def compute_repeated_measures_mixed_model(
         full_loglik = null_loglik = 0.0
         full_beta = np.zeros(num_conditions, dtype=float)
         full_cov_beta = np.zeros((num_conditions, num_conditions), dtype=float)
+
+    # The fit uses scaled values. Gaussian log-likelihood shifts by N * log(scale)
+    # when scaling back to the original units; LRT is unchanged, but absolute
+    # log-likelihood, AIC, and BIC must use original units to match R's lme.
+    log_scale_shift = observations * math.log(scale)
+    if full_success:
+        full_loglik -= log_scale_shift
+    if null_success:
+        null_loglik -= log_scale_shift
 
     scale_squared = scale * scale
     subject_variance = _finite_or_none(full_tau2 * scale_squared) if full_success else None

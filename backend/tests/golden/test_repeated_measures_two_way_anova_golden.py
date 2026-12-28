@@ -151,7 +151,7 @@ def test_repeated_measures_two_way_anova_golden_against_r() -> None:
                 assert getattr(actual, field) == want[field], f"{prefix}.{field}"
             _assert_close(actual.mean, want["mean"], label=f"{prefix}.mean")
             _assert_close(actual.sd, want["sd"], label=f"{prefix}.sd")
-            assert all(isinstance(note, str) for note in actual.notes)
+            assert actual.notes == want["notes"], f"{prefix}.notes"
 
         assert len(result.effects) == len(case["effects"])
         for actual, want in zip(result.effects, case["effects"], strict=True):

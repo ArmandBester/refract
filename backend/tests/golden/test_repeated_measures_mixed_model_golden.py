@@ -32,6 +32,14 @@ def _assert_close(actual: float | None, expected: float | None, *, label: str) -
     )
 
 
+def _check_normality(actual, expected: dict, *, label: str) -> None:
+    assert actual.available is expected["available"], f"{label}: availability"
+    _assert_close(actual.statistic, expected["statistic"], label=f"{label}.statistic")
+    _assert_close(actual.p_value, expected["p_value"], label=f"{label}.p_value")
+    if not expected["available"]:
+        assert actual.note
+
+
 def _build_input(
     expected_case: dict, rows: list[list[str | None]]
 ) -> RepeatedMeasuresMixedModelInput:
@@ -72,6 +80,32 @@ def test_repeated_measures_mixed_model_golden_against_r() -> None:
             for group in case["groups"]
         ], f"{label}: groups"
 
+        assert len(result.group_summaries) == len(case["group_summaries"])
+        for got_summary, want_summary in zip(
+            result.group_summaries, case["group_summaries"], strict=True
+        ):
+            prefix = f"{label}.group[{want_summary['group_index']}]"
+            for field in (
+                "group_index",
+                "title",
+                "column_index",
+                "n",
+                "missing",
+                "non_numeric",
+            ):
+                assert getattr(got_summary, field) == want_summary[field], f"{prefix}.{field}"
+            for field in ("mean", "sd", "median"):
+                _assert_close(
+                    getattr(got_summary, field),
+                    want_summary[field],
+                    label=f"{prefix}.{field}",
+                )
+            _check_normality(
+                got_summary.normality,
+                want_summary["normality"],
+                label=f"{prefix}.normality",
+            )
+
         want_rows = case["rows"]
         assert result.rows.total_rows == want_rows["total_rows"]
         assert result.rows.subjects == want_rows["subjects"]
@@ -88,15 +122,93 @@ def test_repeated_measures_mixed_model_golden_against_r() -> None:
             case["variance"]["residual"],
             label=f"{label}.residual_variance",
         )
+        _assert_close(
+            result.subject_sd,
+            case["variance"]["subject_sd"],
+            label=f"{label}.subject_sd",
+        )
+        _assert_close(
+            result.residual_sd,
+            case["variance"]["residual_sd"],
+            label=f"{label}.residual_sd",
+        )
+
+        want_components = case["variance_components"]
+        assert len(result.variance_components) == len(want_components)
+        for got, want in zip(result.variance_components, want_components, strict=True):
+            assert got.source == want["source"], f"{label}: variance component source"
+            _assert_close(
+                got.variance,
+                want["variance"],
+                label=f"{label}.variance_component.{want['source']}.variance",
+            )
+            _assert_close(
+                got.sd,
+                want["sd"],
+                label=f"{label}.variance_component.{want['source']}.sd",
+            )
+        want_random = case["random_effects"]
+        assert len(result.random_effects) == len(want_random)
+        for got, want in zip(result.random_effects, want_random, strict=True):
+            assert got.source == want["source"], f"{label}: random effect source"
+            _assert_close(
+                got.variance,
+                want["variance"],
+                label=f"{label}.random_effect.{want['source']}.variance",
+            )
+            _assert_close(
+                got.sd,
+                want["sd"],
+                label=f"{label}.random_effect.{want['source']}.sd",
+            )
 
         want_lrt = case["likelihood_ratio"]
-        assert result.likelihood_ratio.available is True
+        assert result.likelihood_ratio.available is want_lrt["available"]
         assert result.likelihood_ratio.df == want_lrt["df"]
         _assert_close(
             result.likelihood_ratio.statistic, want_lrt["statistic"], label=f"{label}.lrt.statistic"
         )
         _assert_close(
             result.likelihood_ratio.p_value, want_lrt["p_value"], label=f"{label}.lrt.p_value"
+        )
+        _assert_close(
+            result.likelihood_ratio.log_likelihood_null,
+            want_lrt["log_likelihood_null"],
+            label=f"{label}.lrt.log_likelihood_null",
+        )
+        _assert_close(
+            result.likelihood_ratio.log_likelihood_full,
+            want_lrt["log_likelihood_full"],
+            label=f"{label}.lrt.log_likelihood_full",
+        )
+        _assert_close(
+            result.log_likelihood_null,
+            case["log_likelihood_null"],
+            label=f"{label}.log_likelihood_null",
+        )
+        _assert_close(
+            result.log_likelihood_full,
+            case["log_likelihood_full"],
+            label=f"{label}.log_likelihood_full",
+        )
+        _assert_close(result.aic, case["aic"], label=f"{label}.aic")
+        _assert_close(result.bic, case["bic"], label=f"{label}.bic")
+
+        want_omnibus = case["omnibus"]
+        assert result.omnibus.available is want_omnibus["available"]
+        assert result.omnibus.df == want_omnibus["df"]
+        assert result.omnibus.subjects == want_omnibus["subjects"]
+        assert result.omnibus.num_groups == want_omnibus["num_groups"]
+        assert result.omnibus.observations == want_omnibus["observations"]
+        _assert_close(
+            result.omnibus.statistic,
+            want_omnibus["statistic"],
+            label=f"{label}.omnibus.statistic",
+        )
+        _assert_close(
+            result.omnibus.p_value,
+            want_omnibus["p_value"],
+            label=f"{label}.omnibus.p_value",
         )
 
         want_effects = case["fixed_effects"]
@@ -188,16 +300,10 @@ def test_repeated_measures_mixed_model_golden_against_r() -> None:
             )
 
         want_normality = case["residual_normality"]
-        assert result.residual_normality.available == want_normality["available"]
-        _assert_close(
-            result.residual_normality.statistic,
-            want_normality["statistic"],
-            label=f"{label}.residual_normality.statistic",
-        )
-        _assert_close(
-            result.residual_normality.p_value,
-            want_normality["p_value"],
-            label=f"{label}.residual_normality.p_value",
+        _check_normality(
+            result.residual_normality,
+            want_normality,
+            label=f"{label}.residual_normality",
         )
 
         want_homogeneity = case["residual_homogeneity"]

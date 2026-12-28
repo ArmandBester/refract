@@ -23,7 +23,10 @@ golden case (`near_collinear.csv`).
 
 The profile likelihood is optimized with an analytic gradient for the variance
 components. The R golden generator extracts full-precision variance components
-from `lme` because `VarCorr()` rounds to 7 significant digits.
+from `lme` because `VarCorr()` rounds to 7 significant digits. Golden comparisons
+cover group summaries, log-likelihoods, AIC/BIC, omnibus, variance components,
+fixed effects, contrasts, residuals, influence, subject random effects, residual
+normality and homogeneity, and missingness summaries.
 
 ## Parameters
 
@@ -47,8 +50,12 @@ All options are echoed in the result.
 ## Results
 
 - Likelihood-ratio test for the condition effect against an intercept-only
-  random-intercept model, with degrees of freedom `conditions - 1`.
-- Subject random-intercept variance and residual variance.
+  random-intercept model, with degrees of freedom `conditions - 1`. The fitted and
+  null log-likelihoods, plus `AIC` and `BIC` for the full model, are reported in the
+  original data units (the internal power-of-two scaling shifts the scaled
+  log-likelihood back by `N * log(scale)`).
+- Subject random-intercept variance and residual variance, with standard deviations
+  and variance-component rows.
 - Estimated marginal means (EMMs) per condition, with standard error, degrees of
   freedom, t statistic, and two-sided p-value.
 - Pairwise contrasts between EMMs, with estimate, standard error, t statistic,

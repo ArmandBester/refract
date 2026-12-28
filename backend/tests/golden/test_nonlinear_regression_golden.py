@@ -139,6 +139,7 @@ def test_nonlinear_regression_golden_against_r_nls() -> None:
             rows=_load_input(case["input"]),
         )
         result = compute_nonlinear_regression(data, params)
+        assert result.params == params
         assert result.x_column_index == case["x_column_index"]
         assert result.x_column_title == case["x_column_title"]
         assert len(result.y_results) == len(case["y_results"])
@@ -374,6 +375,7 @@ def test_nonlinear_regression_global_golden_against_r_nls() -> None:
         assert params.rout_q == case["params"]["rout_q"]
         profile = params.ci_method == "profile"
         result = compute_nonlinear_regression(data, params)
+        assert result.params == params
         assert result.x_column_index == case["x_column_index"]
         assert result.x_column_title == case["x_column_title"]
         assert result.y_results == []

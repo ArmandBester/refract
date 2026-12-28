@@ -107,10 +107,9 @@ def test_pca_golden_against_r() -> None:
                 label=f"{prefix}.cumulative",
             )
             assert eigenvalue.kaiser_retained is want_eigenvalue["kaiser_retained"], prefix
-            if not case["parallel_analysis"]["available"]:
-                assert eigenvalue.parallel_retained is None, prefix
-            else:
-                assert eigenvalue.parallel_retained is not None, prefix
+            assert eigenvalue.parallel_retained is want_eigenvalue["parallel_retained"], (
+                f"{prefix}.parallel_retained"
+            )
 
         assert result.kaiser.threshold == case["kaiser"]["threshold"], label
         assert result.kaiser.retained_components == case["kaiser"]["retained_components"], label
@@ -123,6 +122,7 @@ def test_pca_golden_against_r() -> None:
         assert parallel.seed == want_parallel["seed"], label
         assert parallel.note == want_parallel["note"], label
         assert len(parallel.thresholds) == len(want_parallel["thresholds"]), label
+        assert parallel.retained_components == want_parallel["retained_components"], label
         if want_parallel["available"]:
             assert parallel.retained_components is not None, label
             assert 0 <= parallel.retained_components <= result.available_components, label

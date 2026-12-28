@@ -89,7 +89,18 @@ def test_nonlinear_parameter_comparison_golden() -> None:
         comparison = result.comparison
         want_comparison = case["comparison"]
         assert comparison.available is want_comparison["available"]
-        for field in ("difference", "standard_error_difference", "ci_lower", "ci_upper"):
+        for field in (
+            "estimate_a",
+            "standard_error_a",
+            "df_a",
+            "estimate_b",
+            "standard_error_b",
+            "df_b",
+            "difference",
+            "standard_error_difference",
+            "ci_lower",
+            "ci_upper",
+        ):
             _close(
                 getattr(comparison, field),
                 want_comparison[field],

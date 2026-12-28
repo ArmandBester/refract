@@ -147,6 +147,7 @@ def test_nonlinear_model_comparison_golden_against_r_nls() -> None:
         result: NonlinearModelComparisonResult = compute_nonlinear_model_comparison(
             inputs[case["input"]], params
         )
+        assert result.params == params
         assert result.x_column_title == "X"
         assert len(result.y_results) == len(case["y_results"])
         for got, want in zip(result.y_results, case["y_results"], strict=True):

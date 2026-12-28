@@ -214,7 +214,7 @@ run_case <- function(id, input_name, equation, parameter, fixed_values, bounds, 
       '      {"column_index": 1, "title": "%s", "n_pairs": %d, "missing_pairs": %d, "non_numeric_pairs": %d, "estimate": %s, "standard_error": %s, "df": %d},\n',
       '      {"column_index": 2, "title": "%s", "n_pairs": %d, "missing_pairs": %d, "non_numeric_pairs": %d, "estimate": %s, "standard_error": %s, "df": %d}\n',
       '    ],\n',
-      '    "comparison": {"available": true, "difference": %s, "standard_error_difference": %s, "t": %s, "df": %d, "p_value": %s, "ci_lower": %s, "ci_upper": %s}\n',
+      '    "comparison": {"available": true, "estimate_a": %s, "standard_error_a": %s, "df_a": %d, "estimate_b": %s, "standard_error_b": %s, "df_b": %d, "difference": %s, "standard_error_difference": %s, "t": %s, "df": %d, "p_value": %s, "ci_lower": %s, "ci_upper": %s}\n',
       '  }'
     ),
     id, input_name, equation, parameter, fixed_json, bounds_json, custom_json, initial_json,
@@ -223,6 +223,7 @@ run_case <- function(id, input_name, equation, parameter, fixed_values, bounds, 
     num(est_a), num(se_a), df_a,
     input$titles[3], sum(is.finite(input$x) & is.finite(y2)), as.integer(input$missing[2]), as.integer(input$non_numeric[2]),
     num(est_b), num(se_b), df_b,
+    num(est_a), num(se_a), df_a, num(est_b), num(se_b), df_b,
     num(difference), num(se_diff), num(t_value), df, num(p_value), num(ci_lower), num(ci_upper)
   )
 }

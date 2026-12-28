@@ -169,6 +169,7 @@ def test_global_nonlinear_model_comparison_golden_against_r_nls() -> None:
         result: GlobalNonlinearModelComparisonResult = compute_global_nonlinear_model_comparison(
             inputs[case["input"]], params
         )
+        assert result.params == params
         assert result.x_column_index == case["x_column_index"]
         assert result.x_column_title == case["x_column_title"]
         assert len(result.observations) == len(case["observations"])
