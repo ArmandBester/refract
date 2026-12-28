@@ -51,15 +51,13 @@ def _csv_refs(value: object) -> set[str]:
     return set()
 
 
-def main() -> int:
-    root = Path(__file__).resolve().parents[1]
-    golden_dir = root / "backend" / "tests" / "golden"
+def check_golden_fixtures(golden_dir: Path) -> list[str]:
     violations: list[str] = []
 
     for directory in sorted(path for path in golden_dir.iterdir() if path.is_dir()):
         if directory.name == "__pycache__":
             continue
-        relative = directory.relative_to(root)
+        relative = directory.relative_to(golden_dir)
         expected_path = directory / "expected.json"
         if not expected_path.is_file():
             violations.append(f"{relative}: missing expected.json")
@@ -72,7 +70,7 @@ def main() -> int:
             violations.append(f"{relative}: missing input CSV")
 
     for test_path in sorted(golden_dir.glob("test_*.py")):
-        relative = test_path.relative_to(root)
+        relative = test_path.relative_to(golden_dir)
         tree = ast.parse(test_path.read_text(encoding="utf-8"))
         fixture_name = _fixture_dir_name(tree)
         if fixture_name is None:
@@ -87,6 +85,13 @@ def main() -> int:
                 violations.append(
                     f"{relative}: missing CSV {csv_name} in {fixture_name}/"
                 )
+
+    return violations
+
+
+def main() -> int:
+    golden_dir = Path(__file__).resolve().parents[1] / "backend" / "tests" / "golden"
+    violations = check_golden_fixtures(golden_dir)
 
     if violations:
         print("Golden fixture data is missing or incomplete.")

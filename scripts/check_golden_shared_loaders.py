@@ -3,19 +3,16 @@
 
 from pathlib import Path
 import re
-import sys
 
 
-def main() -> int:
-    root = Path(__file__).resolve().parents[1]
-    golden_dir = root / "backend" / "tests" / "golden"
+def check_golden_shared_loaders(golden_dir: Path) -> list[str]:
     violations: list[str] = []
 
     for path in sorted(golden_dir.glob("*.py")):
         if path.name == "golden_checks.py":
             continue
         text = path.read_text(encoding="utf-8")
-        relative = path.relative_to(root)
+        relative = path.relative_to(golden_dir)
 
         for line_number, line in enumerate(text.splitlines(), 1):
             stripped = line.strip()
@@ -38,6 +35,13 @@ def main() -> int:
 
         if "csv.reader" in text or "csv.DictReader" in text:
             violations.append(f"{relative}: direct use of the csv module")
+
+    return violations
+
+
+def main() -> int:
+    golden_dir = Path(__file__).resolve().parents[1] / "backend" / "tests" / "golden"
+    violations = check_golden_shared_loaders(golden_dir)
 
     if violations:
         print(
