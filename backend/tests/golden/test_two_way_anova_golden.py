@@ -60,33 +60,41 @@ def test_two_way_anova_golden_against_r() -> None:
         assert result.params == params
         assert result.factor_a_levels == case["factor_a_levels"]
         assert result.factor_b_levels == case["factor_b_levels"]
-        for actual, want in zip(result.factor_a_means, case["factor_a_means"], strict=True):
-            _assert_close(actual, want, label="factor_a_mean")
-        for actual, want in zip(result.factor_b_means, case["factor_b_means"], strict=True):
-            _assert_close(actual, want, label="factor_b_mean")
+        for actual_a, want_a in zip(result.factor_a_means, case["factor_a_means"], strict=True):
+            _assert_close(actual_a, want_a, label="factor_a_mean")
+        for actual_b, want_b in zip(result.factor_b_means, case["factor_b_means"], strict=True):
+            _assert_close(actual_b, want_b, label="factor_b_mean")
 
         assert len(result.cell_summaries) == len(case["cell_summaries"])
-        for actual, want in zip(result.cell_summaries, case["cell_summaries"], strict=True):
-            assert actual.factor_a_level == want["factor_a_level"]
-            assert actual.factor_b_level == want["factor_b_level"]
-            assert actual.n == want["n"]
-            assert actual.missing == want["missing"]
-            assert actual.non_numeric == want["non_numeric"]
-            _assert_close(actual.mean, want["mean"], label="cell.mean")
-            _assert_close(actual.sd, want["sd"], label="cell.sd")
+        for cell, want_cell in zip(result.cell_summaries, case["cell_summaries"], strict=True):
+            assert cell.factor_a_level == want_cell["factor_a_level"]
+            assert cell.factor_b_level == want_cell["factor_b_level"]
+            assert cell.n == want_cell["n"]
+            assert cell.missing == want_cell["missing"]
+            assert cell.non_numeric == want_cell["non_numeric"]
+            _assert_close(cell.mean, want_cell["mean"], label="cell.mean")
+            _assert_close(cell.sd, want_cell["sd"], label="cell.sd")
 
         assert len(result.effects) == len(case["effects"])
-        for actual, want in zip(result.effects, case["effects"], strict=True):
-            assert actual.source == want["source"]
-            _assert_close(actual.ss, want["ss"], label=f"{want['source']}.ss")
-            _assert_close(actual.df, want["df"], label=f"{want['source']}.df")
-            _assert_close(actual.ms, want["ms"], label=f"{want['source']}.ms")
-            _assert_close(actual.statistic, want["statistic"], label=f"{want['source']}.statistic")
-            _assert_close(actual.p_value, want["p_value"], label=f"{want['source']}.p_value")
+        for effect, want_effect in zip(result.effects, case["effects"], strict=True):
+            assert effect.source == want_effect["source"]
+            _assert_close(effect.ss, want_effect["ss"], label=f"{want_effect['source']}.ss")
+            _assert_close(effect.df, want_effect["df"], label=f"{want_effect['source']}.df")
+            _assert_close(effect.ms, want_effect["ms"], label=f"{want_effect['source']}.ms")
             _assert_close(
-                actual.partial_eta_squared,
-                want["partial_eta_squared"],
-                label=f"{want['source']}.partial_eta_squared",
+                effect.statistic,
+                want_effect["statistic"],
+                label=f"{want_effect['source']}.statistic",
+            )
+            _assert_close(
+                effect.p_value,
+                want_effect["p_value"],
+                label=f"{want_effect['source']}.p_value",
+            )
+            _assert_close(
+                effect.partial_eta_squared,
+                want_effect["partial_eta_squared"],
+                label=f"{want_effect['source']}.partial_eta_squared",
             )
 
         assert result.residual_normality.available == case["residual_normality"]["available"]

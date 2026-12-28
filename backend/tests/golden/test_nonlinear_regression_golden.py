@@ -6,6 +6,8 @@ from app.graphs.models import (
     GraphColumnSpec,
     XyGraphInput,
     XyGraphParams,
+    XyGraphStyle,
+    XySeriesStyle,
 )
 from app.graphs.nonlinear_fit_plots import build_global_fit_plot
 from app.graphs.residual_plots import build_fit_residual_plot
@@ -359,8 +361,8 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
         rows=rows,
     )
     series_styles = [
-        {"color": "#b22222", "point_shape": "square"},
-        {"color": "#228b22", "point_shape": "diamond"},
+        XySeriesStyle(color="#b22222", point_shape="square"),
+        XySeriesStyle(color="#228b22", point_shape="diamond"),
     ]
     for case in expected["global_cases"]:
         params = case["params"]
@@ -375,7 +377,7 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
                 bounds=params["bounds"],
                 shared_parameters=params["shared_parameters"],
                 weight_by=params["weight_by"],
-                style={"series_styles": series_styles},
+                style=XyGraphStyle(series_styles=series_styles),
             ),
         )
         assert result.params.shared_parameters == params["shared_parameters"]
@@ -421,9 +423,9 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
             )
             assert point_trace["name"] == want_y["title"]
             expected_style = series_styles[(y_index - 1) % len(series_styles)]
-            assert curve_trace["line"]["color"] == expected_style["color"]
-            assert point_trace["marker"]["color"] == expected_style["color"]
-            assert point_trace["marker"]["symbol"] == expected_style["point_shape"]
+            assert curve_trace["line"]["color"] == expected_style.color
+            assert point_trace["marker"]["color"] == expected_style.color
+            assert point_trace["marker"]["symbol"] == expected_style.point_shape
             assert curve_trace["mode"] == "lines"
             assert point_trace["mode"] == "markers"
             assert len(curve_trace["x"]) == len(want_y["curve"])
@@ -432,11 +434,12 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
             ):
                 assert_close(got_x, want_point["x"], label="curve.x")
                 assert_close(got_y, want_point["y"], label="curve.y")
-            expected_points = [
-                (float(row[0]), float(row[y_index]))
-                for row in rows
-                if row[0] is not None and row[y_index] is not None
-            ]
+            expected_points: list[tuple[float, float]] = []
+            for row in rows:
+                x_cell = row[0]
+                y_cell = row[y_index]
+                if x_cell is not None and y_cell is not None:
+                    expected_points.append((float(x_cell), float(y_cell)))
             assert len(point_trace["x"]) == len(expected_points)
             for got_x, got_y, want_point in zip(
                 point_trace["x"], point_trace["y"], expected_points, strict=True
@@ -445,8 +448,8 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
                 assert_close(got_y, want_point[1], label="point.y")
             residual_trace = result.figure.data[top_traces + y_index - 1]
             assert residual_trace["name"] == f"{want_y['title']}: standardized residuals"
-            assert residual_trace["marker"]["color"] == expected_style["color"]
-            assert residual_trace["marker"]["symbol"] == expected_style["point_shape"]
+            assert residual_trace["marker"]["color"] == expected_style.color
+            assert residual_trace["marker"]["symbol"] == expected_style.point_shape
             for got_x, got_res, want_point in zip(
                 residual_trace["x"], residual_trace["y"], want_y["residual_points"], strict=True
             ):

@@ -21,7 +21,7 @@ def _load_input() -> list[list[str | None]]:
     return [[cell if cell != "" else None for cell in row] for row in rows[1:]]
 
 
-def _assert_close(actual, expected, *, label: str) -> None:
+def _assert_close(actual: float | None, expected: float | None, *, label: str) -> None:
     assert_close(actual, expected, label=label, rtol=1e-7, atol=1e-9)
 
 

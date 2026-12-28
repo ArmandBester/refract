@@ -103,10 +103,10 @@ def test_repeated_measures_simple_effects_golden_against_r() -> None:
                 assert getattr(actual_group, field) == want_group[field], f"{prefix}.{field}"
 
         assert len(result.simple_effects_b) == len(case["simple_effects_b"])
-        for actual, want in zip(result.simple_effects_b, case["simple_effects_b"], strict=True):
-            prefix = f"{label}.simple_effects_b[{want['factor_a_level']}]"
+        for effect_b, want_b in zip(result.simple_effects_b, case["simple_effects_b"], strict=True):
+            prefix = f"{label}.simple_effects_b[{want_b['factor_a_level']}]"
             for field in ("factor_a_index", "factor_a_level", "available", "n", "df1", "df2"):
-                assert getattr(actual, field) == want[field], f"{prefix}.{field}"
+                assert getattr(effect_b, field) == want_b[field], f"{prefix}.{field}"
             for field in (
                 "ss_between",
                 "ss_error",
@@ -114,19 +114,19 @@ def test_repeated_measures_simple_effects_golden_against_r() -> None:
                 "p_value",
                 "partial_eta_squared",
             ):
-                _assert_close(getattr(actual, field), want[field], label=f"{prefix}.{field}")
-            if want["note"] is None:
-                assert actual.note is None, f"{prefix}.note"
+                _assert_close(getattr(effect_b, field), want_b[field], label=f"{prefix}.{field}")
+            if want_b["note"] is None:
+                assert effect_b.note is None, f"{prefix}.note"
             else:
-                assert actual.note, f"{prefix}.note"
-            if actual.p_value is not None:
-                assert 0.0 <= actual.p_value <= 1.0
+                assert effect_b.note, f"{prefix}.note"
+            if effect_b.p_value is not None:
+                assert 0.0 <= effect_b.p_value <= 1.0
 
         assert len(result.simple_effects_a) == len(case["simple_effects_a"])
-        for actual, want in zip(result.simple_effects_a, case["simple_effects_a"], strict=True):
-            prefix = f"{label}.simple_effects_a[{want['factor_b_level']}]"
+        for effect_a, want_a in zip(result.simple_effects_a, case["simple_effects_a"], strict=True):
+            prefix = f"{label}.simple_effects_a[{want_a['factor_b_level']}]"
             for field in ("factor_b_index", "factor_b_level", "available", "n_total", "df1", "df2"):
-                assert getattr(actual, field) == want[field], f"{prefix}.{field}"
+                assert getattr(effect_a, field) == want_a[field], f"{prefix}.{field}"
             for field in (
                 "ss_between",
                 "ss_error",
@@ -134,17 +134,19 @@ def test_repeated_measures_simple_effects_golden_against_r() -> None:
                 "p_value",
                 "partial_eta_squared",
             ):
-                _assert_close(getattr(actual, field), want[field], label=f"{prefix}.{field}")
-            if want["note"] is None:
-                assert actual.note is None, f"{prefix}.note"
+                _assert_close(getattr(effect_a, field), want_a[field], label=f"{prefix}.{field}")
+            if want_a["note"] is None:
+                assert effect_a.note is None, f"{prefix}.note"
             else:
-                assert actual.note, f"{prefix}.note"
+                assert effect_a.note, f"{prefix}.note"
 
         assert len(result.within_comparisons) == len(case["within_comparisons"])
-        for actual, want in zip(result.within_comparisons, case["within_comparisons"], strict=True):
+        for within, want_within in zip(
+            result.within_comparisons, case["within_comparisons"], strict=True
+        ):
             prefix = (
-                f"{label}.within[{want['factor_a_level']}:"
-                f"{want['factor_b_a_level']}-{want['factor_b_b_level']}]"
+                f"{label}.within[{want_within['factor_a_level']}:"
+                f"{want_within['factor_b_a_level']}-{want_within['factor_b_b_level']}]"
             )
             for field in (
                 "factor_a_index",
@@ -156,7 +158,7 @@ def test_repeated_measures_simple_effects_golden_against_r() -> None:
                 "available",
                 "n_pairs",
             ):
-                assert getattr(actual, field) == want[field], f"{prefix}.{field}"
+                assert getattr(within, field) == want_within[field], f"{prefix}.{field}"
             for field in (
                 "mean_difference",
                 "ci_lower",
@@ -169,20 +171,20 @@ def test_repeated_measures_simple_effects_golden_against_r() -> None:
                 "effect_size_ci_lower",
                 "effect_size_ci_upper",
             ):
-                _assert_close(getattr(actual, field), want[field], label=f"{prefix}.{field}")
-            assert actual.rejected is want["rejected"], f"{prefix}.rejected"
-            if want["note"] is None:
-                assert actual.note is None, f"{prefix}.note"
+                _assert_close(getattr(within, field), want_within[field], label=f"{prefix}.{field}")
+            assert within.rejected is want_within["rejected"], f"{prefix}.rejected"
+            if want_within["note"] is None:
+                assert within.note is None, f"{prefix}.note"
             else:
-                assert actual.note, f"{prefix}.note"
+                assert within.note, f"{prefix}.note"
 
         assert len(result.between_comparisons) == len(case["between_comparisons"])
-        for actual, want in zip(
+        for between, want_between in zip(
             result.between_comparisons, case["between_comparisons"], strict=True
         ):
             prefix = (
-                f"{label}.between[{want['factor_b_level']}:"
-                f"{want['factor_a_a_level']}-{want['factor_a_b_level']}]"
+                f"{label}.between[{want_between['factor_b_level']}:"
+                f"{want_between['factor_a_a_level']}-{want_between['factor_a_b_level']}]"
             )
             for field in (
                 "factor_b_index",
@@ -195,7 +197,7 @@ def test_repeated_measures_simple_effects_golden_against_r() -> None:
                 "n_a",
                 "n_b",
             ):
-                assert getattr(actual, field) == want[field], f"{prefix}.{field}"
+                assert getattr(between, field) == want_between[field], f"{prefix}.{field}"
             for field in (
                 "mean_difference",
                 "ci_lower",
@@ -208,12 +210,14 @@ def test_repeated_measures_simple_effects_golden_against_r() -> None:
                 "effect_size_ci_lower",
                 "effect_size_ci_upper",
             ):
-                _assert_close(getattr(actual, field), want[field], label=f"{prefix}.{field}")
-            assert actual.rejected is want["rejected"], f"{prefix}.rejected"
-            if want["note"] is None:
-                assert actual.note is None, f"{prefix}.note"
+                _assert_close(
+                    getattr(between, field), want_between[field], label=f"{prefix}.{field}"
+                )
+            assert between.rejected is want_between["rejected"], f"{prefix}.rejected"
+            if want_between["note"] is None:
+                assert between.note is None, f"{prefix}.note"
             else:
-                assert actual.note, f"{prefix}.note"
+                assert between.note, f"{prefix}.note"
 
         assert result.checks, f"{label}: checklist missing"
         assert all(check.detail for check in result.checks)

@@ -23,7 +23,10 @@ def _load_input() -> tuple[list[str], list[list[str | None]]]:
 
 
 def _load_expected() -> dict[str, Any]:
-    return json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected: dict[str, Any] = json.loads(
+        (GOLDEN_DIR / "expected.json").read_text(encoding="utf-8")
+    )
+    return expected
 
 
 def _graph(
@@ -58,7 +61,8 @@ def _trace_by_name(
         and (mode is None or trace.get("mode") == mode)
     ]
     assert len(matches) == 1, f"{title}: expected one trace with fill={fill!r}"
-    return matches[0]
+    trace: dict[str, Any] = matches[0]
+    return trace
 
 
 def _assert_close(actual: float, expected: float, *, label: str) -> None:
@@ -77,12 +81,11 @@ def test_column_graphs_match_r_golden_descriptive_values() -> None:
         if column["n"] == 0:
             assert not next(c for c in dot.columns if c.title == title).available
             continue
-        values = [
-            float(row[titles.index(title)])
-            for row in rows
-            if row[titles.index(title)] is not None
-            and row[titles.index(title)] not in ("abc", "NaN")
-        ]
+        values: list[float] = []
+        for row in rows:
+            cell = row[titles.index(title)]
+            if cell is not None and cell not in ("abc", "NaN"):
+                values.append(float(cell))
         trace = _trace_by_name(dot, title)
         assert_close_sequence(trace["y"], values, label=f"{title}.dot.y", rtol=1e-12, atol=1e-12)
 

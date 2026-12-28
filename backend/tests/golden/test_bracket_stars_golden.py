@@ -4,7 +4,9 @@ import csv
 import json
 from pathlib import Path
 
+from app.graphs.bracket_models import TukeyHsdBracketSource
 from app.graphs.models import ColumnGraphInput, ColumnGraphParams
+from app.stats.tukey_hsd_models import TukeyHsdParams
 from tests.golden.golden_checks import assert_close
 from tests.unit.graph_analysis_support import build_column_graph as compute_column_graph
 
@@ -29,14 +31,10 @@ def test_bracket_stars_match_r_tukey_reference() -> None:
     for case in expected["cases"]:
         params = ColumnGraphParams(
             graph_type="bar",
-            bracket_source={
-                "analysis": "tukey-hsd",
-                "params": {
-                    "alpha": case["alpha"],
-                    "confidence_level": 0.95,
-                },
-                "only_significant": case["only_significant"],
-            },
+            bracket_source=TukeyHsdBracketSource(
+                params=TukeyHsdParams(alpha=case["alpha"], confidence_level=0.95),
+                only_significant=case["only_significant"],
+            ),
         )
         result = compute_column_graph(
             ColumnGraphInput(

@@ -24,7 +24,14 @@ def _load_input() -> list[list[str | None]]:
     return [[cell if cell != "" else None for cell in row] for row in rows[1:]]
 
 
-def _assert_close(actual, expected, *, label: str, atol: float = 1e-9, rtol: float = 1e-7):
+def _assert_close(
+    actual: float | None,
+    expected: float | None,
+    *,
+    label: str,
+    atol: float = 1e-9,
+    rtol: float = 1e-7,
+) -> None:
     assert_close(actual, expected, label=label, rtol=rtol, atol=atol)
 
 
@@ -242,18 +249,24 @@ def test_simple_linear_regression_golden() -> None:
                 )
             want_residual_points = want["residual_points"]
             assert len(got.residual_points) == len(want_residual_points)
-            for point, want_point in zip(got.residual_points, want_residual_points, strict=True):
-                _assert_close(point.x, want_point["x"], label="res.x")
-                _assert_close(point.fitted, want_point["fitted"], label="res.fitted")
-                _assert_close(point.residual, want_point["residual"], label="res.residual")
+            for residual_point, want_residual in zip(
+                got.residual_points, want_residual_points, strict=True
+            ):
+                _assert_close(residual_point.x, want_residual["x"], label="res.x")
+                _assert_close(residual_point.fitted, want_residual["fitted"], label="res.fitted")
                 _assert_close(
-                    point.standardized_residual,
-                    want_point["standardized_residual"],
+                    residual_point.residual, want_residual["residual"], label="res.residual"
+                )
+                _assert_close(
+                    residual_point.standardized_residual,
+                    want_residual["standardized_residual"],
                     label="res.standardized",
                 )
 
         outlier_rows = [list(row) for row in rows]
-        outlier_rows[0][1] = str(float(outlier_rows[0][1]) + 5.0)
+        outlier_cell = outlier_rows[0][1]
+        assert outlier_cell is not None
+        outlier_rows[0][1] = str(float(outlier_cell) + 5.0)
         outlier_data = SimpleLinearRegressionInput(
             table_id=1,
             table_name="golden-outlier",

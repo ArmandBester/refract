@@ -40,7 +40,7 @@ def _input(case: dict[str, Any]) -> LogisticRegressionInput:
     )
 
 
-def _statsmodels_fit(case: dict[str, Any]):
+def _statsmodels_fit(case: dict[str, Any]) -> Any:
     design = case["design"]
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")

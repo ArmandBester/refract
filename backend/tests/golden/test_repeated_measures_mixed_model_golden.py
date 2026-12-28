@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import json
 from pathlib import Path
+from typing import Any
 
 from app.stats.repeated_measures_mixed_model import (
     RepeatedMeasuresMixedModelColumn,
@@ -25,7 +26,7 @@ def _assert_close(actual: float | None, expected: float | None, *, label: str) -
     assert_close(actual, expected, label=label, rtol=1e-7, atol=1e-7)
 
 
-def _check_normality(actual, expected: dict, *, label: str) -> None:
+def _check_normality(actual: Any, expected: dict[str, Any], *, label: str) -> None:
     assert_normality(
         actual,
         expected,
@@ -38,7 +39,7 @@ def _check_normality(actual, expected: dict, *, label: str) -> None:
 
 
 def _build_input(
-    expected_case: dict, rows: list[list[str | None]]
+    expected_case: dict[str, Any], rows: list[list[str | None]]
 ) -> RepeatedMeasuresMixedModelInput:
     source_indices = [int(column["source_index"]) for column in expected_case["input_columns"]]
     columns = [
@@ -280,20 +281,22 @@ def test_repeated_measures_mixed_model_golden_against_r() -> None:
                 f"{label}: influence flagged"
             )
 
-        want_effects = case.get("subject_random_effects", [])
-        assert len(result.subject_random_effects) == len(want_effects), (
+        want_random_effects = case.get("subject_random_effects", [])
+        assert len(result.subject_random_effects) == len(want_random_effects), (
             f"{label}: subject_random_effects length"
         )
-        for got_effect, want_effect in zip(
-            result.subject_random_effects, want_effects, strict=True
+        for got_random_effect, want_random_effect in zip(
+            result.subject_random_effects, want_random_effects, strict=True
         ):
-            assert got_effect.subject == want_effect["subject"], (
+            assert got_random_effect.subject == want_random_effect["subject"], (
                 f"{label}: subject_random_effect subject"
             )
             _assert_close(
-                got_effect.random_effect,
-                want_effect["random_effect"],
-                label=f"{label}.subject_random_effect.{want_effect['subject']}.random_effect",
+                got_random_effect.random_effect,
+                want_random_effect["random_effect"],
+                label=(
+                    f"{label}.subject_random_effect.{want_random_effect['subject']}.random_effect"
+                ),
             )
 
         want_normality = case["residual_normality"]

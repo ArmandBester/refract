@@ -27,7 +27,10 @@ def _load_input() -> tuple[list[str], list[list[str | None]]]:
 
 
 def _load_expected() -> dict[str, Any]:
-    return json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected: dict[str, Any] = json.loads(
+        (GOLDEN_DIR / "expected.json").read_text(encoding="utf-8")
+    )
+    return expected
 
 
 def _graph(
@@ -50,7 +53,8 @@ def _graph(
 def _trace_by_name(result: Any, title: str) -> dict[str, Any]:
     matches = [trace for trace in result.figure.data if trace.get("name") == title]
     assert len(matches) == 1, f"{title}: expected exactly one trace"
-    return matches[0]
+    trace: dict[str, Any] = matches[0]
+    return trace
 
 
 def _assert_close(actual: float, expected: float, *, label: str) -> None:

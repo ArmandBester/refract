@@ -25,7 +25,14 @@ def _load_input() -> list[list[str | None]]:
     return [[cell if cell != "" else None for cell in row] for row in rows[1:]]
 
 
-def _assert_close(actual, expected, *, label: str, atol: float = 1e-9, rtol: float = 1e-7):
+def _assert_close(
+    actual: float | None,
+    expected: float | None,
+    *,
+    label: str,
+    atol: float = 1e-9,
+    rtol: float = 1e-7,
+) -> None:
     assert_close(actual, expected, label=label, rtol=rtol, atol=atol)
 
 
@@ -159,7 +166,7 @@ def test_multiple_linear_regression_golden() -> None:
 
             outlier_rows = [list(row) for row in rows]
             outlier_column = want["column_index"]
-            outlier_rows[0][outlier_column] = str(float(rows[0][outlier_column]) + 5.0)  # type: ignore[arg-type]
+            outlier_rows[0][outlier_column] = str(float(rows[0][outlier_column]) + 5.0)
             outlier_result = compute_multiple_linear_regression(
                 data.model_copy(update={"rows": outlier_rows}), params
             )

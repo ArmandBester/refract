@@ -5,6 +5,11 @@ import json
 from pathlib import Path
 from typing import Any
 
+from app.graphs.bracket_models import (
+    DunnBracketSource,
+    NemenyiBracketSource,
+    TukeyHsdBracketSource,
+)
 from app.graphs.models import (
     ColumnGraphInput,
     ColumnGraphParams,
@@ -48,7 +53,10 @@ def _close(actual: float | None, expected: float, *, label: str) -> None:
 
 
 def _load_expected() -> dict[str, Any]:
-    return json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
+    expected: dict[str, Any] = json.loads(
+        (GOLDEN_DIR / "expected.json").read_text(encoding="utf-8")
+    )
+    return expected
 
 
 def test_hedges_g_matches_noncentral_t_reference() -> None:
@@ -103,12 +111,16 @@ def test_dunn_and_nemenyi_rank_interval_reference() -> None:
         ),
         NemenyiParams(),
     )
-    for actual, want in zip(nemenyi.comparisons, expected["nemenyi"], strict=True):
-        assert actual.group_a_index == want["group_a_index"]
-        assert actual.group_b_index == want["group_b_index"]
-        _close(actual.mean_rank_difference, want["mean_rank_difference"], label="nemenyi diff")
-        _close(actual.ci_lower, want["ci_lower"], label="nemenyi lower")
-        _close(actual.ci_upper, want["ci_upper"], label="nemenyi upper")
+    for actual_nemenyi, want_nemenyi in zip(nemenyi.comparisons, expected["nemenyi"], strict=True):
+        assert actual_nemenyi.group_a_index == want_nemenyi["group_a_index"]
+        assert actual_nemenyi.group_b_index == want_nemenyi["group_b_index"]
+        _close(
+            actual_nemenyi.mean_rank_difference,
+            want_nemenyi["mean_rank_difference"],
+            label="nemenyi diff",
+        )
+        _close(actual_nemenyi.ci_lower, want_nemenyi["ci_lower"], label="nemenyi lower")
+        _close(actual_nemenyi.ci_upper, want_nemenyi["ci_upper"], label="nemenyi upper")
 
 
 def test_effect_size_graph_matches_golden_hedges_g() -> None:
@@ -124,11 +136,10 @@ def test_effect_size_graph_matches_golden_hedges_g() -> None:
         ),
         ColumnGraphParams(
             graph_type="effect-size",
-            bracket_source={
-                "analysis": "tukey-hsd",
-                "params": {"alpha": 0.05, "confidence_level": 0.95},
-                "only_significant": False,
-            },
+            bracket_source=TukeyHsdBracketSource(
+                params=TukeyHsdParams(alpha=0.05, confidence_level=0.95),
+                only_significant=False,
+            ),
         ),
     )
     trace = result.figure.data[0]
@@ -169,11 +180,10 @@ def test_rank_interval_graphs_match_golden_rank_intervals() -> None:
         ),
         ColumnGraphParams(
             graph_type="rank-interval",
-            bracket_source={
-                "analysis": "dunn-posthoc",
-                "params": {"alpha": 0.05, "confidence_level": 0.95},
-                "only_significant": False,
-            },
+            bracket_source=DunnBracketSource(
+                params=DunnPosthocParams(alpha=0.05, confidence_level=0.95),
+                only_significant=False,
+            ),
         ),
     )
     trace = dunn.figure.data[0]
@@ -213,11 +223,10 @@ def test_rank_interval_graphs_match_golden_rank_intervals() -> None:
         ),
         GroupedGraphParams(
             graph_type="rank-interval",
-            bracket_source={
-                "analysis": "nemenyi",
-                "params": {"alpha": 0.05, "confidence_level": 0.95},
-                "only_significant": False,
-            },
+            bracket_source=NemenyiBracketSource(
+                params=NemenyiParams(alpha=0.05, confidence_level=0.95),
+                only_significant=False,
+            ),
         ),
     )
     trace = nemenyi.figure.data[0]

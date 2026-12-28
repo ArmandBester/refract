@@ -1,6 +1,7 @@
 import csv
 import json
 from pathlib import Path
+from typing import Any
 
 from app.graphs.nonlinear_fit_plots import build_global_comparison_plot
 from app.graphs.residual_plots import build_global_comparison_residual_plot
@@ -47,7 +48,7 @@ def _load_input(filename: str) -> NonlinearRegressionInput:
     )
 
 
-def _assert_model(got, want) -> None:
+def _assert_model(got: Any, want: Any) -> None:
     assert got.available is want["available"]
     assert got.equation == want["equation"]
     assert got.equation_label == want["equation_label"]

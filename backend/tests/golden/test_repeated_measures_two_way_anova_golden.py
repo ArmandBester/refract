@@ -128,14 +128,14 @@ def test_repeated_measures_two_way_anova_golden_against_r() -> None:
             ):
                 assert getattr(actual_group, field) == want_group[field], f"{prefix}.{field}"
 
-        for actual, want in zip(result.factor_a_means, case["factor_a_means"], strict=True):
-            _assert_close(actual, want, label=f"{label}.factor_a_mean")
-        for actual, want in zip(result.factor_b_means, case["factor_b_means"], strict=True):
-            _assert_close(actual, want, label=f"{label}.factor_b_mean")
+        for actual_a, want_a in zip(result.factor_a_means, case["factor_a_means"], strict=True):
+            _assert_close(actual_a, want_a, label=f"{label}.factor_a_mean")
+        for actual_b, want_b in zip(result.factor_b_means, case["factor_b_means"], strict=True):
+            _assert_close(actual_b, want_b, label=f"{label}.factor_b_mean")
 
         assert len(result.cell_summaries) == len(case["cell_summaries"])
-        for actual, want in zip(result.cell_summaries, case["cell_summaries"], strict=True):
-            prefix = f"{label}.cell[{want['factor_a_level']},{want['factor_b_level']}]"
+        for cell, want_cell in zip(result.cell_summaries, case["cell_summaries"], strict=True):
+            prefix = f"{label}.cell[{want_cell['factor_a_level']},{want_cell['factor_b_level']}]"
             for field in (
                 "factor_a_index",
                 "factor_a_level",
@@ -145,27 +145,29 @@ def test_repeated_measures_two_way_anova_golden_against_r() -> None:
                 "missing",
                 "non_numeric",
             ):
-                assert getattr(actual, field) == want[field], f"{prefix}.{field}"
-            _assert_close(actual.mean, want["mean"], label=f"{prefix}.mean")
-            _assert_close(actual.sd, want["sd"], label=f"{prefix}.sd")
-            assert actual.notes == want["notes"], f"{prefix}.notes"
+                assert getattr(cell, field) == want_cell[field], f"{prefix}.{field}"
+            _assert_close(cell.mean, want_cell["mean"], label=f"{prefix}.mean")
+            _assert_close(cell.sd, want_cell["sd"], label=f"{prefix}.sd")
+            assert cell.notes == want_cell["notes"], f"{prefix}.notes"
 
         assert len(result.effects) == len(case["effects"])
-        for actual, want in zip(result.effects, case["effects"], strict=True):
-            prefix = f"{label}.effect[{want['source']}]"
-            assert actual.source == want["source"], f"{prefix}.source"
-            assert actual.stratum == want["stratum"], f"{prefix}.stratum"
-            assert actual.df == want["df"], f"{prefix}.df"
+        for effect, want_effect in zip(result.effects, case["effects"], strict=True):
+            prefix = f"{label}.effect[{want_effect['source']}]"
+            assert effect.source == want_effect["source"], f"{prefix}.source"
+            assert effect.stratum == want_effect["stratum"], f"{prefix}.stratum"
+            assert effect.df == want_effect["df"], f"{prefix}.df"
             for field in ("ss", "ms", "statistic", "p_value", "partial_eta_squared"):
-                _assert_close(getattr(actual, field), want[field], label=f"{prefix}.{field}")
-            if want["note"] is None:
-                assert actual.note is None, f"{prefix}.note"
+                _assert_close(getattr(effect, field), want_effect[field], label=f"{prefix}.{field}")
+            if want_effect["note"] is None:
+                assert effect.note is None, f"{prefix}.note"
             else:
-                assert actual.note, f"{prefix}.note"
-            if want["statistic"] is None and want["source"].startswith(("Factor", "A x")):
-                assert actual.note, f"{prefix}.note (unavailable)"
-            if actual.p_value is not None:
-                assert 0.0 <= actual.p_value <= 1.0
+                assert effect.note, f"{prefix}.note"
+            if want_effect["statistic"] is None and want_effect["source"].startswith(
+                ("Factor", "A x")
+            ):
+                assert effect.note, f"{prefix}.note (unavailable)"
+            if effect.p_value is not None:
+                assert 0.0 <= effect.p_value <= 1.0
 
         _check_normality(
             result.residual_normality,

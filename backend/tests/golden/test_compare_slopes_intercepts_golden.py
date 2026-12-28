@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import json
 from pathlib import Path
+from typing import Any
 
 from app.stats.compare_slopes_intercepts import compute_compare_slopes_intercepts
 from app.stats.compare_slopes_intercepts_models import (
@@ -21,11 +22,11 @@ def _load_input() -> list[list[str | None]]:
     return [[cell if cell != "" else None for cell in row] for row in rows[1:]]
 
 
-def _assert_close(actual, expected, *, label: str) -> None:
+def _assert_close(actual: float | None, expected: float | None, *, label: str) -> None:
     assert_close(actual, expected, label=label, rtol=1e-7, atol=1e-9)
 
 
-def _assert_test(actual, expected, *, label: str) -> None:
+def _assert_test(actual: Any, expected: dict[str, Any], *, label: str) -> None:
     assert actual.available is expected["available"]
     _assert_close(actual.f_statistic, expected["f_statistic"], label=f"{label}.f")
     assert actual.df2 == expected["df2"]

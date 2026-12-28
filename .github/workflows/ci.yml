@@ -36,19 +36,39 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy
-      - uses: r-lib/actions/setup-r@v2
-        with:
-          r-version: '4.6.2'
-      - name: Install R packages for golden generators
-        run: |
-          Rscript -e 'install.packages(c("mcr", "multcomp", "dunn.test", "emmeans"), repos = "https://cloud.r-project.org")'
-      - name: Check golden generators and tests
-        working-directory: ${{ github.workspace }}
-        run: ./scripts/check_golden.sh
       - run: uv run pytest --ignore=tests/golden
         env:
           REFRACT_TEST_DATABASE_URL: postgresql+psycopg://refract:refract@127.0.0.1:5432/refract_test
           REFRACT_REQUIRE_POSTGRES_TESTS: "1"
+
+  golden:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv python install 3.12
+      - run: uv sync --frozen --python 3.12
+      - name: Ruff check golden tests
+        run: uv run ruff check tests/golden
+      - name: Ruff format check golden tests
+        run: uv run ruff format --check tests/golden
+      - name: Mypy strict on golden tests
+        run: uv run mypy --strict --explicit-package-bases tests/golden
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: '4.6.2'
+      - name: Install R packages for golden generators
+        working-directory: ${{ github.workspace }}
+        run: |
+          Rscript -e 'install.packages(c("mcr", "multcomp", "dunn.test", "emmeans", "pROC"), repos = "https://cloud.r-project.org")'
+      - name: Check golden generators and run full golden suite
+        working-directory: ${{ github.workspace }}
+        run: ./scripts/check_golden.sh
 
   frontend:
     runs-on: ubuntu-latest

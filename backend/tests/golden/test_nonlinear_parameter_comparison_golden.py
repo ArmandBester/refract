@@ -4,6 +4,7 @@ import csv
 import json
 import math
 from pathlib import Path
+from typing import Any
 
 from app.stats.nonlinear_parameter_comparison import compute_nonlinear_parameter_comparison
 from app.stats.nonlinear_parameter_comparison_models import (
@@ -25,7 +26,14 @@ def _load_input(name: str) -> list[list[str | None]]:
     return [[cell if cell != "" else None for cell in row] for row in rows[1:]]
 
 
-def _close(actual, expected, *, label: str, rtol: float, atol: float) -> None:
+def _close(
+    actual: float | None,
+    expected: float | None,
+    *,
+    label: str,
+    rtol: float,
+    atol: float,
+) -> None:
     if expected is None:
         assert actual is None, f"{label}: expected None, got {actual!r}"
         return
@@ -35,7 +43,7 @@ def _close(actual, expected, *, label: str, rtol: float, atol: float) -> None:
     )
 
 
-def _parameter(fit, name: str):
+def _parameter(fit: Any, name: str) -> Any:
     for parameter in fit.parameters:
         if parameter.name == name:
             return parameter

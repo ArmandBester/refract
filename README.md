@@ -79,11 +79,13 @@ cd frontend && pnpm lint && pnpm build
 Golden reference checks (requires R and the R packages installed in CI):
 
 ```bash
+cd backend && uv run ruff check tests/golden && uv run ruff format --check tests/golden
+cd backend && uv run mypy --strict --explicit-package-bases tests/golden
 ./scripts/check_golden.sh
 ```
 
 This runs every `backend/tests/golden/**/generate.R`, fails if any golden file
-changes, and runs the golden tests.
+changes, and runs the golden tests. CI runs the same checks in its `golden` job.
 
 The analyses, saved-analysis, project, table, auth, graph-settings, graph, graph-export, health,
 analysis-export, acceptance, migration, and SPA API test modules also run

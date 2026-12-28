@@ -2,6 +2,7 @@ import csv
 import json
 import math
 from pathlib import Path
+from typing import Any
 
 from app.graphs.nonlinear_fit_plots import build_model_comparison_plot
 from app.graphs.residual_plots import build_comparison_residual_plot
@@ -57,14 +58,14 @@ def _assert_close(
     )
 
 
-def _assert_points(got_points, want_points, label: str) -> None:
+def _assert_points(got_points: Any, want_points: Any, label: str) -> None:
     assert len(got_points) == len(want_points), label
     for got_point, want_point in zip(got_points, want_points, strict=True):
         _assert_close(got_point.x, want_point["x"], label=f"{label}.x")
         _assert_close(got_point.y, want_point["y"], label=f"{label}.y")
 
 
-def _assert_model(got, want) -> None:
+def _assert_model(got: Any, want: Any) -> None:
     assert got.available is want["available"]
     assert got.equation == want["equation"]
     assert got.equation_label == want["equation_label"]
@@ -111,7 +112,7 @@ def _assert_model(got, want) -> None:
     _assert_residual_points(got.residual_points, want["residual_points"], "residual_points")
 
 
-def _assert_residual_points(got_points, want_points, label: str) -> None:
+def _assert_residual_points(got_points: Any, want_points: Any, label: str) -> None:
     assert len(got_points) == len(want_points), label
     for index, (got_point, want_point) in enumerate(zip(got_points, want_points, strict=True)):
         _assert_close(got_point.x, want_point["x"], label=f"{label}.x[{index}]")
@@ -326,7 +327,7 @@ def test_nonlinear_model_comparison_residual_plot_golden_against_r_nls() -> None
         assert_residual_plot_layout(plot, "X", len(y_results))
 
 
-def _assert_trace_points(trace, want_points, label: str) -> None:
+def _assert_trace_points(trace: Any, want_points: Any, label: str) -> None:
     assert len(trace["x"]) == len(want_points), label
     for index, want_point in enumerate(want_points):
         _assert_close(trace["x"][index], want_point["x"], label=f"{label}.x[{index}]")
