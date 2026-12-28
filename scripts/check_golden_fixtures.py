@@ -6,6 +6,9 @@ import csv
 import json
 from pathlib import Path
 
+FIXTURE_SUFFIXES = (".csv", ".json")
+LOADER_CALLS = {"load_table", "load_rows", "load_json", "load_expected"}
+
 
 def _last_string(node: ast.AST) -> str | None:
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
@@ -27,24 +30,37 @@ def _fixture_dir_name(tree: ast.Module) -> str | None:
     return None
 
 
-def _test_fixture_names(tree: ast.Module) -> list[str]:
-    return sorted(
-        {
-            node.value
-            for node in ast.walk(tree)
-            if isinstance(node, ast.Constant)
-            and isinstance(node.value, str)
-            and node.value.lower().endswith((".csv", ".json"))
-        }
-    )
-
-
 def _call_name(node: ast.Call) -> str | None:
     if isinstance(node.func, ast.Name):
         return node.func.id
     if isinstance(node.func, ast.Attribute):
         return node.func.attr
     return None
+
+
+def _fixture_strings(node: ast.AST) -> set[str]:
+    return {
+        child.value
+        for child in ast.walk(node)
+        if isinstance(child, ast.Constant)
+        and isinstance(child.value, str)
+        and child.value.lower().endswith(FIXTURE_SUFFIXES)
+    }
+
+
+def _test_fixture_names(tree: ast.Module) -> list[str]:
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and _call_name(node) in LOADER_CALLS:
+            for argument in [
+                *node.args,
+                *(keyword.value for keyword in node.keywords),
+            ]:
+                names.update(_fixture_strings(argument))
+        elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+            names.update(_fixture_strings(node.left))
+            names.update(_fixture_strings(node.right))
+    return sorted(names)
 
 
 def _uses_default_input(tree: ast.Module) -> bool:
