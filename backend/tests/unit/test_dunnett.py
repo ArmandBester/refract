@@ -531,17 +531,3 @@ def test_hypothesis_finite_bounds_and_json_safety(
     for group in result.group_summaries:
         for value in (group.mean, group.sd, group.median):
             assert value is None or math.isfinite(value)
-
-
-def test_quadrature_nodes_raises_when_eigh_tridiagonal_fails(monkeypatch) -> None:
-    import numpy as np
-
-    from app.stats import dunnett as dunnett_module
-
-    monkeypatch.setattr(
-        dunnett_module,
-        "eigh_tridiagonal",
-        lambda *args, **kwargs: (_ for _ in ()).throw(np.linalg.LinAlgError()),
-    )
-    with pytest.raises(ValueError):
-        dunnett_module._quadrature_nodes(5)

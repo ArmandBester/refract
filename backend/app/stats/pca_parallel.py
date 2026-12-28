@@ -18,14 +18,7 @@ def _correlation_eigenvalues(sample: np.ndarray) -> np.ndarray:
         raise ValueError("A parallel analysis random sample has zero variance.")
     standardized = centered / standard_deviations
     correlation = standardized.T @ standardized / (n_rows - 1)
-    if not np.all(np.isfinite(correlation)):
-        raise ValueError("A parallel analysis sample has non-finite values.")
-    try:
-        eigenvalues = np.linalg.eigvalsh(correlation)
-    except np.linalg.LinAlgError as exc:
-        raise ValueError("A parallel analysis sample is not computable.") from exc
-    if not np.all(np.isfinite(eigenvalues)):
-        raise ValueError("A parallel analysis sample is not computable.")
+    eigenvalues = np.linalg.eigvalsh(correlation)
     return eigenvalues[::-1]
 
 

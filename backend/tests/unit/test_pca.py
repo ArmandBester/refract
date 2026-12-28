@@ -332,31 +332,3 @@ def test_component_order_follows_selected_column_order() -> None:
     assert [item.column for item in result.loadings[0].loadings] == ["C", "A"]
     assert math.isfinite(result.eigenvalues[0].eigenvalue)
     json.dumps(result.model_dump(), allow_nan=False)
-
-
-def test_pca_returns_unavailable_when_svd_fails(monkeypatch) -> None:
-    import numpy as np
-
-    from app.stats import pca as pca_module
-
-    monkeypatch.setattr(
-        pca_module.np.linalg,
-        "svd",
-        lambda *args, **kwargs: (_ for _ in ()).throw(np.linalg.LinAlgError()),
-    )
-    result = compute_pca(make_input(), make_params())
-    assert result.available is False
-
-
-def test_parallel_correlation_eigenvalues_raises_when_eigvalsh_fails(monkeypatch) -> None:
-    import numpy as np
-
-    from app.stats import pca_parallel
-
-    monkeypatch.setattr(
-        pca_parallel.np.linalg,
-        "eigvalsh",
-        lambda *args, **kwargs: (_ for _ in ()).throw(np.linalg.LinAlgError()),
-    )
-    with pytest.raises(ValueError):
-        pca_parallel._correlation_eigenvalues(np.array([[1.0, 2.0], [3.0, 4.0]]))

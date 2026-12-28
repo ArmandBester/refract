@@ -198,11 +198,8 @@ def _fit_model(
                     design = design_for(observed_conditions)
                     gram = gram + design.T @ inverse @ design
                     rhs = rhs + design.T @ inverse @ observed_values
-                    try:
-                        sign, log_determinant = np.linalg.slogdet(covariance)
-                    except (np.linalg.LinAlgError, ValueError, FloatingPointError):
-                        return None
-                    if not math.isfinite(log_determinant) or sign <= 0:
+                    sign, log_determinant = np.linalg.slogdet(covariance)
+                    if sign <= 0:
                         return None
                     log_determinant_sum += float(log_determinant)
                     total += count

@@ -9,6 +9,7 @@ import numpy as np
 from scipy import stats
 
 from app.stats.column_data import power_of_two_scale
+from app.stats.stable_linear_algebra import svd_scaled_basis
 
 STANDARDIZED_RESIDUAL_THRESHOLD = 2.0
 VIF_THRESHOLD = 5.0
@@ -120,23 +121,10 @@ def fit_multiple_linear(
     xs = centered / x_scales
     ys = y_centered / y_scale
 
-    try:
-        u, singular_values, vt = np.linalg.svd(xs, full_matrices=False)
-    except np.linalg.LinAlgError:
-        return _unavailable("Regression is not computable for these data.", n, k)
-    if not (
-        np.all(np.isfinite(u))
-        and np.all(np.isfinite(singular_values))
-        and np.all(np.isfinite(vt))
-    ):
-        return _unavailable("Regression is not computable for these data.", n, k)
-    tolerance = (
-        max(n, k) * np.finfo(float).eps * float(singular_values[0]) if singular_values.size else 0.0
-    )
-    if singular_values.size < k or float(singular_values[-1]) <= tolerance:
-        return _unavailable("Predictors are collinear; regression is undefined.", n, k)
-
-    scaled_basis = vt.T / singular_values
+    factors = svd_scaled_basis(xs)
+    if factors is None:
+        return _unavailable("Predictors are collinear or not computable for these data.", n, k)
+    u, scaled_basis = factors
     inverse_diagonal = np.sum(scaled_basis * scaled_basis, axis=1)
     variance_inflation_factors = np.sum(xs * xs, axis=0) * inverse_diagonal
     slope_scaled = scaled_basis @ (u.T @ ys)
