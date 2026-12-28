@@ -5,13 +5,12 @@ import json
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from app.graphs.models import (
     GraphColumnSpec,
     GroupedGraphInput,
     GroupedGraphParams,
 )
+from tests.golden.golden_checks import assert_close
 from tests.unit.graph_analysis_support import build_grouped_graph as compute_grouped_graph
 
 GOLDEN_DIR = Path(__file__).parent / "descriptive"
@@ -55,9 +54,7 @@ def _trace_by_name(result: Any, title: str) -> dict[str, Any]:
 
 
 def _assert_close(actual: float, expected: float, *, label: str) -> None:
-    assert actual == pytest.approx(expected, rel=1e-8, abs=1e-10), (
-        f"{label}: expected {expected!r}, got {actual!r}"
-    )
+    assert_close(actual, expected, label=label, rtol=1e-8, atol=1e-10)
 
 
 def test_grouped_bars_match_r_golden_descriptive_values() -> None:

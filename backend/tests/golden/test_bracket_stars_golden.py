@@ -4,9 +4,8 @@ import csv
 import json
 from pathlib import Path
 
-import pytest
-
 from app.graphs.models import ColumnGraphInput, ColumnGraphParams
+from tests.golden.golden_checks import assert_close
 from tests.unit.graph_analysis_support import build_column_graph as compute_column_graph
 
 GOLDEN_DIR = Path(__file__).parent / "brackets"
@@ -57,7 +56,13 @@ def test_bracket_stars_match_r_tukey_reference() -> None:
             assert actual.group_a_index == want["group_a_index"], label
             assert actual.group_b_index == want["group_b_index"], label
             assert actual.label == want["label"], label
-            assert actual.p_value == pytest.approx(want["p_value"], rel=1e-7, abs=1e-9), label
+            assert_close(
+                actual.p_value,
+                want["p_value"],
+                label=label,
+                rtol=1e-7,
+                atol=1e-9,
+            )
         annotation_texts = [
             annotation["text"] for annotation in result.figure.layout.get("annotations", [])
         ]

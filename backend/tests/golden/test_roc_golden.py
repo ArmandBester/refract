@@ -4,21 +4,14 @@ import csv
 import json
 from pathlib import Path
 
-import pytest
-
 from app.stats.roc import RocColumn, RocInput, RocParams, compute_roc
+from tests.golden.golden_checks import assert_close
 
 GOLDEN_DIR = Path(__file__).parent / "roc"
 
 
 def _assert_close(actual: float | None, expected: float | None, *, label: str) -> None:
-    if expected is None:
-        assert actual is None, f"{label}: expected None, got {actual!r}"
-        return
-    assert actual is not None, f"{label}: expected {expected!r}, got None"
-    assert actual == pytest.approx(expected, rel=1e-9, abs=1e-12), (
-        f"{label}: expected {expected!r}, got {actual!r}"
-    )
+    assert_close(actual, expected, label=label, rtol=1e-9, atol=1e-12)
 
 
 def _input(file_name: str) -> RocInput:

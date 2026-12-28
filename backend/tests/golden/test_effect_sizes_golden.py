@@ -28,11 +28,11 @@ from app.stats.tukey_hsd import (
     TukeyHsdParams,
     compute_tukey_hsd,
 )
+from tests.golden.golden_checks import assert_close
 from tests.unit.graph_analysis_support import build_column_graph as compute_column_graph
 from tests.unit.graph_analysis_support import build_grouped_graph as compute_grouped_graph
 
 GOLDEN_DIR = Path(__file__).parent / "effect_sizes"
-
 
 def _load_input() -> tuple[list[str], list[list[str | None]]]:
     with (GOLDEN_DIR / "input.csv").open(newline="", encoding="utf-8") as handle:
@@ -46,7 +46,7 @@ def _load_input() -> tuple[list[str], list[list[str | None]]]:
 
 def _close(actual: float | None, expected: float, *, label: str) -> None:
     assert actual is not None, label
-    assert actual == pytest.approx(expected, rel=1e-7, abs=1e-9), label
+    assert_close(actual, expected, label=label, rtol=1e-7, atol=1e-9)
 
 
 def _load_expected() -> dict[str, Any]:

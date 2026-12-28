@@ -5,26 +5,19 @@ import json
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from app.stats.survival import (
     SurvivalColumn,
     SurvivalInput,
     SurvivalParams,
     compute_survival,
 )
+from tests.golden.golden_checks import assert_close
 
 GOLDEN_DIR = Path(__file__).parent / "survival"
 
 
 def _assert_close(actual: float | None, expected: float | None, *, label: str) -> None:
-    if expected is None:
-        assert actual is None, f"{label}: expected None, got {actual!r}"
-        return
-    assert actual is not None, f"{label}: expected {expected!r}, got None"
-    assert actual == pytest.approx(expected, rel=1e-7, abs=1e-9), (
-        f"{label}: expected {expected!r}, got {actual!r}"
-    )
+    assert_close(actual, expected, label=label, rtol=1e-7, atol=1e-9)
 
 
 def _load_table(file_name: str) -> tuple[list[str], list[list[str | None]]]:
