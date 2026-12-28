@@ -83,8 +83,9 @@ Golden reference checks (requires R and the R packages installed in CI):
 ./scripts/check_golden.sh
 ```
 
-This runs every `backend/tests/golden/**/generate.R`, fails if any golden file
-changes, and runs the golden tests. CI runs the same checks in its `golden` job.
+This runs both golden guard scripts first, then runs every
+`backend/tests/golden/**/generate.R`, fails if any golden file changes, and runs
+the golden tests. CI runs the same checks in its `golden` job.
 
 The analyses, saved-analysis, project, table, auth, graph-settings, graph, graph-export, health,
 analysis-export, acceptance, migration, and SPA API test modules also run

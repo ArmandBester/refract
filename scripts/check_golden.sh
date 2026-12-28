@@ -3,6 +3,9 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
+python3 scripts/check_golden_shared_loaders.py
+python3 scripts/check_golden_fixtures.py
+
 if ! command -v Rscript >/dev/null 2>&1; then
   echo "Rscript is required to run golden generators." >&2
   exit 1

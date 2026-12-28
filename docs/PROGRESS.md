@@ -2762,3 +2762,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Golden generator guard. Extended `scripts/check_golden_fixtures.py` so every golden fixture directory must contain a non-empty `generate.R`. Added focused guard tests for a missing generator and blank generator content. Updated guard tests and fixture setup. Both guard scripts and focused tests passed.
 
 - Slice: Golden generator input guard. Extended `scripts/check_golden_fixtures.py` so generator input references must point inside the fixture directory and exist as files. Added focused guard tests for existing, missing, and outside inputs, plus ignored comments. Both guard scripts and focused tests passed.
+
+- Slice: Local golden guard order. Updated `scripts/check_golden.sh` to run both golden guard scripts before the R generators, so local golden runs fail early on broken fixtures or bypassed loaders. Updated README golden check notes. Shell syntax check and both guards passed.
