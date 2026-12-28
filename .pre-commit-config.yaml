@@ -3,7 +3,7 @@ repos:
     hooks:
       - id: block-direct-csv-imports-golden
         name: Block direct csv imports in golden tests
-        entry: python scripts/check_golden_csv_imports.py
+        entry: python scripts/check_golden_shared_loaders.py
         language: system
         pass_filenames: false
         files: ^backend/tests/golden/.*\.py$
