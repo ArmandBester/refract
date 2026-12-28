@@ -27,6 +27,7 @@ from tests.golden.nonlinear_golden_checks import (
     assert_residual_plot,
     assert_residual_points,
     assert_rout,
+    assert_trace_points,
     load_rows,
 )
 
@@ -282,7 +283,7 @@ def test_nonlinear_regression_global_golden_against_r_nls() -> None:
             curve_trace = plot.data[offset]
             assert curve_trace["name"] == (f"Fitted curve: {want_fit['equation_label']}")
             assert curve_trace["mode"] == "lines"
-            _assert_curve_points(curve_trace, want["curve"])
+            assert_trace_points(curve_trace, want["curve"], label_prefix="plot.curve")
             offset += 1
         assert plot.layout["yaxis"]["title"]["text"] == (case["global_y_results"][0]["title"])
         rows = len(case["global_y_results"])
@@ -340,13 +341,6 @@ def test_nonlinear_regression_residual_plot_golden_against_r_nls() -> None:
             fitted_rtol=1e-4,
             fitted_atol=1e-6,
         )
-
-
-def _assert_curve_points(trace, want_curve) -> None:
-    assert len(trace["x"]) == len(want_curve)
-    for index, want_point in enumerate(want_curve):
-        assert_close(trace["x"][index], want_point["x"], label="plot.curve.x")
-        assert_close(trace["y"][index], want_point["y"], label="plot.curve.y")
 
 
 def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:

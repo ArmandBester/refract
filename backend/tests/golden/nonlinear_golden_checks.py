@@ -142,7 +142,9 @@ def assert_residual_points(
         )
 
 
-def assert_graph_band(lower_trace: dict[str, Any], upper_trace: dict[str, Any], want: Any, *, label: str, name: str) -> None:
+def assert_graph_band(
+    lower_trace: dict[str, Any], upper_trace: dict[str, Any], want: Any, *, label: str, name: str
+) -> None:
     assert upper_trace["name"] == name
     assert upper_trace["fill"] == "tonexty"
     assert len(lower_trace["y"]) == len(want)
@@ -353,6 +355,34 @@ def assert_curve(
             got_point.y,
             want_point["y"],
             label=f"{label_prefix}.y",
+            rtol=y_rtol,
+            atol=y_atol,
+        )
+
+
+def assert_trace_points(
+    trace: Any,
+    want_points: Any,
+    *,
+    label_prefix: str = "trace",
+    x_rtol: float = 1e-4,
+    x_atol: float = 1e-6,
+    y_rtol: float = 1e-4,
+    y_atol: float = 1e-6,
+) -> None:
+    assert len(trace["x"]) == len(want_points)
+    for index, want_point in enumerate(want_points):
+        assert_close(
+            trace["x"][index],
+            want_point["x"],
+            label=f"{label_prefix}.x[{index}]",
+            rtol=x_rtol,
+            atol=x_atol,
+        )
+        assert_close(
+            trace["y"][index],
+            want_point["y"],
+            label=f"{label_prefix}.y[{index}]",
             rtol=y_rtol,
             atol=y_atol,
         )
