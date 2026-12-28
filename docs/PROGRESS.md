@@ -2752,3 +2752,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Fixture name scope guard. Restricted fixture-name detection in `scripts/check_golden_fixtures.py` to shared loader calls and `GOLDEN_DIR` `/` path joins, so strings in test messages and unrelated path joins do not require fixture files. Added focused guard tests for ignored message strings, unrelated path joins, and path-join fixtures. Unit tests and both guard scripts passed.
 
 - Slice: JSON expected references. Extended `scripts/check_golden_fixtures.py` so JSON fixture files referenced by `expected.json` must exist and count as used, not only CSV references. Added focused guard tests for missing JSON references and used JSON references. Unit tests and both guard scripts passed.
+
+- Slice: Broader shared-loader guard. Extended `scripts/check_golden_shared_loaders.py` to catch `read_*` methods, extra NumPy and SciPy readers, reader imports, helper references, and `getattr` reader calls. Added a named `EXEMPTIONS` map keyed by relative file and read name, with focused tests. Unit tests and both guard scripts passed.

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from tests.unit.golden_guard_support import load_guard_check
 
 CHECK_LOADERS = load_guard_check(
@@ -32,7 +34,7 @@ def test_direct_expected_json_read_fails(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    assert CHECK_LOADERS(tmp_path) == ["test_bad.py:4: direct fixture read"]
+    assert CHECK_LOADERS(tmp_path) == ["test_bad.py:4: direct fixture read read_text"]
 
 
 def test_direct_csv_file_read_fails(tmp_path: Path) -> None:
@@ -44,7 +46,7 @@ def test_direct_csv_file_read_fails(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    assert CHECK_LOADERS(tmp_path) == ["test_bad.py:4: direct fixture read"]
+    assert CHECK_LOADERS(tmp_path) == ["test_bad.py:4: direct fixture read open"]
 
 
 def test_direct_other_fixture_read_fails(tmp_path: Path) -> None:
@@ -56,10 +58,70 @@ def test_direct_other_fixture_read_fails(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    assert CHECK_LOADERS(tmp_path) == ["test_bad.py:5: direct fixture read"]
+    assert CHECK_LOADERS(tmp_path) == ["test_bad.py:5: direct fixture read read_text"]
+
+
+@pytest.mark.parametrize(
+    ("expression", "name"),
+    [
+        ('pd.read_parquet(directory / "input.parquet")', "read_parquet"),
+        ('np.fromfile(directory / "input.bin")', "fromfile"),
+        ('np.loadmat(directory / "input.mat")', "loadmat"),
+    ],
+)
+def test_more_direct_fixture_reads_fail(tmp_path: Path, expression: str, name: str) -> None:
+    (tmp_path / "test_bad.py").write_text(
+        f"def test_bad(directory) -> None:\n    {expression}\n",
+        encoding="utf-8",
+    )
+
+    assert CHECK_LOADERS(tmp_path) == [f"test_bad.py:2: direct fixture read {name}"]
+
+
+def test_direct_reader_import_fails(tmp_path: Path) -> None:
+    (tmp_path / "test_bad.py").write_text(
+        "from json import load as read_fixture\n", encoding="utf-8"
+    )
+
+    assert CHECK_LOADERS(tmp_path) == ["test_bad.py:1: direct fixture read import load"]
+
+
+def test_helper_alias_read_reference_fails(tmp_path: Path) -> None:
+    (tmp_path / "test_bad.py").write_text(
+        "from pathlib import Path\n\n"
+        "def test_bad(directory: Path) -> None:\n"
+        "    reader = Path.read_text\n"
+        '    reader(directory / "expected.json")\n',
+        encoding="utf-8",
+    )
+
+    assert CHECK_LOADERS(tmp_path) == ["test_bad.py:4: direct fixture read read_text"]
+
+
+def test_getattr_reader_helper_fails(tmp_path: Path) -> None:
+    (tmp_path / "test_bad.py").write_text(
+        "from pathlib import Path\n\n"
+        "def test_bad(directory: Path) -> None:\n"
+        '    getattr(Path, "read_text")(directory / "expected.json")\n',
+        encoding="utf-8",
+    )
+
+    assert CHECK_LOADERS(tmp_path) == ["test_bad.py:4: direct fixture read read_text"]
 
 
 def test_direct_csv_import_fails(tmp_path: Path) -> None:
     (tmp_path / "test_bad.py").write_text("import csv\n", encoding="utf-8")
 
     assert CHECK_LOADERS(tmp_path) == ["test_bad.py:1: import csv"]
+
+
+def test_named_exemption_allows_direct_read(tmp_path: Path) -> None:
+    (tmp_path / "test_bad.py").write_text(
+        "from pathlib import Path\n\n"
+        "def test_bad(directory: Path) -> None:\n"
+        '    (directory / "expected.json").read_text(encoding="utf-8")\n',
+        encoding="utf-8",
+    )
+    exemptions = {("test_bad.py", "read_text"): "Reads a non-fixture output file"}
+
+    assert CHECK_LOADERS(tmp_path, exemptions) == []
