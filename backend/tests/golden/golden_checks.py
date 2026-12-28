@@ -16,8 +16,7 @@ def load_table(
 
 
 def load_rows(golden_dir: Path, name: str = "input.csv") -> list[list[str | None]]:
-    _, rows = load_table(golden_dir, name)
-    return rows
+    return load_table(golden_dir, name)[1]
 
 
 def assert_close(
