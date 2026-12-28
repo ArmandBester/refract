@@ -219,11 +219,7 @@ def _sphericity(
     base = np.eye(b)[:, 1:] - np.eye(b)[:, :1]
     contrast, triangular = np.linalg.qr(base, mode="reduced")
     diagonal = np.abs(np.diag(triangular))
-    if (
-        not np.all(np.isfinite(contrast))
-        or not np.all(np.isfinite(diagonal))
-        or diagonal.min() <= diagonal.max() * _ERROR_TOLERANCE
-    ):
+    if diagonal.min() <= diagonal.max() * _ERROR_TOLERANCE:
         return singular()
     p = b - 1
     contrast_cov = contrast.T @ covariance @ contrast

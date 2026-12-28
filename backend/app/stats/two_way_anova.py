@@ -101,16 +101,15 @@ def _sse_for_design(y: np.ndarray, x: np.ndarray) -> tuple[float, int]:
     if not (np.all(np.isfinite(x)) and np.all(np.isfinite(y))):
         return float("nan"), 0
     try:
-        coef, *_ = np.linalg.lstsq(x, y, rcond=None)
+        coef, _, rank, _ = np.linalg.lstsq(x, y, rcond=None)
     except np.linalg.LinAlgError:
         return float("nan"), 0
-    if not np.all(np.isfinite(coef)):
+    if not np.all(np.isfinite(coef)) or rank < 1:
         return float("nan"), 0
     residual = y - x @ coef
     if not np.all(np.isfinite(residual)):
         return float("nan"), 0
-    rank = int(np.linalg.matrix_rank(x))
-    return float(np.dot(residual, residual)), rank
+    return float(np.dot(residual, residual)), int(rank)
 
 
 def compute_two_way_anova(data: TwoWayAnovaInput, params: TwoWayAnovaParams) -> TwoWayAnovaResult:
