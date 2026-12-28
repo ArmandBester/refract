@@ -12,6 +12,18 @@ CHECK_LOADERS = load_guard_check(
 )
 
 
+def test_missing_golden_directory_fails(tmp_path: Path) -> None:
+    missing = tmp_path / "missing"
+
+    assert CHECK_LOADERS(missing) == [f"golden directory not found: {missing}"]
+
+
+def test_empty_golden_test_set_fails(tmp_path: Path) -> None:
+    (tmp_path / "golden_checks.py").write_text("import csv\n", encoding="utf-8")
+
+    assert CHECK_LOADERS(tmp_path) == [f"golden test set is empty: {tmp_path}"]
+
+
 def test_shared_loader_usage_passes(tmp_path: Path) -> None:
     (tmp_path / "golden_checks.py").write_text("import csv\n", encoding="utf-8")
     (tmp_path / "test_ok.py").write_text(

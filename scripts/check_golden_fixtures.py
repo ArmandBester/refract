@@ -245,6 +245,11 @@ def _generator_input_violations(
 
 
 def check_golden_fixtures(golden_dir: Path) -> list[str]:
+    if not golden_dir.is_dir():
+        return [f"golden directory not found: {golden_dir}"]
+    if not any(path.is_file() for path in golden_dir.glob("test_*.py")):
+        return [f"golden test set is empty: {golden_dir}"]
+
     violations: list[str] = []
     fixture_usage: dict[str, set[str]] = {}
     helper_fixture_names: set[str] = set()

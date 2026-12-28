@@ -2772,3 +2772,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Golden test loader guard. Extended `scripts/check_golden_fixtures.py` so every golden `test_*.py` file must call a shared loader, not only define `GOLDEN_DIR`, and added `load_expected` to the loader calls. Added focused guard tests. Both guard scripts and focused tests passed.
 
 - Slice: Stale shared-loader exemptions guard. Extended `scripts/check_golden_shared_loaders.py` so each `EXEMPTIONS` entry must match a detected direct read, and stale entries fail the guard. Added a focused guard test. Unit tests and both guards passed.
+
+- Slice: Missing or empty golden test set guard. Extended both golden guards to fail early with a clear message when the golden directory is missing or has no `test_*.py` files. Added focused tests for both guards. Unit tests and both guards passed.

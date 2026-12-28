@@ -12,11 +12,17 @@ CHECK_FIXTURES = load_guard_check(
 )
 
 
-def _write_test_file(tmp_path: Path, body: str) -> None:
+def _write_test_file(
+    tmp_path: Path,
+    body: str,
+    *,
+    test_name: str = "test_sample_golden.py",
+    fixture_name: str = "sample",
+) -> None:
     lines = "\n".join(f"    {line}" for line in body.splitlines())
-    (tmp_path / "test_sample_golden.py").write_text(
+    (tmp_path / test_name).write_text(
         "from pathlib import Path\n\n"
-        'GOLDEN_DIR = Path(__file__).parent / "sample"\n\n'
+        f'GOLDEN_DIR = Path(__file__).parent / "{fixture_name}"\n\n'
         "def test_sample() -> None:\n"
         f"{lines}\n",
         encoding="utf-8",
@@ -31,15 +37,34 @@ def _write_generator(golden_dir: Path, *input_names: str) -> None:
 def _write_fixture(
     golden_dir: Path,
     *,
+    fixture_name: str = "sample",
+    test_name: str = "test_sample_golden.py",
     expected: str | None = '{"cases": [{"name": "default", "input_file": "input.csv"}]}',
 ) -> None:
-    fixture = golden_dir / "sample"
+    fixture = golden_dir / fixture_name
     fixture.mkdir()
     if expected is not None:
         (fixture / "expected.json").write_text(expected, encoding="utf-8")
-    _write_generator(golden_dir, "input.csv")
+    (fixture / "generate.R").write_text('read.csv("input.csv")\n', encoding="utf-8")
     (fixture / "input.csv").write_text("X\n1\n", encoding="utf-8")
-    _write_test_file(golden_dir, "load_table(GOLDEN_DIR)")
+    _write_test_file(
+        golden_dir,
+        "load_table(GOLDEN_DIR)",
+        test_name=test_name,
+        fixture_name=fixture_name,
+    )
+
+
+def test_missing_golden_directory_fails(tmp_path: Path) -> None:
+    missing = tmp_path / "missing"
+
+    assert CHECK_FIXTURES(missing) == [f"golden directory not found: {missing}"]
+
+
+def test_empty_golden_test_set_fails(tmp_path: Path) -> None:
+    (tmp_path / "helpers.py").write_text("value = 1\n", encoding="utf-8")
+
+    assert CHECK_FIXTURES(tmp_path) == [f"golden test set is empty: {tmp_path}"]
 
 
 def test_valid_fixture_directory_passes(tmp_path: Path) -> None:
@@ -309,6 +334,7 @@ def test_unused_fixture_file_fails(tmp_path: Path, file_name: str, content: str)
 def test_unused_fixture_directory_fails(tmp_path: Path) -> None:
     _write_fixture(tmp_path)
     (tmp_path / "test_sample_golden.py").unlink()
+    _write_fixture(tmp_path, fixture_name="other", test_name="test_other_golden.py")
 
     assert CHECK_FIXTURES(tmp_path) == ["sample: unused fixture directory"]
 
