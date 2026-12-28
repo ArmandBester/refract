@@ -193,7 +193,43 @@ def compute_pca(data: PcaInput, params: PcaParams) -> PcaResult:
         )
 
     scaled = (values - means) / standard_deviations
-    left, singular_values, right_transposed = np.linalg.svd(scaled, full_matrices=False)
+    if not np.all(np.isfinite(scaled)):
+        return _unavailable_result(
+            data,
+            params,
+            "PCA could not be computed because a selected column contains values that are "
+            "too large or too small.",
+            column_indices=column_indices,
+            column_titles=column_titles,
+            n_rows_used=n_rows_used,
+            n_rows_excluded=n_rows_excluded,
+        )
+    try:
+        left, singular_values, right_transposed = np.linalg.svd(scaled, full_matrices=False)
+    except np.linalg.LinAlgError:
+        return _unavailable_result(
+            data,
+            params,
+            "PCA could not be computed for these data.",
+            column_indices=column_indices,
+            column_titles=column_titles,
+            n_rows_used=n_rows_used,
+            n_rows_excluded=n_rows_excluded,
+        )
+    if not (
+        np.all(np.isfinite(left))
+        and np.all(np.isfinite(singular_values))
+        and np.all(np.isfinite(right_transposed))
+    ):
+        return _unavailable_result(
+            data,
+            params,
+            "PCA could not be computed for these data.",
+            column_indices=column_indices,
+            column_titles=column_titles,
+            n_rows_used=n_rows_used,
+            n_rows_excluded=n_rows_excluded,
+        )
     eigenvalues_all = (singular_values**2) / (n_rows_used - 1)
     largest_eigenvalue = float(eigenvalues_all[0]) if eigenvalues_all.size else 0.0
     tolerance = max(n_rows_used, n_columns) * float(np.finfo(float).eps) * largest_eigenvalue

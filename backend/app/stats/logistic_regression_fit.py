@@ -33,7 +33,13 @@ def _unavailable(note: str) -> LogisticFit:
 
 def fit_logistic(design: np.ndarray, response: np.ndarray) -> LogisticFit:
     """Fit a binary logistic model with an intercept included in ``design``."""
-    if np.linalg.matrix_rank(design) < design.shape[1]:
+    if not (np.all(np.isfinite(design)) and np.all(np.isfinite(response))):
+        return _unavailable(COMPUTE_NOTE)
+    try:
+        rank = np.linalg.matrix_rank(design)
+    except np.linalg.LinAlgError:
+        return _unavailable(COMPUTE_NOTE)
+    if rank < design.shape[1]:
         return _unavailable(
             "Predictor columns are collinear; logistic regression is not available."
         )

@@ -143,7 +143,7 @@ def default_initial_values(
             a, b, c = (float(value) for value in coefficients)
             if all(math.isfinite(value) for value in (a, b, c)):
                 return {"a": a, "b": b, "c": c}
-        except np.linalg.LinAlgError:
+        except (np.linalg.LinAlgError, ValueError):
             pass
         return {"a": float(np.mean(ys)), "b": 0.0, "c": 0.0}
     if equation == "exponential_decay":
@@ -174,7 +174,7 @@ def default_initial_values(
             a, b = (float(value) for value in coefficients)
             if math.isfinite(a) and math.isfinite(b):
                 return {"a": a, "b": b}
-        except np.linalg.LinAlgError:
+        except (np.linalg.LinAlgError, ValueError):
             pass
         return {"a": float(np.mean(ys)), "b": 0.0}
     if equation == "sine_wave":

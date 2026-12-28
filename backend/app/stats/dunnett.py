@@ -95,7 +95,12 @@ def _quadrature_nodes(df: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.n
     off_diagonal = np.sqrt(
         np.arange(1.0, _QUADRATURE_NODES) * (np.arange(1.0, _QUADRATURE_NODES) + alpha)
     )
-    x_weights, eigenvectors = eigh_tridiagonal(diagonal, off_diagonal)
+    try:
+        x_weights, eigenvectors = eigh_tridiagonal(diagonal, off_diagonal)
+    except (np.linalg.LinAlgError, ValueError) as exc:
+        raise ValueError("Dunnett quadrature is not computable.") from exc
+    if not (np.all(np.isfinite(x_weights)) and np.all(np.isfinite(eigenvectors))):
+        raise ValueError("Dunnett quadrature is not computable.")
     w_weights = np.square(eigenvectors[0, :])
     return z_nodes, z_weights, 2.0 * x_weights, w_weights
 
@@ -142,13 +147,13 @@ def _dunnett_critical(
             return _dunnett_tail(candidate, treatment_sizes, control_size, df) - target_tail
 
         upper = 1.0
-        while objective(upper) > 0.0 and upper < 1e6:
-            upper *= 2.0
-        if objective(upper) > 0.0:
-            return None
         try:
+            while objective(upper) > 0.0 and upper < 1e6:
+                upper *= 2.0
+            if objective(upper) > 0.0:
+                return None
             value = float(optimize.brentq(objective, 0.0, upper, xtol=1e-13, rtol=1e-13))
-        except ValueError:
+        except (ValueError, FloatingPointError, np.linalg.LinAlgError):
             return None
     return value if math.isfinite(value) and value > 0.0 else None
 
@@ -216,7 +221,11 @@ def compute_dunnett(data: DunnettInput, params: DunnettParams) -> DunnettResult:
         mean_difference = means[group_index] - means[control_index]
         standard_error = math.sqrt(mse * (1.0 / sizes[group_index] + 1.0 / control_size))
         t_statistic = mean_difference / standard_error
-        p_value = _dunnett_tail(abs(t_statistic), treatment_sizes, control_size, df)
+        try:
+            p_value = _dunnett_tail(abs(t_statistic), treatment_sizes, control_size, df)
+        except (ValueError, FloatingPointError, np.linalg.LinAlgError):
+            p_value = None
+            note = _CRITICAL_NOTE
         half_width = d_critical * standard_error
         g, g_lower, g_upper = hedges_g_effect(
             mean_difference,
@@ -238,7 +247,7 @@ def compute_dunnett(data: DunnettInput, params: DunnettParams) -> DunnettResult:
                 standard_error=finite_or_none(standard_error * scale),
                 t_statistic=finite_or_none(t_statistic),
                 p_value=finite_or_none(p_value),
-                rejected=p_value <= params.alpha,
+                rejected=p_value is not None and p_value <= params.alpha,
                 ci_lower=finite_or_none((mean_difference - half_width) * scale),
                 ci_upper=finite_or_none((mean_difference + half_width) * scale),
                 effect_size=g,

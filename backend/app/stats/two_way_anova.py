@@ -98,8 +98,17 @@ def _resolve_factors(
 def _sse_for_design(y: np.ndarray, x: np.ndarray) -> tuple[float, int]:
     if x.size == 0:
         return float(np.dot(y, y)), 0
-    coef, *_ = np.linalg.lstsq(x, y, rcond=None)
+    if not (np.all(np.isfinite(x)) and np.all(np.isfinite(y))):
+        return float("nan"), 0
+    try:
+        coef, *_ = np.linalg.lstsq(x, y, rcond=None)
+    except np.linalg.LinAlgError:
+        return float("nan"), 0
+    if not np.all(np.isfinite(coef)):
+        return float("nan"), 0
     residual = y - x @ coef
+    if not np.all(np.isfinite(residual)):
+        return float("nan"), 0
     rank = int(np.linalg.matrix_rank(x))
     return float(np.dot(residual, residual)), rank
 
@@ -275,7 +284,15 @@ def compute_two_way_anova(data: TwoWayAnovaInput, params: TwoWayAnovaParams) -> 
                 )
             )
 
-    residuals = y - (xf @ np.linalg.lstsq(xf, y, rcond=None)[0])
+    try:
+        residual_coefficients, *_ = np.linalg.lstsq(xf, y, rcond=None)
+    except np.linalg.LinAlgError:
+        residual_coefficients = np.zeros(xf.shape[1], dtype=float)
+    if not np.all(np.isfinite(residual_coefficients)):
+        residual_coefficients = np.zeros(xf.shape[1], dtype=float)
+    residuals = y - (xf @ residual_coefficients)
+    if not np.all(np.isfinite(residuals)):
+        residuals = np.zeros_like(y)
     residual_normality = shapiro_wilk(residuals)
 
     cell_arrays = [

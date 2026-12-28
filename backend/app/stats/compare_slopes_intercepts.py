@@ -65,9 +65,18 @@ def _line_diagnostics(fit: LinearFit | None) -> ResidualDiagnostics:
     )
 
 
-def _ols_rss(design: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, float]:
-    coefficients, _, _, _ = np.linalg.lstsq(design, y, rcond=None)
+def _ols_rss(design: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, float] | None:
+    if not (np.all(np.isfinite(design)) and np.all(np.isfinite(y))):
+        return None
+    try:
+        coefficients, _, _, _ = np.linalg.lstsq(design, y, rcond=None)
+    except np.linalg.LinAlgError:
+        return None
+    if not np.all(np.isfinite(coefficients)):
+        return None
     residuals = y - design @ coefficients
+    if not np.all(np.isfinite(residuals)):
+        return None
     return coefficients, float(np.sum(residuals * residuals))
 
 
@@ -209,9 +218,39 @@ def compute_compare_slopes_intercepts(
         group1 = np.arange(n_total) < len(group_xs[0])
         group2 = ~group1
         parallel_design = np.column_stack([group1.astype(float), group2.astype(float), x_all])
-        parallel_coefficients, parallel_rss = _ols_rss(parallel_design, y_all)
-        common_design = np.column_stack([np.ones(n_total, dtype=float), x_all])
-        _, common_rss = _ols_rss(common_design, y_all)
+        parallel_result = _ols_rss(parallel_design, y_all)
+        common_result = _ols_rss(
+            np.column_stack([np.ones(n_total, dtype=float), x_all]), y_all
+        )
+        if parallel_result is None or common_result is None:
+            unavailable_note = "The comparison is not computable for these data."
+            parallel_fit = CompareSlopesInterceptsParallelFit(
+                available=False, note=unavailable_note
+            )
+            slope_test = RegressionComparisonTest(available=False, note=unavailable_note)
+            intercept_test = RegressionComparisonTest(
+                available=False, note=f"{_EQUAL_SLOPES_NOTE} {unavailable_note}"
+            )
+            summary = (
+                f"{line_models[0].title} and {line_models[1].title} vs {x_title}: "
+                "comparison is not available; see notes."
+            )
+            return CompareSlopesInterceptsResult(
+                table_id=data.table_id,
+                table_name=data.table_name,
+                kind=data.kind,
+                params=params,
+                x_column_index=x_index,
+                x_column_title=x_title,
+                lines=line_models,
+                parallel_fit=parallel_fit,
+                slope_test=slope_test,
+                intercept_test=intercept_test,
+                checks=checks,
+                summary=summary,
+            )
+        parallel_coefficients, parallel_rss = parallel_result
+        _, common_rss = common_result
 
         parallel_fit = CompareSlopesInterceptsParallelFit(
             available=True,

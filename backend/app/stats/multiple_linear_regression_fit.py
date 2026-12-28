@@ -120,7 +120,16 @@ def fit_multiple_linear(
     xs = centered / x_scales
     ys = y_centered / y_scale
 
-    u, singular_values, vt = np.linalg.svd(xs, full_matrices=False)
+    try:
+        u, singular_values, vt = np.linalg.svd(xs, full_matrices=False)
+    except np.linalg.LinAlgError:
+        return _unavailable("Regression is not computable for these data.", n, k)
+    if not (
+        np.all(np.isfinite(u))
+        and np.all(np.isfinite(singular_values))
+        and np.all(np.isfinite(vt))
+    ):
+        return _unavailable("Regression is not computable for these data.", n, k)
     tolerance = (
         max(n, k) * np.finfo(float).eps * float(singular_values[0]) if singular_values.size else 0.0
     )
