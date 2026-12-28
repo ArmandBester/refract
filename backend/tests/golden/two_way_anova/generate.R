@@ -136,6 +136,27 @@ sse_rank <- function(x, y) {
   list(sse = sum(r * r), rank = as.integer(q$rank))
 }
 
+# Format a finite double the way Python's repr/str does: shortest decimal that
+# round-trips to the same binary value. R's default formatting does not match,
+# so we search precisions 1..17 and keep the shortest candidate that parses
+# back to an identical double.
+py_repr <- function(x) {
+  if (is.null(x) || length(x) != 1 || is.na(x) || !is.finite(x)) return(NULL)
+  x <- as.numeric(x)
+  best <- NULL
+  for (p in 1:17) {
+    cand <- sprintf(paste0("%.", p, "g"), x)
+    if (!grepl("[.eE]", cand)) cand <- paste0(cand, ".0")
+    parsed <- suppressWarnings(as.numeric(cand))
+    if (!is.na(parsed) && identical(parsed, x)) {
+      if (is.null(best) || nchar(cand) < nchar(best)) best <- cand
+    }
+  }
+  if (is.null(best)) best <- sprintf("%.17g", x)
+  if (!grepl("[.eE]", best)) best <- paste0(best, ".0")
+  best
+}
+
 input_path <- file.path(out_dir, "input.csv")
 data <- read.csv(input_path, colClasses = "character", check.names = FALSE,
                  na.strings = character(0))
@@ -352,14 +373,15 @@ tw_case <- function(name, src, params) {
 
   decision <- function(p) if (p <= params$alpha) "significant" else "not significant"
   parts <- c(paste0("Two-way ANOVA with Factor A (", paste(factor_a, collapse = ", "), ") and Factor B (", paste(factor_b, collapse = ", "), ")."))
+  fmt <- function(x) sprintf("%.13g", x)
   if (!is.null(f_a) && !is.null(p_a)) {
-    parts <- c(parts, paste0("Factor A: F = ", f_a, ", p = ", p_a, ", partial eta squared = ", partial_eta(ss_a, df_a), ", ", decision(p_a), " at alpha ", params$alpha, "."))
+    parts <- c(parts, paste0("Factor A: F = ", fmt(f_a), ", p = ", fmt(p_a), ", partial eta squared = ", fmt(partial_eta(ss_a, df_a)), ", ", decision(p_a), " at alpha ", fmt(params$alpha), "."))
   }
   if (!is.null(f_b) && !is.null(p_b)) {
-    parts <- c(parts, paste0("Factor B: F = ", f_b, ", p = ", p_b, ", partial eta squared = ", partial_eta(ss_b, df_b), ", ", decision(p_b), " at alpha ", params$alpha, "."))
+    parts <- c(parts, paste0("Factor B: F = ", fmt(f_b), ", p = ", fmt(p_b), ", partial eta squared = ", fmt(partial_eta(ss_b, df_b)), ", ", decision(p_b), " at alpha ", fmt(params$alpha), "."))
   }
   if (!is.null(f_ab) && !is.null(p_ab)) {
-    parts <- c(parts, paste0("A x B interaction: F = ", f_ab, ", p = ", p_ab, ", partial eta squared = ", partial_eta(ss_ab, df_ab), ", ", decision(p_ab), " at alpha ", params$alpha, "."))
+    parts <- c(parts, paste0("A x B interaction: F = ", fmt(f_ab), ", p = ", fmt(p_ab), ", partial eta squared = ", fmt(partial_eta(ss_ab, df_ab)), ", ", decision(p_ab), " at alpha ", fmt(params$alpha), "."))
   }
   summary_text <- paste(parts, collapse = " ")
 

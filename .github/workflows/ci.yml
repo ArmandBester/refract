@@ -36,8 +36,9 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy
-      - name: Install R for golden generators
-        run: sudo apt-get update && sudo apt-get install -y r-base
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: '4.6.2'
       - name: Regenerate golden files and check for diff
         working-directory: ${{ github.workspace }}
         run: |
