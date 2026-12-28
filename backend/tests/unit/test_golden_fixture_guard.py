@@ -16,14 +16,12 @@ def _write_fixture(
     golden_dir: Path,
     *,
     expected: str | None = '{"cases": [{"name": "default"}]}',
-    csv_names: tuple[str, ...] = ("input.csv",),
 ) -> None:
     fixture = golden_dir / "sample"
     fixture.mkdir()
     if expected is not None:
         (fixture / "expected.json").write_text(expected, encoding="utf-8")
-    for csv_name in csv_names:
-        (fixture / csv_name).write_text("X\n1\n", encoding="utf-8")
+    (fixture / "input.csv").write_text("X\n1\n", encoding="utf-8")
 
 
 def _write_test_file(tmp_path: Path, body: str) -> None:
@@ -54,7 +52,8 @@ def test_missing_expected_json_fails(tmp_path: Path) -> None:
 
 
 def test_missing_input_csv_fails(tmp_path: Path) -> None:
-    _write_fixture(tmp_path, csv_names=())
+    _write_fixture(tmp_path)
+    (tmp_path / "sample" / "input.csv").unlink()
 
     assert CHECK_FIXTURES(tmp_path) == ["sample: missing input CSV"]
 
@@ -103,7 +102,6 @@ def test_invalid_expected_json_shape_fails(tmp_path: Path, expected: str, messag
 def test_invalid_named_json_fixture_fails(tmp_path: Path) -> None:
     _write_fixture(tmp_path)
     (tmp_path / "sample" / "parallel_normals.json").write_text("[]", encoding="utf-8")
-    _write_test_file(tmp_path, 'load_json(GOLDEN_DIR, "parallel_normals.json")')
 
     assert CHECK_FIXTURES(tmp_path) == [
         "sample: JSON root in parallel_normals.json must be an object"
