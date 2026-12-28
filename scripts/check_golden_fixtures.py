@@ -1,8 +1,41 @@
 #!/usr/bin/env python3
 """Fail when a golden fixture directory is missing required files."""
 
+import ast
 import json
 from pathlib import Path
+
+
+def _last_string(node: ast.AST) -> str | None:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+        right = _last_string(node.right)
+        if right is not None:
+            return right
+        return _last_string(node.left)
+    return None
+
+
+def _fixture_dir_name(tree: ast.Module) -> str | None:
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Name) and target.id == "GOLDEN_DIR"
+            for target in node.targets
+        ):
+            return _last_string(node.value)
+    return None
+
+
+def _csv_names(tree: ast.Module) -> list[str]:
+    names = {
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and node.value.lower().endswith(".csv")
+    }
+    return sorted(names)
 
 
 def referenced_csvs(value: object) -> list[str]:
@@ -41,10 +74,24 @@ def main() -> int:
         if not any(directory.glob("*.csv")):
             violations.append(f"{relative}: missing input CSV")
 
+    for test_path in sorted(golden_dir.glob("test_*.py")):
+        tree = ast.parse(test_path.read_text(encoding="utf-8"))
+        fixture_name = _fixture_dir_name(tree)
+        if fixture_name is None:
+            violations.append(f"{test_path.relative_to(root)}: missing GOLDEN_DIR")
+            continue
+        fixture_dir = golden_dir / fixture_name
+        for csv_name in _csv_names(tree):
+            if not (fixture_dir / csv_name).is_file():
+                violations.append(
+                    f"{test_path.relative_to(root)}: missing CSV {csv_name} "
+                    f"in {fixture_name}/"
+                )
+
     if violations:
         print(
-            "Golden fixture directories must contain expected.json and at least "
-            "one CSV input."
+            "Golden fixture directories must contain expected.json and all "
+            "referenced CSV inputs."
         )
         print("\n".join(violations))
         return 1
