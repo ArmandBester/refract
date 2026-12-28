@@ -5,6 +5,7 @@
 
 dir <- "backend/tests/golden/nonlinear_parameter_comparison"
 out_path <- file.path(dir, "expected.json")
+source("backend/tests/golden/nonlinear_diagnostics_helpers.R")
 
 num <- function(value) {
   if (is.null(value) || is.na(value) || !is.finite(value)) return("null")
@@ -217,31 +218,6 @@ build_fit_json <- function(x, y, fit, equation, fixed_values, custom_equation, c
     )
   }
 
-  sw <- shapiro.test(residuals_values)
-  sw_stat <- min(1, max(0, as.numeric(sw$statistic)))
-  sw_p <- min(1, max(0, as.numeric(sw$p.value)))
-  signs <- sign(residuals_values)
-  signs <- signs[signs != 0]
-  runs <- NA_integer_
-  expected_runs <- NA_real_
-  runs_z <- NA_real_
-  runs_p <- NA_real_
-  if (length(signs) >= 2) {
-    runs <- as.integer(1 + sum(diff(signs) != 0))
-    n_pos <- sum(signs > 0)
-    n_neg <- length(signs) - n_pos
-    if (n_pos > 0 && n_neg > 0) {
-      total <- n_pos + n_neg
-      two_pn <- 2 * n_pos * n_neg
-      expected_runs <- two_pn / total + 1
-      variance <- two_pn * (two_pn - total) / (total^2 * (total - 1))
-      if (variance > 0) {
-        runs_z <- (runs - expected_runs) / sqrt(variance)
-        runs_p <- 2 * pnorm(-abs(runs_z))
-      }
-    }
-  }
-
   fit_json <- sprintf(
     paste0(
       '{"available": true, "equation": "%s", "equation_label": "%s", "formula": "%s", ',
@@ -251,17 +227,7 @@ build_fit_json <- function(x, y, fit, equation, fixed_values, custom_equation, c
     equation, label, formula, n, length(free_names), df, param_json,
     num(r_squared), num(residual_se)
   )
-  diagnostics_json <- sprintf(
-    paste0(
-      '{"shapiro_wilk_statistic": %s, "shapiro_wilk_p_value": %s, ',
-      '"runs": %s, "expected_runs": %s, "runs_z": %s, "runs_p_value": %s, ',
-      '"residuals": [%s]}'
-    ),
-    num(sw_stat), num(sw_p),
-    if (is.na(runs)) "null" else sprintf("%d", runs),
-    num(expected_runs), num(runs_z), num(runs_p),
-    paste(sprintf("%.17g", residuals_values), collapse = ", ")
-  )
+  diagnostics_json <- residual_diagnostics_json(residuals_values)
   list(fit = fit_json, diagnostics = diagnostics_json)
 }
 

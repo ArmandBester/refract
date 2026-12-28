@@ -2,6 +2,7 @@
 
 base_dir <- "backend/tests/golden/global_nonlinear_model_comparison"
 out_path <- file.path(base_dir, "expected.json")
+source("backend/tests/golden/nonlinear_diagnostics_helpers.R")
 
 confidence_level <- 0.95
 alpha <- 0.05
@@ -498,45 +499,7 @@ fit_global_model <- function(spec, long, case, group_titles) {
       diagnostic_group * 0
     }
     residual_guides <- json_residual_guides(standardized_group)
-    sw_stat <- NA_real_
-    sw_p <- NA_real_
-    if (length(diagnostic_group) >= 3 && is.finite(sd(diagnostic_group)) && sd(diagnostic_group) > 0) {
-      sw_group <- shapiro.test(diagnostic_group)
-      sw_stat <- min(1, max(0, as.numeric(sw_group$statistic)))
-      sw_p <- min(1, max(0, as.numeric(sw_group$p.value)))
-    }
-    signs <- sign(diagnostic_group)
-    signs <- signs[signs != 0]
-    runs <- NA_integer_
-    expected_runs <- NA_real_
-    runs_z <- NA_real_
-    runs_p <- NA_real_
-    if (length(signs) >= 2) {
-      runs <- as.integer(1 + sum(diff(signs) != 0))
-      n_pos <- sum(signs > 0)
-      n_neg <- length(signs) - n_pos
-      if (n_pos > 0 && n_neg > 0) {
-        total <- n_pos + n_neg
-        two_pn <- 2 * n_pos * n_neg
-        expected_runs <- two_pn / total + 1
-        variance <- two_pn * (two_pn - total) / (total^2 * (total - 1))
-        if (variance > 0) {
-          runs_z <- (runs - expected_runs) / sqrt(variance)
-          runs_p <- 2 * pnorm(-abs(runs_z))
-        }
-      }
-    }
-    diagnostics_json <- sprintf(
-      paste0(
-        '{"shapiro_wilk_statistic": %s, "shapiro_wilk_p_value": %s, ',
-        '"runs": %s, "expected_runs": %s, "runs_z": %s, "runs_p_value": %s, ',
-        '"residuals": [%s]}'
-      ),
-      json_optional(sw_stat), json_optional(sw_p),
-      if (is.na(runs)) "null" else sprintf("%d", runs),
-      json_optional(expected_runs), json_optional(runs_z), json_optional(runs_p),
-      paste(sprintf("%.17g", diagnostic_group), collapse = ", ")
-    )
+    diagnostics_json <- residual_diagnostics_json(diagnostic_group)
 
     y_entries[g] <- sprintf(
       '{
