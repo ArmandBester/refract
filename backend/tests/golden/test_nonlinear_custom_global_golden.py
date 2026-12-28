@@ -23,6 +23,7 @@ from tests.golden.nonlinear_golden_checks import (
     assert_parameters,
     assert_residual_plot,
     assert_residual_points,
+    assert_trace_points,
     load_rows,
 )
 
@@ -235,22 +236,15 @@ def test_custom_global_fit_plot_golden_against_r_nls() -> None:
             curve_trace = plot.data[offset]
             assert curve_trace["name"] == "Fitted curve: user-defined equation"
             assert curve_trace["mode"] == "lines"
-            assert len(curve_trace["x"]) == len(want["curve"])
-            for index, point in enumerate(want["curve"]):
-                assert_close(
-                    curve_trace["x"][index],
-                    point["x"],
-                    label="plot.curve.x",
-                    rtol=1e-9,
-                    atol=1e-10,
-                )
-                assert_close(
-                    curve_trace["y"][index],
-                    point["y"],
-                    label="plot.curve.y",
-                    rtol=2e-4,
-                    atol=3e-4,
-                )
+            assert_trace_points(
+                curve_trace,
+                want["curve"],
+                label_prefix="plot.curve",
+                x_rtol=1e-9,
+                x_atol=1e-10,
+                y_rtol=2e-4,
+                y_atol=3e-4,
+            )
             offset += 1
         assert plot.layout["yaxis"]["title"]["text"] == (case["global_y_results"][0]["title"])
         rows = len(case["global_y_results"])
@@ -346,24 +340,15 @@ def test_xy_custom_global_graph_golden_against_r_nls() -> None:
             assert point_trace["name"] == want_y["title"]
             assert point_trace["mode"] == "markers"
             want_curve = want_y["curve"]
-            assert len(curve_trace["x"]) == len(want_curve)
-            for got_x, got_y, want_point in zip(
-                curve_trace["x"], curve_trace["y"], want_curve, strict=True
-            ):
-                assert_close(
-                    got_x,
-                    want_point["x"],
-                    label=f"{prefix}.curve.x",
-                    rtol=1e-9,
-                    atol=1e-10,
-                )
-                assert_close(
-                    got_y,
-                    want_point["y"],
-                    label=f"{prefix}.curve.y",
-                    rtol=2e-4,
-                    atol=3e-4,
-                )
+            assert_trace_points(
+                curve_trace,
+                want_curve,
+                label_prefix=f"{prefix}.curve",
+                x_rtol=1e-9,
+                x_atol=1e-10,
+                y_rtol=2e-4,
+                y_atol=3e-4,
+            )
             want_points = want_y["residual_points"]
             assert len(point_trace["x"]) == len(want_points)
             for got_x, got_y, want_point in zip(

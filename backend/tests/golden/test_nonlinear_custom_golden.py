@@ -23,6 +23,7 @@ from tests.golden.nonlinear_golden_checks import (
     assert_residual_plot,
     assert_residual_points,
     assert_rout,
+    assert_trace_points,
     load_rows,
 )
 
@@ -209,24 +210,15 @@ def test_nonlinear_custom_xy_graph_golden() -> None:
         curve_trace = traces[offset]
         assert curve_trace["name"] == "Fitted user-defined equation"
         want_curve = want["curve"]
-        assert len(curve_trace["x"]) == len(want_curve)
-        for got_x, got_y, expected_point in zip(
-            curve_trace["x"], curve_trace["y"], want_curve, strict=True
-        ):
-            assert_close(
-                got_x,
-                expected_point["x"],
-                label=f"{case['id']}.graph.curve.x",
-                rtol=1e-9,
-                atol=1e-10,
-            )
-            assert_close(
-                got_y,
-                expected_point["y"],
-                label=f"{case['id']}.graph.curve.y",
-                rtol=2e-4,
-                atol=2e-4,
-            )
+        assert_trace_points(
+            curve_trace,
+            want_curve,
+            label_prefix=f"{case['id']}.graph.curve",
+            x_rtol=1e-9,
+            x_atol=1e-10,
+            y_rtol=2e-4,
+            y_atol=2e-4,
+        )
         offset += 1
         point_trace = traces[offset]
         assert point_trace["mode"] == "markers"
