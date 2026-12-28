@@ -5,7 +5,7 @@ import json
 import math
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 
 def load_table(
@@ -24,7 +24,7 @@ def load_table(
                 f"{path}: row {row_number} has the wrong number of columns: "
                 f"{len(row)} instead of {expected_width}"
             )
-        normalized_rows.append([cell if cell != "" else None for cell in row])
+        normalized_rows.append([cell or None for cell in row])
     return rows[0], normalized_rows
 
 
@@ -34,10 +34,10 @@ def load_rows(golden_dir: Path, name: str = "input.csv") -> list[list[str | None
 
 def load_json(golden_dir: Path, name: str = "expected.json") -> dict[str, Any]:
     path = golden_dir / name
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data: object = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise ValueError(f"{path}: JSON root must be an object, got {type(data).__name__}")
-    return cast(dict[str, Any], data)
+    return data
 
 
 def load_expected(golden_dir: Path) -> dict[str, Any]:
