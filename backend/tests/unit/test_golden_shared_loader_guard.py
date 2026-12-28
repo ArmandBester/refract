@@ -13,9 +13,10 @@ CHECK_LOADERS = load_guard_check(
 def test_shared_loader_usage_passes(tmp_path: Path) -> None:
     (tmp_path / "golden_checks.py").write_text("import csv\n", encoding="utf-8")
     (tmp_path / "test_ok.py").write_text(
-        "from tests.golden.golden_checks import load_expected, load_table\n\n"
+        "from tests.golden.golden_checks import load_expected, load_json, load_table\n\n"
         "def test_ok(directory) -> None:\n"
         "    load_expected(directory)\n"
+        '    load_json(directory, "parallel_normals.json")\n'
         '    load_table(directory, "input.csv")\n',
         encoding="utf-8",
     )
@@ -59,9 +60,6 @@ def test_direct_other_fixture_read_fails(tmp_path: Path) -> None:
 
 
 def test_direct_csv_import_fails(tmp_path: Path) -> None:
-    (tmp_path / "test_bad.py").write_text(
-        "import csv\n\ndef test_bad(handle) -> None:\n    list(csv.reader(handle))\n",
-        encoding="utf-8",
-    )
+    (tmp_path / "test_bad.py").write_text("import csv\n", encoding="utf-8")
 
     assert CHECK_LOADERS(tmp_path) == ["test_bad.py:1: import csv"]

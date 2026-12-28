@@ -34,6 +34,7 @@ def check_golden_shared_loaders(golden_dir: Path) -> list[str]:
             continue
         relative = path.relative_to(golden_dir)
         tree = ast.parse(path.read_text(encoding="utf-8"))
+        read_lines: set[int] = set()
 
         for node in ast.walk(tree):
             if isinstance(node, ast.Import) and any(
@@ -42,16 +43,10 @@ def check_golden_shared_loaders(golden_dir: Path) -> list[str]:
                 violations.append(f"{relative}:{node.lineno}: import csv")
             elif isinstance(node, ast.ImportFrom) and node.module == "csv":
                 violations.append(f"{relative}:{node.lineno}: from csv import")
+            elif isinstance(node, ast.Call) and _call_name(node) in DIRECT_READ_CALLS:
+                read_lines.add(node.lineno)
 
-        read_lines = sorted(
-            {
-                node.lineno
-                for node in ast.walk(tree)
-                if isinstance(node, ast.Call)
-                and _call_name(node) in DIRECT_READ_CALLS
-            }
-        )
-        for line_number in read_lines:
+        for line_number in sorted(read_lines):
             violations.append(f"{relative}:{line_number}: direct fixture read")
 
     return violations
@@ -62,10 +57,7 @@ def main() -> int:
     violations = check_golden_shared_loaders(golden_dir)
 
     if violations:
-        print(
-            "Golden tests must use tests.golden.golden_checks for fixture "
-            "loading."
-        )
+        print("Golden tests must use tests.golden.golden_checks for fixture loading.")
         print("\n".join(violations))
         return 1
 
