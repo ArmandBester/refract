@@ -73,10 +73,13 @@ def _module_constants(tree: ast.Module) -> dict[str, str]:
 def _fixture_strings(node: ast.AST, constants: dict[str, str]) -> set[str]:
     names: set[str] = set()
     for child in ast.walk(node):
-        if isinstance(child, ast.Constant) and isinstance(child.value, str):
-            names.add(child.value)
-        elif isinstance(child, ast.Name) and child.id in constants:
-            names.add(constants[child.id])
+        value: object = None
+        if isinstance(child, ast.Constant):
+            value = child.value
+        elif isinstance(child, ast.Name):
+            value = constants.get(child.id)
+        if isinstance(value, str):
+            names.add(value)
     return {name for name in names if name.lower().endswith(FIXTURE_SUFFIXES)}
 
 
@@ -307,9 +310,7 @@ def check_golden_fixtures(golden_dir: Path) -> list[str]:
         if used_names is None:
             violations.append(f"{relative}: unused fixture directory")
             continue
-        used_names = (
-            used_names | helper_fixture_names | referenced_names | {"expected.json"}
-        )
+        used_names = used_names | helper_fixture_names | referenced_names | {"expected.json"}
         for fixture_path in sorted(
             [*directory.glob("*.csv"), *directory.glob("*.json")]
         ):
