@@ -92,10 +92,7 @@ def _fixture_refs(value: object) -> set[str]:
     if isinstance(value, dict):
         value = list(value.values())
     if isinstance(value, list):
-        refs: set[str] = set()
-        for item in value:
-            refs.update(_fixture_refs(item))
-        return refs
+        return {ref for item in value for ref in _fixture_refs(item)}
     return set()
 
 
@@ -212,7 +209,6 @@ def check_golden_fixtures(golden_dir: Path) -> list[str]:
             continue
         relative = directory.relative_to(golden_dir)
         expected_path = directory / "expected.json"
-        expected: dict[str, object] | None = None
         referenced_names: set[str] = set()
         if not expected_path.is_file():
             violations.append(f"{relative}: missing expected.json")
