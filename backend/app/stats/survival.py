@@ -17,6 +17,7 @@ import numpy as np
 from scipy import stats
 
 from app.stats.common import AssumptionCheck
+from app.stats.stable_linear_algebra import svd_solve
 from app.stats.survival_models import (
     KaplanMeierCurve,
     KaplanMeierPoint,
@@ -279,12 +280,11 @@ def _log_rank(
     diff = (observed - expected)[:-1]
     covariance = variance[:-1, :-1]
     log_rank: LogRankResult
-    try:
-        solved = np.linalg.solve(covariance, diff)
-        statistic = float(diff @ solved)
-    except np.linalg.LinAlgError:
+    solved = svd_solve(covariance, diff)
+    if solved is None:
         log_rank = unavailable("The log-rank test could not be computed for these data.")
     else:
+        statistic = float(diff @ solved)
         df = num_groups - 1
         if not math.isfinite(statistic) or statistic < 0.0:
             log_rank = unavailable("The log-rank test could not be computed for these data.")

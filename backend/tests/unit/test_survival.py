@@ -335,6 +335,30 @@ def test_survival_trend_unavailable_cases_and_score_errors() -> None:
         SurvivalParams(trend_scores={"A": float("nan")})
 
 
+def test_survival_near_collinear_log_rank_keeps_finite_statistic() -> None:
+    rows: list[list[str | None]] = [["1", "1", "A"]]
+    remaining_a = 99
+    remaining_b = 100
+    time = 1
+    while remaining_a + remaining_b > 0:
+        time += 1
+        deaths_a = min(max(1, remaining_a // 2), remaining_a) if remaining_a > 0 else 0
+        deaths_b = min(max(1, remaining_b // 2), remaining_b) if remaining_b > 0 else 0
+        rows.extend([str(time), "1", "A"] for _ in range(deaths_a))
+        rows.extend([str(time), "1", "B"] for _ in range(deaths_b))
+        remaining_a -= deaths_a
+        remaining_b -= deaths_b
+    rows.append(["1.5", "0", "C"])
+    result = compute_survival(_input(rows), SurvivalParams())
+    log_rank = result.log_rank
+    assert log_rank.available is True
+    assert log_rank.df == 2
+    assert log_rank.statistic is not None
+    assert log_rank.statistic == pytest.approx(0.0074025641785420374)
+    assert log_rank.p_value is not None and math.isfinite(log_rank.p_value)
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
 def test_survival_params_validation_and_json_safety() -> None:
     for kwargs in (
         {"alpha": 0.0},

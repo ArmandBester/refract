@@ -212,7 +212,9 @@ cases <- list(
                      trend_scores = list(Control = 0, Low = 1, High = 3))),
   list(name = "trend_equal_scores", input_file = "three_groups.csv",
        params = list(alpha = 0.05, confidence_level = 0.95,
-                     trend_scores = list(Control = 1, Low = 1, High = 1)))
+                     trend_scores = list(Control = 1, Low = 1, High = 1))),
+  list(name = "near_collinear", input_file = "near_collinear.csv",
+       params = list(alpha = 0.05, confidence_level = 0.95))
 )
 
 out_cases <- lapply(cases, function(case) {

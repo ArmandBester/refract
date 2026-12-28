@@ -6,6 +6,13 @@ Reference implementation: R 4.x `survival` package (`survfit` with
 `conf.type = "log"` and `survdiff` with `rho = 0`). Golden fixture:
 `backend/tests/golden/survival/` with `generate.R`.
 
+The log-rank covariance solve uses the shared SVD helpers in
+`app/stats/stable_linear_algebra.py`. A square covariance matrix is treated as
+rank deficient when its smallest singular value is at or below
+`max(rows, columns) * machine_epsilon * largest_singular_value`. Near-collinear
+covariances above this threshold keep a finite statistic; this is checked by an
+R golden case (`near_collinear.csv`).
+
 ## Table layout
 
 - A Survival table has a `time` column first and an `event` column second.

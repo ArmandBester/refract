@@ -2697,3 +2697,7 @@ panel and trace counts. Result views update their residual plot caption.
   in the golden generator (since `VarCorr()` rounds to 7 significant digits).
   Added a unit test for near-collinear finite standard errors and updated the
   mixed-model doc.
+- Survival analysis now uses the shared SVD helper for the log-rank covariance
+  solve. Added an R golden case with a near-collinear reduced log-rank covariance
+  (`near_collinear.csv`, condition number about 2.1e4), a unit test for the finite
+  statistic, and updated the survival doc.

@@ -52,7 +52,7 @@ def _input(file_name: str) -> SurvivalInput:
 
 def test_survival_golden_against_r() -> None:
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
-    assert len(expected["cases"]) >= 12
+    assert len(expected["cases"]) >= 13
 
     for case in expected["cases"]:
         params = SurvivalParams(**case["params"])
