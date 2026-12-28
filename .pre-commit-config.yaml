@@ -7,3 +7,9 @@ repos:
         language: system
         pass_filenames: false
         files: ^backend/tests/golden/.*\.py$
+      - id: check-golden-fixtures
+        name: Check golden fixture directories
+        entry: python scripts/check_golden_fixtures.py
+        language: system
+        pass_filenames: false
+        files: ^backend/tests/golden/

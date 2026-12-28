@@ -59,6 +59,8 @@ jobs:
         run: uv run ruff format --check tests/golden
       - name: Block direct csv imports in golden tests
         run: python3 ../scripts/check_golden_shared_loaders.py
+      - name: Check golden fixture directories
+        run: python3 ../scripts/check_golden_fixtures.py
       - name: Mypy strict on golden tests
         run: uv run mypy --strict --explicit-package-bases tests/golden
       - uses: r-lib/actions/setup-r@v2
