@@ -15,13 +15,14 @@ CHECK_FIXTURES = load_guard_check(
 def _write_fixture(
     golden_dir: Path,
     *,
-    expected: str | None = '{"cases": [{"name": "default"}]}',
+    expected: str | None = '{"cases": [{"name": "default", "input_file": "input.csv"}]}',
 ) -> None:
     fixture = golden_dir / "sample"
     fixture.mkdir()
     if expected is not None:
         (fixture / "expected.json").write_text(expected, encoding="utf-8")
     (fixture / "input.csv").write_text("X\n1\n", encoding="utf-8")
+    _write_test_file(golden_dir, "load_table(GOLDEN_DIR)")
 
 
 def _write_test_file(tmp_path: Path, body: str) -> None:
@@ -52,7 +53,7 @@ def test_missing_expected_json_fails(tmp_path: Path) -> None:
 
 
 def test_missing_input_csv_fails(tmp_path: Path) -> None:
-    _write_fixture(tmp_path)
+    _write_fixture(tmp_path, expected='{"cases": [{"name": "default"}]}')
     (tmp_path / "sample" / "input.csv").unlink()
 
     assert CHECK_FIXTURES(tmp_path) == ["sample: missing input CSV"]
@@ -102,6 +103,7 @@ def test_invalid_expected_json_shape_fails(tmp_path: Path, expected: str, messag
 def test_invalid_named_json_fixture_fails(tmp_path: Path) -> None:
     _write_fixture(tmp_path)
     (tmp_path / "sample" / "parallel_normals.json").write_text("[]", encoding="utf-8")
+    _write_test_file(tmp_path, 'load_json(GOLDEN_DIR, "parallel_normals.json")')
 
     assert CHECK_FIXTURES(tmp_path) == [
         "sample: JSON root in parallel_normals.json must be an object"
@@ -122,6 +124,27 @@ def test_empty_csv_fails(tmp_path: Path) -> None:
     (tmp_path / "sample" / "input.csv").write_text("", encoding="utf-8")
 
     assert CHECK_FIXTURES(tmp_path) == ["sample: empty CSV input.csv"]
+
+
+@pytest.mark.parametrize(
+    ("file_name", "content"),
+    [
+        ("extra.csv", "X\n1\n"),
+        ("extra.json", "{}"),
+    ],
+)
+def test_unused_fixture_file_fails(tmp_path: Path, file_name: str, content: str) -> None:
+    _write_fixture(tmp_path)
+    (tmp_path / "sample" / file_name).write_text(content, encoding="utf-8")
+
+    assert CHECK_FIXTURES(tmp_path) == [f"sample: unused fixture file {file_name}"]
+
+
+def test_unused_fixture_directory_fails(tmp_path: Path) -> None:
+    _write_fixture(tmp_path)
+    (tmp_path / "test_sample_golden.py").unlink()
+
+    assert CHECK_FIXTURES(tmp_path) == ["sample: unused fixture directory"]
 
 
 @pytest.mark.parametrize(

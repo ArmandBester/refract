@@ -39,6 +39,31 @@ def _test_fixture_names(tree: ast.Module) -> list[str]:
     )
 
 
+def _call_name(node: ast.Call) -> str | None:
+    if isinstance(node.func, ast.Name):
+        return node.func.id
+    if isinstance(node.func, ast.Attribute):
+        return node.func.attr
+    return None
+
+
+def _default_fixture_names(tree: ast.Module) -> set[str]:
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        if any(keyword.arg == "name" for keyword in node.keywords):
+            continue
+        if len(node.args) > 1:
+            continue
+        call_name = _call_name(node)
+        if call_name in {"load_table", "load_rows"}:
+            names.add("input.csv")
+        elif call_name in {"load_expected", "load_json"}:
+            names.add("expected.json")
+    return names
+
+
 def _csv_refs(value: object) -> set[str]:
     if isinstance(value, str):
         return {value} if value.lower().endswith(".csv") else set()
@@ -134,12 +159,37 @@ def _csv_violations(path: Path, relative: Path) -> list[str]:
 
 def check_golden_fixtures(golden_dir: Path) -> list[str]:
     violations: list[str] = []
+    fixture_usage: dict[str, set[str]] = {}
+
+    for test_path in sorted(golden_dir.glob("test_*.py")):
+        relative = test_path.relative_to(golden_dir)
+        tree = ast.parse(test_path.read_text(encoding="utf-8"))
+        fixture_dir_name = _fixture_dir_name(tree)
+        if fixture_dir_name is None:
+            violations.append(f"{relative}: missing GOLDEN_DIR")
+            continue
+        fixture_dir = golden_dir / fixture_dir_name
+        if not fixture_dir.is_dir():
+            violations.append(
+                f"{relative}: missing fixture directory {fixture_dir_name}/"
+            )
+            continue
+        named_fixtures = _test_fixture_names(tree)
+        fixture_usage.setdefault(fixture_dir_name, set()).update(named_fixtures)
+        fixture_usage[fixture_dir_name].update(_default_fixture_names(tree))
+        for fixture_file in named_fixtures:
+            if not (fixture_dir / fixture_file).is_file():
+                violations.append(
+                    f"{relative}: missing fixture {fixture_file} in {fixture_dir_name}/"
+                )
 
     for directory in sorted(path for path in golden_dir.iterdir() if path.is_dir()):
         if directory.name == "__pycache__":
             continue
         relative = directory.relative_to(golden_dir)
         expected_path = directory / "expected.json"
+        expected: dict[str, object] | None = None
+        csv_names: set[str] = set()
         if not expected_path.is_file():
             violations.append(f"{relative}: missing expected.json")
         else:
@@ -147,7 +197,8 @@ def check_golden_fixtures(golden_dir: Path) -> list[str]:
             violations.extend(json_violations)
             if expected is not None:
                 violations.extend(_expected_shape_violations(relative, expected))
-                for csv_name in sorted(_csv_refs(expected)):
+                csv_names = _csv_refs(expected)
+                for csv_name in sorted(csv_names):
                     if not (directory / csv_name).is_file():
                         violations.append(
                             f"{relative}: missing referenced CSV {csv_name}"
@@ -165,23 +216,17 @@ def check_golden_fixtures(golden_dir: Path) -> list[str]:
         if not csv_paths:
             violations.append(f"{relative}: missing input CSV")
 
-    for test_path in sorted(golden_dir.glob("test_*.py")):
-        relative = test_path.relative_to(golden_dir)
-        tree = ast.parse(test_path.read_text(encoding="utf-8"))
-        fixture_dir_name = _fixture_dir_name(tree)
-        if fixture_dir_name is None:
-            violations.append(f"{relative}: missing GOLDEN_DIR")
+        used_names = fixture_usage.get(directory.name)
+        if used_names is None:
+            violations.append(f"{relative}: unused fixture directory")
             continue
-        fixture_dir = golden_dir / fixture_dir_name
-        if not fixture_dir.is_dir():
-            violations.append(
-                f"{relative}: missing fixture directory {fixture_dir_name}/"
-            )
-            continue
-        for fixture_file in _test_fixture_names(tree):
-            if not (fixture_dir / fixture_file).is_file():
+        used_names = used_names | csv_names | {"expected.json"}
+        for fixture_path in sorted(
+            [*directory.glob("*.csv"), *directory.glob("*.json")]
+        ):
+            if fixture_path.name not in used_names:
                 violations.append(
-                    f"{relative}: missing fixture {fixture_file} in {fixture_dir_name}/"
+                    f"{relative}: unused fixture file {fixture_path.name}"
                 )
 
     return violations
