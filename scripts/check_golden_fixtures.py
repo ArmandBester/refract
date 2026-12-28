@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail when a golden fixture directory is missing required files."""
+"""Fail when golden fixture data is missing or incomplete."""
 
 import ast
 import json
@@ -11,47 +11,44 @@ def _last_string(node: ast.AST) -> str | None:
         return node.value
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
         right = _last_string(node.right)
-        if right is not None:
-            return right
-        return _last_string(node.left)
+        return right if right is not None else _last_string(node.left)
     return None
 
 
 def _fixture_dir_name(tree: ast.Module) -> str | None:
     for node in tree.body:
-        if isinstance(node, ast.Assign) and any(
-            isinstance(target, ast.Name) and target.id == "GOLDEN_DIR"
-            for target in node.targets
+        if (
+            isinstance(node, ast.Assign)
+            and isinstance(node.targets[0], ast.Name)
+            and node.targets[0].id == "GOLDEN_DIR"
         ):
             return _last_string(node.value)
     return None
 
 
 def _csv_names(tree: ast.Module) -> list[str]:
-    names = {
-        node.value
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Constant)
-        and isinstance(node.value, str)
-        and node.value.lower().endswith(".csv")
-    }
-    return sorted(names)
+    return sorted(
+        {
+            node.value
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and node.value.lower().endswith(".csv")
+        }
+    )
 
 
-def referenced_csvs(value: object) -> list[str]:
+def _csv_refs(value: object) -> set[str]:
     if isinstance(value, str):
-        return [value] if value.lower().endswith(".csv") else []
-    if isinstance(value, list):
-        refs: list[str] = []
-        for item in value:
-            refs.extend(referenced_csvs(item))
-        return refs
+        return {value} if value.lower().endswith(".csv") else set()
     if isinstance(value, dict):
-        refs = []
-        for item in value.values():
-            refs.extend(referenced_csvs(item))
+        value = list(value.values())
+    if isinstance(value, list):
+        refs: set[str] = set()
+        for item in value:
+            refs.update(_csv_refs(item))
         return refs
-    return []
+    return set()
 
 
 def main() -> int:
@@ -68,31 +65,31 @@ def main() -> int:
             violations.append(f"{relative}: missing expected.json")
         else:
             expected = json.loads(expected_path.read_text(encoding="utf-8"))
-            for csv_name in sorted(set(referenced_csvs(expected))):
+            for csv_name in sorted(_csv_refs(expected)):
                 if not (directory / csv_name).is_file():
                     violations.append(f"{relative}: missing referenced CSV {csv_name}")
         if not any(directory.glob("*.csv")):
             violations.append(f"{relative}: missing input CSV")
 
     for test_path in sorted(golden_dir.glob("test_*.py")):
+        relative = test_path.relative_to(root)
         tree = ast.parse(test_path.read_text(encoding="utf-8"))
         fixture_name = _fixture_dir_name(tree)
         if fixture_name is None:
-            violations.append(f"{test_path.relative_to(root)}: missing GOLDEN_DIR")
+            violations.append(f"{relative}: missing GOLDEN_DIR")
             continue
         fixture_dir = golden_dir / fixture_name
+        if not fixture_dir.is_dir():
+            violations.append(f"{relative}: missing fixture directory {fixture_name}/")
+            continue
         for csv_name in _csv_names(tree):
             if not (fixture_dir / csv_name).is_file():
                 violations.append(
-                    f"{test_path.relative_to(root)}: missing CSV {csv_name} "
-                    f"in {fixture_name}/"
+                    f"{relative}: missing CSV {csv_name} in {fixture_name}/"
                 )
 
     if violations:
-        print(
-            "Golden fixture directories must contain expected.json and all "
-            "referenced CSV inputs."
-        )
+        print("Golden fixture data is missing or incomplete.")
         print("\n".join(violations))
         return 1
 
