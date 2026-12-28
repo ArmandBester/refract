@@ -12,6 +12,7 @@ from app.stats.cox import (
     CoxParams,
     compute_cox,
 )
+from app.stats.cox_fit import CoxFitError, fit_cox
 from app.stats.survival import SurvivalColumn, SurvivalInput, SurvivalParams, compute_survival
 
 
@@ -367,3 +368,24 @@ def test_survival_analysis_ignores_covariate_columns() -> None:
     assert [curve.group for curve in result.curves] == ["A", "B"]
     assert result.log_rank.available is True
     assert result.rows.missing_rows == 0
+
+
+def test_fit_cox_raises_on_degenerate_real_data() -> None:
+    import numpy as np
+
+    time = np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+    event = np.array([1, 0, 1, 0, 1, 0])
+
+    # Collinear covariates: one column is an exact multiple of the other.
+    collinear = np.array(
+        [[1.0, 2.0], [3.0, 6.0], [4.0, 8.0], [5.0, 10.0], [2.0, 4.0], [6.0, 12.0]]
+    )
+    with pytest.raises(CoxFitError):
+        fit_cox(collinear, time, event, "efron")
+
+    # Non-finite design matrix.
+    non_finite = np.array(
+        [[1.0, 2.0], [3.0, float("nan")], [4.0, 8.0], [5.0, 10.0], [2.0, 4.0], [6.0, 12.0]]
+    )
+    with pytest.raises(CoxFitError):
+        fit_cox(non_finite, time, event, "efron")

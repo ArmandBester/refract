@@ -367,3 +367,27 @@ def test_fit_returns_unavailable_for_non_finite_input() -> None:
     response = np.array([1.0, 2.0, 3.0, 4.0])
     fit = fit_multiple_linear(predictors, response, 0.95)
     assert fit.available is False
+
+
+def test_fit_returns_unavailable_for_collinear_predictors() -> None:
+    import numpy as np
+
+    from app.stats.multiple_linear_regression_fit import fit_multiple_linear
+
+    predictors = np.array([[1.0, 2.0], [3.0, 6.0], [5.0, 10.0], [7.0, 14.0]])
+    response = np.array([1.0, 2.0, 3.0, 4.0])
+    fit = fit_multiple_linear(predictors, response, 0.95)
+    assert fit.available is False
+    assert fit.note is not None and "collinear" in fit.note
+
+
+def test_fit_returns_unavailable_for_zero_variance_predictor() -> None:
+    import numpy as np
+
+    from app.stats.multiple_linear_regression_fit import fit_multiple_linear
+
+    predictors = np.array([[1.0, 5.0], [2.0, 5.0], [3.0, 5.0], [4.0, 5.0]])
+    response = np.array([1.0, 2.0, 3.0, 4.0])
+    fit = fit_multiple_linear(predictors, response, 0.95)
+    assert fit.available is False
+    assert fit.note is not None and "zero variance" in fit.note

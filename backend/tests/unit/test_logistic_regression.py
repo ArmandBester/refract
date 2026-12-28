@@ -383,3 +383,15 @@ def test_fit_returns_unavailable_for_non_finite_input() -> None:
     response = np.array([0, 1, 0, 1])
     fit = fit_logistic(design, response)
     assert fit.available is False
+
+
+def test_fit_returns_unavailable_for_collinear_input() -> None:
+    import numpy as np
+
+    from app.stats.logistic_regression_fit import fit_logistic
+
+    design = np.array([[1.0, 2.0], [3.0, 6.0], [5.0, 10.0], [7.0, 14.0], [9.0, 18.0]])
+    response = np.array([0, 1, 0, 1, 0])
+    fit = fit_logistic(design, response)
+    assert fit.available is False
+    assert fit.note is not None and "collinear" in fit.note
