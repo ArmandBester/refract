@@ -16,7 +16,7 @@ from tests.golden.golden_shapes import csv_shape_error, json_shape_error  # noqa
 
 FIXTURE_SUFFIXES = (".csv", ".json")
 INPUT_SUFFIXES = (".csv", ".json", ".tsv", ".txt")
-LOADER_CALLS = {"load_table", "load_rows", "load_json"}
+LOADER_CALLS = {"load_table", "load_rows", "load_json", "load_expected"}
 _R_STRING_LITERAL = re.compile(
     r"""#.*|"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'"""
 )
@@ -106,6 +106,13 @@ def _fixture_names(tree: ast.Module, constants: dict[str, str]) -> list[str]:
         ):
             names.update(_fixture_strings(node.right, constants))
     return sorted(names)
+
+
+def _uses_shared_loader(tree: ast.Module) -> bool:
+    return any(
+        isinstance(node, ast.Call) and _call_name(node) in LOADER_CALLS
+        for node in ast.walk(tree)
+    )
 
 
 def _uses_default_input(tree: ast.Module) -> bool:
@@ -260,6 +267,8 @@ def check_golden_fixtures(golden_dir: Path) -> list[str]:
                 f"{relative}: missing fixture directory {fixture_dir_name}/"
             )
             continue
+        if not _uses_shared_loader(tree):
+            violations.append(f"{relative}: missing shared loader call")
         used_names = fixture_usage.setdefault(fixture_dir_name, set())
         used_names.update(named_fixtures)
         if _uses_default_input(tree):

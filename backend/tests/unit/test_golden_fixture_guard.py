@@ -218,9 +218,29 @@ def test_missing_constant_fixture_fails(tmp_path: Path, assignment: str) -> None
     ]
 
 
+def test_test_file_without_loader_call_fails(tmp_path: Path) -> None:
+    _write_fixture(tmp_path)
+    (tmp_path / "test_sample_golden.py").write_text(
+        'from pathlib import Path\n\nGOLDEN_DIR = Path(__file__).parent / "sample"\n',
+        encoding="utf-8",
+    )
+
+    assert CHECK_FIXTURES(tmp_path) == ["test_sample_golden.py: missing shared loader call"]
+
+
+def test_load_expected_counts_as_shared_loader(tmp_path: Path) -> None:
+    _write_fixture(tmp_path)
+    _write_test_file(tmp_path, "load_expected(GOLDEN_DIR)")
+
+    assert CHECK_FIXTURES(tmp_path) == []
+
+
 def test_fixture_name_in_test_message_is_ignored(tmp_path: Path) -> None:
     _write_fixture(tmp_path)
-    _write_test_file(tmp_path, 'print("missing.csv", "missing.json")')
+    _write_test_file(
+        tmp_path,
+        'load_table(GOLDEN_DIR)\n    print("missing.csv", "missing.json")',
+    )
 
     assert CHECK_FIXTURES(tmp_path) == []
 
@@ -229,21 +249,24 @@ def test_path_join_fixture_name_counts_as_used(tmp_path: Path) -> None:
     _write_fixture(tmp_path)
     (tmp_path / "sample" / "extra.csv").write_text("X\n1\n", encoding="utf-8")
     _write_generator(tmp_path, "input.csv", "extra.csv")
-    _write_test_file(tmp_path, 'path = GOLDEN_DIR / "extra.csv"')
+    _write_test_file(tmp_path, 'load_table(GOLDEN_DIR)\n    path = GOLDEN_DIR / "extra.csv"')
 
     assert CHECK_FIXTURES(tmp_path) == []
 
 
 def test_non_fixture_path_join_is_ignored(tmp_path: Path) -> None:
     _write_fixture(tmp_path)
-    _write_test_file(tmp_path, 'path = Path(tmp_path) / "output.csv"')
+    _write_test_file(
+        tmp_path,
+        'load_table(GOLDEN_DIR)\n    path = Path(tmp_path) / "output.csv"',
+    )
 
     assert CHECK_FIXTURES(tmp_path) == []
 
 
 def test_missing_path_join_fixture_fails(tmp_path: Path) -> None:
     _write_fixture(tmp_path)
-    _write_test_file(tmp_path, 'path = GOLDEN_DIR / "missing.csv"')
+    _write_test_file(tmp_path, 'load_table(GOLDEN_DIR)\n    path = GOLDEN_DIR / "missing.csv"')
 
     assert CHECK_FIXTURES(tmp_path) == [
         "test_sample_golden.py: missing fixture missing.csv in sample/"

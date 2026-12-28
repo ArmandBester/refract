@@ -2768,3 +2768,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Helper fixture usage guard. Extended `scripts/check_golden_fixtures.py` to scan all golden Python files, not only `test_*.py`, and to resolve module-level string constants used as fixture names. Helper fixture names now count as used, and constants are checked like literal fixture names. Added focused guard tests for helper and constant references. Both guard scripts and focused tests passed.
 
 - Slice: Generator CSV coverage guard. Extended `scripts/check_golden_fixtures.py` so every CSV in a fixture directory must be read by that directory's `generate.R`. Added a focused guard test for an unread CSV and updated fixture test setup. Both guard scripts and focused tests passed.
+
+- Slice: Golden test loader guard. Extended `scripts/check_golden_fixtures.py` so every golden `test_*.py` file must call a shared loader, not only define `GOLDEN_DIR`, and added `load_expected` to the loader calls. Added focused guard tests. Both guard scripts and focused tests passed.
