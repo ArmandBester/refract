@@ -87,7 +87,7 @@ def test_repeated_measures_two_way_anova_golden_against_r() -> None:
     """Compare mixed repeated-measures two-way ANOVA results with base R."""
     rows = _load_input()
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
-    assert len(expected["cases"]) >= 10
+    assert len(expected["cases"]) >= 11
 
     for case in expected["cases"]:
         params = RepeatedMeasuresTwoWayAnovaParams(**case["params"])

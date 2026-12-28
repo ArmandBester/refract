@@ -128,7 +128,14 @@ With two Factor B levels, sphericity holds automatically: Mauchly's test is
 marked not applicable, both epsilons are `1`, and the corrected p-values equal
 the uncorrected p-values. For three or more Factor B levels, diagnostics require
 more error degrees of freedom than conditions (`N - a >= b`) and a
-positive-definite contrast covariance matrix. Otherwise they are reported as
+positive-definite contrast covariance matrix. The contrast basis uses a reduced
+QR decomposition. Calculation stops with an unavailable result if the basis or
+triangular diagonal is not finite, the triangular diagonal is rank deficient
+(smallest entry at or below `1e-12` times the largest), or any contrast
+covariance value is not finite. The symmetric eigenvalue decomposition must
+succeed with finite eigenvalues. A smallest eigenvalue at or below `1e-12`
+times the largest marks the matrix as singular. Near-collinear contrasts above
+this rank threshold stay computable. Otherwise diagnostics are reported as
 unavailable with a clear note. Mauchly's p-value is an approximation; a
 non-significant result does not prove sphericity, so epsilon estimates and
 corrected p-values are always reported.
@@ -167,7 +174,10 @@ endpoint; see
   design, an unbalanced 2x2 design, the same design with alpha 0.01, a 2x4
   sphericity violation, missing and non-numeric rows, negative values, zero
   within error variance, zero between error variance, a single subject per
-  group, and three Factor A groups with two Factor B levels.
+  group, three Factor A groups with two Factor B levels, and a near-collinear
+  sphericity case (one Factor B condition almost an exact linear combination
+  of the other three, smallest-to-largest contrast eigenvalue ratio about
+  `2.7e-7`).
 - The R generator computes F, df, and p from base R
   `aov(y ~ A * B + Error(subject))`; Mauchly's W and p-value from base R
   `stats::mauchly.test(lm(cbind(B1..Bb) ~ A), X = ~1)`; and Greenhouse-Geisser

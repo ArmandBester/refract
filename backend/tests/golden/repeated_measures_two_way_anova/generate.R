@@ -125,6 +125,9 @@ empty_sphericity <- function(note) {
 
 sphericity_result <- function(Y_list, group_sizes, a, b, N, f_b, p_b, f_ab, p_ab,
                               df_b, df_ab, df_err, error_zero_within) {
+  singular <- function() empty_sphericity(
+    "Contrast covariance matrix is singular; sphericity diagnostics are not computable."
+  )
   if (b == 2L) {
     corr <- function(p) {
       list(
@@ -155,9 +158,7 @@ sphericity_result <- function(Y_list, group_sizes, a, b, N, f_b, p_b, f_ab, p_ab
     ))
   }
   if (error_zero_within) {
-    return(empty_sphericity(
-      "Contrast covariance matrix is singular; sphericity diagnostics are not computable."
-    ))
+    return(singular())
   }
   S <- matrix(0, b, b)
   for (gi in seq_len(a)) {
@@ -167,24 +168,36 @@ sphericity_result <- function(Y_list, group_sizes, a, b, N, f_b, p_b, f_ab, p_ab
   }
   S <- S / dfw
   base <- diag(b)[, -1, drop = FALSE] - diag(b)[, 1]
-  C <- qr.Q(qr(base))
+  qr_result <- qr(base)
+  C <- qr.Q(qr_result)
+  diag_R <- abs(diag(qr.R(qr_result)))
+  if (any(!is.finite(C)) || any(!is.finite(diag_R)) ||
+      min(diag_R) <= max(diag_R) * 1e-12) {
+    return(singular())
+  }
+  d <- b - 1L
   Sc <- t(C) %*% S %*% C
   Sc <- (Sc + t(Sc)) / 2
-  ev <- pmax(eigen(Sc, symmetric = TRUE, only.values = TRUE)$values, 0)
-  d <- b - 1L
+  if (any(!is.finite(Sc))) {
+    return(singular())
+  }
+  eigen_result <- tryCatch(
+    eigen(Sc, symmetric = TRUE, only.values = TRUE),
+    error = function(e) NULL
+  )
+  if (is.null(eigen_result) || any(!is.finite(eigen_result$values))) {
+    return(singular())
+  }
+  ev <- pmax(eigen_result$values, 0)
   max_ev <- max(ev)
   if (!is.finite(max_ev) || max_ev <= 0 || min(ev) <= max_ev * 1e-12) {
-    return(empty_sphericity(
-      "Contrast covariance matrix is singular; sphericity diagnostics are not computable."
-    ))
+    return(singular())
   }
   trace <- sum(ev)
   trace_sq <- sum(ev^2)
   det_val <- prod(ev)
   if (!is.finite(trace) || trace <= 0 || !is.finite(det_val) || det_val <= 0) {
-    return(empty_sphericity(
-      "Contrast covariance matrix is singular; sphericity diagnostics are not computable."
-    ))
+    return(singular())
   }
   gg <- trace^2 / (d * trace_sq)
   gg <- min(1, max(1 / d, gg))
@@ -696,6 +709,12 @@ cases <- list(
     "three_between_groups_3x2", "grouped",
     list(gb("G1", c("T1B1", "T1B2")), gb("G2", c("T2B1", "T2B2")),
          gb("G3", c("T3B1", "T3B2"))),
+    base_params()
+  ),
+  rm2_case(
+    "near_collinear_sphericity", "grouped",
+    list(gb("G1", c("NC1B1", "NC1B2", "NC1B3", "NC1B4")),
+         gb("G2", c("NC2B1", "NC2B2", "NC2B3", "NC2B4"))),
     base_params()
   )
 )

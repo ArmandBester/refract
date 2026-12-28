@@ -2708,3 +2708,5 @@ panel and trace counts. Result views update their residual plot caption.
   (one condition almost an exact linear combination of the other three,
   smallest-to-largest contrast eigenvalue ratio about `2.8e-7`), a unit test for
   finite sphericity values, and updated the repeated-measures ANOVA doc.
+
+- Slice: Rank-aware repeated-measures two-way ANOVA sphericity. Applied the same compact QR finite/rank checks, guarded `eigvalsh`, and shared `singular()` helper as the one-way repeated-measures ANOVA slice to `repeated_measures_two_way_anova.py` and its R generator. Added the `near_collinear_sphericity` golden case (2x4, smallest-to-largest contrast eigenvalue ratio about `2.7e-7`) and a unit test; raised golden case count to `>= 11`. Updated `docs/stats/repeated-measures-two-way-anova.md`.
