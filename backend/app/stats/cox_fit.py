@@ -136,6 +136,7 @@ def fit_cox(
             step = svd_solve(information, gradient)
             if step is None:
                 raise CoxFitError("Singular Cox information matrix.")
+            if not np.all(np.isfinite(step)):
                 raise CoxFitError("Non-finite Cox step.")
             scale = 1.0
             new_beta = beta + step
