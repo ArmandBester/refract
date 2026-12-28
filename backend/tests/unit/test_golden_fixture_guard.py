@@ -91,7 +91,10 @@ def test_invalid_expected_json_fails(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("expected", "message"),
     [
-        ("[]", "sample: JSON root in expected.json must be an object"),
+        (
+            "[]",
+            "sample/expected.json: JSON root must be an object, got list",
+        ),
         ('{"cases": {}}', "sample: expected.json cases must be a list"),
         ('{"cases": []}', "sample: expected.json has no cases"),
         ('{"cases": [1]}', "sample: expected.json case 1 must be an object"),
@@ -117,7 +120,7 @@ def test_invalid_named_json_fixture_fails(tmp_path: Path) -> None:
     _write_test_file(tmp_path, 'load_json(GOLDEN_DIR, "parallel_normals.json")')
 
     assert CHECK_FIXTURES(tmp_path) == [
-        "sample: JSON root in parallel_normals.json must be an object"
+        "sample/parallel_normals.json: JSON root must be an object, got list"
     ]
 
 
@@ -157,7 +160,7 @@ def test_uneven_csv_row_fails(tmp_path: Path) -> None:
     (tmp_path / "sample" / "input.csv").write_text("X,Y\n1\n", encoding="utf-8")
 
     assert CHECK_FIXTURES(tmp_path) == [
-        "sample: CSV input.csv row 2 has 1 column, expected 2 columns"
+        "sample/input.csv: row 2 has the wrong number of columns: 1 instead of 2"
     ]
 
 
@@ -165,7 +168,7 @@ def test_empty_csv_fails(tmp_path: Path) -> None:
     _write_fixture(tmp_path)
     (tmp_path / "sample" / "input.csv").write_text("", encoding="utf-8")
 
-    assert CHECK_FIXTURES(tmp_path) == ["sample: empty CSV input.csv"]
+    assert CHECK_FIXTURES(tmp_path) == ["sample/input.csv: CSV file is empty"]
 
 
 @pytest.mark.parametrize(

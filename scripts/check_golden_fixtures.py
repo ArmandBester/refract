@@ -3,11 +3,29 @@
 
 import ast
 import csv
+import importlib.util
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 FIXTURE_SUFFIXES = (".csv", ".json")
 LOADER_CALLS = {"load_table", "load_rows", "load_json"}
+
+
+def _load_shape_rules() -> tuple[
+    Callable[[list[list[str]], str], str | None],
+    Callable[[object, str], str | None],
+]:
+    path = Path(__file__).resolve().parents[1] / "backend" / "tests" / "golden" / "golden_shapes.py"
+    spec = importlib.util.spec_from_file_location("golden_shapes", path)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.csv_shape_error, module.json_shape_error
+
+
+csv_shape_error, json_shape_error = _load_shape_rules()
 
 
 def _last_string(node: ast.AST) -> str | None:
@@ -112,8 +130,10 @@ def _load_json_object(
                 f"line {error.lineno}, column {error.colno}: {error.msg}"
             )
         ]
-    if not isinstance(data, dict):
-        return None, [f"{relative}: JSON root in {path.name} must be an object"]
+    error = json_shape_error(data, f"{relative}/{path.name}")
+    if error is not None:
+        return None, [error]
+    assert isinstance(data, dict)
     return data, []
 
 
@@ -152,28 +172,14 @@ def _expected_shape_violations(
     return violations
 
 
-def _column_count(count: int) -> str:
-    return f"{count} column" if count == 1 else f"{count} columns"
-
-
 def _csv_violations(path: Path, relative: Path) -> list[str]:
     try:
         with path.open(newline="", encoding="utf-8") as handle:
             rows = list(csv.reader(handle))
     except (OSError, UnicodeDecodeError, csv.Error) as error:
         return [f"{relative}: cannot read CSV {path.name}: {error}"]
-    if not rows:
-        return [f"{relative}: empty CSV {path.name}"]
-    width = len(rows[0])
-    for row_number, row in enumerate(rows[1:], start=2):
-        if len(row) != width:
-            return [
-                (
-                    f"{relative}: CSV {path.name} row {row_number} has "
-                    f"{_column_count(len(row))}, expected {_column_count(width)}"
-                )
-            ]
-    return []
+    error = csv_shape_error(rows, f"{relative}/{path.name}")
+    return [error] if error is not None else []
 
 
 def check_golden_fixtures(golden_dir: Path) -> list[str]:

@@ -7,6 +7,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from tests.golden.golden_shapes import csv_shape_error, json_shape_error
+
 
 def load_table(
     golden_dir: Path, name: str = "input.csv"
@@ -14,16 +16,11 @@ def load_table(
     path = golden_dir / name
     with path.open(newline="", encoding="utf-8") as handle:
         rows = list(csv.reader(handle))
-    if not rows or not rows[0]:
-        raise ValueError(f"{path}: CSV file is empty")
-    expected_width = len(rows[0])
+    error = csv_shape_error(rows, str(path))
+    if error is not None:
+        raise ValueError(error)
     normalized_rows: list[list[str | None]] = []
-    for row_number, row in enumerate(rows[1:], start=2):
-        if len(row) != expected_width:
-            raise ValueError(
-                f"{path}: row {row_number} has the wrong number of columns: "
-                f"{len(row)} instead of {expected_width}"
-            )
+    for row in rows[1:]:
         normalized_rows.append([cell or None for cell in row])
     return rows[0], normalized_rows
 
@@ -35,8 +32,10 @@ def load_rows(golden_dir: Path, name: str = "input.csv") -> list[list[str | None
 def load_json(golden_dir: Path, name: str = "expected.json") -> dict[str, Any]:
     path = golden_dir / name
     data: object = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict):
-        raise ValueError(f"{path}: JSON root must be an object, got {type(data).__name__}")
+    error = json_shape_error(data, str(path))
+    if error is not None:
+        raise ValueError(error)
+    assert isinstance(data, dict)
     return data
 
 

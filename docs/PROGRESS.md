@@ -2756,3 +2756,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Broader shared-loader guard. Extended `scripts/check_golden_shared_loaders.py` to catch `read_*` methods, extra NumPy and SciPy readers, reader imports, helper references, and `getattr` reader calls. Added a named `EXEMPTIONS` map keyed by relative file and read name, with focused tests. Unit tests and both guard scripts passed.
 
 - Slice: Shared loader shape checks. Extended `backend/tests/golden/golden_checks.py` so `load_table` rejects empty and uneven CSV files and `load_json` rejects non-object JSON roots, with the file path in each error. Added focused loader tests and verified the golden suite. Unit tests, golden suite, and mypy passed.
+
+- Slice: Shared golden shape rules. Moved the CSV non-empty and row-width rules and the JSON object-root rule into `backend/tests/golden/golden_shapes.py`. Both `scripts/check_golden_fixtures.py` and `backend/tests/golden/golden_checks.py` now call these helpers, so guard and loader checks share one set of messages. Updated focused guard tests. Unit tests and both guards passed.
