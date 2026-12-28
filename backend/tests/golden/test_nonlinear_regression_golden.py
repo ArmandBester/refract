@@ -17,10 +17,9 @@ from app.stats.nonlinear_regression_models import (
     NonlinearRegressionInput,
     NonlinearRegressionParams,
 )
-from tests.golden.golden_checks import load_table
+from tests.golden.golden_checks import assert_close, load_rows, load_table
 from tests.golden.nonlinear_golden_checks import (
     assert_band,
-    assert_close,
     assert_curve,
     assert_diagnostics,
     assert_graph_band,
@@ -30,7 +29,6 @@ from tests.golden.nonlinear_golden_checks import (
     assert_residual_points,
     assert_rout,
     assert_trace_points,
-    load_rows,
 )
 
 GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden" / "nonlinear_regression"

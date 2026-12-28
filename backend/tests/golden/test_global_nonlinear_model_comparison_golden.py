@@ -15,9 +15,8 @@ from app.stats.nonlinear_regression_models import (
     NonlinearRegressionColumn,
     NonlinearRegressionInput,
 )
-from tests.golden.golden_checks import load_table
+from tests.golden.golden_checks import assert_close, load_table
 from tests.golden.nonlinear_golden_checks import (
-    assert_close,
     assert_curve,
     assert_parameters,
     assert_trace_points,

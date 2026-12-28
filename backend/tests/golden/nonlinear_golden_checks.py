@@ -2,8 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from tests.golden.golden_checks import assert_close as assert_close
-from tests.golden.golden_checks import load_rows as load_rows
+from tests.golden.golden_checks import assert_close
 from tests.golden.residual_plot_checks import (
     assert_order_trace,
     assert_qq_trace,
