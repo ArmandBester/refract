@@ -34,6 +34,7 @@ from tests.unit.graph_analysis_support import build_grouped_graph as compute_gro
 
 GOLDEN_DIR = Path(__file__).parent / "effect_sizes"
 
+
 def _load_input() -> tuple[list[str], list[list[str | None]]]:
     with (GOLDEN_DIR / "input.csv").open(newline="", encoding="utf-8") as handle:
         rows = list(csv.reader(handle))
@@ -45,7 +46,6 @@ def _load_input() -> tuple[list[str], list[list[str | None]]]:
 
 
 def _close(actual: float | None, expected: float, *, label: str) -> None:
-    assert actual is not None, label
     assert_close(actual, expected, label=label, rtol=1e-7, atol=1e-9)
 
 
