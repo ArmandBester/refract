@@ -63,7 +63,6 @@ jobs:
         with:
           r-version: '4.6.2'
       - name: Install R packages for golden generators
-        working-directory: ${{ github.workspace }}
         run: |
           Rscript -e 'install.packages(c("mcr", "multcomp", "dunn.test", "emmeans", "pROC"), repos = "https://cloud.r-project.org")'
       - name: Check golden generators and run full golden suite
