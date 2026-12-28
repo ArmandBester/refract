@@ -31,7 +31,7 @@ def _write_fixture(
     fixture.mkdir()
     if expected is not None:
         (fixture / "expected.json").write_text(expected, encoding="utf-8")
-    (fixture / "generate.R").write_text('cat("generate")\n', encoding="utf-8")
+    (fixture / "generate.R").write_text('read.csv("input.csv")\n', encoding="utf-8")
     (fixture / "input.csv").write_text("X\n1\n", encoding="utf-8")
     _write_test_file(golden_dir, "load_table(GOLDEN_DIR)")
 
@@ -57,7 +57,10 @@ def test_missing_input_csv_fails(tmp_path: Path) -> None:
     _write_fixture(tmp_path, expected='{"cases": [{"name": "default"}]}')
     (tmp_path / "sample" / "input.csv").unlink()
 
-    assert CHECK_FIXTURES(tmp_path) == ["sample: missing input CSV"]
+    assert CHECK_FIXTURES(tmp_path) == [
+        "sample: generate.R reads missing input input.csv",
+        "sample: missing input CSV",
+    ]
 
 
 def test_missing_generate_r_fails(tmp_path: Path) -> None:
@@ -89,7 +92,8 @@ def test_generator_existing_input_passes(tmp_path: Path) -> None:
 def test_generator_missing_input_fails(tmp_path: Path) -> None:
     _write_fixture(tmp_path)
     (tmp_path / "sample" / "generate.R").write_text(
-        'rows <- read.csv("missing.csv")\n', encoding="utf-8"
+        'rows <- read.csv("input.csv")\nmissing <- read.csv("missing.csv")\n',
+        encoding="utf-8",
     )
 
     assert CHECK_FIXTURES(tmp_path) == ["sample: generate.R reads missing input missing.csv"]
@@ -98,12 +102,21 @@ def test_generator_missing_input_fails(tmp_path: Path) -> None:
 def test_generator_outside_fixture_input_fails(tmp_path: Path) -> None:
     _write_fixture(tmp_path)
     (tmp_path / "sample" / "generate.R").write_text(
-        'rows <- read.csv("other/input.csv")\n', encoding="utf-8"
+        'rows <- read.csv("input.csv")\nother <- read.csv("other/input.csv")\n',
+        encoding="utf-8",
     )
 
     assert CHECK_FIXTURES(tmp_path) == [
         "sample: generate.R reads input outside fixture directory: other/input.csv"
     ]
+
+
+def test_csv_not_read_by_generator_fails(tmp_path: Path) -> None:
+    _write_fixture(tmp_path)
+    (tmp_path / "sample" / "extra.csv").write_text("X\n1\n", encoding="utf-8")
+    _write_test_file(tmp_path, 'load_table(GOLDEN_DIR, "extra.csv")')
+
+    assert CHECK_FIXTURES(tmp_path) == ["sample: CSV extra.csv is not read by generate.R"]
 
 
 @pytest.mark.parametrize("reference", ["missing.csv", "missing.json"])
@@ -174,6 +187,9 @@ def test_invalid_named_json_fixture_fails(tmp_path: Path) -> None:
 def test_helper_fixture_reference_counts_as_used(tmp_path: Path) -> None:
     _write_fixture(tmp_path)
     (tmp_path / "sample" / "extra.csv").write_text("X\n1\n", encoding="utf-8")
+    (tmp_path / "sample" / "generate.R").write_text(
+        'read.csv("input.csv")\nread.csv("extra.csv")\n', encoding="utf-8"
+    )
     (tmp_path / "helpers.py").write_text(
         "from tests.golden.golden_checks import load_table\n\n"
         'EXTRA_FILE = "extra.csv"\n\n'
@@ -215,6 +231,9 @@ def test_fixture_name_in_test_message_is_ignored(tmp_path: Path) -> None:
 def test_path_join_fixture_name_counts_as_used(tmp_path: Path) -> None:
     _write_fixture(tmp_path)
     (tmp_path / "sample" / "extra.csv").write_text("X\n1\n", encoding="utf-8")
+    (tmp_path / "sample" / "generate.R").write_text(
+        'read.csv("input.csv")\nread.csv("extra.csv")\n', encoding="utf-8"
+    )
     _write_test_file(tmp_path, 'path = GOLDEN_DIR / "extra.csv"')
 
     assert CHECK_FIXTURES(tmp_path) == []
@@ -262,6 +281,10 @@ def test_empty_csv_fails(tmp_path: Path) -> None:
 def test_unused_fixture_file_fails(tmp_path: Path, file_name: str, content: str) -> None:
     _write_fixture(tmp_path)
     (tmp_path / "sample" / file_name).write_text(content, encoding="utf-8")
+    if file_name.endswith(".csv"):
+        (tmp_path / "sample" / "generate.R").write_text(
+            f'read.csv("input.csv")\nread.csv("{file_name}")\n', encoding="utf-8"
+        )
 
     assert CHECK_FIXTURES(tmp_path) == [f"sample: unused fixture file {file_name}"]
 
