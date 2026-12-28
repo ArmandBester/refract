@@ -19,6 +19,7 @@ DIRECT_READ_CALLS = {
 }
 
 # Rare valid direct reads: key is (<path relative to golden dir>, <read name>).
+# Entries must match a detected read; stale entries fail the guard.
 EXEMPTIONS: dict[tuple[str, str], str] = {}
 
 
@@ -55,6 +56,7 @@ def check_golden_shared_loaders(
 ) -> list[str]:
     allowed = EXEMPTIONS if exemptions is None else exemptions
     violations: list[str] = []
+    used_exemptions: set[tuple[str, str]] = set()
 
     for path in sorted(golden_dir.glob("*.py")):
         if path.name == "golden_checks.py":
@@ -83,10 +85,16 @@ def check_golden_shared_loaders(
                     read_hits.add((node.lineno, getattr_read))
 
         for line_number, name in sorted(read_hits):
-            if (relative.as_posix(), name) in allowed:
+            key = (relative.as_posix(), name)
+            if key in allowed:
+                used_exemptions.add(key)
                 continue
             violations.append(f"{relative}:{line_number}: direct fixture read {name}")
 
+    for relative_path, name in sorted(set(allowed) - used_exemptions):
+        violations.append(
+            f"{relative_path}: stale exemption for direct read {name}"
+        )
     return violations
 
 

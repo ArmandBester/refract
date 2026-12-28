@@ -125,3 +125,12 @@ def test_named_exemption_allows_direct_read(tmp_path: Path) -> None:
     exemptions = {("test_bad.py", "read_text"): "Reads a non-fixture output file"}
 
     assert CHECK_LOADERS(tmp_path, exemptions) == []
+
+
+def test_stale_exemption_fails(tmp_path: Path) -> None:
+    (tmp_path / "test_bad.py").write_text("value = 1\n", encoding="utf-8")
+    exemptions = {("test_bad.py", "read_text"): "No longer needed"}
+
+    assert CHECK_LOADERS(tmp_path, exemptions) == [
+        "test_bad.py: stale exemption for direct read read_text"
+    ]

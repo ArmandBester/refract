@@ -2770,3 +2770,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Generator CSV coverage guard. Extended `scripts/check_golden_fixtures.py` so every CSV in a fixture directory must be read by that directory's `generate.R`. Added a focused guard test for an unread CSV and updated fixture test setup. Both guard scripts and focused tests passed.
 
 - Slice: Golden test loader guard. Extended `scripts/check_golden_fixtures.py` so every golden `test_*.py` file must call a shared loader, not only define `GOLDEN_DIR`, and added `load_expected` to the loader calls. Added focused guard tests. Both guard scripts and focused tests passed.
+
+- Slice: Stale shared-loader exemptions guard. Extended `scripts/check_golden_shared_loaders.py` so each `EXEMPTIONS` entry must match a detected direct read, and stale entries fail the guard. Added a focused guard test. Unit tests and both guards passed.
