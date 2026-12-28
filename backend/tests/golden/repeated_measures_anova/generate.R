@@ -113,6 +113,9 @@ empty_sphericity <- function(note) {
 }
 
 sphericity_result <- function(X, f_value, p_value, df1, df2, n, k, error_zero) {
+  singular <- function() empty_sphericity(
+    "Contrast covariance matrix is singular; sphericity diagnostics are not computable."
+  )
   if (k == 2L) {
     corrected <- if (!is.null(p_value) && is.finite(p_value)) as.numeric(p_value) else NULL
     return(list(
@@ -138,23 +141,16 @@ sphericity_result <- function(X, f_value, p_value, df1, df2, n, k, error_zero) {
     ))
   }
   if (error_zero) {
-    return(empty_sphericity(
-      "Contrast covariance matrix is singular; sphericity diagnostics are not computable."
-    ))
+    return(singular())
   }
   S <- cov(X)
   base <- diag(k)[, -1, drop = FALSE] - diag(k)[, 1]
-  qr_result <- tryCatch(qr(base), error = function(e) NULL)
-  if (is.null(qr_result) || qr_result$rank != ncol(base)) {
-    return(empty_sphericity(
-      "Contrast covariance matrix is singular; sphericity diagnostics are not computable."
-    ))
-  }
+  qr_result <- qr(base)
   C <- qr.Q(qr_result)
-  if (any(!is.finite(C))) {
-    return(empty_sphericity(
-      "Contrast covariance matrix is singular; sphericity diagnostics are not computable."
-    ))
+  diag_R <- abs(diag(qr.R(qr_result)))
+  if (any(!is.finite(C)) || any(!is.finite(diag_R)) ||
+      min(diag_R) <= max(diag_R) * 1e-12) {
+    return(singular())
   }
   Sc <- t(C) %*% S %*% C
   eigen_result <- tryCatch(
@@ -162,26 +158,19 @@ sphericity_result <- function(X, f_value, p_value, df1, df2, n, k, error_zero) {
     error = function(e) NULL
   )
   p <- k - 1L
-  if (is.null(eigen_result) || length(eigen_result$values) != p ||
-      any(!is.finite(eigen_result$values))) {
-    return(empty_sphericity(
-      "Contrast covariance matrix is singular; sphericity diagnostics are not computable."
-    ))
+  if (is.null(eigen_result) || any(!is.finite(eigen_result$values))) {
+    return(singular())
   }
   ev <- pmax(eigen_result$values, 0)
   max_ev <- max(ev)
   if (!is.finite(max_ev) || max_ev <= 0 || min(ev) <= max_ev * 1e-12) {
-    return(empty_sphericity(
-      "Contrast covariance matrix is singular; sphericity diagnostics are not computable."
-    ))
+    return(singular())
   }
   trace <- sum(ev)
   trace_sq <- sum(ev^2)
   det_val <- prod(ev)
   if (!is.finite(trace) || trace <= 0 || !is.finite(det_val) || det_val <= 0) {
-    return(empty_sphericity(
-      "Contrast covariance matrix is singular; sphericity diagnostics are not computable."
-    ))
+    return(singular())
   }
   gg <- trace^2 / (p * trace_sq)
   gg <- min(1, max(1 / p, gg))

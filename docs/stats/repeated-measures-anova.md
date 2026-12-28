@@ -102,15 +102,14 @@ With two conditions, sphericity holds automatically: Mauchly's test is marked
 not applicable, both epsilons are `1`, and the corrected p-values equal the
 uncorrected p-value. For three or more conditions, diagnostics require more
 subjects than conditions (`n > k`) and a positive-definite contrast covariance
-matrix. The contrast basis uses a reduced QR decomposition; calculation stops
-with an unavailable result if the QR decomposition fails, the triangular
-diagonal is rank deficient (smallest entry at or below `1e-12` times the
-largest), or any basis value is not finite. The contrast covariance matrix must
-be finite and its symmetric eigenvalue decomposition must succeed with finite
-eigenvalues. A smallest eigenvalue at or below `1e-12` times the largest marks
-the matrix as singular. Near-collinear contrasts above this rank threshold stay
-computable. Otherwise diagnostics are reported as unavailable with a clear
-note. Mauchly's p-value is an approximation; a non-significant result does not
+matrix. The contrast basis uses a reduced QR decomposition. Calculation stops
+with an unavailable result if the basis or triangular diagonal is not finite,
+the triangular diagonal is rank deficient (smallest entry at or below `1e-12`
+times the largest), or any contrast covariance value is not finite. The
+symmetric eigenvalue decomposition must succeed with finite eigenvalues. A
+smallest eigenvalue at or below `1e-12` times the largest marks the matrix as
+singular. Near-collinear contrasts above this rank threshold stay computable.
+Otherwise diagnostics are reported as unavailable with a clear note. Mauchly's p-value is an approximation; a non-significant result does not
 prove sphericity, so epsilon estimates and corrected p-values are always
 reported.
 

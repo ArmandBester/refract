@@ -189,6 +189,7 @@ def _sphericity(
         return _empty_sphericity(
             "More subjects than conditions are required for sphericity diagnostics."
         )
+
     def singular() -> RepeatedMeasuresAnovaSphericity:
         return _empty_sphericity(
             "Contrast covariance matrix is singular; sphericity diagnostics are not computable."
@@ -200,17 +201,11 @@ def _sphericity(
     covariance = np.cov(scaled, rowvar=False, ddof=1)
     covariance = np.atleast_2d(covariance)
     base = np.eye(k)[:, 1:] - np.eye(k)[:, :1]
-    try:
-        contrast, triangular = np.linalg.qr(base, mode="reduced")
-    except np.linalg.LinAlgError:
-        return singular()
+    contrast, triangular = np.linalg.qr(base, mode="reduced")
     diagonal = np.abs(np.diag(triangular))
     if (
-        contrast.shape != base.shape
-        or diagonal.shape != (k - 1,)
-        or not np.all(np.isfinite(contrast))
+        not np.all(np.isfinite(contrast))
         or not np.all(np.isfinite(diagonal))
-        or diagonal.max() <= 0.0
         or diagonal.min() <= diagonal.max() * _ERROR_TOLERANCE
     ):
         return singular()
@@ -223,7 +218,7 @@ def _sphericity(
         raw_eigenvalues = np.linalg.eigvalsh(contrast_cov)
     except np.linalg.LinAlgError:
         return singular()
-    if raw_eigenvalues.shape != (p,) or not np.all(np.isfinite(raw_eigenvalues)):
+    if not np.all(np.isfinite(raw_eigenvalues)):
         return singular()
     eigenvalues = np.clip(raw_eigenvalues, 0.0, None)
     max_eigenvalue = float(eigenvalues.max()) if eigenvalues.size else 0.0
