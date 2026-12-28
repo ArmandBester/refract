@@ -2749,4 +2749,4 @@ panel and trace counts. Result views update their residual plot caption.
 
 - Slice: Unused golden fixture guard. Extended `scripts/check_golden_fixtures.py` to report fixture directories that no golden test uses and CSV or JSON fixture files that no test, default loader call, or `expected.json` reference uses. Added focused guard tests for unused fixture files and directories. Unit tests and both guard scripts passed.
 
-- Slice: Fixture name scope guard. Restricted fixture-name detection in `scripts/check_golden_fixtures.py` to shared loader calls and `/` path joins, so strings in test messages do not require fixture files. Added focused guard tests for ignored message strings and path-join fixtures. Unit tests and both guard scripts passed.
+- Slice: Fixture name scope guard. Restricted fixture-name detection in `scripts/check_golden_fixtures.py` to shared loader calls and `GOLDEN_DIR` `/` path joins, so strings in test messages and unrelated path joins do not require fixture files. Added focused guard tests for ignored message strings, unrelated path joins, and path-join fixtures. Unit tests and both guard scripts passed.

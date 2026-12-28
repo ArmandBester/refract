@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 FIXTURE_SUFFIXES = (".csv", ".json")
-LOADER_CALLS = {"load_table", "load_rows", "load_json", "load_expected"}
+LOADER_CALLS = {"load_table", "load_rows", "load_json"}
 
 
 def _last_string(node: ast.AST) -> str | None:
@@ -48,6 +48,13 @@ def _fixture_strings(node: ast.AST) -> set[str]:
     }
 
 
+def _contains_golden_dir(node: ast.AST) -> bool:
+    return any(
+        isinstance(child, ast.Name) and child.id == "GOLDEN_DIR"
+        for child in ast.walk(node)
+    )
+
+
 def _test_fixture_names(tree: ast.Module) -> list[str]:
     names: set[str] = set()
     for node in ast.walk(tree):
@@ -57,8 +64,11 @@ def _test_fixture_names(tree: ast.Module) -> list[str]:
                 *(keyword.value for keyword in node.keywords),
             ]:
                 names.update(_fixture_strings(argument))
-        elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
-            names.update(_fixture_strings(node.left))
+        elif (
+            isinstance(node, ast.BinOp)
+            and isinstance(node.op, ast.Div)
+            and _contains_golden_dir(node.left)
+        ):
             names.update(_fixture_strings(node.right))
     return sorted(names)
 

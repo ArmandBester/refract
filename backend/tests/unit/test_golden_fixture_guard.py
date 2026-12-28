@@ -125,6 +125,13 @@ def test_path_join_fixture_name_counts_as_used(tmp_path: Path) -> None:
     assert CHECK_FIXTURES(tmp_path) == []
 
 
+def test_non_fixture_path_join_is_ignored(tmp_path: Path) -> None:
+    _write_fixture(tmp_path)
+    _write_test_file(tmp_path, 'path = Path(tmp_path) / "output.csv"')
+
+    assert CHECK_FIXTURES(tmp_path) == []
+
+
 def test_missing_path_join_fixture_fails(tmp_path: Path) -> None:
     _write_fixture(tmp_path)
     _write_test_file(tmp_path, 'path = GOLDEN_DIR / "missing.csv"')
