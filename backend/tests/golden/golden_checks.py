@@ -5,7 +5,7 @@ import json
 import math
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 
 def load_table(
@@ -21,10 +21,9 @@ def load_rows(golden_dir: Path, name: str = "input.csv") -> list[list[str | None
 
 
 def load_expected(golden_dir: Path) -> dict[str, Any]:
-    expected: dict[str, Any] = json.loads(
-        (golden_dir / "expected.json").read_text(encoding="utf-8")
+    return cast(
+        dict[str, Any], json.loads((golden_dir / "expected.json").read_text(encoding="utf-8"))
     )
-    return expected
 
 
 def assert_close(
