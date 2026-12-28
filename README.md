@@ -76,6 +76,15 @@ cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy
 cd frontend && pnpm lint && pnpm build
 ```
 
+Golden reference checks (requires R and the R packages installed in CI):
+
+```bash
+./scripts/check_golden.sh
+```
+
+This runs every `backend/tests/golden/**/generate.R`, fails if any golden file
+changes, and runs the golden tests.
+
 The analyses, saved-analysis, project, table, auth, graph-settings, graph, graph-export, health,
 analysis-export, acceptance, migration, and SPA API test modules also run
 against Postgres when `REFRACT_TEST_DATABASE_URL` points to a test database, for example
