@@ -16,6 +16,7 @@ from app.stats.nonlinear_regression_models import (
     NonlinearRegressionColumn,
     NonlinearRegressionInput,
 )
+from tests.golden.nonlinear_golden_checks import assert_parameters
 from tests.golden.residual_plot_checks import (
     assert_order_trace,
     assert_qq_trace,
@@ -59,28 +60,6 @@ def _assert_close(
     )
 
 
-def _assert_parameters(got_parameters, want_parameters) -> None:
-    assert len(got_parameters) == len(want_parameters)
-    for got_param, want_param in zip(got_parameters, want_parameters, strict=True):
-        assert got_param.name == want_param["name"]
-        assert got_param.fixed is want_param["fixed"]
-        for field in ("estimate", "standard_error", "ci_lower", "ci_upper"):
-            _assert_close(
-                getattr(got_param, field),
-                want_param[field],
-                label=f"{got_param.name}.{field}",
-                atol=1e-5,
-            )
-        for field in ("t", "p_value"):
-            _assert_close(
-                getattr(got_param, field),
-                want_param[field],
-                label=f"{got_param.name}.{field}",
-                atol=2e-4,
-                rtol=1e-3,
-            )
-
-
 def _assert_points(got_points, want_points, label: str) -> None:
     assert len(got_points) == len(want_points), label
     for index, (got_point, want_point) in enumerate(zip(got_points, want_points, strict=True)):
@@ -106,7 +85,7 @@ def _assert_model(got, want) -> None:
     assert got.fitted_parameter_count == want["fitted_parameter_count"]
     assert got.residual_degrees_of_freedom == want["residual_degrees_of_freedom"]
     assert got.initial_values == want["initial_values"]
-    _assert_parameters(got.parameters, want["parameters"])
+    assert_parameters(got.parameters, want["parameters"])
     _assert_close(got.rss, want["rss"], label="rss", atol=1e-8)
     _assert_close(got.r_squared, want["r_squared"], label="r_squared")
     _assert_close(got.adjusted_r_squared, want["adjusted_r_squared"], label="adjusted_r")
@@ -129,7 +108,7 @@ def _assert_model(got, want) -> None:
         assert got_y.weighted_out_pairs == want_y["weighted_out_pairs"]
         assert got_y.x_title == want_y["x_title"]
         assert got_y.initial_values == want_y["initial_values"]
-        _assert_parameters(got_y.parameters, want_y["parameters"])
+        assert_parameters(got_y.parameters, want_y["parameters"])
         _assert_points(got_y.curve, want_y["curve"], "curve")
         assert len(got_y.residual_points) == len(want_y["residual_points"])
         for index, (got_point, want_point) in enumerate(
