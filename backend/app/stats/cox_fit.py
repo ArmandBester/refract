@@ -7,7 +7,9 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 import numpy as np
-from scipy import linalg, stats
+from scipy import stats
+
+from app.stats.stable_linear_algebra import svd_inverse, svd_solve
 
 
 class CoxFitError(ValueError):
@@ -131,11 +133,9 @@ def fit_cox(
                 and np.all(np.isfinite(information))
             ):
                 raise CoxFitError("Non-finite Cox terms.")
-            try:
-                step = linalg.solve(information, gradient)
-            except linalg.LinAlgError as exc:
-                raise CoxFitError("Singular Cox information matrix.") from exc
-            if not np.all(np.isfinite(step)):
+            step = svd_solve(information, gradient)
+            if step is None:
+                raise CoxFitError("Singular Cox information matrix.")
                 raise CoxFitError("Non-finite Cox step.")
             scale = 1.0
             new_beta = beta + step
@@ -156,14 +156,14 @@ def fit_cox(
             raise CoxFitError("Cox model did not converge.")
         if not (np.all(np.isfinite(beta)) and np.all(np.isfinite(information))):
             raise CoxFitError("Non-finite Cox fit.")
-        covariance = linalg.inv(information)
-        if not np.all(np.isfinite(covariance)):
+        covariance = svd_inverse(information)
+        if covariance is None:
             raise CoxFitError("Non-finite Cox covariance.")
         diagonal = np.diag(covariance)
         if np.any(diagonal <= 0.0):
             raise CoxFitError("Non-positive Cox variance.")
         standard_error = np.sqrt(diagonal)
-    except (ValueError, FloatingPointError, linalg.LinAlgError) as exc:
+    except (ValueError, FloatingPointError, np.linalg.LinAlgError) as exc:
         raise CoxFitError("Cox fit failed.") from exc
     return CoxFitResult(
         beta=beta,
@@ -241,14 +241,20 @@ def ph_test(
             matrix = augmented[np.ix_(selected, selected)]
             vector = np.zeros(n_coefficients + len(indices), dtype=float)
             vector[n_coefficients:] = u2[indices]
-            statistic = float(vector @ linalg.solve(matrix, vector))
+            solved = svd_solve(matrix, vector)
+            if solved is None:
+                raise CoxFitError("Singular proportional-hazards matrix.")
+            statistic = float(vector @ solved)
             if not math.isfinite(statistic) or statistic < -1e-9:
                 raise CoxFitError("Invalid PH term statistic.")
             statistic = max(statistic, 0.0)
             degrees = len(indices)
             terms.append((name, statistic, degrees, float(stats.chi2.sf(statistic, degrees))))
         full_vector = np.concatenate([np.zeros(n_coefficients), u2])
-        global_statistic = float(full_vector @ linalg.solve(augmented, full_vector))
+        solved_full = svd_solve(augmented, full_vector)
+        if solved_full is None:
+            raise CoxFitError("Singular proportional-hazards matrix.")
+        global_statistic = float(full_vector @ solved_full)
         if not math.isfinite(global_statistic) or global_statistic < -1e-9:
             raise CoxFitError("Invalid PH global statistic.")
         global_statistic = max(global_statistic, 0.0)
@@ -256,6 +262,6 @@ def ph_test(
         global_p = float(stats.chi2.sf(global_statistic, global_df))
         if not math.isfinite(global_p):
             raise CoxFitError("Invalid PH p-value.")
-    except (ValueError, linalg.LinAlgError, FloatingPointError) as exc:
+    except (ValueError, np.linalg.LinAlgError, FloatingPointError) as exc:
         raise CoxFitError("PH test failed.") from exc
     return terms, global_statistic, global_df, global_p

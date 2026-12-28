@@ -73,6 +73,13 @@ test at the fitted coefficients, matching R `cox.zph(fit, transform = "km")`:
 The PH test is unavailable when its score matrix is singular or non-finite. The
 main Cox fit can still be available in that case.
 
+The Newton steps, the information-matrix inverse, and the PH quadratic forms use
+the shared SVD helpers in `app/stats/stable_linear_algebra.py`. A square matrix
+is treated as rank deficient when its smallest singular value is at or below
+`max(rows, columns) * machine_epsilon * largest_singular_value`. Near-collinear
+covariates above this threshold keep finite standard errors; this is checked by
+an R golden case (`near_collinear.csv`).
+
 ## Unavailable cases and checks
 
 - No group or covariate column: `Cox regression needs at least one group or covariate column.`

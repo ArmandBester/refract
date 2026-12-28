@@ -2683,3 +2683,10 @@ panel and trace counts. Result views update their residual plot caption.
 - Audited the remaining matrix inverse, solve, and square-root sites in `app/stats`:
   all are guarded (LinAlgError handling, nonnegative variance checks, clamping);
   no unguarded square-root site was found.
+- Generalized the SVD helper into `app/stats/stable_linear_algebra.py` with
+  `svd_scaled_basis`, `svd_inverse`, and `svd_solve` sharing one rank tolerance;
+  nonlinear regression now calls `svd_scaled_basis` through its covariance helper.
+- Cox regression now uses the SVD helpers for Newton steps, the covariance
+  inverse, and proportional-hazards quadratic forms. Added an R golden case with
+  near-collinear numeric covariates (`near_collinear.csv`) and unit tests for the
+  shared helper and near-collinear finite standard errors.

@@ -309,6 +309,35 @@ def test_cox_input_and_param_errors_and_json_safety() -> None:
     assert "NaN" not in dumped and "Infinity" not in dumped
 
 
+def test_near_collinear_covariates_keep_finite_standard_errors() -> None:
+    rows = [
+        ["1", "1", "50", "49.99"],
+        ["2", "1", "55", "55.01"],
+        ["3", "0", "60", "59.99"],
+        ["4", "1", "65", "65.01"],
+        ["5", "1", "70", "69.99"],
+        ["6", "1", "45", "45.01"],
+        ["7", "0", "52", "51.99"],
+        ["8", "1", "58", "58.01"],
+        ["9", "1", "63", "62.99"],
+        ["10", "0", "68", "68.01"],
+        ["11", "1", "72", "71.99"],
+        ["12", "1", "48", "48.01"],
+        ["13", "1", "54", "53.99"],
+        ["14", "0", "61", "61.01"],
+        ["15", "1", "67", "66.99"],
+        ["16", "1", "75", "75.01"],
+    ]
+    columns = _columns(("Age", "covariate"), ("Age2", "covariate"))
+    result = compute_cox(_input(rows, columns=columns), CoxParams())
+    assert result.available is True
+    assert len(result.coefficients) == 2
+    for coefficient in result.coefficients:
+        assert math.isfinite(coefficient.standard_error)
+        assert coefficient.standard_error > 0.0
+        assert math.isfinite(coefficient.ci_upper)
+
+
 def test_survival_analysis_ignores_covariate_columns() -> None:
     columns = [
         SurvivalColumn(title="Time", role="time"),

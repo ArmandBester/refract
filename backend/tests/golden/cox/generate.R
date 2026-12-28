@@ -329,6 +329,9 @@ cases <- list(
        params = list(alpha = 0.05, confidence_level = 0.95, ties = "efron")),
   list(name = "constant_covariate", input_file = "constant.csv",
        roles = c("time", "event", "covariate"),
+       params = list(alpha = 0.05, confidence_level = 0.95, ties = "efron")),
+  list(name = "near_collinear", input_file = "near_collinear.csv",
+       roles = c("time", "event", "covariate", "covariate"),
        params = list(alpha = 0.05, confidence_level = 0.95, ties = "efron"))
 )
 
