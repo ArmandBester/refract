@@ -12,6 +12,16 @@ CHECK_FIXTURES = load_guard_check(
 )
 
 
+def _write_test_file(tmp_path: Path, body: str) -> None:
+    (tmp_path / "test_sample_golden.py").write_text(
+        "from pathlib import Path\n\n"
+        'GOLDEN_DIR = Path(__file__).parent / "sample"\n\n'
+        "def test_sample() -> None:\n"
+        f"    {body}\n",
+        encoding="utf-8",
+    )
+
+
 def _write_fixture(
     golden_dir: Path,
     *,
@@ -23,16 +33,6 @@ def _write_fixture(
         (fixture / "expected.json").write_text(expected, encoding="utf-8")
     (fixture / "input.csv").write_text("X\n1\n", encoding="utf-8")
     _write_test_file(golden_dir, "load_table(GOLDEN_DIR)")
-
-
-def _write_test_file(tmp_path: Path, body: str) -> None:
-    (tmp_path / "test_sample_golden.py").write_text(
-        "from pathlib import Path\n\n"
-        'GOLDEN_DIR = Path(__file__).parent / "sample"\n\n'
-        "def test_sample() -> None:\n"
-        f"    {body}\n",
-        encoding="utf-8",
-    )
 
 
 def test_valid_fixture_directory_passes(tmp_path: Path) -> None:

@@ -47,21 +47,17 @@ def _call_name(node: ast.Call) -> str | None:
     return None
 
 
-def _default_fixture_names(tree: ast.Module) -> set[str]:
-    names: set[str] = set()
+def _uses_default_input(tree: ast.Module) -> bool:
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
-        if any(keyword.arg == "name" for keyword in node.keywords):
+        if len(node.args) > 1 or any(
+            keyword.arg == "name" for keyword in node.keywords
+        ):
             continue
-        if len(node.args) > 1:
-            continue
-        call_name = _call_name(node)
-        if call_name in {"load_table", "load_rows"}:
-            names.add("input.csv")
-        elif call_name in {"load_expected", "load_json"}:
-            names.add("expected.json")
-    return names
+        if _call_name(node) in {"load_table", "load_rows"}:
+            return True
+    return False
 
 
 def _csv_refs(value: object) -> set[str]:
@@ -175,8 +171,10 @@ def check_golden_fixtures(golden_dir: Path) -> list[str]:
             )
             continue
         named_fixtures = _test_fixture_names(tree)
-        fixture_usage.setdefault(fixture_dir_name, set()).update(named_fixtures)
-        fixture_usage[fixture_dir_name].update(_default_fixture_names(tree))
+        used_names = fixture_usage.setdefault(fixture_dir_name, set())
+        used_names.update(named_fixtures)
+        if _uses_default_input(tree):
+            used_names.add("input.csv")
         for fixture_file in named_fixtures:
             if not (fixture_dir / fixture_file).is_file():
                 violations.append(
