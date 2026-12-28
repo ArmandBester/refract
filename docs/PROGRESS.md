@@ -2690,3 +2690,10 @@ panel and trace counts. Result views update their residual plot caption.
   inverse, and proportional-hazards quadratic forms. Added an R golden case with
   near-collinear numeric covariates (`near_collinear.csv`) and unit tests for the
   shared helper and near-collinear finite standard errors.
+- Repeated-measures mixed model now uses the SVD helpers for per-subject
+  covariance inverses, the fixed-effect gram solve and inverse, and residual and
+  Cook-distance solves. Added a near-collinear R golden case (`near_collinear.csv`),
+  an analytic profile-likelihood gradient, and full-precision variance extraction
+  in the golden generator (since `VarCorr()` rounds to 7 significant digits).
+  Added a unit test for near-collinear finite standard errors and updated the
+  mixed-model doc.

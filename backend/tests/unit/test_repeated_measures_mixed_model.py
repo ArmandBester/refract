@@ -316,6 +316,25 @@ def test_residuals_and_influence_are_reported_and_finite() -> None:
     assert any(check.name == "Influence checks" for check in result.checks)
 
 
+def test_near_collinear_subject_variance_keeps_finite_standard_errors() -> None:
+    columns = [
+        [9.25, 20.75, 29.25, 40.75, 49.25, 60.75, 69.25, 80.75],
+        [11.5, 20.0, 31.5, 40.0, 51.5, 60.0, 71.5, 80.0],
+    ]
+    result = run_mixed_model(columns)
+    assert result.likelihood_ratio.available is True
+    assert result.subject_variance is not None and result.residual_variance is not None
+    assert result.subject_variance / result.residual_variance > 400.0
+    for effect in result.fixed_effects:
+        assert effect.standard_error is not None and effect.standard_error > 0.0
+        assert math.isfinite(effect.standard_error)
+    for contrast in result.contrasts:
+        assert contrast.standard_error is not None and contrast.standard_error > 0.0
+        assert contrast.ci_lower is not None and contrast.ci_upper is not None
+        assert math.isfinite(contrast.ci_lower) and math.isfinite(contrast.ci_upper)
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
 def test_extreme_subject_flags_influence() -> None:
     columns = [
         [1.0, 2.0, 3.0, 4.0, 5.0, 100.0],

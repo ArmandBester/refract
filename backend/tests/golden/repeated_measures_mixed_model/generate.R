@@ -15,13 +15,19 @@ long <- data.frame(
 )
 long$y[is.nan(long$y)] <- NA
 
-m0 <- lme(y ~ 1, random = ~ 1 | subject, data = long, method = "ML", na.action = na.omit)
-m1 <- lme(y ~ condition, random = ~ 1 | subject, data = long, method = "ML", na.action = na.omit)
+control <- lmeControl(tolerance = 1e-12, msTol = 1e-12, msMaxIter = 1000, niterEM = 1000)
+m0 <- lme(
+  y ~ 1, random = ~ 1 | subject, data = long, method = "ML", na.action = na.omit,
+  control = control
+)
+m1 <- lme(
+  y ~ condition, random = ~ 1 | subject, data = long, method = "ML", na.action = na.omit,
+  control = control
+)
 a <- anova(m0, m1)
-vc <- VarCorr(m1)
-
-subject_var <- as.numeric(vc["(Intercept)", "Variance"])
-residual_var <- as.numeric(vc["Residual", "Variance"])
+# VarCorr rounds to 7 significant digits; extract full-precision components.
+residual_var <- m1$sigma^2
+subject_var <- exp(2 * as.numeric(m1$modelStruct$reStruct[[1]])) * residual_var
 obs <- sum(!is.na(long$y))
 miss <- sum(is.na(long$y))
 subj_obs <- length(unique(long$subject[!is.na(long$y)]))
@@ -240,6 +246,11 @@ cases <- c(
     "backend/tests/golden/repeated_measures_mixed_model/input.csv",
     "all_conditions",
     "input.csv"
+  ),
+  make_case(
+    "backend/tests/golden/repeated_measures_mixed_model/near_collinear.csv",
+    "near_collinear",
+    "near_collinear.csv"
   )
 )
 

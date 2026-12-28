@@ -11,6 +11,20 @@ Reference implementation: R 4.x `nlme::lme` with `method = "ML"` and
 computed from `fixef()` and `vcov()` with the same formulas used by the golden
 generator. Golden fixture: `backend/tests/golden/repeated_measures_mixed_model/`.
 
+## Numerical method
+
+The per-subject covariance inverse, the fixed-effect gram solve and inverse, and
+the residual and Cook-distance solves use the shared SVD helpers in
+`app/stats/stable_linear_algebra.py`. A square matrix is treated as rank
+deficient when its smallest singular value is at or below
+`max(rows, columns) * machine_epsilon * largest_singular_value`. Near-collinear
+fits above this threshold keep finite standard errors; this is checked by an R
+golden case (`near_collinear.csv`).
+
+The profile likelihood is optimized with an analytic gradient for the variance
+components. The R golden generator extracts full-precision variance components
+from `lme` because `VarCorr()` rounds to 7 significant digits.
+
 ## Parameters
 
 | Parameter | Default | Constraints | Meaning |

@@ -40,6 +40,7 @@ from app.stats.repeated_measures_mixed_model_models import (
     RepeatedMeasuresMixedModelVarianceComponent,
 )
 from app.stats.repeated_measures_mixed_model_summary import summarize_repeated_measures_mixed_model
+from app.stats.stable_linear_algebra import svd_inverse, svd_solve
 
 __all__ = [
     "RepeatedMeasuresMixedModelColumn",
@@ -172,7 +173,7 @@ def _fit_model(
 
     def fit_at(
         log_params: np.ndarray,
-    ) -> tuple[float, float, np.ndarray, np.ndarray, float] | None:
+    ) -> tuple[float, float, np.ndarray, np.ndarray, float, np.ndarray] | None:
         try:
             with np.errstate(over="raise", invalid="raise", divide="raise"):
                 sigma2 = math.exp(2.0 * float(log_params[0]))
@@ -190,8 +191,8 @@ def _fit_model(
                     count = int(observed_values.size)
                     covariance = sigma2 * np.eye(count, dtype=float)
                     covariance = covariance + tau2 * np.ones((count, count), dtype=float)
-                    inverse = np.linalg.inv(covariance)
-                    if not np.all(np.isfinite(inverse)):
+                    inverse = svd_inverse(covariance)
+                    if inverse is None:
                         return None
                     inverses.append(inverse)
                     design = design_for(observed_conditions)
@@ -202,17 +203,27 @@ def _fit_model(
                         return None
                     log_determinant_sum += float(log_determinant)
                     total += count
-                beta = np.linalg.solve(gram, rhs)
-                if not np.all(np.isfinite(beta)):
+                beta = svd_solve(gram, rhs)
+                if beta is None:
                     return None
                 quadratic = 0.0
                 raw_residual_sum_squares = 0.0
+                gradient_sigma = 0.0
+                gradient_tau = 0.0
                 for (_subject, observed_values, observed_conditions), inverse in zip(
                     blocks, inverses, strict=True
                 ):
                     residual = observed_values - design_for(observed_conditions) @ beta
-                    quadratic += float(residual @ inverse @ residual)
+                    weighted_residual = inverse @ residual
+                    count = int(observed_values.size)
+                    quadratic += float(residual @ weighted_residual)
                     raw_residual_sum_squares += float(residual @ residual)
+                    trace = (count - 1) / sigma2 + 1.0 / (sigma2 + count * tau2)
+                    gradient_sigma += 0.5 * (trace - float(weighted_residual @ weighted_residual))
+                    total_weighted = float(np.sum(weighted_residual))
+                    gradient_tau += 0.5 * (
+                        count / (sigma2 + count * tau2) - total_weighted * total_weighted
+                    )
                 if quadratic <= 0.0 or raw_residual_sum_squares <= exact_fit_tolerance:
                     return None
                 log_likelihood = -0.5 * (
@@ -220,10 +231,15 @@ def _fit_model(
                 )
                 if not math.isfinite(log_likelihood):
                     return None
-                cov_beta = np.linalg.inv(gram)
-                if not np.all(np.isfinite(cov_beta)):
+                cov_beta = svd_inverse(gram)
+                if cov_beta is None:
                     return None
-                return sigma2, tau2, beta, cov_beta, -log_likelihood
+                gradient = np.asarray(
+                    [2.0 * sigma2 * gradient_sigma, 2.0 * tau2 * gradient_tau], dtype=float
+                )
+                if not np.all(np.isfinite(gradient)):
+                    return None
+                return sigma2, tau2, beta, cov_beta, -log_likelihood, gradient
         except (FloatingPointError, OverflowError, ValueError, np.linalg.LinAlgError):
             return None
 
@@ -233,14 +249,21 @@ def _fit_model(
             return penalty
         return terms[4]
 
+    def profile_objective(log_params: np.ndarray) -> tuple[float, np.ndarray]:
+        terms = fit_at(log_params)
+        if terms is None:
+            return penalty, np.zeros(2, dtype=float)
+        return terms[4], terms[5]
+
     best_value = math.inf
     best_params = None
     for start in ((0.0, 0.0), (1.0, 1.0), (-1.0, -1.0)):
         try:
             result = optimize.minimize(
-                profile_negative_log_likelihood,
+                profile_objective,
                 np.asarray(start, dtype=float),
                 method="L-BFGS-B",
+                jac=True,
                 options={"maxiter": 100000, "ftol": 1e-15, "gtol": 1e-12, "maxls": 100},
             )
         except Exception:
@@ -265,7 +288,7 @@ def _fit_model(
     terms = fit_at(best_params)
     if terms is None:
         return unavailable()
-    sigma2, tau2, beta, cov_beta, negative_log_likelihood = terms
+    sigma2, tau2, beta, cov_beta, negative_log_likelihood, _gradient = terms
     return True, sigma2, tau2, beta, cov_beta, -negative_log_likelihood
 
 
@@ -530,16 +553,17 @@ def compute_repeated_measures_mixed_model(
                 conditional_residuals_by_condition_scaled[int(condition)].append(
                     float(conditional_residuals[index])
                 )
-            try:
-                solved_residuals = np.linalg.solve(covariance, scaled_residuals)
-            except np.linalg.LinAlgError:
+            solved_residuals = svd_solve(covariance, scaled_residuals)
+            if solved_residuals is None:
                 continue
             score = design.T @ solved_residuals
             delta = full_cov_beta @ score
-            try:
-                cook = float(delta @ np.linalg.solve(full_cov_beta, delta)) / max(num_conditions, 1)
-            except np.linalg.LinAlgError:
-                cook = 0.0
+            solved_delta = svd_solve(full_cov_beta, delta)
+            cook = (
+                float(delta @ solved_delta) / max(num_conditions, 1)
+                if solved_delta is not None
+                else 0.0
+            )
             max_abs_standardized = 0.0
             for index, (_value, residual_scaled, condition) in enumerate(
                 zip(subject_values, scaled_residuals, subject_conditions, strict=True)
