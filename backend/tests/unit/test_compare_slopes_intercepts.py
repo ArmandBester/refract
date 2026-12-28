@@ -248,3 +248,13 @@ def test_result_is_json_safe() -> None:
     text = json.dumps(payload, allow_nan=False)
     assert "slope_test" in text
     assert math.isfinite(payload["slope_test"]["f_statistic"])
+
+
+def test_ols_rss_returns_none_for_non_finite_input() -> None:
+    import numpy as np
+
+    from app.stats.compare_slopes_intercepts import _ols_rss
+
+    design = np.array([[1.0, 2.0], [3.0, float("nan")]], dtype=float)
+    y = np.array([1.0, 2.0], dtype=float)
+    assert _ols_rss(design, y) is None

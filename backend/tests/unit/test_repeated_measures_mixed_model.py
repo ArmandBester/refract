@@ -346,3 +346,22 @@ def test_extreme_subject_flags_influence() -> None:
     influence_check = next(check for check in result.checks if check.name == "Influence checks")
     assert influence_check.status == "warning"
     json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_mixed_model_returns_unavailable_when_slogdet_fails(monkeypatch) -> None:
+    import numpy as np
+
+    from app.stats import repeated_measures_mixed_model as module
+
+    monkeypatch.setattr(
+        module.np.linalg,
+        "slogdet",
+        lambda *args, **kwargs: (_ for _ in ()).throw(np.linalg.LinAlgError()),
+    )
+    columns = [
+        [1.0, 2.0, 3.0, 4.0, 5.0],
+        [2.0, 4.0, 5.0, 7.0, 8.0],
+        [5.0, 6.0, 8.0, 9.0, 11.0],
+    ]
+    result = run_mixed_model(columns)
+    assert result.likelihood_ratio.available is False

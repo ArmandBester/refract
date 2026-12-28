@@ -372,3 +372,14 @@ def test_unavailable_cases_return_notes_and_checks() -> None:
     assert separation.available is False
     assert separation.note is not None and "separation" in separation.note
     json.dumps(separation.model_dump(), allow_nan=False)
+
+
+def test_fit_returns_unavailable_for_non_finite_input() -> None:
+    import numpy as np
+
+    from app.stats.logistic_regression_fit import fit_logistic
+
+    design = np.array([[1.0, 2.0], [3.0, float("nan")], [5.0, 6.0], [7.0, 8.0]])
+    response = np.array([0, 1, 0, 1])
+    fit = fit_logistic(design, response)
+    assert fit.available is False

@@ -356,3 +356,14 @@ def test_p_values_bounded_and_json_safe(values: list[float]) -> None:
             assert 0.0 <= p_value <= 1.0
     if fit.r_squared is not None:
         assert 0.0 <= fit.r_squared <= 1.0
+
+
+def test_fit_returns_unavailable_for_non_finite_input() -> None:
+    import numpy as np
+
+    from app.stats.multiple_linear_regression_fit import fit_multiple_linear
+
+    predictors = np.array([[1.0, 2.0], [3.0, 4.0], [5.0, float("nan")], [7.0, 8.0]])
+    response = np.array([1.0, 2.0, 3.0, 4.0])
+    fit = fit_multiple_linear(predictors, response, 0.95)
+    assert fit.available is False
