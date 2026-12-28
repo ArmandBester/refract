@@ -155,6 +155,40 @@ def _assert_model(got, want) -> None:
                 atol=1e-3,
             )
         _assert_close(got_y.r_squared, want_y["r_squared"], label="y_r_squared")
+        want_diag = want_y["diagnostics"]
+        got_diag = got_y.diagnostics
+        _assert_close(
+            got_diag.shapiro_wilk_statistic,
+            want_diag["shapiro_wilk_statistic"],
+            label=f"{got_y.title}.diagnostics.shapiro_stat",
+        )
+        _assert_close(
+            got_diag.shapiro_wilk_p_value,
+            want_diag["shapiro_wilk_p_value"],
+            label=f"{got_y.title}.diagnostics.shapiro_p",
+        )
+        assert got_diag.runs == want_diag["runs"], f"{got_y.title}: diagnostics runs"
+        _assert_close(
+            got_diag.expected_runs,
+            want_diag["expected_runs"],
+            label=f"{got_y.title}.diagnostics.expected_runs",
+        )
+        for field in ("runs_z", "runs_p_value"):
+            _assert_close(
+                getattr(got_diag, field),
+                want_diag[field],
+                label=f"{got_y.title}.diagnostics.{field}",
+                rtol=1e-3,
+                atol=2e-4,
+            )
+        assert len(got_diag.residuals) == len(want_diag["residuals"])
+        for value, want_value in zip(got_diag.residuals, want_diag["residuals"], strict=True):
+            _assert_close(
+                value,
+                want_value,
+                label=f"{got_y.title}.diagnostics.residual",
+                atol=1e-5,
+            )
 
 
 def test_global_nonlinear_model_comparison_golden_against_r_nls() -> None:

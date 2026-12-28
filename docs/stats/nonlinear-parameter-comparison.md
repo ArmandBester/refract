@@ -95,7 +95,11 @@ one-phase decay rate difference with one missing pair, a decay rate with fixed
 fixed `Plateau = 5` and bounds on `k`. Golden tolerances are
 `1e-4` relative (or `1e-5` absolute) for estimates, `1e-3` relative (or `2e-4`
 absolute) for standard errors, differences, and interval limits, and `2e-3`
-relative (or `5e-4` absolute) for t statistics and p-values.
+relative (or `5e-4` absolute) for t statistics and p-values. Golden tests also
+compare each dataset's full fit results (equation metadata, all parameters with
+t, p-value, and confidence limits, R squared, and residual standard error) and
+residual diagnostics (Shapiro-Wilk statistic and p-value, sign-runs statistic,
+expected runs, z, p-value, and the residual sequence).
 
 ## Known limitations
 

@@ -153,9 +153,10 @@ shared and fixed parameters, custom versus custom weighted comparison, and
 custom bounds. R computes per-Y observations,
 fitted curves with `predict`, and residual points from the fitted values, raw
 residuals, weights, and pooled residual standard error. Golden tests compare the
-result fields, the result plot traces, and the residual plot traces against
-those values, including residual order and normal Q-Q coordinates from R
-`qnorm(ppoints)`.
+result fields, per-Y residual diagnostics (Shapiro-Wilk statistic and p-value,
+sign-runs statistic, expected runs, z, p-value, and weighted residual sequence),
+the result plot traces, and the residual plot traces against those values,
+including residual order and normal Q-Q coordinates from R `qnorm(ppoints)`.
 
 Known differences and conventions:
 

@@ -33,6 +33,48 @@ def _close(actual, expected, *, label: str, rtol: float, atol: float) -> None:
     )
 
 
+def _assert_diagnostics(got, want, *, label: str) -> None:
+    _close(
+        got.shapiro_wilk_statistic,
+        want["shapiro_wilk_statistic"],
+        label=f"{label}.shapiro_stat",
+        rtol=1e-4,
+        atol=1e-5,
+    )
+    _close(
+        got.shapiro_wilk_p_value,
+        want["shapiro_wilk_p_value"],
+        label=f"{label}.shapiro_p",
+        rtol=1e-4,
+        atol=1e-5,
+    )
+    assert got.runs == want["runs"], f"{label}: runs"
+    _close(
+        got.expected_runs,
+        want["expected_runs"],
+        label=f"{label}.expected_runs",
+        rtol=1e-9,
+        atol=1e-9,
+    )
+    for field in ("runs_z", "runs_p_value"):
+        _close(
+            getattr(got, field),
+            want[field],
+            label=f"{label}.{field}",
+            rtol=2e-3,
+            atol=5e-4,
+        )
+    assert len(got.residuals) == len(want["residuals"])
+    for value, want_value in zip(got.residuals, want["residuals"], strict=True):
+        _close(
+            value,
+            want_value,
+            label=f"{label}.residual",
+            rtol=1e-4,
+            atol=1e-5,
+        )
+
+
 def _assert_interpolations(got_points, want_points) -> None:
     assert len(got_points) == len(want_points)
     for got, want in zip(got_points, want_points, strict=True):
@@ -192,6 +234,9 @@ def test_nonlinear_custom_golden() -> None:
             _assert_rout(fit.rout, want["rout"])
         else:
             assert fit.rout is None
+        _assert_diagnostics(
+            y_result.diagnostics, case["diagnostics"], label=f"{case['id']}.diagnostics"
+        )
 
 
 def test_nonlinear_custom_xy_graph_golden() -> None:

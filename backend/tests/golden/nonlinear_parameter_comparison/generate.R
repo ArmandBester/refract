@@ -153,6 +153,118 @@ fit_one <- function(x, y, equation, fixed_values, bounds, custom_equation = NULL
   fit
 }
 
+build_fit_json <- function(x, y, fit, equation, fixed_values, custom_equation, confidence_level) {
+  ok <- is.finite(x) & is.finite(y)
+  xs <- x[ok]
+  ys <- y[ok]
+  n <- length(xs)
+  names_order <- if (equation == "custom") {
+    custom_equation$parameters
+  } else {
+    switch(
+      equation,
+      linear = c("Intercept", "Slope"),
+      one_phase_decay = c("Plateau", "Span", "k")
+    )
+  }
+  fixed <- if (is.null(fixed_values)) list() else fixed_values
+  free_names <- setdiff(names_order, names(fixed))
+  coefs <- summary(fit)$coefficients
+  fit_coef <- coef(fit)
+  df <- as.integer(df.residual(fit))
+  t_critical <- qt((1 + confidence_level) / 2, df)
+  residuals_values <- residuals(fit)
+  rss <- sum(residuals_values^2)
+  tss <- sum((ys - mean(ys))^2)
+  r_squared <- 1 - rss / tss
+  residual_se <- sqrt(rss / df)
+
+  param_json <- paste(vapply(names_order, function(name) {
+    if (name %in% names(fixed)) {
+      sprintf(
+        '{"name": "%s", "estimate": %.17g, "standard_error": null, "t": null, "p_value": null, "ci_lower": null, "ci_upper": null, "fixed": true}',
+        name, fixed[[name]]
+      )
+    } else {
+      estimate <- unname(fit_coef[[name]])
+      se <- unname(coefs[name, "Std. Error"])
+      t_value <- unname(coefs[name, "t value"])
+      p_value <- unname(coefs[name, "Pr(>|t|)"])
+      sprintf(
+        '{"name": "%s", "estimate": %.17g, "standard_error": %.17g, "t": %.17g, "p_value": %.17g, "ci_lower": %.17g, "ci_upper": %.17g, "fixed": false}',
+        name, estimate, se, t_value, p_value,
+        estimate - t_critical * se, estimate + t_critical * se
+      )
+    }
+  }, character(1)), collapse = ", ")
+
+  label <- if (equation == "custom") {
+    "user-defined equation"
+  } else {
+    switch(
+      equation,
+      linear = "straight line",
+      one_phase_decay = "one-phase decay"
+    )
+  }
+  formula <- if (equation == "custom") {
+    paste("Y =", custom_equation$expression)
+  } else {
+    switch(
+      equation,
+      linear = "Y = Intercept + Slope * X",
+      one_phase_decay = "Y = Plateau + Span * exp(-k * X)"
+    )
+  }
+
+  sw <- shapiro.test(residuals_values)
+  sw_stat <- min(1, max(0, as.numeric(sw$statistic)))
+  sw_p <- min(1, max(0, as.numeric(sw$p.value)))
+  signs <- sign(residuals_values)
+  signs <- signs[signs != 0]
+  runs <- NA_integer_
+  expected_runs <- NA_real_
+  runs_z <- NA_real_
+  runs_p <- NA_real_
+  if (length(signs) >= 2) {
+    runs <- as.integer(1 + sum(diff(signs) != 0))
+    n_pos <- sum(signs > 0)
+    n_neg <- length(signs) - n_pos
+    if (n_pos > 0 && n_neg > 0) {
+      total <- n_pos + n_neg
+      two_pn <- 2 * n_pos * n_neg
+      expected_runs <- two_pn / total + 1
+      variance <- two_pn * (two_pn - total) / (total^2 * (total - 1))
+      if (variance > 0) {
+        runs_z <- (runs - expected_runs) / sqrt(variance)
+        runs_p <- 2 * pnorm(-abs(runs_z))
+      }
+    }
+  }
+
+  fit_json <- sprintf(
+    paste0(
+      '{"available": true, "equation": "%s", "equation_label": "%s", "formula": "%s", ',
+      '"n": %d, "fitted_parameter_count": %d, "residual_degrees_of_freedom": %d, ',
+      '"parameters": [%s], "r_squared": %s, "residual_standard_error": %s, "note": null}'
+    ),
+    equation, label, formula, n, length(free_names), df, param_json,
+    num(r_squared), num(residual_se)
+  )
+  diagnostics_json <- sprintf(
+    paste0(
+      '{"shapiro_wilk_statistic": %s, "shapiro_wilk_p_value": %s, ',
+      '"runs": %s, "expected_runs": %s, "runs_z": %s, "runs_p_value": %s, ',
+      '"residuals": [%s]}'
+    ),
+    num(sw_stat), num(sw_p),
+    if (is.na(runs)) "null" else sprintf("%d", runs),
+    num(expected_runs), num(runs_z), num(runs_p),
+    paste(sprintf("%.17g", residuals_values), collapse = ", ")
+  )
+  list(fit = fit_json, diagnostics = diagnostics_json)
+}
+
 run_case <- function(id, input_name, equation, parameter, fixed_values, bounds, confidence_level = 0.95, alpha = 0.05, custom_equation = NULL, initial_values = NULL) {
   input <- read_input(input_name)
   y1 <- input$ys[[1]]
@@ -175,6 +287,12 @@ run_case <- function(id, input_name, equation, parameter, fixed_values, bounds, 
   t_critical <- qt((1 + confidence_level) / 2, df)
   ci_lower <- difference - t_critical * se_diff
   ci_upper <- difference + t_critical * se_diff
+  fit1_json <- build_fit_json(
+    input$x, y1, fit1, equation, fixed_values, custom_equation, confidence_level
+  )
+  fit2_json <- build_fit_json(
+    input$x, y2, fit2, equation, fixed_values, custom_equation, confidence_level
+  )
   fixed_json <- number_map_json(fixed_values)
   bounds_json <- if (length(bounds) == 0) {
     "null"
@@ -211,8 +329,8 @@ run_case <- function(id, input_name, equation, parameter, fixed_values, bounds, 
       '    "x_column_index": 0,\n',
       '    "x_column_title": "%s",\n',
       '    "datasets": [\n',
-      '      {"column_index": 1, "title": "%s", "n_pairs": %d, "missing_pairs": %d, "non_numeric_pairs": %d, "estimate": %s, "standard_error": %s, "df": %d},\n',
-      '      {"column_index": 2, "title": "%s", "n_pairs": %d, "missing_pairs": %d, "non_numeric_pairs": %d, "estimate": %s, "standard_error": %s, "df": %d}\n',
+      '      {"column_index": 1, "title": "%s", "n_pairs": %d, "missing_pairs": %d, "non_numeric_pairs": %d, "estimate": %s, "standard_error": %s, "df": %d, "fit": %s, "diagnostics": %s},\n',
+      '      {"column_index": 2, "title": "%s", "n_pairs": %d, "missing_pairs": %d, "non_numeric_pairs": %d, "estimate": %s, "standard_error": %s, "df": %d, "fit": %s, "diagnostics": %s}\n',
       '    ],\n',
       '    "comparison": {"available": true, "estimate_a": %s, "standard_error_a": %s, "df_a": %d, "estimate_b": %s, "standard_error_b": %s, "df_b": %d, "difference": %s, "standard_error_difference": %s, "t": %s, "df": %d, "p_value": %s, "ci_lower": %s, "ci_upper": %s}\n',
       '  }'
@@ -220,9 +338,9 @@ run_case <- function(id, input_name, equation, parameter, fixed_values, bounds, 
     id, input_name, equation, parameter, fixed_json, bounds_json, custom_json, initial_json,
     num(confidence_level), num(alpha), input$titles[1],
     input$titles[2], sum(is.finite(input$x) & is.finite(y1)), as.integer(input$missing[1]), as.integer(input$non_numeric[1]),
-    num(est_a), num(se_a), df_a,
+    num(est_a), num(se_a), df_a, fit1_json$fit, fit1_json$diagnostics,
     input$titles[3], sum(is.finite(input$x) & is.finite(y2)), as.integer(input$missing[2]), as.integer(input$non_numeric[2]),
-    num(est_b), num(se_b), df_b,
+    num(est_b), num(se_b), df_b, fit2_json$fit, fit2_json$diagnostics,
     num(est_a), num(se_a), df_a, num(est_b), num(se_b), df_b,
     num(difference), num(se_diff), num(t_value), df, num(p_value), num(ci_lower), num(ci_upper)
   )

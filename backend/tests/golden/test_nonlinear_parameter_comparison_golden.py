@@ -69,7 +69,66 @@ def test_nonlinear_parameter_comparison_golden() -> None:
             assert got.n_pairs == want["n_pairs"]
             assert got.missing_pairs == want["missing_pairs"]
             assert got.non_numeric_pairs == want["non_numeric_pairs"]
-            assert got.fit.available is True
+            want_fit = want["fit"]
+            assert got.fit.available is want_fit["available"]
+            assert got.fit.equation == want_fit["equation"]
+            assert got.fit.equation_label == want_fit["equation_label"]
+            assert got.fit.formula == want_fit["formula"]
+            assert got.fit.n == want_fit["n"]
+            assert got.fit.fitted_parameter_count == want_fit["fitted_parameter_count"]
+            assert got.fit.residual_degrees_of_freedom == want_fit["residual_degrees_of_freedom"]
+            assert got.fit.note == want_fit["note"]
+            _close(
+                got.fit.r_squared,
+                want_fit["r_squared"],
+                label=f"{case['id']}.{got.title}.fit.r_squared",
+                rtol=1e-4,
+                atol=1e-5,
+            )
+            _close(
+                got.fit.residual_standard_error,
+                want_fit["residual_standard_error"],
+                label=f"{case['id']}.{got.title}.fit.residual_standard_error",
+                rtol=1e-3,
+                atol=2e-4,
+            )
+            assert len(got.fit.parameters) == len(want_fit["parameters"])
+            for got_param, want_param in zip(
+                got.fit.parameters, want_fit["parameters"], strict=True
+            ):
+                prefix = f"{case['id']}.{got.title}.{want_param['name']}"
+                assert got_param.name == want_param["name"]
+                assert got_param.fixed is want_param["fixed"]
+                _close(
+                    got_param.estimate,
+                    want_param["estimate"],
+                    label=f"{prefix}.estimate",
+                    rtol=1e-4,
+                    atol=1e-5,
+                )
+                _close(
+                    got_param.standard_error,
+                    want_param["standard_error"],
+                    label=f"{prefix}.standard_error",
+                    rtol=1e-3,
+                    atol=2e-4,
+                )
+                for field in ("t", "p_value"):
+                    _close(
+                        getattr(got_param, field),
+                        want_param[field],
+                        label=f"{prefix}.{field}",
+                        rtol=2e-3,
+                        atol=5e-4,
+                    )
+                for field in ("ci_lower", "ci_upper"):
+                    _close(
+                        getattr(got_param, field),
+                        want_param[field],
+                        label=f"{prefix}.{field}",
+                        rtol=1e-3,
+                        atol=2e-4,
+                    )
             parameter = _parameter(got.fit, params.parameter)
             _close(
                 parameter.estimate,
@@ -86,6 +145,48 @@ def test_nonlinear_parameter_comparison_golden() -> None:
                 atol=2e-4,
             )
             assert got.fit.residual_degrees_of_freedom == want["df"]
+            want_diag = want["diagnostics"]
+            _close(
+                got.diagnostics.shapiro_wilk_statistic,
+                want_diag["shapiro_wilk_statistic"],
+                label=f"{case['id']}.{got.title}.diagnostics.shapiro_stat",
+                rtol=1e-4,
+                atol=1e-5,
+            )
+            _close(
+                got.diagnostics.shapiro_wilk_p_value,
+                want_diag["shapiro_wilk_p_value"],
+                label=f"{case['id']}.{got.title}.diagnostics.shapiro_p",
+                rtol=1e-4,
+                atol=1e-5,
+            )
+            assert got.diagnostics.runs == want_diag["runs"]
+            _close(
+                got.diagnostics.expected_runs,
+                want_diag["expected_runs"],
+                label=f"{case['id']}.{got.title}.diagnostics.expected_runs",
+                rtol=1e-9,
+                atol=1e-9,
+            )
+            for field in ("runs_z", "runs_p_value"):
+                _close(
+                    getattr(got.diagnostics, field),
+                    want_diag[field],
+                    label=f"{case['id']}.{got.title}.diagnostics.{field}",
+                    rtol=2e-3,
+                    atol=5e-4,
+                )
+            assert len(got.diagnostics.residuals) == len(want_diag["residuals"])
+            for value, want_value in zip(
+                got.diagnostics.residuals, want_diag["residuals"], strict=True
+            ):
+                _close(
+                    value,
+                    want_value,
+                    label=f"{case['id']}.{got.title}.diagnostics.residual",
+                    rtol=1e-4,
+                    atol=1e-5,
+                )
         comparison = result.comparison
         want_comparison = case["comparison"]
         assert comparison.available is want_comparison["available"]
