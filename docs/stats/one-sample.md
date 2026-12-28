@@ -171,6 +171,19 @@ statistic/p-value/method/z/effect size/Hodges-Lehmann estimate/CI/achieved confi
 level/zeros/ties/n_used against the R fixture with tolerance `rel = 1e-7`,
 `abs = 1e-9` (exact for counts, booleans, method strings, and availability).
 
+A dedicated direct Wilcoxon golden fixture lives in
+`backend/tests/golden/one_sample_wilcoxon/`: `input.csv`, base R 4.6.2 `generate.R`,
+and committed `expected.json`. It covers exact and normal-approximation paths, zeros,
+ties, one-sided and two-sided alternatives, and continuity correction on/off.
+`backend/tests/golden/test_one_sample_wilcoxon_golden.py` calls
+`compute_wilcoxon_test` directly and compares the statistic, p-value, method, z,
+effect size, Hodges-Lehmann estimate, CI bounds, achieved confidence level, zeros,
+ties, and n_used against the R fixture. Regenerate with:
+
+```sh
+Rscript backend/tests/golden/one_sample_wilcoxon/generate.R
+```
+
 Property tests in `backend/tests/unit/test_one_sample.py` use Hypothesis to check
 permutation invariance, scale equivariance (multiplication by powers of two), p-value
 bounds, CI ordering/containment for exact intervals, JSON serializability with no
