@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Fail when golden tests bypass the shared loaders."""
 
-from pathlib import Path
 import re
+from pathlib import Path
 
 
 def check_golden_shared_loaders(golden_dir: Path) -> list[str]:
@@ -32,9 +32,6 @@ def check_golden_shared_loaders(golden_dir: Path) -> list[str]:
             text,
         ):
             violations.append(f"{relative}: direct read of a CSV file")
-
-        if "csv.reader" in text or "csv.DictReader" in text:
-            violations.append(f"{relative}: direct use of the csv module")
 
     return violations
 

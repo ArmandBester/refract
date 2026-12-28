@@ -26,7 +26,7 @@ def _fixture_dir_name(tree: ast.Module) -> str | None:
     return None
 
 
-def _csv_names(tree: ast.Module) -> list[str]:
+def _test_csv_names(tree: ast.Module) -> list[str]:
     return sorted(
         {
             node.value
@@ -80,7 +80,7 @@ def check_golden_fixtures(golden_dir: Path) -> list[str]:
         if not fixture_dir.is_dir():
             violations.append(f"{relative}: missing fixture directory {fixture_name}/")
             continue
-        for csv_name in _csv_names(tree):
+        for csv_name in _test_csv_names(tree):
             if not (fixture_dir / csv_name).is_file():
                 violations.append(
                     f"{relative}: missing CSV {csv_name} in {fixture_name}/"

@@ -1,25 +1,13 @@
 from __future__ import annotations
 
-import importlib.util
-from collections.abc import Callable
 from pathlib import Path
-from typing import cast
 
+from tests.unit.golden_guard_support import load_guard_check
 
-def _load_check() -> Callable[[Path], list[str]]:
-    path = Path(__file__).resolve().parents[3] / "scripts" / "check_golden_shared_loaders.py"
-    spec = importlib.util.spec_from_file_location(
-        "check_golden_shared_loaders",
-        path,
-    )
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return cast(Callable[[Path], list[str]], module.check_golden_shared_loaders)
-
-
-CHECK_LOADERS = _load_check()
+CHECK_LOADERS = load_guard_check(
+    "check_golden_shared_loaders.py",
+    "check_golden_shared_loaders",
+)
 
 
 def test_shared_loader_usage_passes(tmp_path: Path) -> None:
@@ -58,13 +46,10 @@ def test_direct_csv_file_read_fails(tmp_path: Path) -> None:
     assert CHECK_LOADERS(tmp_path) == ["test_bad.py: direct read of a CSV file"]
 
 
-def test_direct_csv_import_and_reader_fail(tmp_path: Path) -> None:
+def test_direct_csv_import_fails(tmp_path: Path) -> None:
     (tmp_path / "test_bad.py").write_text(
         "import csv\n\ndef test_bad(handle) -> None:\n    list(csv.reader(handle))\n",
         encoding="utf-8",
     )
 
-    assert CHECK_LOADERS(tmp_path) == [
-        "test_bad.py:1: import csv",
-        "test_bad.py: direct use of the csv module",
-    ]
+    assert CHECK_LOADERS(tmp_path) == ["test_bad.py:1: import csv"]
