@@ -83,7 +83,7 @@ def test_direct_reader_import_fails(tmp_path: Path) -> None:
         "from json import load as read_fixture\n", encoding="utf-8"
     )
 
-    assert CHECK_LOADERS(tmp_path) == ["test_bad.py:1: direct fixture read import load"]
+    assert CHECK_LOADERS(tmp_path) == ["test_bad.py:1: direct fixture read load"]
 
 
 def test_helper_alias_read_reference_fails(tmp_path: Path) -> None:

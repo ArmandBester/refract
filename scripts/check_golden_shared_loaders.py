@@ -35,16 +35,9 @@ def _reference_name(node: ast.AST) -> str | None:
 
 
 def _getattr_read_name(node: ast.AST) -> str | None:
-    if not isinstance(node, ast.Call):
+    if not isinstance(node, ast.Call) or _reference_name(node.func) != "getattr":
         return None
-    func = node.func
-    if isinstance(func, ast.Name):
-        name = func.id
-    elif isinstance(func, ast.Attribute):
-        name = func.attr
-    else:
-        return None
-    if name != "getattr" or len(node.args) < 2:
+    if len(node.args) < 2:
         return None
     argument = node.args[1]
     if (
@@ -54,12 +47,6 @@ def _getattr_read_name(node: ast.AST) -> str | None:
     ):
         return argument.value
     return None
-
-
-def _is_exempt(
-    relative: Path, name: str, exemptions: dict[tuple[str, str], str]
-) -> bool:
-    return (relative.as_posix(), name) in exemptions
 
 
 def check_golden_shared_loaders(
@@ -80,21 +67,13 @@ def check_golden_shared_loaders(
             if isinstance(node, ast.Import):
                 if any(alias.name == "csv" for alias in node.names):
                     violations.append(f"{relative}:{node.lineno}: import csv")
-                for alias in node.names:
-                    if _is_direct_read(alias.name):
-                        read_hits.add((node.lineno, alias.name))
             elif isinstance(node, ast.ImportFrom):
                 if node.module == "csv":
                     violations.append(f"{relative}:{node.lineno}: from csv import")
                 else:
                     for alias in node.names:
-                        if _is_direct_read(alias.name) and not _is_exempt(
-                            relative, alias.name, allowed
-                        ):
-                            violations.append(
-                                f"{relative}:{node.lineno}: direct fixture read "
-                                f"import {alias.name}"
-                            )
+                        if _is_direct_read(alias.name):
+                            read_hits.add((node.lineno, alias.name))
             else:
                 reference = _reference_name(node)
                 if reference is not None and _is_direct_read(reference):
@@ -104,10 +83,9 @@ def check_golden_shared_loaders(
                     read_hits.add((node.lineno, getattr_read))
 
         for line_number, name in sorted(read_hits):
-            if not _is_exempt(relative, name, allowed):
-                violations.append(
-                    f"{relative}:{line_number}: direct fixture read {name}"
-                )
+            if (relative.as_posix(), name) in allowed:
+                continue
+            violations.append(f"{relative}:{line_number}: direct fixture read {name}")
 
     return violations
 
