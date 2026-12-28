@@ -2739,7 +2739,7 @@ panel and trace counts. Result views update their residual plot caption.
 
 - Slice: Shared golden expected JSON loading. Added `golden_checks.load_expected` and migrated golden tests from inline `json.loads((GOLDEN_DIR / "expected.json").read_text(...))` and local `_load_expected` helpers to the shared loader. Removed now-unused `json` imports. Coverage and tolerances are unchanged. Full golden suite passed.
 
-- Slice: Golden fixture guard. Added `scripts/check_golden_fixtures.py` and wired it into CI and pre-commit so every golden fixture directory must contain `expected.json` and at least one CSV input before the suite runs. The guard also checks that every CSV file referenced by `expected.json` or named in golden test code exists, and that each test's `GOLDEN_DIR` exists.
+- Slice: Golden fixture guard. Added `scripts/check_golden_fixtures.py` and wired it into CI and pre-commit so every golden fixture directory must contain `expected.json` and at least one CSV input before the suite runs. The guard also checks that every CSV file referenced by `expected.json` and every CSV or JSON fixture named in golden test code exists, and that each test's `GOLDEN_DIR` exists.
 
 - Slice: Golden guard tests. Added focused unit tests for the golden fixture guard and shared-loader guard. They cover missing fixture files, missing referenced CSV files, and direct CSV or expected JSON reads. Unit tests passed.
 

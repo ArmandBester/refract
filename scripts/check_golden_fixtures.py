@@ -26,14 +26,14 @@ def _fixture_dir_name(tree: ast.Module) -> str | None:
     return None
 
 
-def _test_csv_names(tree: ast.Module) -> list[str]:
+def _test_fixture_names(tree: ast.Module) -> list[str]:
     return sorted(
         {
             node.value
             for node in ast.walk(tree)
             if isinstance(node, ast.Constant)
             and isinstance(node.value, str)
-            and node.value.lower().endswith(".csv")
+            and node.value.lower().endswith((".csv", ".json"))
         }
     )
 
@@ -72,18 +72,18 @@ def check_golden_fixtures(golden_dir: Path) -> list[str]:
     for test_path in sorted(golden_dir.glob("test_*.py")):
         relative = test_path.relative_to(golden_dir)
         tree = ast.parse(test_path.read_text(encoding="utf-8"))
-        fixture_name = _fixture_dir_name(tree)
-        if fixture_name is None:
+        fixture_dir_name = _fixture_dir_name(tree)
+        if fixture_dir_name is None:
             violations.append(f"{relative}: missing GOLDEN_DIR")
             continue
-        fixture_dir = golden_dir / fixture_name
+        fixture_dir = golden_dir / fixture_dir_name
         if not fixture_dir.is_dir():
-            violations.append(f"{relative}: missing fixture directory {fixture_name}/")
+            violations.append(f"{relative}: missing fixture directory {fixture_dir_name}/")
             continue
-        for csv_name in _test_csv_names(tree):
-            if not (fixture_dir / csv_name).is_file():
+        for fixture_file in _test_fixture_names(tree):
+            if not (fixture_dir / fixture_file).is_file():
                 violations.append(
-                    f"{relative}: missing CSV {csv_name} in {fixture_name}/"
+                    f"{relative}: missing fixture {fixture_file} in {fixture_dir_name}/"
                 )
 
     return violations

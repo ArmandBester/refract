@@ -29,8 +29,12 @@ def test_valid_fixture_directory_passes(tmp_path: Path) -> None:
         tmp_path,
         expected='{"cases": [{"input_file": "input.csv"}]}',
     )
+    (tmp_path / "sample" / "parallel_normals.json").write_text('{"values": []}', encoding="utf-8")
     (tmp_path / "test_sample_golden.py").write_text(
-        'from pathlib import Path\n\nGOLDEN_DIR = Path(__file__).parent / "sample"\n',
+        "from pathlib import Path\n\n"
+        'GOLDEN_DIR = Path(__file__).parent / "sample"\n\n'
+        "def test_sample() -> None:\n"
+        '    load_json(GOLDEN_DIR, "parallel_normals.json")\n',
         encoding="utf-8",
     )
 
@@ -69,7 +73,22 @@ def test_missing_test_named_csv_fails(tmp_path: Path) -> None:
     )
 
     assert CHECK_FIXTURES(tmp_path) == [
-        "test_sample_golden.py: missing CSV named_missing.csv in sample/"
+        "test_sample_golden.py: missing fixture named_missing.csv in sample/"
+    ]
+
+
+def test_missing_test_named_json_fails(tmp_path: Path) -> None:
+    _write_fixture(tmp_path)
+    (tmp_path / "test_sample_golden.py").write_text(
+        "from pathlib import Path\n\n"
+        'GOLDEN_DIR = Path(__file__).parent / "sample"\n\n'
+        "def test_sample() -> None:\n"
+        '    load_json(GOLDEN_DIR, "parallel_normals.json")\n',
+        encoding="utf-8",
+    )
+
+    assert CHECK_FIXTURES(tmp_path) == [
+        "test_sample_golden.py: missing fixture parallel_normals.json in sample/"
     ]
 
 
