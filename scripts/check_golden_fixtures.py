@@ -50,14 +50,34 @@ def _call_name(node: ast.Call) -> str | None:
     return None
 
 
-def _fixture_strings(node: ast.AST) -> set[str]:
-    return {
-        child.value
-        for child in ast.walk(node)
-        if isinstance(child, ast.Constant)
-        and isinstance(child.value, str)
-        and child.value.lower().endswith(FIXTURE_SUFFIXES)
-    }
+def _module_constants(tree: ast.Module) -> dict[str, str]:
+    constants: dict[str, str] = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1:
+            target = node.targets[0]
+            value = node.value
+        elif isinstance(node, ast.AnnAssign):
+            target = node.target
+            value = node.value
+        else:
+            continue
+        if (
+            isinstance(target, ast.Name)
+            and isinstance(value, ast.Constant)
+            and isinstance(value.value, str)
+        ):
+            constants[target.id] = value.value
+    return constants
+
+
+def _fixture_strings(node: ast.AST, constants: dict[str, str]) -> set[str]:
+    names: set[str] = set()
+    for child in ast.walk(node):
+        if isinstance(child, ast.Constant) and isinstance(child.value, str):
+            names.add(child.value)
+        elif isinstance(child, ast.Name) and child.id in constants:
+            names.add(constants[child.id])
+    return {name for name in names if name.lower().endswith(FIXTURE_SUFFIXES)}
 
 
 def _contains_golden_dir(node: ast.AST) -> bool:
@@ -67,7 +87,7 @@ def _contains_golden_dir(node: ast.AST) -> bool:
     )
 
 
-def _test_fixture_names(tree: ast.Module) -> list[str]:
+def _fixture_names(tree: ast.Module, constants: dict[str, str]) -> list[str]:
     names: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and _call_name(node) in LOADER_CALLS:
@@ -75,13 +95,13 @@ def _test_fixture_names(tree: ast.Module) -> list[str]:
                 *node.args,
                 *(keyword.value for keyword in node.keywords),
             ]:
-                names.update(_fixture_strings(argument))
+                names.update(_fixture_strings(argument, constants))
         elif (
             isinstance(node, ast.BinOp)
             and isinstance(node.op, ast.Div)
             and _contains_golden_dir(node.left)
         ):
-            names.update(_fixture_strings(node.right))
+            names.update(_fixture_strings(node.right, constants))
     return sorted(names)
 
 
@@ -210,13 +230,19 @@ def _generator_input_violations(
 def check_golden_fixtures(golden_dir: Path) -> list[str]:
     violations: list[str] = []
     fixture_usage: dict[str, set[str]] = {}
+    helper_fixture_names: set[str] = set()
 
-    for test_path in sorted(golden_dir.glob("test_*.py")):
-        relative = test_path.relative_to(golden_dir)
-        tree = ast.parse(test_path.read_text(encoding="utf-8"))
+    for python_path in sorted(golden_dir.glob("*.py")):
+        relative = python_path.relative_to(golden_dir)
+        tree = ast.parse(python_path.read_text(encoding="utf-8"))
+        constants = _module_constants(tree)
         fixture_dir_name = _fixture_dir_name(tree)
+        named_fixtures = _fixture_names(tree, constants)
         if fixture_dir_name is None:
-            violations.append(f"{relative}: missing GOLDEN_DIR")
+            if relative.name.startswith("test_"):
+                violations.append(f"{relative}: missing GOLDEN_DIR")
+            else:
+                helper_fixture_names.update(named_fixtures)
             continue
         fixture_dir = golden_dir / fixture_dir_name
         if not fixture_dir.is_dir():
@@ -224,7 +250,6 @@ def check_golden_fixtures(golden_dir: Path) -> list[str]:
                 f"{relative}: missing fixture directory {fixture_dir_name}/"
             )
             continue
-        named_fixtures = _test_fixture_names(tree)
         used_names = fixture_usage.setdefault(fixture_dir_name, set())
         used_names.update(named_fixtures)
         if _uses_default_input(tree):
@@ -282,7 +307,9 @@ def check_golden_fixtures(golden_dir: Path) -> list[str]:
         if used_names is None:
             violations.append(f"{relative}: unused fixture directory")
             continue
-        used_names = used_names | referenced_names | {"expected.json"}
+        used_names = (
+            used_names | helper_fixture_names | referenced_names | {"expected.json"}
+        )
         for fixture_path in sorted(
             [*directory.glob("*.csv"), *directory.glob("*.json")]
         ):

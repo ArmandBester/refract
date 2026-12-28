@@ -171,6 +171,40 @@ def test_invalid_named_json_fixture_fails(tmp_path: Path) -> None:
     ]
 
 
+def test_helper_fixture_reference_counts_as_used(tmp_path: Path) -> None:
+    _write_fixture(tmp_path)
+    (tmp_path / "sample" / "extra.csv").write_text("X\n1\n", encoding="utf-8")
+    (tmp_path / "helpers.py").write_text(
+        "from tests.golden.golden_checks import load_table\n\n"
+        'EXTRA_FILE = "extra.csv"\n\n'
+        "def load_extra(directory):\n"
+        "    return load_table(directory, EXTRA_FILE)\n",
+        encoding="utf-8",
+    )
+
+    assert CHECK_FIXTURES(tmp_path) == []
+
+
+@pytest.mark.parametrize(
+    "assignment",
+    ['EXTRA_FILE = "missing.csv"', 'EXTRA_FILE: str = "missing.csv"'],
+)
+def test_missing_constant_fixture_fails(tmp_path: Path, assignment: str) -> None:
+    _write_fixture(tmp_path)
+    (tmp_path / "test_sample_golden.py").write_text(
+        "from pathlib import Path\n\n"
+        'GOLDEN_DIR = Path(__file__).parent / "sample"\n'
+        f"{assignment}\n\n"
+        "def test_sample() -> None:\n"
+        "    load_table(GOLDEN_DIR, EXTRA_FILE)\n",
+        encoding="utf-8",
+    )
+
+    assert CHECK_FIXTURES(tmp_path) == [
+        "test_sample_golden.py: missing fixture missing.csv in sample/"
+    ]
+
+
 def test_fixture_name_in_test_message_is_ignored(tmp_path: Path) -> None:
     _write_fixture(tmp_path)
     _write_test_file(tmp_path, 'print("missing.csv", "missing.json")')
