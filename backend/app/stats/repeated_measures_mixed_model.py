@@ -216,13 +216,14 @@ def _fit_model(
                     residual = observed_values - design_for(observed_conditions) @ beta
                     weighted_residual = inverse @ residual
                     count = int(observed_values.size)
+                    denominator = sigma2 + count * tau2
                     quadratic += float(residual @ weighted_residual)
                     raw_residual_sum_squares += float(residual @ residual)
-                    trace = (count - 1) / sigma2 + 1.0 / (sigma2 + count * tau2)
+                    trace = (count - 1) / sigma2 + 1.0 / denominator
                     gradient_sigma += 0.5 * (trace - float(weighted_residual @ weighted_residual))
                     total_weighted = float(np.sum(weighted_residual))
                     gradient_tau += 0.5 * (
-                        count / (sigma2 + count * tau2) - total_weighted * total_weighted
+                        count / denominator - total_weighted * total_weighted
                     )
                 if quadratic <= 0.0 or raw_residual_sum_squares <= exact_fit_tolerance:
                     return None

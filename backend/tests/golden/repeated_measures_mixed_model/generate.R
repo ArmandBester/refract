@@ -25,9 +25,9 @@ m1 <- lme(
   control = control
 )
 a <- anova(m0, m1)
-# VarCorr rounds to 7 significant digits; extract full-precision components.
+# VarCorr rounds to 7 significant digits; use full-precision model values.
 residual_var <- m1$sigma^2
-subject_var <- exp(2 * as.numeric(m1$modelStruct$reStruct[[1]])) * residual_var
+subject_var <- as.numeric(getVarCov(m1)[1, 1])
 obs <- sum(!is.na(long$y))
 miss <- sum(is.na(long$y))
 subj_obs <- length(unique(long$subject[!is.na(long$y)]))
