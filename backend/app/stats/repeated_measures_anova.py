@@ -189,28 +189,50 @@ def _sphericity(
         return _empty_sphericity(
             "More subjects than conditions are required for sphericity diagnostics."
         )
-    if error_zero:
+    def singular() -> RepeatedMeasuresAnovaSphericity:
         return _empty_sphericity(
             "Contrast covariance matrix is singular; sphericity diagnostics are not computable."
         )
 
+    if error_zero:
+        return singular()
+
     covariance = np.cov(scaled, rowvar=False, ddof=1)
     covariance = np.atleast_2d(covariance)
     base = np.eye(k)[:, 1:] - np.eye(k)[:, :1]
-    contrast, _ = np.linalg.qr(base)
+    try:
+        contrast, triangular = np.linalg.qr(base, mode="reduced")
+    except np.linalg.LinAlgError:
+        return singular()
+    diagonal = np.abs(np.diag(triangular))
+    if (
+        contrast.shape != base.shape
+        or diagonal.shape != (k - 1,)
+        or not np.all(np.isfinite(contrast))
+        or not np.all(np.isfinite(diagonal))
+        or diagonal.max() <= 0.0
+        or diagonal.min() <= diagonal.max() * _ERROR_TOLERANCE
+    ):
+        return singular()
+    p = k - 1
     contrast_cov = contrast.T @ covariance @ contrast
     contrast_cov = (contrast_cov + contrast_cov.T) / 2.0
-    eigenvalues = np.clip(np.linalg.eigvalsh(contrast_cov), 0.0, None)
-    p = k - 1
+    if not np.all(np.isfinite(contrast_cov)):
+        return singular()
+    try:
+        raw_eigenvalues = np.linalg.eigvalsh(contrast_cov)
+    except np.linalg.LinAlgError:
+        return singular()
+    if raw_eigenvalues.shape != (p,) or not np.all(np.isfinite(raw_eigenvalues)):
+        return singular()
+    eigenvalues = np.clip(raw_eigenvalues, 0.0, None)
     max_eigenvalue = float(eigenvalues.max()) if eigenvalues.size else 0.0
     if (
         not math.isfinite(max_eigenvalue)
         or max_eigenvalue <= 0.0
         or float(eigenvalues.min()) <= max_eigenvalue * _ERROR_TOLERANCE
     ):
-        return _empty_sphericity(
-            "Contrast covariance matrix is singular; sphericity diagnostics are not computable."
-        )
+        return singular()
     trace = float(eigenvalues.sum())
     trace_sq = float((eigenvalues * eigenvalues).sum())
     determinant = float(np.prod(eigenvalues))
@@ -220,9 +242,7 @@ def _sphericity(
         or not math.isfinite(determinant)
         or determinant <= 0.0
     ):
-        return _empty_sphericity(
-            "Contrast covariance matrix is singular; sphericity diagnostics are not computable."
-        )
+        return singular()
 
     gg = (trace * trace) / (p * trace_sq)
     gg = min(1.0, max(1.0 / p, gg))

@@ -209,6 +209,30 @@ def test_sphericity_violation_detected() -> None:
     json.dumps(result.model_dump(), allow_nan=False)
 
 
+def test_near_collinear_sphericity_stays_computable() -> None:
+    nc1 = [3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0]
+    nc2 = [2.0, 5.0, 4.0, 7.0, 6.0, 9.0, 8.0, 11.0, 10.0, 13.0, 12.0, 15.0]
+    nc3 = [7.0, 9.0, 8.0, 12.0, 11.0, 14.0, 13.0, 17.0, 16.0, 19.0, 18.0, 22.0]
+    perturbation = [1e-3, -1e-3, 2e-3, -2e-3, 3e-3, -3e-3, 4e-3, -4e-3, 5e-3, -5e-3, 6e-3, -6e-3]
+    nc4 = [
+        first + second - third + offset
+        for first, second, third, offset in zip(nc1, nc2, nc3, perturbation, strict=True)
+    ]
+    result = run_repeated_measures_anova([nc1, nc2, nc3, nc4])
+    sphericity = result.sphericity
+    assert sphericity.available is True
+    assert sphericity.mauchly_available is True
+    assert sphericity.mauchly_w is not None and 0.0 < sphericity.mauchly_w < 1.0
+    assert sphericity.mauchly_p_value is not None and 0.0 <= sphericity.mauchly_p_value <= 1.0
+    gg = sphericity.greenhouse_geisser_epsilon
+    hf = sphericity.huynh_feldt_epsilon
+    assert gg is not None and hf is not None
+    assert 1.0 / 3.0 <= gg <= hf <= 1.0
+    assert sphericity.greenhouse_geisser_p_value is not None
+    assert sphericity.huynh_feldt_p_value is not None
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
 def test_wrong_kind_and_too_few_groups_are_input_errors() -> None:
     with pytest.raises(RepeatedMeasuresAnovaInputError, match="Grouped tables only"):
         run_repeated_measures_anova([[1.0, 2.0], [3.0, 4.0]], kind="column")

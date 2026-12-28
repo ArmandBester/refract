@@ -102,9 +102,17 @@ With two conditions, sphericity holds automatically: Mauchly's test is marked
 not applicable, both epsilons are `1`, and the corrected p-values equal the
 uncorrected p-value. For three or more conditions, diagnostics require more
 subjects than conditions (`n > k`) and a positive-definite contrast covariance
-matrix. Otherwise they are reported as unavailable with a clear note. Mauchly's
-p-value is an approximation; a non-significant result does not prove
-sphericity, so epsilon estimates and corrected p-values are always reported.
+matrix. The contrast basis uses a reduced QR decomposition; calculation stops
+with an unavailable result if the QR decomposition fails, the triangular
+diagonal is rank deficient (smallest entry at or below `1e-12` times the
+largest), or any basis value is not finite. The contrast covariance matrix must
+be finite and its symmetric eigenvalue decomposition must succeed with finite
+eigenvalues. A smallest eigenvalue at or below `1e-12` times the largest marks
+the matrix as singular. Near-collinear contrasts above this rank threshold stay
+computable. Otherwise diagnostics are reported as unavailable with a clear
+note. Mauchly's p-value is an approximation; a non-significant result does not
+prove sphericity, so epsilon estimates and corrected p-values are always
+reported.
 
 ## Residual normality and checklist
 
@@ -133,8 +141,10 @@ must be one column.
   `test_repeated_measures_anova_golden.py`. Cases cover three and four
   conditions, two conditions, a sphericity violation, missing and non-numeric
   rows, negative values, zero error variance, a single complete subject,
-  ungrouped columns, blank-title fallback, and insufficient subjects for
-  sphericity.
+  ungrouped columns, blank-title fallback, insufficient subjects for
+  sphericity, and a near-collinear contrast case (one condition almost an exact
+  linear combination of the other three, smallest-to-largest contrast eigenvalue
+  ratio about `2.8e-7`).
 - The R generator computes F, df, and p from base R `aov()`; Mauchly's W and
   p-value from base R `stats::mauchly.test()`; and Greenhouse-Geisser and
   Huynh-Feldt epsilons and corrected p-values from the published formulas.

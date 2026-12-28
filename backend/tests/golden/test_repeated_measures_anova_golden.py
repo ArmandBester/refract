@@ -85,7 +85,7 @@ def test_repeated_measures_anova_golden_against_r() -> None:
     """Compare repeated-measures ANOVA results with R-generated values."""
     _, rows = _load_input()
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
-    assert len(expected["cases"]) >= 10
+    assert len(expected["cases"]) >= 12
 
     for case in expected["cases"]:
         params = RepeatedMeasuresAnovaParams(**case["params"])

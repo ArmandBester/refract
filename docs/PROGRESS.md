@@ -2701,3 +2701,10 @@ panel and trace counts. Result views update their residual plot caption.
   solve. Added an R golden case with a near-collinear reduced log-rank covariance
   (`near_collinear.csv`, condition number about 2.1e4), a unit test for the finite
   statistic, and updated the survival doc.
+- Repeated-measures ANOVA sphericity diagnostics now check the reduced QR contrast
+  basis for rank and finite values, guard the symmetric eigenvalue decomposition
+  against `LinAlgError` and non-finite values, and share one singular-matrix
+  unavailable result. Added an R golden case with a near-collinear contrast
+  (one condition almost an exact linear combination of the other three,
+  smallest-to-largest contrast eigenvalue ratio about `2.8e-7`), a unit test for
+  finite sphericity values, and updated the repeated-measures ANOVA doc.

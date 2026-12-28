@@ -144,10 +144,31 @@ sphericity_result <- function(X, f_value, p_value, df1, df2, n, k, error_zero) {
   }
   S <- cov(X)
   base <- diag(k)[, -1, drop = FALSE] - diag(k)[, 1]
-  C <- qr.Q(qr(base))
+  qr_result <- tryCatch(qr(base), error = function(e) NULL)
+  if (is.null(qr_result) || qr_result$rank != ncol(base)) {
+    return(empty_sphericity(
+      "Contrast covariance matrix is singular; sphericity diagnostics are not computable."
+    ))
+  }
+  C <- qr.Q(qr_result)
+  if (any(!is.finite(C))) {
+    return(empty_sphericity(
+      "Contrast covariance matrix is singular; sphericity diagnostics are not computable."
+    ))
+  }
   Sc <- t(C) %*% S %*% C
-  ev <- pmax(eigen(Sc, symmetric = TRUE, only.values = TRUE)$values, 0)
+  eigen_result <- tryCatch(
+    eigen(Sc, symmetric = TRUE, only.values = TRUE),
+    error = function(e) NULL
+  )
   p <- k - 1L
+  if (is.null(eigen_result) || length(eigen_result$values) != p ||
+      any(!is.finite(eigen_result$values))) {
+    return(empty_sphericity(
+      "Contrast covariance matrix is singular; sphericity diagnostics are not computable."
+    ))
+  }
+  ev <- pmax(eigen_result$values, 0)
   max_ev <- max(ev)
   if (!is.finite(max_ev) || max_ev <= 0 || min(ev) <= max_ev * 1e-12) {
     return(empty_sphericity(
@@ -513,6 +534,11 @@ cases <- list(
   rm_anova_case(
     "insufficient_subjects_for_sphericity", "grouped",
     list(g("K1", "K1"), g("K2", "K2"), g("K3", "K3")),
+    base_params()
+  ),
+  rm_anova_case(
+    "near_collinear_sphericity", "grouped",
+    list(g("NC1", "NC1"), g("NC2", "NC2"), g("NC3", "NC3"), g("NC4", "NC4")),
     base_params()
   )
 )
