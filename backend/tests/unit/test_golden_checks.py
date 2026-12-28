@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tests.golden.golden_checks import load_rows, load_table
+from tests.golden.golden_checks import load_expected, load_rows, load_table
 
 
 def test_load_table_normalizes_blank_cells(tmp_path: Path) -> None:
@@ -31,3 +31,11 @@ def test_load_rows_delegates_to_load_table(tmp_path: Path) -> None:
     (tmp_path / "input.csv").write_text("X,Y\n1,\n,2\n", encoding="utf-8")
 
     assert load_rows(tmp_path) == load_table(tmp_path)[1]
+
+
+def test_load_expected_reads_json_object(tmp_path: Path) -> None:
+    (tmp_path / "expected.json").write_text(
+        '{"cases": [{"name": "a"}], "count": 2}', encoding="utf-8"
+    )
+
+    assert load_expected(tmp_path) == {"cases": [{"name": "a"}], "count": 2}
