@@ -6,7 +6,6 @@ import warnings
 from pathlib import Path
 from typing import Any
 
-import pytest
 import statsmodels.api as sm
 
 from app.stats.logistic_regression import compute_logistic_regression
@@ -15,18 +14,13 @@ from app.stats.logistic_regression_models import (
     LogisticRegressionInput,
     LogisticRegressionParams,
 )
+from tests.golden.golden_checks import assert_close
 
 GOLDEN_DIR = Path(__file__).parent / "logistic_regression"
 
 
 def _assert_close(actual: float | None, expected: float | None, *, label: str) -> None:
-    if expected is None:
-        assert actual is None, f"{label}: expected None, got {actual!r}"
-        return
-    assert actual is not None, f"{label}: expected {expected!r}, got None"
-    assert actual == pytest.approx(expected, rel=1e-5, abs=1e-7), (
-        f"{label}: expected {expected!r}, got {actual!r}"
-    )
+    assert_close(actual, expected, label=label, rtol=1e-5, atol=1e-7)
 
 
 def _input(case: dict[str, Any]) -> LogisticRegressionInput:

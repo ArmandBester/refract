@@ -1,6 +1,5 @@
 import csv
 import json
-import math
 from pathlib import Path
 
 from app.graphs.residual_plots import build_multiple_linear_residual_plot
@@ -10,6 +9,7 @@ from app.stats.multiple_linear_regression_models import (
     MultipleLinearRegressionInput,
     MultipleLinearRegressionParams,
 )
+from tests.golden.golden_checks import assert_close
 from tests.golden.residual_plot_checks import (
     assert_order_trace,
     assert_qq_trace,
@@ -26,13 +26,7 @@ def _load_input() -> list[list[str | None]]:
 
 
 def _assert_close(actual, expected, *, label: str, atol: float = 1e-9, rtol: float = 1e-7):
-    if expected is None:
-        assert actual is None, f"{label}: expected None, got {actual!r}"
-        return
-    assert actual is not None, f"{label}: expected {expected!r}, got None"
-    assert math.isclose(actual, expected, rel_tol=rtol, abs_tol=atol), (
-        f"{label}: expected {expected!r}, got {actual!r}"
-    )
+    assert_close(actual, expected, label=label, rtol=rtol, atol=atol)
 
 
 def test_multiple_linear_regression_golden() -> None:

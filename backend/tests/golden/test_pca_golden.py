@@ -6,19 +6,17 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import pytest
 
 from app.stats.pca import compute_pca
 from app.stats.pca_models import PcaColumn, PcaInput, PcaParams
 from app.stats.pca_parallel import parallel_thresholds_from_samples
+from tests.golden.golden_checks import assert_close
 
 GOLDEN_DIR = Path(__file__).parent / "pca"
 
 
 def _assert_close(actual: float, expected: float, *, label: str) -> None:
-    assert actual == pytest.approx(expected, rel=1e-6, abs=1e-9), (
-        f"{label}: expected {expected!r}, got {actual!r}"
-    )
+    assert_close(actual, expected, label=label, rtol=1e-6, atol=1e-9)
 
 
 def _load_input(case: dict[str, Any]) -> PcaInput:

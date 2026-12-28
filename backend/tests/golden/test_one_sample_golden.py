@@ -15,6 +15,7 @@ from app.stats.one_sample import (
     WilcoxonResult,
     compute_one_sample,
 )
+from tests.golden.golden_checks import assert_close, assert_normality
 
 GOLDEN_DIR = Path(__file__).parent / "one_sample"
 
@@ -37,13 +38,7 @@ def _assert_close(
     rel: float = 1e-7,
     abs_: float = 1e-9,
 ) -> None:
-    if expected is None:
-        assert actual is None, f"{label}: expected None, got {actual!r}"
-        return
-    assert actual is not None, f"{label}: expected {expected!r}, got None"
-    assert actual == pytest.approx(expected, rel=rel, abs=abs_), (
-        f"{label}: expected {expected!r}, got {actual!r}"
-    )
+    assert_close(actual, expected, label=label, rtol=rel, atol=abs_)
 
 
 def _assert_optional_float_or_none(actual: float | None, expected: Any, *, label: str) -> None:
@@ -56,16 +51,7 @@ def _assert_optional_float_or_none(actual: float | None, expected: Any, *, label
 
 
 def _check_normality(actual: NormalityTest, expected: dict[str, Any], *, label: str) -> None:
-    assert actual.available is expected["available"], f"{label}: availability"
-    if expected["available"]:
-        _assert_close(actual.statistic, expected["statistic"], label=f"{label}.statistic")
-        _assert_close(actual.p_value, expected["p_value"], label=f"{label}.p_value")
-        assert actual.p_value is not None
-        assert 0.0 <= actual.p_value <= 1.0
-    else:
-        assert actual.statistic is None
-        assert actual.p_value is None
-        assert actual.note
+    assert_normality(actual, expected, label=label, rtol=1e-7, atol=1e-9)
 
 
 def _check_t_test(

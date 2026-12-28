@@ -5,9 +5,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from app.stats.rout import RoutInput, RoutParams, RoutPoint, compute_rout
+from tests.golden.golden_checks import assert_close
 
 GOLDEN_DIR = Path(__file__).parent / "rout"
 
@@ -30,12 +29,12 @@ def _assert_close(
     rel: float = 1e-4,
     abs_: float = 1e-6,
 ) -> None:
-    if expected is None:
-        assert actual is None, f"{label}: expected None, got {actual!r}"
-        return
-    assert actual is not None, f"{label}: expected {expected!r}, got None"
-    assert actual == pytest.approx(float(expected), rel=rel, abs=abs_), (
-        f"{label}: expected {expected!r}, got {actual!r}"
+    assert_close(
+        actual,
+        None if expected is None else float(expected),
+        label=label,
+        rtol=rel,
+        atol=abs_,
     )
 
 

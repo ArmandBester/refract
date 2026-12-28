@@ -1,38 +1,13 @@
 from __future__ import annotations
 
-import csv
-import math
-from pathlib import Path
 from typing import Any
 
+from tests.golden.golden_checks import assert_close, load_rows  # noqa: F401
 from tests.golden.residual_plot_checks import (
     assert_order_trace,
     assert_qq_trace,
     assert_residual_plot_layout,
 )
-
-
-def load_rows(golden_dir: Path, name: str) -> list[list[str | None]]:
-    with (golden_dir / name).open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    return [[cell if cell != "" else None for cell in row] for row in rows[1:]]
-
-
-def assert_close(
-    actual: float | None,
-    expected: float | None,
-    *,
-    label: str,
-    rtol: float = 1e-4,
-    atol: float = 1e-6,
-) -> None:
-    if expected is None:
-        assert actual is None, f"{label}: expected None, got {actual!r}"
-        return
-    assert actual is not None, f"{label}: expected {expected!r}, got None"
-    assert math.isclose(actual, expected, rel_tol=rtol, abs_tol=atol), (
-        f"{label}: expected {expected!r}, got {actual!r}"
-    )
 
 
 def assert_diagnostics(

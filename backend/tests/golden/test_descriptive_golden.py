@@ -16,6 +16,7 @@ from app.stats.descriptive import (
     NormalityTest,
     compute_descriptive,
 )
+from tests.golden.golden_checks import assert_close, assert_normality
 
 GOLDEN_DIR = Path(__file__).parent / "descriptive"
 
@@ -31,26 +32,18 @@ def _load_input() -> tuple[list[str], list[list[str | None]]]:
 
 
 def _assert_close(actual: float | None, expected: float | None, *, label: str) -> None:
-    if expected is None:
-        assert actual is None, f"{label}: expected None, got {actual!r}"
-        return
-    assert actual is not None, f"{label}: expected {expected!r}, got None"
-    assert actual == pytest.approx(expected, rel=1e-8, abs=1e-10), (
-        f"{label}: expected {expected!r}, got {actual!r}"
-    )
+    assert_close(actual, expected, label=label, rtol=1e-8, atol=1e-10)
 
 
 def _check_normality(actual: NormalityTest, expected: dict[str, Any], *, label: str) -> None:
-    assert actual.available is expected["available"], f"{label}: availability"
-    if expected["available"]:
-        _assert_close(actual.statistic, expected["statistic"], label=f"{label}.statistic")
-        _assert_close(actual.p_value, expected["p_value"], label=f"{label}.p_value")
-    else:
-        assert actual.statistic is None
-        assert actual.p_value is None
-        assert actual.note, f"{label}: unavailable tests need a note"
-    if actual.p_value is not None:
-        assert 0.0 <= actual.p_value <= 1.0
+    assert_normality(
+        actual,
+        expected,
+        label=label,
+        rtol=1e-8,
+        atol=1e-10,
+        note_message=f"{label}: unavailable tests need a note",
+    )
 
 
 def _check_anderson_darling(

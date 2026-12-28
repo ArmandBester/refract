@@ -1,0 +1,69 @@
+from __future__ import annotations
+
+import csv
+import math
+from pathlib import Path
+from typing import Any
+
+
+def load_rows(golden_dir: Path, name: str) -> list[list[str | None]]:
+    with (golden_dir / name).open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.reader(handle))
+    return [[cell if cell != "" else None for cell in row] for row in rows[1:]]
+
+
+def assert_close(
+    actual: float | None,
+    expected: float | None,
+    *,
+    label: str,
+    rtol: float = 1e-4,
+    atol: float = 1e-6,
+) -> None:
+    if expected is None:
+        assert actual is None, f"{label}: expected None, got {actual!r}"
+        return
+    assert actual is not None, f"{label}: expected {expected!r}, got None"
+    assert math.isclose(actual, expected, rel_tol=rtol, abs_tol=atol), (
+        f"{label}: expected {expected!r}, got {actual!r}"
+    )
+
+
+def assert_normality(
+    actual: Any,
+    expected: Any,
+    *,
+    label: str,
+    rtol: float = 1e-7,
+    atol: float = 1e-9,
+    check_p_range: bool = True,
+    require_absent: bool = True,
+    note_message: str | None = None,
+) -> None:
+    assert actual.available is expected["available"], f"{label}: availability"
+    if expected["available"]:
+        assert_close(
+            actual.statistic,
+            expected["statistic"],
+            label=f"{label}.statistic",
+            rtol=rtol,
+            atol=atol,
+        )
+        assert_close(
+            actual.p_value,
+            expected["p_value"],
+            label=f"{label}.p_value",
+            rtol=rtol,
+            atol=atol,
+        )
+        if check_p_range:
+            assert actual.p_value is not None
+            assert 0.0 <= actual.p_value <= 1.0
+    else:
+        if require_absent:
+            assert actual.statistic is None
+            assert actual.p_value is None
+        if note_message is None:
+            assert actual.note
+        else:
+            assert actual.note, note_message

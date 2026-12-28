@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import csv
 import json
-import math
 from pathlib import Path
 
 from app.stats.compare_slopes_intercepts import compute_compare_slopes_intercepts
@@ -11,6 +10,7 @@ from app.stats.compare_slopes_intercepts_models import (
     CompareSlopesInterceptsInput,
     CompareSlopesInterceptsParams,
 )
+from tests.golden.golden_checks import assert_close
 
 GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden" / "compare_slopes_intercepts"
 
@@ -22,13 +22,7 @@ def _load_input() -> list[list[str | None]]:
 
 
 def _assert_close(actual, expected, *, label: str) -> None:
-    if expected is None:
-        assert actual is None, f"{label}: expected None, got {actual!r}"
-        return
-    assert actual is not None, f"{label}: expected {expected!r}, got None"
-    assert math.isclose(actual, expected, rel_tol=1e-7, abs_tol=1e-9), (
-        f"{label}: expected {expected!r}, got {actual!r}"
-    )
+    assert_close(actual, expected, label=label, rtol=1e-7, atol=1e-9)
 
 
 def _assert_test(actual, expected, *, label: str) -> None:

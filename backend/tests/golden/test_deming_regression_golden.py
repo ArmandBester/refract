@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import csv
 import json
-import math
 from pathlib import Path
 
 from app.stats.deming_regression import compute_deming_regression
@@ -11,6 +10,7 @@ from app.stats.deming_regression_models import (
     DemingRegressionInput,
     DemingRegressionParams,
 )
+from tests.golden.golden_checks import assert_close
 
 GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden" / "deming_regression"
 
@@ -22,13 +22,7 @@ def _load_input() -> list[list[str | None]]:
 
 
 def _assert_close(actual, expected, *, label: str) -> None:
-    if expected is None:
-        assert actual is None, f"{label}: expected None, got {actual!r}"
-        return
-    assert actual is not None, f"{label}: expected {expected!r}, got None"
-    assert math.isclose(actual, expected, rel_tol=1e-7, abs_tol=1e-9), (
-        f"{label}: expected {expected!r}, got {actual!r}"
-    )
+    assert_close(actual, expected, label=label, rtol=1e-7, atol=1e-9)
 
 
 def test_deming_regression_golden() -> None:
