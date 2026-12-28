@@ -2744,3 +2744,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Golden guard tests. Added focused unit tests for the golden fixture guard and shared-loader guard. They cover missing fixture files, missing referenced CSV files, and direct CSV or expected JSON reads. Unit tests passed.
 
 - Slice: Shared JSON fixture loader. Added `golden_checks.load_json` and moved the PCA parallel-analysis samples onto it. Extended the shared-loader guard to reject any direct fixture read, not only CSV and `expected.json`. Added focused guard tests and a `load_json` unit test. Unit tests and the PCA golden test passed.
+
+- Slice: Golden fixture content guard. Extended `scripts/check_golden_fixtures.py` to validate fixture content before pytest: JSON files must parse and have an object root, `expected.json` cases must be a list of objects with unique string names when names are present, and CSV files must be non-empty with rows of equal width. Added focused guard tests for bad JSON, bad expected shapes, uneven CSV rows, and empty CSV files. Unit tests and both guard scripts passed.

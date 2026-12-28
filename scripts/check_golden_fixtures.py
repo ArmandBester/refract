@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Fail when golden fixture data is missing or incomplete."""
+"""Fail when golden fixture data is missing, incomplete, or malformed."""
 
 import ast
+import csv
 import json
 from pathlib import Path
 
@@ -51,6 +52,86 @@ def _csv_refs(value: object) -> set[str]:
     return set()
 
 
+def _load_json_object(
+    path: Path, relative: Path
+) -> tuple[dict[str, object] | None, list[str]]:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        return None, [f"{relative}: cannot read JSON {path.name}: {error}"]
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as error:
+        return None, [
+            (
+                f"{relative}: invalid JSON {path.name}: "
+                f"line {error.lineno}, column {error.colno}: {error.msg}"
+            )
+        ]
+    if not isinstance(data, dict):
+        return None, [f"{relative}: JSON root in {path.name} must be an object"]
+    return data, []
+
+
+def _expected_shape_violations(
+    relative: Path, expected: dict[str, object]
+) -> list[str]:
+    if "cases" not in expected:
+        return []
+    cases = expected["cases"]
+    if not isinstance(cases, list):
+        return [f"{relative}: expected.json cases must be a list"]
+    if not cases:
+        return [f"{relative}: expected.json has no cases"]
+
+    violations: list[str] = []
+    names: set[str] = set()
+    for index, case in enumerate(cases, start=1):
+        if not isinstance(case, dict):
+            violations.append(
+                f"{relative}: expected.json case {index} must be an object"
+            )
+            continue
+        if "name" not in case:
+            continue
+        name = case["name"]
+        if not isinstance(name, str):
+            violations.append(
+                f"{relative}: expected.json case {index} name must be a string"
+            )
+        elif name in names:
+            violations.append(
+                f"{relative}: duplicate case name {name!r} in expected.json"
+            )
+        else:
+            names.add(name)
+    return violations
+
+
+def _column_count(count: int) -> str:
+    return f"{count} column" if count == 1 else f"{count} columns"
+
+
+def _csv_violations(path: Path, relative: Path) -> list[str]:
+    try:
+        with path.open(newline="", encoding="utf-8") as handle:
+            rows = list(csv.reader(handle))
+    except (OSError, UnicodeDecodeError, csv.Error) as error:
+        return [f"{relative}: cannot read CSV {path.name}: {error}"]
+    if not rows:
+        return [f"{relative}: empty CSV {path.name}"]
+    width = len(rows[0])
+    for row_number, row in enumerate(rows[1:], start=2):
+        if len(row) != width:
+            return [
+                (
+                    f"{relative}: CSV {path.name} row {row_number} has "
+                    f"{_column_count(len(row))}, expected {_column_count(width)}"
+                )
+            ]
+    return []
+
+
 def check_golden_fixtures(golden_dir: Path) -> list[str]:
     violations: list[str] = []
 
@@ -62,11 +143,26 @@ def check_golden_fixtures(golden_dir: Path) -> list[str]:
         if not expected_path.is_file():
             violations.append(f"{relative}: missing expected.json")
         else:
-            expected = json.loads(expected_path.read_text(encoding="utf-8"))
-            for csv_name in sorted(_csv_refs(expected)):
-                if not (directory / csv_name).is_file():
-                    violations.append(f"{relative}: missing referenced CSV {csv_name}")
-        if not any(directory.glob("*.csv")):
+            expected, json_violations = _load_json_object(expected_path, relative)
+            violations.extend(json_violations)
+            if expected is not None:
+                violations.extend(_expected_shape_violations(relative, expected))
+                for csv_name in sorted(_csv_refs(expected)):
+                    if not (directory / csv_name).is_file():
+                        violations.append(
+                            f"{relative}: missing referenced CSV {csv_name}"
+                        )
+
+        for json_path in sorted(directory.glob("*.json")):
+            if json_path == expected_path:
+                continue
+            _, json_violations = _load_json_object(json_path, relative)
+            violations.extend(json_violations)
+
+        csv_paths = sorted(directory.glob("*.csv"))
+        for csv_path in csv_paths:
+            violations.extend(_csv_violations(csv_path, relative))
+        if not csv_paths:
             violations.append(f"{relative}: missing input CSV")
 
     for test_path in sorted(golden_dir.glob("test_*.py")):
@@ -78,7 +174,9 @@ def check_golden_fixtures(golden_dir: Path) -> list[str]:
             continue
         fixture_dir = golden_dir / fixture_dir_name
         if not fixture_dir.is_dir():
-            violations.append(f"{relative}: missing fixture directory {fixture_dir_name}/")
+            violations.append(
+                f"{relative}: missing fixture directory {fixture_dir_name}/"
+            )
             continue
         for fixture_file in _test_fixture_names(tree):
             if not (fixture_dir / fixture_file).is_file():
@@ -94,7 +192,7 @@ def main() -> int:
     violations = check_golden_fixtures(golden_dir)
 
     if violations:
-        print("Golden fixture data is missing or incomplete.")
+        print("Golden fixture data is missing, incomplete, or malformed.")
         print("\n".join(violations))
         return 1
 

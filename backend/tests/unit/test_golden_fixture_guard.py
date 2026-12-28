@@ -15,7 +15,7 @@ CHECK_FIXTURES = load_guard_check(
 def _write_fixture(
     golden_dir: Path,
     *,
-    expected: str | None = '{"cases": []}',
+    expected: str | None = '{"cases": [{"name": "default"}]}',
     csv_names: tuple[str, ...] = ("input.csv",),
 ) -> None:
     fixture = golden_dir / "sample"
@@ -26,19 +26,23 @@ def _write_fixture(
         (fixture / csv_name).write_text("X\n1\n", encoding="utf-8")
 
 
+def _write_test_file(tmp_path: Path, body: str) -> None:
+    (tmp_path / "test_sample_golden.py").write_text(
+        "from pathlib import Path\n\n"
+        'GOLDEN_DIR = Path(__file__).parent / "sample"\n\n'
+        "def test_sample() -> None:\n"
+        f"    {body}\n",
+        encoding="utf-8",
+    )
+
+
 def test_valid_fixture_directory_passes(tmp_path: Path) -> None:
     _write_fixture(
         tmp_path,
         expected='{"cases": [{"input_file": "input.csv"}]}',
     )
     (tmp_path / "sample" / "parallel_normals.json").write_text('{"values": []}', encoding="utf-8")
-    (tmp_path / "test_sample_golden.py").write_text(
-        "from pathlib import Path\n\n"
-        'GOLDEN_DIR = Path(__file__).parent / "sample"\n\n'
-        "def test_sample() -> None:\n"
-        '    load_json(GOLDEN_DIR, "parallel_normals.json")\n',
-        encoding="utf-8",
-    )
+    _write_test_file(tmp_path, 'load_json(GOLDEN_DIR, "parallel_normals.json")')
 
     assert CHECK_FIXTURES(tmp_path) == []
 
@@ -64,6 +68,64 @@ def test_missing_expected_json_csv_reference_fails(tmp_path: Path) -> None:
     assert CHECK_FIXTURES(tmp_path) == ["sample: missing referenced CSV missing.csv"]
 
 
+def test_invalid_expected_json_fails(tmp_path: Path) -> None:
+    _write_fixture(tmp_path, expected="{")
+
+    assert CHECK_FIXTURES(tmp_path) == [
+        "sample: invalid JSON expected.json: "
+        "line 1, column 2: Expecting property name enclosed in double quotes"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("expected", "message"),
+    [
+        ("[]", "sample: JSON root in expected.json must be an object"),
+        ('{"cases": {}}', "sample: expected.json cases must be a list"),
+        ('{"cases": []}', "sample: expected.json has no cases"),
+        ('{"cases": [1]}', "sample: expected.json case 1 must be an object"),
+        (
+            '{"cases": [{"name": 1}]}',
+            "sample: expected.json case 1 name must be a string",
+        ),
+        (
+            '{"cases": [{"name": "a"}, {"name": "a"}]}',
+            "sample: duplicate case name 'a' in expected.json",
+        ),
+    ],
+)
+def test_invalid_expected_json_shape_fails(tmp_path: Path, expected: str, message: str) -> None:
+    _write_fixture(tmp_path, expected=expected)
+
+    assert CHECK_FIXTURES(tmp_path) == [message]
+
+
+def test_invalid_named_json_fixture_fails(tmp_path: Path) -> None:
+    _write_fixture(tmp_path)
+    (tmp_path / "sample" / "parallel_normals.json").write_text("[]", encoding="utf-8")
+    _write_test_file(tmp_path, 'load_json(GOLDEN_DIR, "parallel_normals.json")')
+
+    assert CHECK_FIXTURES(tmp_path) == [
+        "sample: JSON root in parallel_normals.json must be an object"
+    ]
+
+
+def test_uneven_csv_row_fails(tmp_path: Path) -> None:
+    _write_fixture(tmp_path)
+    (tmp_path / "sample" / "input.csv").write_text("X,Y\n1\n", encoding="utf-8")
+
+    assert CHECK_FIXTURES(tmp_path) == [
+        "sample: CSV input.csv row 2 has 1 column, expected 2 columns"
+    ]
+
+
+def test_empty_csv_fails(tmp_path: Path) -> None:
+    _write_fixture(tmp_path)
+    (tmp_path / "sample" / "input.csv").write_text("", encoding="utf-8")
+
+    assert CHECK_FIXTURES(tmp_path) == ["sample: empty CSV input.csv"]
+
+
 @pytest.mark.parametrize(
     ("loader", "fixture_name"),
     [
@@ -73,13 +135,7 @@ def test_missing_expected_json_csv_reference_fails(tmp_path: Path) -> None:
 )
 def test_missing_test_named_fixture_fails(tmp_path: Path, loader: str, fixture_name: str) -> None:
     _write_fixture(tmp_path)
-    (tmp_path / "test_sample_golden.py").write_text(
-        "from pathlib import Path\n\n"
-        'GOLDEN_DIR = Path(__file__).parent / "sample"\n\n'
-        "def test_sample() -> None:\n"
-        f'    {loader}(GOLDEN_DIR, "{fixture_name}")\n',
-        encoding="utf-8",
-    )
+    _write_test_file(tmp_path, f'{loader}(GOLDEN_DIR, "{fixture_name}")')
 
     assert CHECK_FIXTURES(tmp_path) == [
         f"test_sample_golden.py: missing fixture {fixture_name} in sample/"
