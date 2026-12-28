@@ -31,6 +31,7 @@ def _write_fixture(
     fixture.mkdir()
     if expected is not None:
         (fixture / "expected.json").write_text(expected, encoding="utf-8")
+    (fixture / "generate.R").write_text('cat("generate")\n', encoding="utf-8")
     (fixture / "input.csv").write_text("X\n1\n", encoding="utf-8")
     _write_test_file(golden_dir, "load_table(GOLDEN_DIR)")
 
@@ -57,6 +58,21 @@ def test_missing_input_csv_fails(tmp_path: Path) -> None:
     (tmp_path / "sample" / "input.csv").unlink()
 
     assert CHECK_FIXTURES(tmp_path) == ["sample: missing input CSV"]
+
+
+def test_missing_generate_r_fails(tmp_path: Path) -> None:
+    _write_fixture(tmp_path)
+    (tmp_path / "sample" / "generate.R").unlink()
+
+    assert CHECK_FIXTURES(tmp_path) == ["sample: missing generate.R"]
+
+
+@pytest.mark.parametrize("content", ["", "  \n"])
+def test_blank_generate_r_fails(tmp_path: Path, content: str) -> None:
+    _write_fixture(tmp_path)
+    (tmp_path / "sample" / "generate.R").write_text(content, encoding="utf-8")
+
+    assert CHECK_FIXTURES(tmp_path) == ["sample/generate.R: file is empty"]
 
 
 @pytest.mark.parametrize("reference", ["missing.csv", "missing.json"])

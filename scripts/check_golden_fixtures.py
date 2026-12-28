@@ -203,6 +203,11 @@ def check_golden_fixtures(golden_dir: Path) -> list[str]:
         if directory.name == "__pycache__":
             continue
         relative = directory.relative_to(golden_dir)
+        generator_path = directory / "generate.R"
+        if not generator_path.is_file():
+            violations.append(f"{relative}: missing generate.R")
+        elif not generator_path.read_text(encoding="utf-8").strip():
+            violations.append(f"{relative}/generate.R: file is empty")
         expected_path = directory / "expected.json"
         referenced_names: set[str] = set()
         if not expected_path.is_file():
