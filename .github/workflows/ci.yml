@@ -57,6 +57,12 @@ jobs:
         run: uv run ruff check tests/golden
       - name: Ruff format check golden tests
         run: uv run ruff format --check tests/golden
+      - name: Block direct csv imports in golden tests
+        run: |
+          if grep -R --include='*.py' --exclude='golden_checks.py' -nE '^[[:space:]]*(import csv([[:space:]]|$)|from csv([[:space:]]|$))' tests/golden; then
+            echo "Direct csv imports are not allowed in golden tests; use tests.golden.golden_checks instead."
+            exit 1
+          fi
       - name: Mypy strict on golden tests
         run: uv run mypy --strict --explicit-package-bases tests/golden
       - uses: r-lib/actions/setup-r@v2
