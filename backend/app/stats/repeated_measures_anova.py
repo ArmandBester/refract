@@ -43,6 +43,7 @@ from app.stats.repeated_measures_anova_models import (
     RepeatedMeasuresAnovaSphericity,
 )
 from app.stats.repeated_measures_anova_summary import summarize_repeated_measures_anova
+from app.stats.repeated_measures_sphericity import sphericity_eigenvalues
 
 __all__ = [
     "RepeatedMeasuresAnovaColumn",
@@ -200,40 +201,13 @@ def _sphericity(
 
     covariance = np.cov(scaled, rowvar=False, ddof=1)
     covariance = np.atleast_2d(covariance)
-    base = np.eye(k)[:, 1:] - np.eye(k)[:, :1]
-    contrast, triangular = np.linalg.qr(base, mode="reduced")
-    diagonal = np.abs(np.diag(triangular))
-    if diagonal.min() <= diagonal.max() * _ERROR_TOLERANCE:
+    eigenvalues = sphericity_eigenvalues(covariance, tolerance=_ERROR_TOLERANCE)
+    if eigenvalues is None:
         return singular()
     p = k - 1
-    contrast_cov = contrast.T @ covariance @ contrast
-    contrast_cov = (contrast_cov + contrast_cov.T) / 2.0
-    if not np.all(np.isfinite(contrast_cov)):
-        return singular()
-    try:
-        raw_eigenvalues = np.linalg.eigvalsh(contrast_cov)
-    except np.linalg.LinAlgError:
-        return singular()
-    if not np.all(np.isfinite(raw_eigenvalues)):
-        return singular()
-    eigenvalues = np.clip(raw_eigenvalues, 0.0, None)
-    max_eigenvalue = float(eigenvalues.max()) if eigenvalues.size else 0.0
-    if (
-        not math.isfinite(max_eigenvalue)
-        or max_eigenvalue <= 0.0
-        or float(eigenvalues.min()) <= max_eigenvalue * _ERROR_TOLERANCE
-    ):
-        return singular()
     trace = float(eigenvalues.sum())
     trace_sq = float((eigenvalues * eigenvalues).sum())
     determinant = float(np.prod(eigenvalues))
-    if (
-        not math.isfinite(trace)
-        or trace <= 0.0
-        or not math.isfinite(determinant)
-        or determinant <= 0.0
-    ):
-        return singular()
 
     gg = (trace * trace) / (p * trace_sq)
     gg = min(1.0, max(1.0 / p, gg))

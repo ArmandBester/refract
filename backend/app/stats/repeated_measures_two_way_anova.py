@@ -26,6 +26,7 @@ from scipy import stats
 from app.stats.column_data import ParsedColumn, parse_numeric_column, power_of_two_scale
 from app.stats.common import NormalityTest, shapiro_wilk
 from app.stats.grouping import resolve_grouped_columns
+from app.stats.repeated_measures_sphericity import sphericity_eigenvalues
 from app.stats.repeated_measures_two_way_anova_checks import build_checks
 from app.stats.repeated_measures_two_way_anova_models import (
     RepeatedMeasuresTwoWayAnovaCellSummary,
@@ -216,40 +217,13 @@ def _sphericity(
             covariance_sum += (n_g - 1) * np.cov(group_values, rowvar=False, ddof=1)
     covariance = covariance_sum / dfw
 
-    base = np.eye(b)[:, 1:] - np.eye(b)[:, :1]
-    contrast, triangular = np.linalg.qr(base, mode="reduced")
-    diagonal = np.abs(np.diag(triangular))
-    if diagonal.min() <= diagonal.max() * _ERROR_TOLERANCE:
-        return singular()
     p = b - 1
-    contrast_cov = contrast.T @ covariance @ contrast
-    contrast_cov = (contrast_cov + contrast_cov.T) / 2.0
-    if not np.all(np.isfinite(contrast_cov)):
-        return singular()
-    try:
-        raw_eigenvalues = np.linalg.eigvalsh(contrast_cov)
-    except np.linalg.LinAlgError:
-        return singular()
-    if not np.all(np.isfinite(raw_eigenvalues)):
-        return singular()
-    eigenvalues = np.clip(raw_eigenvalues, 0.0, None)
-    max_eigenvalue = float(eigenvalues.max()) if eigenvalues.size else 0.0
-    if (
-        not math.isfinite(max_eigenvalue)
-        or max_eigenvalue <= 0.0
-        or float(eigenvalues.min()) <= max_eigenvalue * _ERROR_TOLERANCE
-    ):
+    eigenvalues = sphericity_eigenvalues(covariance, tolerance=_ERROR_TOLERANCE)
+    if eigenvalues is None:
         return singular()
     trace = float(eigenvalues.sum())
     trace_sq = float((eigenvalues * eigenvalues).sum())
     determinant = float(np.prod(eigenvalues))
-    if (
-        not math.isfinite(trace)
-        or trace <= 0.0
-        or not math.isfinite(determinant)
-        or determinant <= 0.0
-    ):
-        return singular()
 
     gg = (trace * trace) / (p * trace_sq)
     gg = min(1.0, max(1.0 / p, gg))
