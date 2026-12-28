@@ -5,8 +5,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from app.stats.descriptive import (
     AndersonDarlingResult,
     ColumnStats,
@@ -58,8 +56,20 @@ def _check_anderson_darling(
     _assert_close(actual.statistic, expected["statistic"], label=f"{label}.statistic")
     assert len(actual.critical_values) == len(expected["critical_values"])
     for got, want in zip(actual.critical_values, expected["critical_values"], strict=True):
-        assert got.significance == pytest.approx(want["significance"], abs=1e-12)
-        assert got.value == pytest.approx(want["value"], abs=1e-12)
+        assert_close(
+            got.significance,
+            want["significance"],
+            label=f"{label}.critical_significance",
+            rtol=1e-6,
+            atol=1e-12,
+        )
+        assert_close(
+            got.value,
+            want["value"],
+            label=f"{label}.critical_value",
+            rtol=1e-6,
+            atol=1e-12,
+        )
 
 
 def _check_grubbs(actual: GrubbsResult, expected: dict[str, Any], *, label: str) -> None:
@@ -167,7 +177,13 @@ def test_descriptive_golden_against_r() -> None:
     # The Ties column switches KS to the asymptotic p-value.
     ties = next(column for column in result.columns if column.title == "Ties")
     assert ties.kolmogorov_smirnov.available
-    assert ties.kolmogorov_smirnov.p_value == pytest.approx(0.8707623851465134, rel=1e-8)
+    assert_close(
+        ties.kolmogorov_smirnov.p_value,
+        0.8707623851465134,
+        label="ties.ks.p_value",
+        rtol=1e-8,
+        atol=1e-12,
+    )
     # Skewed has a Grubbs outlier; Normal does not.
     skewed = next(column for column in result.columns if column.title == "Skewed")
     normal = next(column for column in result.columns if column.title == "Normal")

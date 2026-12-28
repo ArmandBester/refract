@@ -5,10 +5,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from app.graphs.models import ColumnGraphInput, ColumnGraphParams
-from tests.golden.golden_checks import assert_close
+from tests.golden.golden_checks import assert_close, assert_close_sequence
 from tests.unit.graph_analysis_support import build_column_graph as compute_column_graph
 
 GOLDEN_DIR = Path(__file__).parent / "descriptive"
@@ -86,7 +84,7 @@ def test_column_graphs_match_r_golden_descriptive_values() -> None:
             and row[titles.index(title)] not in ("abc", "NaN")
         ]
         trace = _trace_by_name(dot, title)
-        assert trace["y"] == pytest.approx(values, rel=1e-12, abs=1e-12)
+        assert_close_sequence(trace["y"], values, label=f"{title}.dot.y", rtol=1e-12, atol=1e-12)
 
     bar_sd = _graph(
         titles,
@@ -151,14 +149,20 @@ def test_column_graphs_match_r_golden_descriptive_values() -> None:
         )
 
         box_trace = _trace_by_name(box, title, fill="toself")
-        assert box_trace["y"] == pytest.approx(
+        assert_close_sequence(
+            box_trace["y"],
             [column["q1"], column["q1"], column["q3"], column["q3"], column["q1"]],
-            rel=1e-8,
-            abs=1e-10,
+            label=f"{title}.box",
+            rtol=1e-8,
+            atol=1e-10,
         )
         median_box = _trace_by_name(box, title, fill=None, mode="lines")
-        assert median_box["y"] == pytest.approx(
-            [column["median"], column["median"]], rel=1e-8, abs=1e-10
+        assert_close_sequence(
+            median_box["y"],
+            [column["median"], column["median"]],
+            label=f"{title}.box.median",
+            rtol=1e-8,
+            atol=1e-10,
         )
 
         violin_available = column["n"] >= 2 and column["q1"] != column["q3"]
@@ -172,11 +176,19 @@ def test_column_graphs_match_r_golden_descriptive_values() -> None:
         if column["qq"]:
             assert qq_column.available is True, title
             qq_trace = _trace_by_name(qq, title, mode="markers")
-            assert qq_trace["x"] == pytest.approx(
-                [point["theoretical"] for point in column["qq"]], rel=1e-8, abs=1e-10
+            assert_close_sequence(
+                qq_trace["x"],
+                [point["theoretical"] for point in column["qq"]],
+                label=f"{title}.qq.x",
+                rtol=1e-8,
+                atol=1e-10,
             )
-            assert qq_trace["y"] == pytest.approx(
-                [point["sample"] for point in column["qq"]], rel=1e-8, abs=1e-10
+            assert_close_sequence(
+                qq_trace["y"],
+                [point["sample"] for point in column["qq"]],
+                label=f"{title}.qq.y",
+                rtol=1e-8,
+                atol=1e-10,
             )
         else:
             assert qq_column.available is False, title
@@ -188,17 +200,27 @@ def test_column_graphs_match_r_golden_descriptive_values() -> None:
         assert histogram_trace["y"] == [item["count"] for item in column["frequency"]]
         if len(column["frequency"]) == 1:
             constant_bin = column["frequency"][0]
-            assert histogram_trace["x"] == pytest.approx([constant_bin["lower"]])
-        else:
-            assert histogram_trace["x"] == pytest.approx(
-                [(item["lower"] + item["upper"]) / 2.0 for item in column["frequency"]],
-                rel=1e-8,
-                abs=1e-10,
+            assert_close_sequence(
+                histogram_trace["x"],
+                [constant_bin["lower"]],
+                label=f"{title}.histogram.x",
+                rtol=1e-6,
+                atol=1e-12,
             )
-            assert histogram_trace["width"] == pytest.approx(
+        else:
+            assert_close_sequence(
+                histogram_trace["x"],
+                [(item["lower"] + item["upper"]) / 2.0 for item in column["frequency"]],
+                label=f"{title}.histogram.x",
+                rtol=1e-8,
+                atol=1e-10,
+            )
+            assert_close_sequence(
+                histogram_trace["width"],
                 [item["upper"] - item["lower"] for item in column["frequency"]],
-                rel=1e-8,
-                abs=1e-10,
+                label=f"{title}.histogram.width",
+                rtol=1e-8,
+                atol=1e-10,
             )
 
     json.dumps(bar_ci.model_dump(), allow_nan=False)

@@ -2,15 +2,13 @@ import csv
 import json
 from pathlib import Path
 
-import pytest
-
 from app.graphs.models import GraphColumnSpec, XyGraphInput, XyGraphParams
 from app.graphs.residual_plots import build_simple_linear_residual_plot
 from app.graphs.xy import compute_xy_graph
 from app.stats.simple_linear_regression import compute_simple_linear_regression
 from app.stats.simple_linear_regression_bands import compute_regression_bands
 from app.stats.simple_linear_regression_models import SimpleLinearRegressionParams
-from tests.golden.golden_checks import assert_close
+from tests.golden.golden_checks import assert_close, assert_close_sequence
 from tests.golden.residual_plot_checks import (
     assert_order_trace,
     assert_qq_trace,
@@ -348,21 +346,47 @@ def test_simple_linear_regression_bands_and_graph_golden() -> None:
     bands = compute_regression_bands(pairs, want["confidence_level"], want["grid_size"])
     assert bands.available is True
     assert len(bands.points) == len(want["x"])
-    assert [point.x for point in bands.points] == pytest.approx(want["x"], rel=1e-9, abs=1e-12)
-    assert [point.fitted for point in bands.points] == pytest.approx(
-        want["fitted"], rel=1e-8, abs=1e-10
+    assert_close_sequence(
+        [point.x for point in bands.points],
+        want["x"],
+        label="bands.x",
+        rtol=1e-9,
+        atol=1e-12,
     )
-    assert [point.confidence_lower for point in bands.points] == pytest.approx(
-        want["confidence_lower"], rel=1e-8, abs=1e-10
+    assert_close_sequence(
+        [point.fitted for point in bands.points],
+        want["fitted"],
+        label="bands.fitted",
+        rtol=1e-8,
+        atol=1e-10,
     )
-    assert [point.confidence_upper for point in bands.points] == pytest.approx(
-        want["confidence_upper"], rel=1e-8, abs=1e-10
+    assert_close_sequence(
+        [point.confidence_lower for point in bands.points],
+        want["confidence_lower"],
+        label="bands.confidence_lower",
+        rtol=1e-8,
+        atol=1e-10,
     )
-    assert [point.prediction_lower for point in bands.points] == pytest.approx(
-        want["prediction_lower"], rel=1e-8, abs=1e-10
+    assert_close_sequence(
+        [point.confidence_upper for point in bands.points],
+        want["confidence_upper"],
+        label="bands.confidence_upper",
+        rtol=1e-8,
+        atol=1e-10,
     )
-    assert [point.prediction_upper for point in bands.points] == pytest.approx(
-        want["prediction_upper"], rel=1e-8, abs=1e-10
+    assert_close_sequence(
+        [point.prediction_lower for point in bands.points],
+        want["prediction_lower"],
+        label="bands.prediction_lower",
+        rtol=1e-8,
+        atol=1e-10,
+    )
+    assert_close_sequence(
+        [point.prediction_upper for point in bands.points],
+        want["prediction_upper"],
+        label="bands.prediction_upper",
+        rtol=1e-8,
+        atol=1e-10,
     )
 
     result = compute_xy_graph(
@@ -380,44 +404,98 @@ def test_simple_linear_regression_bands_and_graph_golden() -> None:
     )
     assert result.series[0].available is True
     traces = result.figure.data
-    assert traces[0]["y"] == pytest.approx(want["prediction_lower"], rel=1e-8, abs=1e-10)
-    assert traces[1]["y"] == pytest.approx(want["prediction_upper"], rel=1e-8, abs=1e-10)
+    assert_close_sequence(
+        traces[0]["y"],
+        want["prediction_lower"],
+        label="trace.prediction_lower",
+        rtol=1e-8,
+        atol=1e-10,
+    )
+    assert_close_sequence(
+        traces[1]["y"],
+        want["prediction_upper"],
+        label="trace.prediction_upper",
+        rtol=1e-8,
+        atol=1e-10,
+    )
     assert traces[1]["name"] == "95% prediction band"
-    assert traces[2]["y"] == pytest.approx(want["confidence_lower"], rel=1e-8, abs=1e-10)
-    assert traces[3]["y"] == pytest.approx(want["confidence_upper"], rel=1e-8, abs=1e-10)
+    assert_close_sequence(
+        traces[2]["y"],
+        want["confidence_lower"],
+        label="trace.confidence_lower",
+        rtol=1e-8,
+        atol=1e-10,
+    )
+    assert_close_sequence(
+        traces[3]["y"],
+        want["confidence_upper"],
+        label="trace.confidence_upper",
+        rtol=1e-8,
+        atol=1e-10,
+    )
     assert traces[3]["name"] == "95% confidence band"
     assert traces[4]["name"] == "Fitted line"
-    assert traces[4]["x"] == pytest.approx(want["x"], rel=1e-9, abs=1e-12)
-    assert traces[4]["y"] == pytest.approx(want["fitted"], rel=1e-8, abs=1e-10)
+    assert_close_sequence(traces[4]["x"], want["x"], label="trace.fitted.x", rtol=1e-9, atol=1e-12)
+    assert_close_sequence(
+        traces[4]["y"],
+        want["fitted"],
+        label="trace.fitted.y",
+        rtol=1e-8,
+        atol=1e-10,
+    )
     assert traces[5]["name"] == "Y"
-    assert traces[5]["x"] == pytest.approx([point[0] for point in pairs], rel=1e-12)
-    assert traces[5]["y"] == pytest.approx([point[1] for point in pairs], rel=1e-12)
+    assert_close_sequence(
+        traces[5]["x"],
+        [point[0] for point in pairs],
+        label="trace.pairs.x",
+        rtol=1e-12,
+        atol=1e-12,
+    )
+    assert_close_sequence(
+        traces[5]["y"],
+        [point[1] for point in pairs],
+        label="trace.pairs.y",
+        rtol=1e-12,
+        atol=1e-12,
+    )
     want_influence = case["y_results"][0]["influence"]
     want_points = want_influence["points"]
     assert traces[6]["name"] == "Standardized residuals"
-    assert traces[6]["y"] == pytest.approx(
+    assert_close_sequence(
+        traces[6]["y"],
         [point["standardized_residual"] for point in want_points],
-        rel=1e-8,
-        abs=1e-10,
+        label="trace.standardized_residuals",
+        rtol=1e-8,
+        atol=1e-10,
     )
     assert traces[7]["name"] == "Cook's distance"
-    assert traces[7]["y"] == pytest.approx(
+    assert_close_sequence(
+        traces[7]["y"],
         [point["cooks_distance"] for point in want_points],
-        rel=1e-8,
-        abs=1e-10,
+        label="trace.cooks_distance",
+        rtol=1e-8,
+        atol=1e-10,
     )
     layout = result.figure.layout
     assert layout["yaxis2"]["title"]["text"] == "Standardized residual"
     assert layout["yaxis3"]["title"]["text"] == "Cook's distance"
     assert layout["xaxis3"]["title"]["text"] == "X"
     shapes = layout["shapes"]
-    assert sorted(shape["y0"] for shape in shapes if shape["yref"] == "y2") == (
-        pytest.approx([-2.0, 0.0, 2.0])
+    assert_close_sequence(
+        sorted(shape["y0"] for shape in shapes if shape["yref"] == "y2"),
+        [-2.0, 0.0, 2.0],
+        label="shapes.y2",
+        rtol=1e-6,
+        atol=1e-12,
     )
     cooks_shapes = [shape for shape in shapes if shape["yref"] == "y3"]
     assert len(cooks_shapes) == 1
-    assert cooks_shapes[0]["y0"] == pytest.approx(
-        want_influence["cooks_distance_threshold"], rel=1e-9
+    assert_close(
+        cooks_shapes[0]["y0"],
+        want_influence["cooks_distance_threshold"],
+        label="shapes.cooks_threshold",
+        rtol=1e-9,
+        atol=1e-12,
     )
     assert result.notes and "Influence diagnostics:" in result.notes[0]
     assert "No pairs are flagged" in result.notes[0]

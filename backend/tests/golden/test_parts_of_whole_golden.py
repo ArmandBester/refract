@@ -4,8 +4,6 @@ import csv
 import json
 from pathlib import Path
 
-import pytest
-
 from app.stats.parts_of_whole import (
     PartsOfWholeColumn,
     PartsOfWholeInput,
@@ -55,7 +53,7 @@ def test_parts_of_whole_golden_against_r() -> None:
         assert result.kind == "parts_of_whole"
         assert result.params == params
         assert result.available is case["available"], f"{label}: available"
-        assert result.total == pytest.approx(case["total"]), f"{label}: total"
+        assert_close(result.total, case["total"], label=f"{label}: total", rtol=1e-6, atol=1e-12)
         assert result.rows.total_rows == case["total_rows"], f"{label}: total rows"
         assert result.rows.used_rows == case["used_rows"], f"{label}: used rows"
         assert result.rows.ignored_rows == case["ignored_rows"], f"{label}: ignored rows"

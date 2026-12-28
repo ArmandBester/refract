@@ -5,8 +5,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from app.graphs.survival import compute_survival_graph
 from app.graphs.survival_models import SurvivalGraphParams
 from app.stats.survival import (
@@ -15,6 +13,7 @@ from app.stats.survival import (
     SurvivalParams,
     compute_survival,
 )
+from tests.golden.golden_checks import assert_close_sequence
 
 GOLDEN_DIR = Path(__file__).parent / "survival"
 
@@ -102,8 +101,12 @@ def test_survival_graph_step_and_censor_marks_match_r_golden() -> None:
                 want_y.extend([previous, point["survival"]])
                 previous = point["survival"]
             trace = _curve_trace(result.figure.data, group)
-            assert trace["x"] == pytest.approx(want_x), f"{prefix}: step x"
-            assert trace["y"] == pytest.approx(want_y), f"{prefix}: step y"
+            assert_close_sequence(
+                trace["x"], want_x, label=f"{prefix}: step x", rtol=1e-6, atol=1e-12
+            )
+            assert_close_sequence(
+                trace["y"], want_y, label=f"{prefix}: step y", rtol=1e-6, atol=1e-12
+            )
 
             want_marks: list[tuple[float, float, float, float]] = []
             for point in curve["points"]:
@@ -118,6 +121,8 @@ def test_survival_graph_step_and_censor_marks_match_r_golden() -> None:
                 actual_marks = _segments(censor_trace["x"], censor_trace["y"])
                 assert len(actual_marks) == len(want_marks), f"{prefix}: censor mark count"
                 for actual, want in zip(actual_marks, want_marks, strict=True):
-                    assert actual == pytest.approx(want), f"{prefix}: censor mark"
+                    assert_close_sequence(
+                        actual, want, label=f"{prefix}: censor mark", rtol=1e-6, atol=1e-12
+                    )
             else:
                 assert censor_trace is None, f"{prefix}: unexpected censor trace"

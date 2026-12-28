@@ -5,12 +5,11 @@ import html
 import json
 from pathlib import Path
 
-import pytest
-
 from app.graphs.contingency import compute_contingency_graph
 from app.graphs.contingency_models import ContingencyGraphParams, ContingencyGraphStyle
 from app.stats.contingency import format_p_value, format_statistic
 from app.stats.contingency_models import ContingencyColumn, ContingencyInput
+from tests.golden.golden_checks import assert_close, assert_close_sequence
 
 GOLDEN_DIR = Path(__file__).parent / "contingency"
 
@@ -114,12 +113,16 @@ def test_contingency_graph_stacked_and_percent_match_r_golden() -> None:
         ], label
         totals = [sum(row) for row in counts]
         for column_index, trace in enumerate(percent.figure.data):
-            assert trace["y"] == pytest.approx(
+            assert_close_sequence(
+                trace["y"],
                 [
                     (row[column_index] / total * 100) if total else 0.0
                     for row, total in zip(counts, totals, strict=True)
-                ]
-            ), label
+                ],
+                label=f"{label}.percent.row[{column_index}]",
+                rtol=1e-6,
+                atol=1e-12,
+            )
         json.dumps(percent.model_dump(), allow_nan=False)
 
         column_percent = compute_contingency_graph(
@@ -142,9 +145,13 @@ def test_contingency_graph_stacked_and_percent_match_r_golden() -> None:
         ]
         for column_index, trace in enumerate(column_percent.figure.data):
             total = column_totals[column_index]
-            assert trace["y"] == pytest.approx(
-                [(row[column_index] / total * 100) if total else 0.0 for row in counts]
-            ), label
+            assert_close_sequence(
+                trace["y"],
+                [(row[column_index] / total * 100) if total else 0.0 for row in counts],
+                label=f"{label}.percent.column[{column_index}]",
+                rtol=1e-6,
+                atol=1e-12,
+            )
         json.dumps(column_percent.model_dump(), allow_nan=False)
 
 
@@ -192,12 +199,16 @@ def test_contingency_graph_horizontal_matches_r_golden() -> None:
         ], label
         for column_index, trace in enumerate(horizontal_percent.figure.data):
             assert trace["orientation"] == "h", label
-            assert trace["x"] == pytest.approx(
+            assert_close_sequence(
+                trace["x"],
                 [
                     (row[column_index] / total * 100) if total else 0.0
                     for row, total in zip(counts, totals, strict=True)
-                ]
-            ), label
+                ],
+                label=f"{label}.horizontal.percent[{column_index}]",
+                rtol=1e-6,
+                atol=1e-12,
+            )
             assert trace["y"] == positions, label
         json.dumps(horizontal_percent.model_dump(), allow_nan=False)
 
@@ -223,12 +234,20 @@ def test_contingency_graph_chi_square_matches_r_golden() -> None:
         else:
             assert result.chi_square.available is True, label
             assert result.chi_square.df == expected_chi["df"], label
-            assert result.chi_square.statistic == pytest.approx(
-                expected_chi["statistic"], rel=1e-5
-            ), label
-            assert result.chi_square.p_value == pytest.approx(
-                expected_chi["p_value"], rel=1e-5, abs=1e-12
-            ), label
+            assert_close(
+                result.chi_square.statistic,
+                expected_chi["statistic"],
+                label=f"{label}.chi_square.statistic",
+                rtol=1e-5,
+                atol=1e-12,
+            )
+            assert_close(
+                result.chi_square.p_value,
+                expected_chi["p_value"],
+                label=f"{label}.chi_square.p_value",
+                rtol=1e-5,
+                atol=1e-12,
+            )
             name = "Chi-square (Yates-corrected)" if yates else "Chi-square"
             assert result.figure.layout["annotations"][0]["text"] == (
                 f"{name} = {format_statistic(expected_chi['statistic'])}, "
@@ -292,9 +311,13 @@ def test_contingency_graph_fisher_exact_matches_r_golden() -> None:
         assert result.fisher_exact.available is expected_fisher["available"], label
         annotation_text = result.figure.layout["annotations"][0]["text"]
         if expected_fisher["available"]:
-            assert result.fisher_exact.p_value == pytest.approx(
-                expected_fisher["p_value"], rel=1e-5, abs=1e-12
-            ), label
+            assert_close(
+                result.fisher_exact.p_value,
+                expected_fisher["p_value"],
+                label=f"{label}.fisher_exact.p_value",
+                rtol=1e-5,
+                atol=1e-12,
+            )
             assert annotation_text == (
                 f"Fisher exact (two-sided) p = {format_p_value(expected_fisher['p_value'])}"
             ), label
@@ -330,9 +353,19 @@ def test_contingency_graph_expected_and_residuals_match_r_golden() -> None:
                 if expected_value is None or residual_value is None:
                     assert item[1:] == ["not available", "not available"], label
                 else:
-                    assert float(item[1]) == pytest.approx(expected_value, rel=1e-5), label
-                    assert float(item[2]) == pytest.approx(residual_value, rel=1e-5, abs=1e-12), (
-                        label
+                    assert_close(
+                        float(item[1]),
+                        expected_value,
+                        label=f"{label}.expected[{row_index}][{column_index}]",
+                        rtol=1e-5,
+                        atol=1e-12,
+                    )
+                    assert_close(
+                        float(item[2]),
+                        residual_value,
+                        label=f"{label}.residual[{row_index}][{column_index}]",
+                        rtol=1e-5,
+                        atol=1e-12,
                     )
         if case["expected"] is None:
             assert result.notes, label

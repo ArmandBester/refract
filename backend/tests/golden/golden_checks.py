@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import math
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +28,27 @@ def assert_close(
     assert math.isclose(actual, expected, rel_tol=rtol, abs_tol=atol), (
         f"{label}: expected {expected!r}, got {actual!r}"
     )
+
+
+def assert_close_sequence(
+    actual: Sequence[float | None],
+    expected: Sequence[float | None],
+    *,
+    label: str,
+    rtol: float = 1e-4,
+    atol: float = 1e-6,
+) -> None:
+    assert len(actual) == len(expected), (
+        f"{label}: expected {len(expected)} values, got {len(actual)}"
+    )
+    for index, (actual_value, expected_value) in enumerate(zip(actual, expected, strict=True)):
+        assert_close(
+            actual_value,
+            expected_value,
+            label=f"{label}[{index}]",
+            rtol=rtol,
+            atol=atol,
+        )
 
 
 def assert_normality(

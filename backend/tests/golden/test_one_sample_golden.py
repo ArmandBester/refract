@@ -5,8 +5,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from app.stats.common import NormalityTest
 from app.stats.one_sample import (
     OneSampleInput,
@@ -42,12 +40,8 @@ def _assert_close(
 
 
 def _assert_optional_float_or_none(actual: float | None, expected: Any, *, label: str) -> None:
-    if expected is None:
-        assert actual is None, f"{label}: expected None, got {actual!r}"
-    else:
-        assert actual == pytest.approx(float(expected), rel=1e-7, abs=1e-9), (
-            f"{label}: expected {expected!r}, got {actual!r}"
-        )
+    expected_value = None if expected is None else float(expected)
+    assert_close(actual, expected_value, label=label, rtol=1e-7, atol=1e-9)
 
 
 def _check_normality(actual: NormalityTest, expected: dict[str, Any], *, label: str) -> None:

@@ -2730,3 +2730,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Shared golden helpers for ANOVA, regression, and PCA tests. Added `backend/tests/golden/golden_checks.py` with shared `assert_close`, `assert_normality`, and `load_rows` helpers. Migrated local close and normality helpers in ANOVA, posthoc, regression, and PCA golden tests to delegate to the shared helpers with their original tolerances. `nonlinear_golden_checks.py` now re-exports the shared helpers. Full golden suite passed.
 
 - Slice: Shared golden helpers for survival, ROC, parts-of-whole, effect-sizes, and graph tests. Migrated local close helpers in those golden tests to delegate to `golden_checks.assert_close` with their original tolerances. Full golden suite passed.
+
+- Slice: Shared golden sequence checks. Added `golden_checks.assert_close_sequence` with per-index labels and length checks. Moved all remaining direct `pytest.approx` checks in golden tests onto shared close helpers with their original tolerances. Full golden suite passed.

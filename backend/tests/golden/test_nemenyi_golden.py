@@ -5,14 +5,13 @@ import json
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from app.stats.nemenyi import (
     NemenyiColumn,
     NemenyiInput,
     NemenyiParams,
     compute_nemenyi,
 )
+from tests.golden.golden_checks import assert_close
 
 GOLDEN_DIR = Path(__file__).parent / "nemenyi"
 
@@ -35,13 +34,7 @@ def _assert_close(
     rel: float = 1e-7,
     abs_: float = 1e-9,
 ) -> None:
-    if expected is None:
-        assert actual is None, f"{label}: expected None, got {actual!r}"
-        return
-    assert actual is not None, f"{label}: expected {expected!r}, got None"
-    assert actual == pytest.approx(expected, rel=rel, abs=abs_), (
-        f"{label}: expected {expected!r}, got {actual!r}"
-    )
+    assert_close(actual, expected, label=label, rtol=rel, atol=abs_)
 
 
 def _build_input(expected_case: dict[str, Any], rows: list[list[str | None]]) -> NemenyiInput:

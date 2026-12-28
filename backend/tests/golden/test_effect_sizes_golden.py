@@ -5,8 +5,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from app.graphs.models import (
     ColumnGraphInput,
     ColumnGraphParams,
@@ -28,7 +26,7 @@ from app.stats.tukey_hsd import (
     TukeyHsdParams,
     compute_tukey_hsd,
 )
-from tests.golden.golden_checks import assert_close
+from tests.golden.golden_checks import assert_close, assert_close_sequence
 from tests.unit.graph_analysis_support import build_column_graph as compute_column_graph
 from tests.unit.graph_analysis_support import build_grouped_graph as compute_grouped_graph
 
@@ -134,18 +132,26 @@ def test_effect_size_graph_matches_golden_hedges_g() -> None:
         ),
     )
     trace = result.figure.data[0]
-    assert trace["x"] == pytest.approx(
-        [item["effect_size"] for item in expected["hedges_g"]], rel=1e-7, abs=1e-9
+    assert_close_sequence(
+        trace["x"],
+        [item["effect_size"] for item in expected["hedges_g"]],
+        label="hedges_g.x",
+        rtol=1e-7,
+        atol=1e-9,
     )
-    assert trace["error_x"]["array"] == pytest.approx(
+    assert_close_sequence(
+        trace["error_x"]["array"],
         [item["effect_size_ci_upper"] - item["effect_size"] for item in expected["hedges_g"]],
-        rel=1e-7,
-        abs=1e-9,
+        label="hedges_g.error_upper",
+        rtol=1e-7,
+        atol=1e-9,
     )
-    assert trace["error_x"]["arrayminus"] == pytest.approx(
+    assert_close_sequence(
+        trace["error_x"]["arrayminus"],
         [item["effect_size"] - item["effect_size_ci_lower"] for item in expected["hedges_g"]],
-        rel=1e-7,
-        abs=1e-9,
+        label="hedges_g.error_lower",
+        rtol=1e-7,
+        atol=1e-9,
     )
 
 
@@ -171,18 +177,26 @@ def test_rank_interval_graphs_match_golden_rank_intervals() -> None:
         ),
     )
     trace = dunn.figure.data[0]
-    assert trace["x"] == pytest.approx(
-        [item["mean_rank_difference"] for item in expected["dunn"]], rel=1e-7, abs=1e-9
+    assert_close_sequence(
+        trace["x"],
+        [item["mean_rank_difference"] for item in expected["dunn"]],
+        label="dunn.x",
+        rtol=1e-7,
+        atol=1e-9,
     )
-    assert trace["error_x"]["array"] == pytest.approx(
+    assert_close_sequence(
+        trace["error_x"]["array"],
         [item["ci_upper"] - item["mean_rank_difference"] for item in expected["dunn"]],
-        rel=1e-7,
-        abs=1e-9,
+        label="dunn.error_upper",
+        rtol=1e-7,
+        atol=1e-9,
     )
-    assert trace["error_x"]["arrayminus"] == pytest.approx(
+    assert_close_sequence(
+        trace["error_x"]["arrayminus"],
         [item["mean_rank_difference"] - item["ci_lower"] for item in expected["dunn"]],
-        rel=1e-7,
-        abs=1e-9,
+        label="dunn.error_lower",
+        rtol=1e-7,
+        atol=1e-9,
     )
     assert trace["customdata"][0][3] == "Pointwise 95% CI"
     assert dunn.figure.layout["xaxis"]["title"]["text"] == "Mean rank difference"
@@ -207,20 +221,26 @@ def test_rank_interval_graphs_match_golden_rank_intervals() -> None:
         ),
     )
     trace = nemenyi.figure.data[0]
-    assert trace["x"] == pytest.approx(
+    assert_close_sequence(
+        trace["x"],
         [item["mean_rank_difference"] for item in expected["nemenyi"]],
-        rel=1e-7,
-        abs=1e-9,
+        label="nemenyi.x",
+        rtol=1e-7,
+        atol=1e-9,
     )
-    assert trace["error_x"]["array"] == pytest.approx(
+    assert_close_sequence(
+        trace["error_x"]["array"],
         [item["ci_upper"] - item["mean_rank_difference"] for item in expected["nemenyi"]],
-        rel=1e-7,
-        abs=1e-9,
+        label="nemenyi.error_upper",
+        rtol=1e-7,
+        atol=1e-9,
     )
-    assert trace["error_x"]["arrayminus"] == pytest.approx(
+    assert_close_sequence(
+        trace["error_x"]["arrayminus"],
         [item["mean_rank_difference"] - item["ci_lower"] for item in expected["nemenyi"]],
-        rel=1e-7,
-        abs=1e-9,
+        label="nemenyi.error_lower",
+        rtol=1e-7,
+        atol=1e-9,
     )
     assert trace["customdata"][0][3] == "Simultaneous 95% CI"
     assert nemenyi.figure.layout["xaxis"]["title"]["text"] == "Mean rank difference"

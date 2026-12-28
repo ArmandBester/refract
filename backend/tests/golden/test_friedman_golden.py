@@ -5,8 +5,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from app.stats.common import NormalityTest
 from app.stats.friedman import (
     FriedmanColumn,
@@ -105,7 +103,7 @@ def test_friedman_golden_against_r() -> None:
             assert actual_block.tied is want_block["tied"], f"{prefix}.tied"
             assert len(actual_block.ranks) == len(want_block["ranks"])
             for actual_rank, want_rank in zip(actual_block.ranks, want_block["ranks"], strict=True):
-                assert actual_rank == pytest.approx(want_rank, rel=1e-7, abs=1e-9)
+                assert_close(actual_rank, want_rank, label=f"{prefix}.rank", rtol=1e-7, atol=1e-9)
 
         assert len(result.group_summaries) == len(case["group_summaries"])
         for actual_group, want_group in zip(
