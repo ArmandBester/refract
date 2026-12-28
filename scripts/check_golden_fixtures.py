@@ -212,7 +212,7 @@ def _r_string_literals(text: str) -> list[str]:
 
 def _generator_input_violations(
     directory: Path, relative: Path, text: str
-) -> tuple[list[str], set[str]]:
+) -> list[str]:
     violations: list[str] = []
     input_names: set[str] = set()
     for literal in sorted(set(_r_string_literals(text))):
@@ -229,7 +229,12 @@ def _generator_input_violations(
         input_names.add(name)
         if not (directory / name).is_file():
             violations.append(f"{relative}: generate.R reads missing input {name}")
-    return violations, input_names
+    for csv_path in sorted(directory.glob("*.csv")):
+        if csv_path.name not in input_names:
+            violations.append(
+                f"{relative}: CSV {csv_path.name} is not read by generate.R"
+            )
+    return violations
 
 
 def check_golden_fixtures(golden_dir: Path) -> list[str]:
@@ -270,7 +275,6 @@ def check_golden_fixtures(golden_dir: Path) -> list[str]:
             continue
         relative = directory.relative_to(golden_dir)
         generator_path = directory / "generate.R"
-        generator_input_names: set[str] | None = None
         if not generator_path.is_file():
             violations.append(f"{relative}: missing generate.R")
         else:
@@ -278,10 +282,9 @@ def check_golden_fixtures(golden_dir: Path) -> list[str]:
             if not generator_text.strip():
                 violations.append(f"{relative}/generate.R: file is empty")
             else:
-                generator_violations, generator_input_names = (
+                violations.extend(
                     _generator_input_violations(directory, relative, generator_text)
                 )
-                violations.extend(generator_violations)
         expected_path = directory / "expected.json"
         referenced_names: set[str] = set()
         if not expected_path.is_file():
@@ -307,13 +310,6 @@ def check_golden_fixtures(golden_dir: Path) -> list[str]:
         csv_paths = sorted(directory.glob("*.csv"))
         for csv_path in csv_paths:
             violations.extend(_csv_violations(csv_path, relative))
-            if (
-                generator_input_names is not None
-                and csv_path.name not in generator_input_names
-            ):
-                violations.append(
-                    f"{relative}: CSV {csv_path.name} is not read by generate.R"
-                )
         if not csv_paths:
             violations.append(f"{relative}: missing input CSV")
 
