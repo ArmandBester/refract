@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from tests.unit.golden_guard_support import load_guard_check
 
 CHECK_FIXTURES = load_guard_check(
@@ -62,33 +64,25 @@ def test_missing_expected_json_csv_reference_fails(tmp_path: Path) -> None:
     assert CHECK_FIXTURES(tmp_path) == ["sample: missing referenced CSV missing.csv"]
 
 
-def test_missing_test_named_csv_fails(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("loader", "fixture_name"),
+    [
+        ("load_table", "named_missing.csv"),
+        ("load_json", "parallel_normals.json"),
+    ],
+)
+def test_missing_test_named_fixture_fails(tmp_path: Path, loader: str, fixture_name: str) -> None:
     _write_fixture(tmp_path)
     (tmp_path / "test_sample_golden.py").write_text(
         "from pathlib import Path\n\n"
         'GOLDEN_DIR = Path(__file__).parent / "sample"\n\n'
         "def test_sample() -> None:\n"
-        '    load_table(GOLDEN_DIR, "named_missing.csv")\n',
+        f'    {loader}(GOLDEN_DIR, "{fixture_name}")\n',
         encoding="utf-8",
     )
 
     assert CHECK_FIXTURES(tmp_path) == [
-        "test_sample_golden.py: missing fixture named_missing.csv in sample/"
-    ]
-
-
-def test_missing_test_named_json_fails(tmp_path: Path) -> None:
-    _write_fixture(tmp_path)
-    (tmp_path / "test_sample_golden.py").write_text(
-        "from pathlib import Path\n\n"
-        'GOLDEN_DIR = Path(__file__).parent / "sample"\n\n'
-        "def test_sample() -> None:\n"
-        '    load_json(GOLDEN_DIR, "parallel_normals.json")\n',
-        encoding="utf-8",
-    )
-
-    assert CHECK_FIXTURES(tmp_path) == [
-        "test_sample_golden.py: missing fixture parallel_normals.json in sample/"
+        f"test_sample_golden.py: missing fixture {fixture_name} in sample/"
     ]
 
 
