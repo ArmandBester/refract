@@ -59,13 +59,32 @@ def test_missing_input_csv_fails(tmp_path: Path) -> None:
     assert CHECK_FIXTURES(tmp_path) == ["sample: missing input CSV"]
 
 
-def test_missing_expected_json_csv_reference_fails(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("reference", "message"),
+    [
+        ("missing.csv", "sample: missing referenced fixture missing.csv"),
+        ("missing.json", "sample: missing referenced fixture missing.json"),
+    ],
+)
+def test_missing_expected_json_fixture_reference_fails(
+    tmp_path: Path, reference: str, message: str
+) -> None:
     _write_fixture(
         tmp_path,
-        expected='{"cases": [{"input_file": "missing.csv"}]}',
+        expected=f'{{"cases": [{{"input_file": "{reference}"}}]}}',
     )
 
-    assert CHECK_FIXTURES(tmp_path) == ["sample: missing referenced CSV missing.csv"]
+    assert CHECK_FIXTURES(tmp_path) == [message]
+
+
+def test_expected_json_fixture_reference_counts_as_used(tmp_path: Path) -> None:
+    _write_fixture(
+        tmp_path,
+        expected=('{"cases": [{"input_file": "input.csv", "extra_file": "data.json"}]}'),
+    )
+    (tmp_path / "sample" / "data.json").write_text("{}", encoding="utf-8")
+
+    assert CHECK_FIXTURES(tmp_path) == []
 
 
 def test_invalid_expected_json_fails(tmp_path: Path) -> None:

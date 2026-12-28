@@ -86,15 +86,15 @@ def _uses_default_input(tree: ast.Module) -> bool:
     return False
 
 
-def _csv_refs(value: object) -> set[str]:
+def _fixture_refs(value: object) -> set[str]:
     if isinstance(value, str):
-        return {value} if value.lower().endswith(".csv") else set()
+        return {value} if value.lower().endswith(FIXTURE_SUFFIXES) else set()
     if isinstance(value, dict):
         value = list(value.values())
     if isinstance(value, list):
         refs: set[str] = set()
         for item in value:
-            refs.update(_csv_refs(item))
+            refs.update(_fixture_refs(item))
         return refs
     return set()
 
@@ -213,7 +213,7 @@ def check_golden_fixtures(golden_dir: Path) -> list[str]:
         relative = directory.relative_to(golden_dir)
         expected_path = directory / "expected.json"
         expected: dict[str, object] | None = None
-        csv_names: set[str] = set()
+        referenced_names: set[str] = set()
         if not expected_path.is_file():
             violations.append(f"{relative}: missing expected.json")
         else:
@@ -221,11 +221,11 @@ def check_golden_fixtures(golden_dir: Path) -> list[str]:
             violations.extend(json_violations)
             if expected is not None:
                 violations.extend(_expected_shape_violations(relative, expected))
-                csv_names = _csv_refs(expected)
-                for csv_name in sorted(csv_names):
-                    if not (directory / csv_name).is_file():
+                referenced_names = _fixture_refs(expected)
+                for fixture_name in sorted(referenced_names):
+                    if not (directory / fixture_name).is_file():
                         violations.append(
-                            f"{relative}: missing referenced CSV {csv_name}"
+                            f"{relative}: missing referenced fixture {fixture_name}"
                         )
 
         for json_path in sorted(directory.glob("*.json")):
@@ -244,7 +244,7 @@ def check_golden_fixtures(golden_dir: Path) -> list[str]:
         if used_names is None:
             violations.append(f"{relative}: unused fixture directory")
             continue
-        used_names = used_names | csv_names | {"expected.json"}
+        used_names = used_names | referenced_names | {"expected.json"}
         for fixture_path in sorted(
             [*directory.glob("*.csv"), *directory.glob("*.json")]
         ):
