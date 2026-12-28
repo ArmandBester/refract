@@ -1,8 +1,29 @@
 #!/usr/bin/env python3
 """Fail when golden tests bypass the shared loaders."""
 
-import re
+import ast
 from pathlib import Path
+
+DIRECT_READ_CALLS = {
+    "open",
+    "read_text",
+    "read_bytes",
+    "read_csv",
+    "read_table",
+    "read_json",
+    "read_excel",
+    "load",
+    "loadtxt",
+    "genfromtxt",
+}
+
+
+def _call_name(node: ast.Call) -> str | None:
+    if isinstance(node.func, ast.Name):
+        return node.func.id
+    if isinstance(node.func, ast.Attribute):
+        return node.func.attr
+    return None
 
 
 def check_golden_shared_loaders(golden_dir: Path) -> list[str]:
@@ -11,27 +32,27 @@ def check_golden_shared_loaders(golden_dir: Path) -> list[str]:
     for path in sorted(golden_dir.glob("*.py")):
         if path.name == "golden_checks.py":
             continue
-        text = path.read_text(encoding="utf-8")
         relative = path.relative_to(golden_dir)
+        tree = ast.parse(path.read_text(encoding="utf-8"))
 
-        for line_number, line in enumerate(text.splitlines(), 1):
-            stripped = line.strip()
-            if stripped.startswith("import csv") or stripped.startswith("from csv"):
-                violations.append(f"{relative}:{line_number}: {line}")
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import) and any(
+                alias.name == "csv" for alias in node.names
+            ):
+                violations.append(f"{relative}:{node.lineno}: import csv")
+            elif isinstance(node, ast.ImportFrom) and node.module == "csv":
+                violations.append(f"{relative}:{node.lineno}: from csv import")
 
-        if re.search(
-            r"expected\.json[\s\S]{0,120}(?:read_text|\.open\(|json\.load)"
-            r"|(?:read_text|\.open\(|json\.load)[\s\S]{0,120}expected\.json",
-            text,
-        ):
-            violations.append(f"{relative}: direct read of expected.json")
-
-        if re.search(
-            r"\.csv[\s\S]{0,120}(?:read_text|\.open\(|read_csv|read_table)"
-            r"|(?:read_text|\.open\(|read_csv|read_table)[\s\S]{0,120}\.csv",
-            text,
-        ):
-            violations.append(f"{relative}: direct read of a CSV file")
+        read_lines = sorted(
+            {
+                node.lineno
+                for node in ast.walk(tree)
+                if isinstance(node, ast.Call)
+                and _call_name(node) in DIRECT_READ_CALLS
+            }
+        )
+        for line_number in read_lines:
+            violations.append(f"{relative}:{line_number}: direct fixture read")
 
     return violations
 
@@ -42,8 +63,8 @@ def main() -> int:
 
     if violations:
         print(
-            "Golden tests must use tests.golden.golden_checks for CSV and "
-            "expected JSON loading."
+            "Golden tests must use tests.golden.golden_checks for fixture "
+            "loading."
         )
         print("\n".join(violations))
         return 1

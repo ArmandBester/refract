@@ -20,10 +20,12 @@ def load_rows(golden_dir: Path, name: str = "input.csv") -> list[list[str | None
     return load_table(golden_dir, name)[1]
 
 
+def load_json(golden_dir: Path, name: str = "expected.json") -> dict[str, Any]:
+    return cast(dict[str, Any], json.loads((golden_dir / name).read_text(encoding="utf-8")))
+
+
 def load_expected(golden_dir: Path) -> dict[str, Any]:
-    return cast(
-        dict[str, Any], json.loads((golden_dir / "expected.json").read_text(encoding="utf-8"))
-    )
+    return load_json(golden_dir)
 
 
 def assert_close(

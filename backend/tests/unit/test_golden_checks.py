@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tests.golden.golden_checks import load_expected, load_rows, load_table
+from tests.golden.golden_checks import load_expected, load_json, load_rows, load_table
 
 
 def test_load_table_normalizes_blank_cells(tmp_path: Path) -> None:
@@ -39,3 +39,14 @@ def test_load_expected_reads_json_object(tmp_path: Path) -> None:
     )
 
     assert load_expected(tmp_path) == {"cases": [{"name": "a"}], "count": 2}
+
+
+def test_load_json_reads_named_fixture(tmp_path: Path) -> None:
+    (tmp_path / "parallel_normals.json").write_text(
+        '{"replicates": 2, "values": [1, 2, 3]}', encoding="utf-8"
+    )
+
+    assert load_json(tmp_path, "parallel_normals.json") == {
+        "replicates": 2,
+        "values": [1, 2, 3],
+    }

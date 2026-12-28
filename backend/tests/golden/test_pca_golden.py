@@ -9,7 +9,7 @@ import numpy as np
 from app.stats.pca import compute_pca
 from app.stats.pca_models import PcaColumn, PcaInput, PcaParams
 from app.stats.pca_parallel import parallel_thresholds_from_samples
-from tests.golden.golden_checks import assert_close, load_expected, load_table
+from tests.golden.golden_checks import assert_close, load_expected, load_json, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "pca"
 
@@ -32,7 +32,7 @@ def _load_input(case: dict[str, Any]) -> PcaInput:
 
 def test_pca_golden_against_r() -> None:
     expected = load_expected(GOLDEN_DIR)
-    samples_payload = json.loads((GOLDEN_DIR / "parallel_normals.json").read_text(encoding="utf-8"))
+    samples_payload = load_json(GOLDEN_DIR, "parallel_normals.json")
     samples = np.asarray(samples_payload["values"], dtype=float)
     assert samples.shape == (
         samples_payload["replicates"],

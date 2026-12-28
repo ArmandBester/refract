@@ -31,7 +31,7 @@ def test_direct_expected_json_read_fails(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    assert CHECK_LOADERS(tmp_path) == ["test_bad.py: direct read of expected.json"]
+    assert CHECK_LOADERS(tmp_path) == ["test_bad.py:4: direct fixture read"]
 
 
 def test_direct_csv_file_read_fails(tmp_path: Path) -> None:
@@ -43,7 +43,19 @@ def test_direct_csv_file_read_fails(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    assert CHECK_LOADERS(tmp_path) == ["test_bad.py: direct read of a CSV file"]
+    assert CHECK_LOADERS(tmp_path) == ["test_bad.py:4: direct fixture read"]
+
+
+def test_direct_other_fixture_read_fails(tmp_path: Path) -> None:
+    (tmp_path / "test_bad.py").write_text(
+        "import json\n"
+        "from pathlib import Path\n\n"
+        "def test_bad(directory: Path) -> None:\n"
+        '    json.loads((directory / "parallel_normals.json").read_text())\n',
+        encoding="utf-8",
+    )
+
+    assert CHECK_LOADERS(tmp_path) == ["test_bad.py:5: direct fixture read"]
 
 
 def test_direct_csv_import_fails(tmp_path: Path) -> None:
