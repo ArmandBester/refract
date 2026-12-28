@@ -5,6 +5,7 @@
 dir <- "backend/tests/golden/nonlinear_custom_global"
 out_path <- file.path(dir, "expected.json")
 source("backend/tests/golden/nonlinear_diagnostics_helpers.R")
+source("backend/tests/golden/nonlinear_uncertainty_helpers.R")
 
 num <- function(value) {
   if (is.null(value) || length(value) == 0 || is.na(value) || !is.finite(value)) return("null")
@@ -159,8 +160,7 @@ param_json <- function(name, r_name, fixed_value = NULL) {
   )
 }
 
-curve_json <- function(grid, values) {
-  ys <- eval_rhs(expression, grid, values)
+curve_json <- function(grid, ys) {
   points <- vapply(
     seq_along(grid),
     function(i) sprintf('{"x": %s, "y": %s}', num(grid[i]), num(ys[i])),
@@ -391,6 +391,23 @@ for (i in seq_along(cases)) {
       covariance,
       t_critical
     )
+    curve_values <- eval_rhs(expression, grid, values)
+    confidence_band_json <- ""
+    prediction_band_json <- ""
+    if (!is.null(covariance) && length(theta) > 0) {
+      grid_gradient <- central_difference_gradient(group_fn, grid, theta)
+      band_variance <- rowSums((grid_gradient %*% covariance) * grid_gradient)
+      band_half <- t_critical * sqrt(pmax(0, band_variance))
+      confidence_band_json <- json_band(
+        grid, curve_values - band_half, curve_values + band_half
+      )
+      if (weight_by == "none") {
+        prediction_half <- t_critical * sqrt(rse^2 + pmax(0, band_variance))
+        prediction_band_json <- json_band(
+          grid, curve_values - prediction_half, curve_values + prediction_half
+        )
+      }
+    }
     y_param_entries <- vapply(
       per_y_names,
       function(name) param_json(name, paste0(name, "_", g)),
@@ -400,8 +417,13 @@ for (i in seq_along(cases)) {
     for (name in per_y_names) y_initial[[name]] <- case$start[[name]]
     diagnostic_group <- sqrt(group$w) * group_residuals
     diagnostics_json <- residual_diagnostics_json(diagnostic_group)
+    residual_points_json <- json_residual_points(
+      group$x, group$y, group_residuals, rse, diagnostic_group
+    )
+    standardized_group <- if (rse > 0) diagnostic_group / rse else diagnostic_group * 0
+    residual_guides <- json_residual_guides(standardized_group)
     y_entries[g] <- sprintf(
-      '{\n        "column_index": %d,\n        "title": %s,\n        "n_pairs": %d,\n        "missing_pairs": 0,\n        "non_numeric_pairs": 0,\n        "weighted_out_pairs": %d,\n        "domain_out_pairs": 0,\n        "x_title": "X",\n        "initial_values": %s,\n        "parameters": [%s],\n        "r_squared": %s,\n        "curve": [%s],\n        "interpolations": %s,\n        "diagnostics": %s\n      }',
+      '{\n        "column_index": %d,\n        "title": %s,\n        "n_pairs": %d,\n        "missing_pairs": 0,\n        "non_numeric_pairs": 0,\n        "weighted_out_pairs": %d,\n        "domain_out_pairs": 0,\n        "x_title": "X",\n        "initial_values": %s,\n        "parameters": [%s],\n        "r_squared": %s,\n        "curve": [%s],\n        "confidence_band": [%s],\n        "prediction_band": [%s],\n        "residual_points": [%s],\n        "residual_order": %s,\n        "normal_qq": %s,\n        "interpolations": %s,\n        "diagnostics": %s\n      }',
       g,
       str_json(paste0("Y", g)),
       nrow(group),
@@ -409,7 +431,12 @@ for (i in seq_along(cases)) {
       json_map(y_initial),
       paste(y_param_entries, collapse = ", "),
       num(group_r2),
-      curve_json(grid, values),
+      curve_json(grid, curve_values),
+      confidence_band_json,
+      prediction_band_json,
+      residual_points_json,
+      residual_guides$order,
+      residual_guides$qq,
       y_interpolations,
       diagnostics_json
     )

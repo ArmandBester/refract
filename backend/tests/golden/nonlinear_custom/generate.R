@@ -6,6 +6,7 @@ dir <- "backend/tests/golden/nonlinear_custom"
 out_path <- file.path(dir, "expected.json")
 source("backend/tests/golden/nonlinear_rout_helpers.R")
 source("backend/tests/golden/nonlinear_diagnostics_helpers.R")
+source("backend/tests/golden/nonlinear_uncertainty_helpers.R")
 
 num <- function(value) {
   if (is.null(value) || length(value) == 0 || is.na(value) || !is.finite(value)) return("null")
@@ -289,6 +290,27 @@ run_case <- function(id, input_name, expression, parameters, initial_values,
     }
     eval_rhs(expression, xv, values)
   }
+  weighted_residuals <- sqrt(weights) * residuals
+  diagnostics_json <- residual_diagnostics_json(weighted_residuals)
+  confidence_band_json <- ""
+  prediction_band_json <- ""
+  if (!is.null(covariance) && length(theta) > 0) {
+    grid_gradient <- central_difference_gradient(fn_curve, grid, theta)
+    band_variance <- rowSums((grid_gradient %*% covariance) * grid_gradient)
+    band_half <- t_critical * sqrt(pmax(0, band_variance))
+    confidence_band_json <- json_band(grid, curve - band_half, curve + band_half)
+    if (weight_by == "none") {
+      prediction_half <- t_critical * sqrt(rse^2 + pmax(0, band_variance))
+      prediction_band_json <- json_band(
+        grid, curve - prediction_half, curve + prediction_half
+      )
+    }
+  }
+  residual_points_json <- json_residual_points(
+    data$x, data$y, residuals, rse, weighted_residuals
+  )
+  standardized_residuals <- if (rse > 0) weighted_residuals / rse else weighted_residuals * 0
+  residual_guides <- json_residual_guides(standardized_residuals)
   interpolations_json <- json_interpolations(
     interpolation_y,
     fn_curve,
@@ -412,8 +434,6 @@ run_case <- function(id, input_name, expression, parameters, initial_values,
   } else {
     ""
   }
-  weighted_residuals <- sqrt(weights) * residuals
-  diagnostics_json <- residual_diagnostics_json(weighted_residuals)
   sprintf(
     paste0(
       '  {\n',
@@ -435,6 +455,11 @@ run_case <- function(id, input_name, expression, parameters, initial_values,
       '      "r_squared": %s,\n',
       '      "residual_standard_error": %s,\n',
       '      "curve": [%s],\n',
+      '      "confidence_band": [%s],\n',
+      '      "prediction_band": [%s],\n',
+      '      "residual_points": [%s],\n',
+      '      "residual_order": %s,\n',
+      '      "normal_qq": %s,\n',
       '      "interpolations": %s%s\n',
       '    },\n',
       '    "diagnostics": %s\n',
@@ -445,7 +470,9 @@ run_case <- function(id, input_name, expression, parameters, initial_values,
     str_json(paste("Y =", expression)),
     nrow(data), length(parameters), length(free_names), df,
     paste(param_entries, collapse = ", "),
-    num(r2), num(rse), curve_json, interpolations_json, rout_field, diagnostics_json
+    num(r2), num(rse), curve_json, confidence_band_json, prediction_band_json,
+    residual_points_json, residual_guides$order, residual_guides$qq,
+    interpolations_json, rout_field, diagnostics_json
   )
 }
 
