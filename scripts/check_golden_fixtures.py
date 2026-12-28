@@ -1,7 +1,24 @@
 #!/usr/bin/env python3
 """Fail when a golden fixture directory is missing required files."""
 
+import json
 from pathlib import Path
+
+
+def referenced_csvs(value: object) -> list[str]:
+    if isinstance(value, str):
+        return [value] if value.lower().endswith(".csv") else []
+    if isinstance(value, list):
+        refs: list[str] = []
+        for item in value:
+            refs.extend(referenced_csvs(item))
+        return refs
+    if isinstance(value, dict):
+        refs = []
+        for item in value.values():
+            refs.extend(referenced_csvs(item))
+        return refs
+    return []
 
 
 def main() -> int:
@@ -13,8 +30,14 @@ def main() -> int:
         if directory.name == "__pycache__":
             continue
         relative = directory.relative_to(root)
-        if not (directory / "expected.json").is_file():
+        expected_path = directory / "expected.json"
+        if not expected_path.is_file():
             violations.append(f"{relative}: missing expected.json")
+        else:
+            expected = json.loads(expected_path.read_text(encoding="utf-8"))
+            for csv_name in sorted(set(referenced_csvs(expected))):
+                if not (directory / csv_name).is_file():
+                    violations.append(f"{relative}: missing referenced CSV {csv_name}")
         if not any(directory.glob("*.csv")):
             violations.append(f"{relative}: missing input CSV")
 
