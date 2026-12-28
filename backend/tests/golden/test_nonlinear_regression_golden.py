@@ -1,6 +1,5 @@
 import csv
 import json
-import math
 from pathlib import Path
 
 from app.graphs.models import (
@@ -17,103 +16,21 @@ from app.stats.nonlinear_regression_models import (
     NonlinearRegressionInput,
     NonlinearRegressionParams,
 )
-from tests.golden.residual_plot_checks import (
-    assert_order_trace,
-    assert_qq_trace,
-    assert_residual_plot_layout,
+from tests.golden.nonlinear_golden_checks import (
+    assert_band,
+    assert_close,
+    assert_curve,
+    assert_diagnostics,
+    assert_graph_band,
+    assert_interpolations,
+    assert_parameters,
+    assert_residual_plot,
+    assert_residual_points,
+    assert_rout,
+    load_rows,
 )
 
 GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden" / "nonlinear_regression"
-
-
-def _load_input(filename: str) -> list[list[str | None]]:
-    with (GOLDEN_DIR / filename).open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    return [[cell if cell != "" else None for cell in row] for row in rows[1:]]
-
-
-def _assert_graph_band(
-    lower_trace: dict,
-    upper_trace: dict,
-    want: list[dict],
-    *,
-    label: str,
-    name: str,
-) -> None:
-    assert upper_trace["name"] == name
-    assert upper_trace["fill"] == "tonexty"
-    assert len(lower_trace["y"]) == len(want)
-    for lower_value, upper_value, want_point in zip(
-        lower_trace["y"], upper_trace["y"], want, strict=True
-    ):
-        _assert_close(
-            lower_value, want_point["lower"], label=f"{label}.lower", atol=2e-4, rtol=2e-4
-        )
-        _assert_close(
-            upper_value, want_point["upper"], label=f"{label}.upper", atol=2e-4, rtol=2e-4
-        )
-
-
-def _assert_rout(got, want) -> None:
-    if want is None:
-        assert got is None
-        return
-    assert got is not None
-    _assert_close(got.q, want["q"], label="rout.q")
-    assert got.df == want["df"]
-    _assert_close(got.rsdr, want["rsdr"], label="rout.rsdr", atol=2e-4, rtol=1e-3)
-    assert got.tested_count == want["tested_count"]
-    assert got.outlier_count == want["outlier_count"]
-    assert got.kept_n == want["kept_n"]
-    assert len(got.robust_parameters) == len(want["robust_parameters"])
-    for got_param, want_param in zip(got.robust_parameters, want["robust_parameters"], strict=True):
-        assert got_param.name == want_param["name"]
-        _assert_close(
-            got_param.estimate,
-            want_param["estimate"],
-            label=f"rout.{got_param.name}",
-            atol=2e-4,
-            rtol=1e-3,
-        )
-    assert len(got.points) == len(want["points"])
-    for got_point, want_point in zip(got.points, want["points"], strict=True):
-        assert got_point.row_index == want_point["row_index"]
-        _assert_close(got_point.x, want_point["x"], label="rout.x")
-        _assert_close(got_point.y, want_point["y"], label="rout.y")
-        _assert_close(
-            got_point.robust_residual,
-            want_point["robust_residual"],
-            label="rout.robust_residual",
-            atol=2e-4,
-            rtol=1e-3,
-        )
-        assert got_point.tested is want_point["tested"]
-        assert got_point.is_outlier is want_point["is_outlier"]
-        for field in ("t_ratio", "p_value", "threshold"):
-            _assert_close(
-                getattr(got_point, field),
-                want_point[field],
-                label=f"rout.{field}",
-                atol=5e-4,
-                rtol=2e-3,
-            )
-
-
-def _assert_close(
-    actual: float | None,
-    expected: float | None,
-    *,
-    label: str,
-    atol: float = 1e-6,
-    rtol: float = 1e-4,
-) -> None:
-    if expected is None:
-        assert actual is None, f"{label}: expected None, got {actual!r}"
-        return
-    assert actual is not None, f"{label}: expected {expected!r}, got None"
-    assert math.isclose(actual, expected, rel_tol=rtol, abs_tol=atol), (
-        f"{label}: expected {expected!r}, got {actual!r}"
-    )
 
 
 def test_nonlinear_regression_golden_against_r_nls() -> None:
@@ -136,7 +53,7 @@ def test_nonlinear_regression_golden_against_r_nls() -> None:
                 NonlinearRegressionColumn(title="X", role="x"),
                 NonlinearRegressionColumn(title="Y", role="y"),
             ],
-            rows=_load_input(case["input"]),
+            rows=load_rows(GOLDEN_DIR, case["input"]),
         )
         result = compute_nonlinear_regression(data, params)
         assert result.params == params
@@ -167,14 +84,14 @@ def test_nonlinear_regression_golden_against_r_nls() -> None:
                 assert got_param.name == want_param["name"]
                 assert got_param.fixed is want_param["fixed"]
                 for field in ("estimate", "standard_error"):
-                    _assert_close(
+                    assert_close(
                         getattr(got_param, field),
                         want_param[field],
                         label=f"{got_param.name}.{field}",
                         atol=1e-5,
                     )
                 for field in ("ci_lower", "ci_upper"):
-                    _assert_close(
+                    assert_close(
                         getattr(got_param, field),
                         want_param[field],
                         label=f"{got_param.name}.{field}",
@@ -182,56 +99,67 @@ def test_nonlinear_regression_golden_against_r_nls() -> None:
                         rtol=ci_rtol,
                     )
                 for field in ("t", "p_value"):
-                    _assert_close(
+                    assert_close(
                         getattr(got_param, field),
                         want_param[field],
                         label=f"{got_param.name}.{field}",
                         atol=2e-4,
                         rtol=1e-3,
                     )
-            _assert_close(fit.r_squared, want_fit["r_squared"], label="r_squared")
-            _assert_close(
+            assert_close(fit.r_squared, want_fit["r_squared"], label="r_squared")
+            assert_close(
                 fit.adjusted_r_squared,
                 want_fit["adjusted_r_squared"],
                 label="adjusted_r_squared",
             )
-            _assert_close(
+            assert_close(
                 fit.residual_standard_error,
                 want_fit["residual_standard_error"],
                 label="residual_standard_error",
             )
             assert len(fit.curve) == len(want_fit["curve"])
             for actual_point, want_point in zip(fit.curve, want_fit["curve"], strict=True):
-                _assert_close(actual_point.x, want_point["x"], label="curve.x")
-                _assert_close(actual_point.y, want_point["y"], label="curve.y")
-            _assert_band(fit.confidence_band, want_fit["confidence_band"])
-            _assert_band(fit.prediction_band, want_fit["prediction_band"])
-            _assert_rout(fit.rout, want_fit["rout"])
-            _assert_residual_points(fit.residual_points, want_fit["residual_points"])
-            _assert_interpolations(fit.interpolations, want_fit["interpolations"])
-            diag = got.diagnostics
-            want_diag = want["diagnostics"]
-            _assert_close(
-                diag.shapiro_wilk_statistic,
-                want_diag["shapiro_wilk_statistic"],
-                label="shapiro_stat",
+                assert_close(actual_point.x, want_point["x"], label="curve.x")
+                assert_close(actual_point.y, want_point["y"], label="curve.y")
+            assert_band(
+                fit.confidence_band,
+                want_fit["confidence_band"],
+                label="band",
+                x_rtol=1e-4,
+                x_atol=1e-6,
             )
-            _assert_close(
-                diag.shapiro_wilk_p_value,
-                want_diag["shapiro_wilk_p_value"],
-                label="shapiro_p",
+            assert_band(
+                fit.prediction_band,
+                want_fit["prediction_band"],
+                label="band",
+                x_rtol=1e-4,
+                x_atol=1e-6,
             )
-            assert diag.runs == want_diag["runs"]
-            _assert_close(
-                diag.expected_runs,
-                want_diag["expected_runs"],
-                label="expected_runs",
+            assert_rout(fit.rout, want_fit["rout"])
+            assert_residual_points(
+                fit.residual_points,
+                want_fit["residual_points"],
+                label="residual",
+                x_rtol=1e-4,
+                x_atol=1e-6,
+                fitted_rtol=1e-4,
+                fitted_atol=1e-5,
+                residual_rtol=1e-4,
+                residual_atol=1e-5,
+                standardized_rtol=1e-4,
+                standardized_atol=1e-3,
             )
-            _assert_close(diag.runs_z, want_diag["runs_z"], label="runs_z")
-            _assert_close(diag.runs_p_value, want_diag["runs_p_value"], label="runs_p")
-            assert len(diag.residuals) == len(want_diag["residuals"])
-            for actual, expected_value in zip(diag.residuals, want_diag["residuals"], strict=True):
-                _assert_close(actual, expected_value, label="diagnostic_residual", atol=1e-5)
+            assert_interpolations(fit.interpolations, want_fit["interpolations"])
+            assert_diagnostics(
+                got.diagnostics,
+                want["diagnostics"],
+                label="diagnostics",
+                shapiro_atol=1e-6,
+                expected_runs_rtol=1e-4,
+                expected_runs_atol=1e-6,
+                runs_rtol=1e-4,
+                runs_atol=1e-6,
+            )
 
 
 def _load_global_input() -> NonlinearRegressionInput:
@@ -249,118 +177,6 @@ def _load_global_input() -> NonlinearRegressionInput:
         ],
         rows=rows,
     )
-
-
-def _assert_parameters(got_parameters, want_parameters, *, profile: bool = False) -> None:
-    assert len(got_parameters) == len(want_parameters)
-    ci_atol = 1e-4 if profile else 1e-5
-    ci_rtol = 1e-3 if profile else 1e-4
-    for got_param, want_param in zip(got_parameters, want_parameters, strict=True):
-        assert got_param.name == want_param["name"]
-        assert got_param.fixed is want_param["fixed"]
-        for field in ("estimate", "standard_error"):
-            _assert_close(
-                getattr(got_param, field),
-                want_param[field],
-                label=f"{got_param.name}.{field}",
-                atol=1e-5,
-            )
-        for field in ("ci_lower", "ci_upper"):
-            _assert_close(
-                getattr(got_param, field),
-                want_param[field],
-                label=f"{got_param.name}.{field}",
-                atol=ci_atol,
-                rtol=ci_rtol,
-            )
-        for field in ("t", "p_value"):
-            _assert_close(
-                getattr(got_param, field),
-                want_param[field],
-                label=f"{got_param.name}.{field}",
-                atol=2e-4,
-                rtol=1e-3,
-            )
-
-
-def _assert_curve(got_curve, want_curve) -> None:
-    assert len(got_curve) == len(want_curve)
-    for got_point, want_point in zip(got_curve, want_curve, strict=True):
-        _assert_close(got_point.x, want_point["x"], label="curve.x")
-        _assert_close(got_point.y, want_point["y"], label="curve.y")
-
-
-def _assert_band(got_band, want_band) -> None:
-    assert len(got_band) == len(want_band)
-    for got_point, want_point in zip(got_band, want_band, strict=True):
-        _assert_close(got_point.x, want_point["x"], label="band.x")
-        _assert_close(
-            got_point.lower, want_point["lower"], label="band.lower", atol=2e-4, rtol=2e-4
-        )
-        _assert_close(
-            got_point.upper, want_point["upper"], label="band.upper", atol=2e-4, rtol=2e-4
-        )
-
-
-def _assert_residual_points(got_points, want_points) -> None:
-    assert len(got_points) == len(want_points)
-    for got_point, want_point in zip(got_points, want_points, strict=True):
-        _assert_close(got_point.x, want_point["x"], label="residual.x")
-        _assert_close(got_point.fitted, want_point["fitted"], label="residual.fitted", atol=1e-5)
-        _assert_close(got_point.residual, want_point["residual"], label="residual.value", atol=1e-5)
-        _assert_close(
-            got_point.standardized_residual,
-            want_point["standardized_residual"],
-            label="residual.standardized",
-            atol=1e-3,
-        )
-
-
-def _assert_interpolations(got_points, want_points) -> None:
-    assert len(got_points) == len(want_points)
-    for got_point, want_point in zip(got_points, want_points, strict=True):
-        _assert_close(got_point.target_y, want_point["target_y"], label="interpolation.target_y")
-        _assert_close(
-            got_point.x,
-            want_point["x"],
-            label="interpolation.x",
-            atol=1e-6,
-            rtol=1e-5,
-        )
-        _assert_close(
-            got_point.ci_lower,
-            want_point["ci_lower"],
-            label="interpolation.ci_lower",
-            atol=2e-4,
-            rtol=2e-4,
-        )
-        _assert_close(
-            got_point.ci_upper,
-            want_point["ci_upper"],
-            label="interpolation.ci_upper",
-            atol=2e-4,
-            rtol=2e-4,
-        )
-
-
-def _assert_diagnostics(diag, want_diag) -> None:
-    _assert_close(
-        diag.shapiro_wilk_statistic,
-        want_diag["shapiro_wilk_statistic"],
-        label="shapiro_stat",
-    )
-    _assert_close(
-        diag.shapiro_wilk_p_value,
-        want_diag["shapiro_wilk_p_value"],
-        label="shapiro_p",
-    )
-    assert diag.runs == want_diag["runs"]
-    _assert_close(diag.expected_runs, want_diag["expected_runs"], label="expected_runs")
-    _assert_close(diag.runs_z, want_diag["runs_z"], label="runs_z")
-    _assert_close(diag.runs_p_value, want_diag["runs_p_value"], label="runs_p")
-    assert len(diag.residuals) == len(want_diag["residuals"])
-    for actual, expected_value in zip(diag.residuals, want_diag["residuals"], strict=True):
-        _assert_close(actual, expected_value, label="diagnostic_residual", atol=1e-5)
 
 
 def test_nonlinear_regression_global_golden_against_r_nls() -> None:
@@ -392,14 +208,14 @@ def test_nonlinear_regression_global_golden_against_r_nls() -> None:
         assert fit.fitted_parameter_count == want_fit["fitted_parameter_count"]
         assert fit.residual_degrees_of_freedom == want_fit["residual_degrees_of_freedom"]
         assert fit.initial_values == want_fit["initial_values"]
-        _assert_parameters(fit.parameters, want_fit["parameters"], profile=profile)
-        _assert_close(fit.r_squared, want_fit["r_squared"], label="global_r_squared")
-        _assert_close(
+        assert_parameters(fit.parameters, want_fit["parameters"], profile=profile)
+        assert_close(fit.r_squared, want_fit["r_squared"], label="global_r_squared")
+        assert_close(
             fit.adjusted_r_squared,
             want_fit["adjusted_r_squared"],
             label="global_adjusted_r_squared",
         )
-        _assert_close(
+        assert_close(
             fit.residual_standard_error,
             want_fit["residual_standard_error"],
             label="global_residual_standard_error",
@@ -414,14 +230,47 @@ def test_nonlinear_regression_global_golden_against_r_nls() -> None:
             assert got.weighted_out_pairs == want["weighted_out_pairs"]
             assert got.x_title == want["x_title"]
             assert got.initial_values == want["initial_values"]
-            _assert_parameters(got.parameters, want["parameters"], profile=profile)
-            _assert_close(got.r_squared, want["r_squared"], label="y_r_squared")
-            _assert_curve(got.curve, want["curve"])
-            _assert_band(got.confidence_band, want["confidence_band"])
-            _assert_band(got.prediction_band, want["prediction_band"])
-            _assert_residual_points(got.residual_points, want["residual_points"])
-            _assert_interpolations(got.interpolations, want["interpolations"])
-            _assert_diagnostics(got.diagnostics, want["diagnostics"])
+            assert_parameters(got.parameters, want["parameters"], profile=profile)
+            assert_close(got.r_squared, want["r_squared"], label="y_r_squared")
+            assert_curve(got.curve, want["curve"])
+            assert_band(
+                got.confidence_band,
+                want["confidence_band"],
+                label="band",
+                x_rtol=1e-4,
+                x_atol=1e-6,
+            )
+            assert_band(
+                got.prediction_band,
+                want["prediction_band"],
+                label="band",
+                x_rtol=1e-4,
+                x_atol=1e-6,
+            )
+            assert_residual_points(
+                got.residual_points,
+                want["residual_points"],
+                label="residual",
+                x_rtol=1e-4,
+                x_atol=1e-6,
+                fitted_rtol=1e-4,
+                fitted_atol=1e-5,
+                residual_rtol=1e-4,
+                residual_atol=1e-5,
+                standardized_rtol=1e-4,
+                standardized_atol=1e-3,
+            )
+            assert_interpolations(got.interpolations, want["interpolations"])
+            assert_diagnostics(
+                got.diagnostics,
+                want["diagnostics"],
+                label="diagnostics",
+                shapiro_atol=1e-6,
+                expected_runs_rtol=1e-4,
+                expected_runs_atol=1e-6,
+                runs_rtol=1e-4,
+                runs_atol=1e-6,
+            )
         plot = build_global_fit_plot(result)
         assert plot is not None
         assert plot.layout["title"]["text"] == (
@@ -444,8 +293,8 @@ def test_nonlinear_regression_global_golden_against_r_nls() -> None:
             ]
             assert len(observations["x"]) == len(expected_observations)
             for index, point in enumerate(expected_observations):
-                _assert_close(observations["x"][index], point["x"], label="plot.obs.x")
-                _assert_close(observations["y"][index], point["y"], label="plot.obs.y")
+                assert_close(observations["x"][index], point["x"], label="plot.obs.x")
+                assert_close(observations["y"][index], point["y"], label="plot.obs.y")
             offset += 1
             for key, label in (
                 ("prediction_band", "prediction"),
@@ -453,26 +302,13 @@ def test_nonlinear_regression_global_golden_against_r_nls() -> None:
             ):
                 if not want[key]:
                     continue
-                band_lower = plot.data[offset]
-                band_upper = plot.data[offset + 1]
-                assert band_upper["fill"] == "tonexty"
-                assert band_upper["name"] == f"{level:g}% {label} band"
-                assert len(band_lower["y"]) == len(want[key])
-                for index, band_point in enumerate(want[key]):
-                    _assert_close(
-                        band_lower["y"][index],
-                        band_point["lower"],
-                        label="plot.band.lower",
-                        atol=2e-4,
-                        rtol=2e-4,
-                    )
-                    _assert_close(
-                        band_upper["y"][index],
-                        band_point["upper"],
-                        label="plot.band.upper",
-                        atol=2e-4,
-                        rtol=2e-4,
-                    )
+                assert_graph_band(
+                    plot.data[offset],
+                    plot.data[offset + 1],
+                    want[key],
+                    label="plot.band",
+                    name=f"{level:g}% {label} band",
+                )
                 offset += 2
             curve_trace = plot.data[offset]
             assert curve_trace["name"] == (f"Fitted curve: {want_fit['equation_label']}")
@@ -483,39 +319,6 @@ def test_nonlinear_regression_global_golden_against_r_nls() -> None:
         rows = len(case["global_y_results"])
         assert plot.layout[f"xaxis{rows}"]["title"]["text"] == "X"
         json.dumps(plot.model_dump(), allow_nan=False)
-
-
-def _assert_residual_plot(plot, x_title: str, panels) -> None:
-    assert plot.layout["showlegend"] is True
-    assert plot.layout["template"] == {}
-    assert len(plot.data) == 4 * len(panels)
-    assert len(plot.layout["annotations"]) == 4 * len(panels)
-    for panel_index, want in enumerate(panels):
-        want_points = want["residual_points"]
-        by_x, by_fitted, by_order, by_qq = plot.data[panel_index * 4 : panel_index * 4 + 4]
-        for trace in (by_x, by_fitted, by_order, by_qq):
-            assert trace["name"] == "Residuals"
-            assert trace["mode"] == "markers"
-            assert trace["marker"]["color"] == "#2f6f9f"
-        assert len(by_x["x"]) == len(want_points)
-        for index, want_point in enumerate(want_points):
-            _assert_close(by_x["x"][index], want_point["x"], label="res.x")
-            _assert_close(
-                by_x["y"][index],
-                want_point["standardized_residual"],
-                label="res.y",
-                atol=1e-3,
-            )
-            _assert_close(by_fitted["x"][index], want_point["fitted"], label="res.fitted")
-            _assert_close(
-                by_fitted["y"][index],
-                want_point["standardized_residual"],
-                label="res.y",
-                atol=1e-3,
-            )
-        assert_order_trace(by_order, want["residual_order"])
-        assert_qq_trace(by_qq, want["normal_qq"])
-    assert_residual_plot_layout(plot, x_title, len(panels))
 
 
 def test_nonlinear_regression_residual_plot_golden_against_r_nls() -> None:
@@ -530,7 +333,7 @@ def test_nonlinear_regression_residual_plot_golden_against_r_nls() -> None:
                 NonlinearRegressionColumn(title="X", role="x"),
                 NonlinearRegressionColumn(title="Y", role="y"),
             ],
-            rows=_load_input(case["input"]),
+            rows=load_rows(GOLDEN_DIR, case["input"]),
         )
         result = compute_nonlinear_regression(data, params)
         plot = build_fit_residual_plot(result)
@@ -538,10 +341,16 @@ def test_nonlinear_regression_residual_plot_golden_against_r_nls() -> None:
         assert plot.layout["title"]["text"] == (
             f"Residuals: {case['y_results'][0]['fit']['equation_label']}"
         )
-        _assert_residual_plot(
+        assert_residual_plot(
             plot,
             case["x_column_title"],
             [want["fit"] for want in case["y_results"]],
+            x_rtol=1e-4,
+            x_atol=1e-6,
+            y_rtol=1e-4,
+            y_atol=1e-3,
+            fitted_rtol=1e-4,
+            fitted_atol=1e-6,
         )
     for case in expected["global_cases"]:
         params = NonlinearRegressionParams(**case["params"])
@@ -551,18 +360,24 @@ def test_nonlinear_regression_residual_plot_golden_against_r_nls() -> None:
         assert plot.layout["title"]["text"] == (
             f"Residuals: {case['global_fit']['equation_label']}"
         )
-        _assert_residual_plot(
+        assert_residual_plot(
             plot,
             case["x_column_title"],
             case["global_y_results"],
+            x_rtol=1e-4,
+            x_atol=1e-6,
+            y_rtol=1e-4,
+            y_atol=1e-3,
+            fitted_rtol=1e-4,
+            fitted_atol=1e-6,
         )
 
 
 def _assert_curve_points(trace, want_curve) -> None:
     assert len(trace["x"]) == len(want_curve)
     for index, want_point in enumerate(want_curve):
-        _assert_close(trace["x"][index], want_point["x"], label="plot.curve.x")
-        _assert_close(trace["y"][index], want_point["y"], label="plot.curve.y")
+        assert_close(trace["x"][index], want_point["x"], label="plot.curve.x")
+        assert_close(trace["y"][index], want_point["y"], label="plot.curve.y")
 
 
 def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
@@ -618,7 +433,7 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
             assert got_series.non_numeric == want_y["non_numeric_pairs"]
             assert got_series.available is True
             if want_y["prediction_band"]:
-                _assert_graph_band(
+                assert_graph_band(
                     result.figure.data[offset],
                     result.figure.data[offset + 1],
                     want_y["prediction_band"],
@@ -631,7 +446,7 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
             curve_trace = result.figure.data[offset + 2]
             point_trace = result.figure.data[offset + 3]
             offset += 4
-            _assert_graph_band(
+            assert_graph_band(
                 band_lower,
                 band_upper,
                 want_y["confidence_band"],
@@ -652,8 +467,8 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
             for got_x, got_y, want_point in zip(
                 curve_trace["x"], curve_trace["y"], want_y["curve"], strict=True
             ):
-                _assert_close(got_x, want_point["x"], label="curve.x")
-                _assert_close(got_y, want_point["y"], label="curve.y")
+                assert_close(got_x, want_point["x"], label="curve.x")
+                assert_close(got_y, want_point["y"], label="curve.y")
             expected_points = [
                 (float(row[0]), float(row[y_index]))
                 for row in rows
@@ -663,8 +478,8 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
             for got_x, got_y, want_point in zip(
                 point_trace["x"], point_trace["y"], expected_points, strict=True
             ):
-                _assert_close(got_x, want_point[0], label="point.x")
-                _assert_close(got_y, want_point[1], label="point.y")
+                assert_close(got_x, want_point[0], label="point.x")
+                assert_close(got_y, want_point[1], label="point.y")
             residual_trace = result.figure.data[top_traces + y_index - 1]
             assert residual_trace["name"] == f"{want_y['title']}: standardized residuals"
             assert residual_trace["marker"]["color"] == expected_style["color"]
@@ -672,8 +487,8 @@ def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
             for got_x, got_res, want_point in zip(
                 residual_trace["x"], residual_trace["y"], want_y["residual_points"], strict=True
             ):
-                _assert_close(got_x, want_point["x"], label="residual.x")
-                _assert_close(
+                assert_close(got_x, want_point["x"], label="residual.x")
+                assert_close(
                     got_res,
                     want_point["standardized_residual"],
                     label="residual.standardized",

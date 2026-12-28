@@ -15,73 +15,18 @@ from app.stats.nonlinear_regression_models import (
 from tests.golden.nonlinear_golden_checks import (
     assert_band,
     assert_close,
+    assert_curve,
     assert_diagnostics,
     assert_graph_band,
+    assert_interpolations,
+    assert_parameters,
     assert_residual_plot,
     assert_residual_points,
+    assert_rout,
     load_rows,
 )
 
 GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden" / "nonlinear_custom"
-
-
-def _assert_interpolations(got_points, want_points) -> None:
-    assert len(got_points) == len(want_points)
-    for got, want in zip(got_points, want_points, strict=True):
-        assert_close(
-            got.target_y, want["target_y"], label="interpolation.target_y", rtol=1e-9, atol=1e-10
-        )
-        assert_close(got.x, want["x"], label="interpolation.x", rtol=1e-5, atol=1e-6)
-        for field in ("ci_lower", "ci_upper"):
-            assert_close(
-                getattr(got, field),
-                want[field],
-                label=f"interpolation.{field}",
-                rtol=2e-4,
-                atol=2e-4,
-            )
-
-
-def _assert_rout(got, want) -> None:
-    assert got is not None
-    assert_close(got.q, want["q"], label="rout.q", rtol=1e-9, atol=1e-10)
-    assert got.df == want["df"]
-    assert_close(got.rsdr, want["rsdr"], label="rout.rsdr", rtol=1e-3, atol=2e-4)
-    assert got.tested_count == want["tested_count"]
-    assert got.outlier_count == want["outlier_count"]
-    assert got.kept_n == want["kept_n"]
-    assert len(got.robust_parameters) == len(want["robust_parameters"])
-    for got_param, want_param in zip(got.robust_parameters, want["robust_parameters"], strict=True):
-        assert got_param.name == want_param["name"]
-        assert_close(
-            got_param.estimate,
-            want_param["estimate"],
-            label=f"rout.{got_param.name}",
-            rtol=1e-3,
-            atol=2e-4,
-        )
-    assert len(got.points) == len(want["points"])
-    for got_point, want_point in zip(got.points, want["points"], strict=True):
-        assert got_point.row_index == want_point["row_index"]
-        assert_close(got_point.x, want_point["x"], label="rout.x", rtol=1e-9, atol=1e-10)
-        assert_close(got_point.y, want_point["y"], label="rout.y", rtol=1e-9, atol=1e-10)
-        assert_close(
-            got_point.robust_residual,
-            want_point["robust_residual"],
-            label="rout.robust_residual",
-            rtol=1e-3,
-            atol=2e-4,
-        )
-        assert got_point.tested is want_point["tested"]
-        assert got_point.is_outlier is want_point["is_outlier"]
-        for field in ("t_ratio", "p_value", "threshold"):
-            assert_close(
-                getattr(got_point, field),
-                want_point[field],
-                label=f"rout.{field}",
-                rtol=2e-3,
-                atol=5e-4,
-            )
 
 
 def test_nonlinear_custom_golden() -> None:
@@ -115,40 +60,19 @@ def test_nonlinear_custom_golden() -> None:
         assert fit.parameter_count == want["parameter_count"]
         assert fit.fitted_parameter_count == want["fitted_parameter_count"]
         assert fit.residual_degrees_of_freedom == want["residual_degrees_of_freedom"]
-        assert len(fit.parameters) == len(want["parameters"])
-        for got, expected_param in zip(fit.parameters, want["parameters"], strict=True):
-            assert got.name == expected_param["name"]
-            assert got.fixed is expected_param["fixed"]
-            assert_close(
-                got.estimate,
-                expected_param["estimate"],
-                label=f"{case['id']}.{got.name}.estimate",
-                rtol=1e-3,
-                atol=1e-4,
-            )
-            assert_close(
-                got.standard_error,
-                expected_param["standard_error"],
-                label=f"{case['id']}.{got.name}.se",
-                rtol=1e-3,
-                atol=2e-4,
-            )
-            for field in ("t", "p_value"):
-                assert_close(
-                    getattr(got, field),
-                    expected_param[field],
-                    label=f"{case['id']}.{got.name}.{field}",
-                    rtol=2e-3,
-                    atol=5e-4,
-                )
-            for field in ("ci_lower", "ci_upper"):
-                assert_close(
-                    getattr(got, field),
-                    expected_param[field],
-                    label=f"{case['id']}.{got.name}.{field}",
-                    rtol=1e-3,
-                    atol=2e-4,
-                )
+        assert_parameters(
+            fit.parameters,
+            want["parameters"],
+            label_prefix=f"{case['id']}",
+            estimate_rtol=1e-3,
+            estimate_atol=1e-4,
+            standard_error_rtol=1e-3,
+            standard_error_atol=2e-4,
+            ci_rtol=1e-3,
+            ci_atol=2e-4,
+            t_rtol=2e-3,
+            t_atol=5e-4,
+        )
         assert_close(
             fit.r_squared,
             want["r_squared"],
@@ -163,22 +87,15 @@ def test_nonlinear_custom_golden() -> None:
             rtol=1e-3,
             atol=2e-4,
         )
-        assert len(fit.curve) == len(want["curve"])
-        for got_point, expected_point in zip(fit.curve, want["curve"], strict=True):
-            assert_close(
-                got_point.x,
-                expected_point["x"],
-                label=f"{case['id']}.curve.x",
-                rtol=1e-9,
-                atol=1e-10,
-            )
-            assert_close(
-                got_point.y,
-                expected_point["y"],
-                label=f"{case['id']}.curve.y",
-                rtol=2e-4,
-                atol=2e-4,
-            )
+        assert_curve(
+            fit.curve,
+            want["curve"],
+            label_prefix=f"{case['id']}.curve",
+            x_rtol=1e-9,
+            x_atol=1e-10,
+            y_rtol=2e-4,
+            y_atol=2e-4,
+        )
         assert_band(
             fit.confidence_band,
             want["confidence_band"],
@@ -192,9 +109,20 @@ def test_nonlinear_custom_golden() -> None:
         assert_residual_points(
             fit.residual_points, want["residual_points"], label=f"{case['id']}.residual_points"
         )
-        _assert_interpolations(fit.interpolations, want["interpolations"])
+        assert_interpolations(
+            fit.interpolations, want["interpolations"], target_y_rtol=1e-9, target_y_atol=1e-10
+        )
         if "rout" in want:
-            _assert_rout(fit.rout, want["rout"])
+            assert_rout(
+                fit.rout,
+                want["rout"],
+                q_rtol=1e-9,
+                q_atol=1e-10,
+                x_rtol=1e-9,
+                x_atol=1e-10,
+                y_rtol=1e-9,
+                y_atol=1e-10,
+            )
         else:
             assert fit.rout is None
         assert_diagnostics(

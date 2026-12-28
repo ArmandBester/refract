@@ -16,73 +16,17 @@ from app.stats.nonlinear_regression_models import (
 from tests.golden.nonlinear_golden_checks import (
     assert_band,
     assert_close,
+    assert_curve,
     assert_diagnostics,
     assert_graph_band,
+    assert_interpolations,
+    assert_parameters,
     assert_residual_plot,
     assert_residual_points,
     load_rows,
 )
 
 GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden" / "nonlinear_custom_global"
-
-
-def _assert_parameters(got_list, want_list, *, label: str) -> None:
-    assert len(got_list) == len(want_list)
-    for got, want in zip(got_list, want_list, strict=True):
-        prefix = f"{label}.{got.name}"
-        assert got.name == want["name"]
-        assert got.fixed is want["fixed"]
-        assert_close(
-            got.estimate, want["estimate"], label=f"{prefix}.estimate", rtol=1e-3, atol=1e-4
-        )
-        assert_close(
-            got.standard_error,
-            want["standard_error"],
-            label=f"{prefix}.standard_error",
-            rtol=1e-3,
-            atol=2e-4,
-        )
-        for field in ("t", "p_value"):
-            assert_close(
-                getattr(got, field),
-                want[field],
-                label=f"{prefix}.{field}",
-                rtol=2e-3,
-                atol=5e-4,
-            )
-        for field in ("ci_lower", "ci_upper"):
-            assert_close(
-                getattr(got, field),
-                want[field],
-                label=f"{prefix}.{field}",
-                rtol=1e-3,
-                atol=2e-4,
-            )
-
-
-def _assert_curve(got_curve, want_curve, *, label: str) -> None:
-    assert len(got_curve) == len(want_curve)
-    for got, want in zip(got_curve, want_curve, strict=True):
-        assert_close(got.x, want["x"], label=f"{label}.x", rtol=1e-9, atol=1e-10)
-        assert_close(got.y, want["y"], label=f"{label}.y", rtol=2e-4, atol=3e-4)
-
-
-def _assert_interpolations(got_points, want_points, *, label: str) -> None:
-    assert len(got_points) == len(want_points)
-    for got, want in zip(got_points, want_points, strict=True):
-        prefix = f"{label}.interpolation"
-        assert_close(
-            got.target_y, want["target_y"], label=f"{prefix}.target_y", rtol=1e-9, atol=1e-10
-        )
-        assert_close(got.x, want["x"], label=f"{prefix}.x", rtol=1e-5, atol=1e-6)
-        for field in ("ci_lower", "ci_upper"):
-            assert_close(
-                getattr(got, field),
-                want[field],
-                label=f"{prefix}.{field}",
-                rtol=2e-4,
-                atol=2e-4,
-            )
 
 
 def test_nonlinear_custom_global_golden_against_r_nls() -> None:
@@ -117,7 +61,19 @@ def test_nonlinear_custom_global_golden_against_r_nls() -> None:
         assert fit.fitted_parameter_count == want["fitted_parameter_count"]
         assert fit.residual_degrees_of_freedom == want["residual_degrees_of_freedom"]
         assert fit.initial_values == want["initial_values"]
-        _assert_parameters(fit.parameters, want["parameters"], label=f"{case['id']}.global")
+        assert_parameters(
+            fit.parameters,
+            want["parameters"],
+            label_prefix=f"{case['id']}.global",
+            estimate_rtol=1e-3,
+            estimate_atol=1e-4,
+            standard_error_rtol=1e-3,
+            standard_error_atol=2e-4,
+            ci_rtol=1e-3,
+            ci_atol=2e-4,
+            t_rtol=2e-3,
+            t_atol=5e-4,
+        )
         assert_close(
             fit.r_squared,
             want["r_squared"],
@@ -151,7 +107,19 @@ def test_nonlinear_custom_global_golden_against_r_nls() -> None:
             assert got.domain_out_pairs == want_y["domain_out_pairs"]
             assert got.x_title == want_y["x_title"]
             assert got.initial_values == want_y["initial_values"]
-            _assert_parameters(got.parameters, want_y["parameters"], label=prefix)
+            assert_parameters(
+                got.parameters,
+                want_y["parameters"],
+                label_prefix=prefix,
+                estimate_rtol=1e-3,
+                estimate_atol=1e-4,
+                standard_error_rtol=1e-3,
+                standard_error_atol=2e-4,
+                ci_rtol=1e-3,
+                ci_atol=2e-4,
+                t_rtol=2e-3,
+                t_atol=5e-4,
+            )
             assert_close(
                 got.r_squared,
                 want_y["r_squared"],
@@ -159,7 +127,15 @@ def test_nonlinear_custom_global_golden_against_r_nls() -> None:
                 rtol=1e-4,
                 atol=1e-5,
             )
-            _assert_curve(got.curve, want_y["curve"], label=f"{prefix}.curve")
+            assert_curve(
+                got.curve,
+                want_y["curve"],
+                label_prefix=f"{prefix}.curve",
+                x_rtol=1e-9,
+                x_atol=1e-10,
+                y_rtol=2e-4,
+                y_atol=3e-4,
+            )
             assert_band(
                 got.confidence_band,
                 want_y["confidence_band"],
@@ -175,7 +151,17 @@ def test_nonlinear_custom_global_golden_against_r_nls() -> None:
                 want_y["residual_points"],
                 label=f"{prefix}.residual_points",
             )
-            _assert_interpolations(got.interpolations, want_y["interpolations"], label=prefix)
+            assert_interpolations(
+                got.interpolations,
+                want_y["interpolations"],
+                label_prefix=f"{prefix}.interpolation",
+                target_y_rtol=1e-9,
+                target_y_atol=1e-10,
+                x_rtol=1e-5,
+                x_atol=1e-6,
+                ci_rtol=2e-4,
+                ci_atol=2e-4,
+            )
             assert_diagnostics(
                 got.diagnostics, want_y["diagnostics"], label=f"{prefix}.diagnostics"
             )
