@@ -36,6 +36,17 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy
+      - name: Install R for golden generators
+        run: sudo apt-get update && sudo apt-get install -y r-base
+      - name: Regenerate golden files and check for diff
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          for f in $(find backend/tests/golden -name 'generate.R' | sort); do
+            echo "Running $f"
+            Rscript "$f"
+          done
+          git diff --exit-code
       - run: uv run pytest
         env:
           REFRACT_TEST_DATABASE_URL: postgresql+psycopg://refract:refract@127.0.0.1:5432/refract_test
