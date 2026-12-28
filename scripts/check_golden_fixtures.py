@@ -3,29 +3,18 @@
 
 import ast
 import csv
-import importlib.util
 import json
-from collections.abc import Callable
+import sys
 from pathlib import Path
+
+_BACKEND_DIR = Path(__file__).resolve().parents[1] / "backend"
+if str(_BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(_BACKEND_DIR))
+
+from tests.golden.golden_shapes import csv_shape_error, json_shape_error  # noqa: E402
 
 FIXTURE_SUFFIXES = (".csv", ".json")
 LOADER_CALLS = {"load_table", "load_rows", "load_json"}
-
-
-def _load_shape_rules() -> tuple[
-    Callable[[list[list[str]], str], str | None],
-    Callable[[object, str], str | None],
-]:
-    path = Path(__file__).resolve().parents[1] / "backend" / "tests" / "golden" / "golden_shapes.py"
-    spec = importlib.util.spec_from_file_location("golden_shapes", path)
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.csv_shape_error, module.json_shape_error
-
-
-csv_shape_error, json_shape_error = _load_shape_rules()
 
 
 def _last_string(node: ast.AST) -> str | None:

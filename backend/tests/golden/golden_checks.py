@@ -19,9 +19,7 @@ def load_table(
     error = csv_shape_error(rows, str(path))
     if error is not None:
         raise ValueError(error)
-    normalized_rows: list[list[str | None]] = []
-    for row in rows[1:]:
-        normalized_rows.append([cell or None for cell in row])
+    normalized_rows = [[cell or None for cell in row] for row in rows[1:]]
     return rows[0], normalized_rows
 
 
