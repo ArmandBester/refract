@@ -10,6 +10,8 @@ import numpy as np
 import statsmodels.api as sm
 from statsmodels.tools.sm_exceptions import PerfectSeparationError
 
+from app.stats.stable_linear_algebra import svd_scaled_basis
+
 SEPARATION_NOTE = (
     "Possible complete or quasi-complete separation; logistic regression is not available."
 )
@@ -35,11 +37,7 @@ def fit_logistic(design: np.ndarray, response: np.ndarray) -> LogisticFit:
     """Fit a binary logistic model with an intercept included in ``design``."""
     if not (np.all(np.isfinite(design)) and np.all(np.isfinite(response))):
         return _unavailable(COMPUTE_NOTE)
-    try:
-        rank = np.linalg.matrix_rank(design)
-    except np.linalg.LinAlgError:
-        return _unavailable(COMPUTE_NOTE)
-    if rank < design.shape[1]:
+    if svd_scaled_basis(design) is None:
         return _unavailable(
             "Predictor columns are collinear; logistic regression is not available."
         )
