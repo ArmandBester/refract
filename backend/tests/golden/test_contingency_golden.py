@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import json
 from pathlib import Path
 from typing import Any
@@ -11,7 +10,7 @@ from app.stats.contingency import (
     ContingencyParams,
     compute_contingency,
 )
-from tests.golden.golden_checks import assert_close
+from tests.golden.golden_checks import assert_close, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "contingency"
 
@@ -27,14 +26,8 @@ def _assert_close(
     assert_close(actual, expected, label=label, rtol=rel, atol=abs_)
 
 
-def _load_table(file_name: str) -> tuple[list[str], list[list[str]]]:
-    with (GOLDEN_DIR / file_name).open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    return rows[0], rows[1:]
-
-
 def _input(file_name: str) -> ContingencyInput:
-    header, rows = _load_table(file_name)
+    header, rows = load_table(GOLDEN_DIR, file_name)
     columns = [ContingencyColumn(title=header[0], role="label")]
     columns.extend(ContingencyColumn(title=title, role="value") for title in header[1:])
     return ContingencyInput(
@@ -42,7 +35,7 @@ def _input(file_name: str) -> ContingencyInput:
         table_name="Contingency golden data",
         kind="contingency",
         columns=columns,
-        rows=[[cell if cell != "" else None for cell in row] for row in rows],
+        rows=rows,
     )
 
 

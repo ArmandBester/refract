@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import json
 from pathlib import Path
 from typing import Any
@@ -10,7 +9,7 @@ import numpy as np
 from app.stats.pca import compute_pca
 from app.stats.pca_models import PcaColumn, PcaInput, PcaParams
 from app.stats.pca_parallel import parallel_thresholds_from_samples
-from tests.golden.golden_checks import assert_close
+from tests.golden.golden_checks import assert_close, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "pca"
 
@@ -20,12 +19,7 @@ def _assert_close(actual: float, expected: float, *, label: str) -> None:
 
 
 def _load_input(case: dict[str, Any]) -> PcaInput:
-    with (GOLDEN_DIR / case["input_file"]).open(newline="", encoding="utf-8") as handle:
-        raw_rows = list(csv.reader(handle))
-    header = raw_rows[0]
-    rows: list[list[str | None]] = [
-        [cell if cell != "" else None for cell in row] for row in raw_rows[1:]
-    ]
+    header, rows = load_table(GOLDEN_DIR, case["input_file"])
     columns = [PcaColumn(title=title, role="value") for title in header]
     return PcaInput(
         table_id=42,

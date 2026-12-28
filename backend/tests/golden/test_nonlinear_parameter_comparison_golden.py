@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import json
 import math
 from pathlib import Path
@@ -12,18 +11,13 @@ from app.stats.nonlinear_parameter_comparison_models import (
     NonlinearParameterComparisonInput,
     NonlinearParameterComparisonParams,
 )
+from tests.golden.golden_checks import load_rows
 
 GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden" / "nonlinear_parameter_comparison"
 NOTE = (
     "This t test uses SE_difference = sqrt(SE_A^2 + SE_B^2) and "
     "df = df_A + df_B; it assumes similar residual variance and sample sizes."
 )
-
-
-def _load_input(name: str) -> list[list[str | None]]:
-    with (GOLDEN_DIR / name).open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    return [[cell if cell != "" else None for cell in row] for row in rows[1:]]
 
 
 def _close(
@@ -64,7 +58,7 @@ def test_nonlinear_parameter_comparison_golden() -> None:
                 NonlinearParameterComparisonColumn(title=case["datasets"][0]["title"], role="y"),
                 NonlinearParameterComparisonColumn(title=case["datasets"][1]["title"], role="y"),
             ],
-            rows=_load_input(case["input"]),
+            rows=load_rows(GOLDEN_DIR, case["input"]),
         )
         result = compute_nonlinear_parameter_comparison(data, params)
         assert result.params == params

@@ -1,4 +1,3 @@
-import csv
 import json
 from pathlib import Path
 
@@ -9,7 +8,7 @@ from app.stats.multiple_linear_regression_models import (
     MultipleLinearRegressionInput,
     MultipleLinearRegressionParams,
 )
-from tests.golden.golden_checks import assert_close
+from tests.golden.golden_checks import assert_close, load_rows
 from tests.golden.residual_plot_checks import (
     assert_order_trace,
     assert_qq_trace,
@@ -17,12 +16,6 @@ from tests.golden.residual_plot_checks import (
 )
 
 GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden" / "multiple_linear_regression"
-
-
-def _load_input() -> list[list[str | None]]:
-    with (GOLDEN_DIR / "input.csv").open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    return [[cell if cell != "" else None for cell in row] for row in rows[1:]]
 
 
 def _assert_close(
@@ -38,7 +31,7 @@ def _assert_close(
 
 def test_multiple_linear_regression_golden() -> None:
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
-    rows = _load_input()
+    rows = load_rows(GOLDEN_DIR)
     for case in expected["cases"]:
         params = MultipleLinearRegressionParams(**case["params"])
         data = MultipleLinearRegressionInput(
@@ -187,7 +180,7 @@ def test_multiple_linear_regression_golden() -> None:
 def test_multiple_linear_regression_residual_plot_golden_against_r_lm() -> None:
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
     case = expected["cases"][0]
-    rows = _load_input()
+    rows = load_rows(GOLDEN_DIR)
     result = compute_multiple_linear_regression(
         MultipleLinearRegressionInput(
             table_id=1,

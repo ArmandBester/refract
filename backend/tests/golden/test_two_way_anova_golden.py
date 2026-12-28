@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import json
 from pathlib import Path
 from typing import Any
@@ -11,15 +10,9 @@ from app.stats.two_way_anova import (
     TwoWayAnovaParams,
     compute_two_way_anova,
 )
-from tests.golden.golden_checks import assert_close
+from tests.golden.golden_checks import assert_close, load_rows
 
 GOLDEN_DIR = Path(__file__).parent / "two_way_anova"
-
-
-def _load_input() -> list[list[str | None]]:
-    with (GOLDEN_DIR / "input.csv").open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    return [[cell if cell != "" else None for cell in row] for row in rows[1:]]
 
 
 def _assert_close(actual: float | None, expected: float | None, *, label: str) -> None:
@@ -47,7 +40,7 @@ def _build_input(case: dict[str, Any], rows: list[list[str | None]]) -> TwoWayAn
 
 
 def test_two_way_anova_golden_against_r() -> None:
-    rows = _load_input()
+    rows = load_rows(GOLDEN_DIR)
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
     assert len(expected["cases"]) >= 1
 

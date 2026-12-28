@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import json
 from pathlib import Path
 from typing import Any
@@ -10,20 +9,10 @@ from app.graphs.models import (
     GroupedGraphInput,
     GroupedGraphParams,
 )
-from tests.golden.golden_checks import assert_close
+from tests.golden.golden_checks import assert_close, load_table
 from tests.unit.graph_analysis_support import build_grouped_graph as compute_grouped_graph
 
 GOLDEN_DIR = Path(__file__).parent / "descriptive"
-
-
-def _load_input() -> tuple[list[str], list[list[str | None]]]:
-    with (GOLDEN_DIR / "input.csv").open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    titles = rows[0]
-    data: list[list[str | None]] = [
-        [cell if cell != "" else None for cell in row] for row in rows[1:]
-    ]
-    return titles, data
 
 
 def _load_expected() -> dict[str, Any]:
@@ -62,7 +51,7 @@ def _assert_close(actual: float, expected: float, *, label: str) -> None:
 
 
 def test_grouped_bars_match_r_golden_descriptive_values() -> None:
-    titles, rows = _load_input()
+    titles, rows = load_table(GOLDEN_DIR)
     expected = _load_expected()
     confidence_level = float(expected["params"]["confidence_level"])
 

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import json
 from pathlib import Path
 
@@ -10,15 +9,9 @@ from app.stats.deming_regression_models import (
     DemingRegressionInput,
     DemingRegressionParams,
 )
-from tests.golden.golden_checks import assert_close
+from tests.golden.golden_checks import assert_close, load_rows
 
 GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden" / "deming_regression"
-
-
-def _load_input() -> list[list[str | None]]:
-    with (GOLDEN_DIR / "input.csv").open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    return [[cell if cell != "" else None for cell in row] for row in rows[1:]]
 
 
 def _assert_close(actual: float | None, expected: float | None, *, label: str) -> None:
@@ -27,7 +20,7 @@ def _assert_close(actual: float | None, expected: float | None, *, label: str) -
 
 def test_deming_regression_golden() -> None:
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
-    rows = _load_input()
+    rows = load_rows(GOLDEN_DIR)
     data = DemingRegressionInput(
         table_id=1,
         table_name="golden",

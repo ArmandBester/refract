@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import json
 from pathlib import Path
 from typing import Any
@@ -11,15 +10,9 @@ from app.stats.repeated_measures_two_way_anova import (
     RepeatedMeasuresTwoWayAnovaParams,
     compute_repeated_measures_two_way_anova,
 )
-from tests.golden.golden_checks import assert_close, assert_normality
+from tests.golden.golden_checks import assert_close, assert_normality, load_rows
 
 GOLDEN_DIR = Path(__file__).parent / "repeated_measures_two_way_anova"
-
-
-def _load_input() -> list[list[str | None]]:
-    with (GOLDEN_DIR / "input.csv").open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    return [[cell if cell != "" else None for cell in row] for row in rows[1:]]
 
 
 def _assert_close(
@@ -82,7 +75,7 @@ def _check_correction(actual: Any, expected: dict[str, Any], *, label: str) -> N
 
 def test_repeated_measures_two_way_anova_golden_against_r() -> None:
     """Compare mixed repeated-measures two-way ANOVA results with base R."""
-    rows = _load_input()
+    rows = load_rows(GOLDEN_DIR)
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
     assert len(expected["cases"]) >= 11
 

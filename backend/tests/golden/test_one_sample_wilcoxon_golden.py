@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import json
 from pathlib import Path
 
@@ -9,19 +8,9 @@ import numpy as np
 from app.stats.column_data import parse_numeric_column, power_of_two_scale
 from app.stats.one_sample import OneSampleParams
 from app.stats.one_sample_wilcoxon import compute_wilcoxon_test
-from tests.golden.golden_checks import assert_close
+from tests.golden.golden_checks import assert_close, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "one_sample_wilcoxon"
-
-
-def _load_input() -> tuple[list[str], list[list[str | None]]]:
-    with (GOLDEN_DIR / "input.csv").open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    titles = rows[0]
-    data: list[list[str | None]] = [
-        [cell if cell != "" else None for cell in row] for row in rows[1:]
-    ]
-    return titles, data
 
 
 def _assert_close(
@@ -41,7 +30,7 @@ def _rescale(value: float | None, scale: float) -> float | None:
 
 def test_one_sample_wilcoxon_golden_against_r() -> None:
     """Call the Wilcoxon helper directly and compare with base R wilcox.test."""
-    titles, rows = _load_input()
+    titles, rows = load_table(GOLDEN_DIR)
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
     assert len(expected["cases"]) >= 4
 

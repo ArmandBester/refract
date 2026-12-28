@@ -2734,3 +2734,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Shared golden sequence checks. Added `golden_checks.assert_close_sequence` with per-index labels and length checks. Moved all remaining direct `pytest.approx` checks in golden tests onto shared close helpers with their original tolerances. Full golden suite passed.
 
 - Slice: Golden CI gate. Added a dedicated `golden` CI job that runs ruff on golden tests, mypy strict on `tests/golden`, regenerates golden fixtures and checks for drift, and runs the full golden suite. Typed the remaining golden test helpers so mypy strict passes on all golden test files. Full golden suite passed.
+
+- Slice: Shared golden CSV loading. Added `golden_checks.load_table` for normalized header-and-rows CSV loading and made `load_rows` delegate to it. Removed the repeated `_load_input`/`_load_table` CSV readers from golden tests; input-model builders now call the shared loader. Coverage and tolerances are unchanged. Full golden suite passed.

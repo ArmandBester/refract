@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import json
 from pathlib import Path
 from typing import Any
@@ -11,15 +10,9 @@ from app.stats.dunn import (
     DunnPosthocParams,
     compute_dunn_posthoc,
 )
-from tests.golden.golden_checks import assert_close
+from tests.golden.golden_checks import assert_close, load_rows
 
 GOLDEN_DIR = Path(__file__).parent / "dunn_posthoc"
-
-
-def _load_input() -> list[list[str | None]]:
-    with (GOLDEN_DIR / "input.csv").open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    return [[cell if cell != "" else None for cell in row] for row in rows[1:]]
 
 
 def _assert_close(
@@ -59,7 +52,7 @@ def _build_input(
 
 def test_dunn_posthoc_golden_against_r() -> None:
     """Compare Dunn post-hoc results with dunn.test and base R p.adjust values."""
-    rows = _load_input()
+    rows = load_rows(GOLDEN_DIR)
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
     assert len(expected["cases"]) >= 10
 

@@ -7,10 +7,17 @@ from pathlib import Path
 from typing import Any
 
 
-def load_rows(golden_dir: Path, name: str) -> list[list[str | None]]:
+def load_table(
+    golden_dir: Path, name: str = "input.csv"
+) -> tuple[list[str], list[list[str | None]]]:
     with (golden_dir / name).open(newline="", encoding="utf-8") as handle:
         rows = list(csv.reader(handle))
-    return [[cell if cell != "" else None for cell in row] for row in rows[1:]]
+    return rows[0], [[cell if cell != "" else None for cell in row] for row in rows[1:]]
+
+
+def load_rows(golden_dir: Path, name: str = "input.csv") -> list[list[str | None]]:
+    _, rows = load_table(golden_dir, name)
+    return rows
 
 
 def assert_close(

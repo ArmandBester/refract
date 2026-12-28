@@ -1,4 +1,3 @@
-import csv
 import json
 from pathlib import Path
 from typing import Any
@@ -16,6 +15,7 @@ from app.stats.nonlinear_regression_models import (
     NonlinearRegressionColumn,
     NonlinearRegressionInput,
 )
+from tests.golden.golden_checks import load_table
 from tests.golden.nonlinear_golden_checks import (
     assert_close,
     assert_curve,
@@ -32,10 +32,7 @@ GOLDEN_DIR = Path(__file__).resolve().parents[1] / "golden" / "global_nonlinear_
 
 
 def _load_input(filename: str) -> NonlinearRegressionInput:
-    with (GOLDEN_DIR / filename).open(newline="", encoding="utf-8") as handle:
-        reader = csv.reader(handle)
-        header = next(reader)
-        rows = [[cell if cell != "" else None for cell in row] for row in reader]
+    header, rows = load_table(GOLDEN_DIR, filename)
     return NonlinearRegressionInput(
         table_id=1,
         table_name="golden",

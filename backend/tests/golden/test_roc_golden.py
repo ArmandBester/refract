@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-import csv
 import json
 from pathlib import Path
 
 from app.stats.roc import RocColumn, RocInput, RocParams, compute_roc
-from tests.golden.golden_checks import assert_close
+from tests.golden.golden_checks import assert_close, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "roc"
 
@@ -15,12 +14,7 @@ def _assert_close(actual: float | None, expected: float | None, *, label: str) -
 
 
 def _input(file_name: str) -> RocInput:
-    with (GOLDEN_DIR / file_name).open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    header = rows[0]
-    body: list[list[str | None]] = [
-        [cell if cell != "" else None for cell in row] for row in rows[1:]
-    ]
+    header, body = load_table(GOLDEN_DIR, file_name)
     columns = [
         RocColumn(title=header[0], role="value"),
         RocColumn(title=header[1], role="value"),

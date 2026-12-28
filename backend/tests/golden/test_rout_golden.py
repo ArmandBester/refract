@@ -1,24 +1,13 @@
 from __future__ import annotations
 
-import csv
 import json
 from pathlib import Path
 from typing import Any
 
 from app.stats.rout import RoutInput, RoutParams, RoutPoint, compute_rout
-from tests.golden.golden_checks import assert_close
+from tests.golden.golden_checks import assert_close, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "rout"
-
-
-def _load_input() -> tuple[list[str], list[list[str | None]]]:
-    with (GOLDEN_DIR / "input.csv").open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    titles = rows[0]
-    data: list[list[str | None]] = [
-        [cell if cell != "" else None for cell in row] for row in rows[1:]
-    ]
-    return titles, data
 
 
 def _assert_close(
@@ -60,7 +49,7 @@ def _check_point(actual: RoutPoint, expected: dict[str, Any], *, label: str) -> 
 
 def test_rout_golden_against_r() -> None:
     """Compare ROUT centers, flags, residuals, tests, and trimmed stats with R."""
-    titles, rows = _load_input()
+    titles, rows = load_table(GOLDEN_DIR)
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
     assert len(expected["cases"]) >= 2
 
@@ -129,7 +118,7 @@ def test_rout_golden_against_r() -> None:
 
 
 def test_rout_golden_fixture_highlights() -> None:
-    titles, rows = _load_input()
+    titles, rows = load_table(GOLDEN_DIR)
     result = compute_rout(
         RoutInput(
             table_id=13,

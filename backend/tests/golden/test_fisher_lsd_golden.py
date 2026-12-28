@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import json
 from pathlib import Path
 from typing import Any
@@ -12,15 +11,9 @@ from app.stats.fisher_lsd import (
     FisherLSDParams,
     compute_fisher_lsd,
 )
-from tests.golden.golden_checks import assert_close, assert_normality
+from tests.golden.golden_checks import assert_close, assert_normality, load_rows
 
 GOLDEN_DIR = Path(__file__).parent / "fisher_lsd"
-
-
-def _load_input() -> list[list[str | None]]:
-    with (GOLDEN_DIR / "input.csv").open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    return [[cell if cell != "" else None for cell in row] for row in rows[1:]]
 
 
 def _assert_close(
@@ -64,7 +57,7 @@ def _build_input(
 
 def test_fisher_lsd_golden_against_r() -> None:
     """Compare Fisher LSD results with base R formula values matching PMCMRplus."""
-    rows = _load_input()
+    rows = load_rows(GOLDEN_DIR)
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
     assert len(expected["cases"]) >= 12
 

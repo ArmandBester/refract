@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import json
 from pathlib import Path
 
@@ -10,7 +9,7 @@ from app.stats.parts_of_whole import (
     PartsOfWholeParams,
     compute_parts_of_whole,
 )
-from tests.golden.golden_checks import assert_close
+from tests.golden.golden_checks import assert_close, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "parts_of_whole"
 
@@ -20,12 +19,7 @@ def _assert_close(actual: float | None, expected: float | None, *, label: str) -
 
 
 def _input(file_name: str) -> PartsOfWholeInput:
-    with (GOLDEN_DIR / file_name).open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    header = rows[0]
-    body: list[list[str | None]] = [
-        [cell if cell != "" else None for cell in row] for row in rows[1:]
-    ]
+    header, body = load_table(GOLDEN_DIR, file_name)
     columns = [
         PartsOfWholeColumn(title=header[0], role="label"),
         PartsOfWholeColumn(title=header[1], role="value"),

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import json
 from pathlib import Path
 from typing import Any
@@ -14,19 +13,9 @@ from app.stats.descriptive import (
     NormalityTest,
     compute_descriptive,
 )
-from tests.golden.golden_checks import assert_close, assert_normality
+from tests.golden.golden_checks import assert_close, assert_normality, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "descriptive"
-
-
-def _load_input() -> tuple[list[str], list[list[str | None]]]:
-    with (GOLDEN_DIR / "input.csv").open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    titles = rows[0]
-    data: list[list[str | None]] = [
-        [cell if cell != "" else None for cell in row] for row in rows[1:]
-    ]
-    return titles, data
 
 
 def _assert_close(actual: float | None, expected: float | None, *, label: str) -> None:
@@ -143,7 +132,7 @@ def _check_column(actual: ColumnStats, expected: dict[str, Any]) -> None:
 
 def test_descriptive_golden_against_r() -> None:
     """Compare every statistic against R-generated expected values."""
-    titles, rows = _load_input()
+    titles, rows = load_table(GOLDEN_DIR)
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
     expected_params = expected["params"]
     params = DescriptiveParams(

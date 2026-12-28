@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import json
 from pathlib import Path
 from typing import Any
@@ -11,7 +10,7 @@ from app.stats.survival import (
     SurvivalParams,
     compute_survival,
 )
-from tests.golden.golden_checks import assert_close
+from tests.golden.golden_checks import assert_close, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "survival"
 
@@ -20,18 +19,8 @@ def _assert_close(actual: float | None, expected: float | None, *, label: str) -
     assert_close(actual, expected, label=label, rtol=1e-7, atol=1e-9)
 
 
-def _load_table(file_name: str) -> tuple[list[str], list[list[str | None]]]:
-    with (GOLDEN_DIR / file_name).open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    header = rows[0]
-    body: list[list[str | None]] = []
-    for row in rows[1:]:
-        body.append([cell if cell != "" else None for cell in row])
-    return header, body
-
-
 def _input(file_name: str) -> SurvivalInput:
-    header, rows = _load_table(file_name)
+    header, rows = load_table(GOLDEN_DIR, file_name)
     roles = ["time", "event", "group"]
     columns = [SurvivalColumn(title=title, role=roles[index]) for index, title in enumerate(header)]
     return SurvivalInput(

@@ -1,4 +1,3 @@
-import csv
 import json
 from pathlib import Path
 
@@ -18,6 +17,7 @@ from app.stats.nonlinear_regression_models import (
     NonlinearRegressionInput,
     NonlinearRegressionParams,
 )
+from tests.golden.golden_checks import load_table
 from tests.golden.nonlinear_golden_checks import (
     assert_band,
     assert_close,
@@ -135,10 +135,7 @@ def test_nonlinear_regression_golden_against_r_nls() -> None:
 
 
 def _load_global_input() -> NonlinearRegressionInput:
-    with (GOLDEN_DIR / "input_global.csv").open(newline="", encoding="utf-8") as handle:
-        reader = csv.reader(handle)
-        header = next(reader)
-        rows = [[cell if cell != "" else None for cell in row] for row in reader]
+    header, rows = load_table(GOLDEN_DIR, "input_global.csv")
     return NonlinearRegressionInput(
         table_id=1,
         table_name="golden global",
@@ -347,10 +344,7 @@ def test_nonlinear_regression_residual_plot_golden_against_r_nls() -> None:
 
 def test_xy_global_nonlinear_graph_golden_against_r_nls() -> None:
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
-    with (GOLDEN_DIR / "input_global.csv").open(newline="", encoding="utf-8") as handle:
-        csv_rows = list(csv.reader(handle))
-    header = csv_rows[0]
-    rows = [[cell if cell != "" else None for cell in row] for row in csv_rows[1:]]
+    header, rows = load_table(GOLDEN_DIR, "input_global.csv")
     graph_data = XyGraphInput(
         table_id=1,
         table_name="golden global",

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import json
 import warnings
 from pathlib import Path
@@ -14,7 +13,7 @@ from app.stats.logistic_regression_models import (
     LogisticRegressionInput,
     LogisticRegressionParams,
 )
-from tests.golden.golden_checks import assert_close
+from tests.golden.golden_checks import assert_close, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "logistic_regression"
 
@@ -24,12 +23,7 @@ def _assert_close(actual: float | None, expected: float | None, *, label: str) -
 
 
 def _input(case: dict[str, Any]) -> LogisticRegressionInput:
-    with (GOLDEN_DIR / case["input_file"]).open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    header = rows[0]
-    body: list[list[str | None]] = [
-        [cell if cell != "" else None for cell in row] for row in rows[1:]
-    ]
+    header, body = load_table(GOLDEN_DIR, case["input_file"])
     columns = [LogisticRegressionColumn(title=title, role="value") for title in header]
     return LogisticRegressionInput(
         table_id=96,

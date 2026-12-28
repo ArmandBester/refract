@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import json
 from pathlib import Path
 from typing import Any
@@ -31,21 +30,11 @@ from app.stats.tukey_hsd import (
     TukeyHsdParams,
     compute_tukey_hsd,
 )
-from tests.golden.golden_checks import assert_close, assert_close_sequence
+from tests.golden.golden_checks import assert_close, assert_close_sequence, load_table
 from tests.unit.graph_analysis_support import build_column_graph as compute_column_graph
 from tests.unit.graph_analysis_support import build_grouped_graph as compute_grouped_graph
 
 GOLDEN_DIR = Path(__file__).parent / "effect_sizes"
-
-
-def _load_input() -> tuple[list[str], list[list[str | None]]]:
-    with (GOLDEN_DIR / "input.csv").open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    titles = rows[0]
-    data: list[list[str | None]] = [
-        [cell if cell != "" else None for cell in row] for row in rows[1:]
-    ]
-    return titles, data
 
 
 def _close(actual: float | None, expected: float, *, label: str) -> None:
@@ -60,7 +49,7 @@ def _load_expected() -> dict[str, Any]:
 
 
 def test_hedges_g_matches_noncentral_t_reference() -> None:
-    titles, rows = _load_input()
+    titles, rows = load_table(GOLDEN_DIR)
     expected = _load_expected()
     result = compute_tukey_hsd(
         TukeyHsdInput(
@@ -82,7 +71,7 @@ def test_hedges_g_matches_noncentral_t_reference() -> None:
 
 
 def test_dunn_and_nemenyi_rank_interval_reference() -> None:
-    titles, rows = _load_input()
+    titles, rows = load_table(GOLDEN_DIR)
     expected = _load_expected()
     dunn = compute_dunn_posthoc(
         DunnPosthocInput(
@@ -124,7 +113,7 @@ def test_dunn_and_nemenyi_rank_interval_reference() -> None:
 
 
 def test_effect_size_graph_matches_golden_hedges_g() -> None:
-    titles, rows = _load_input()
+    titles, rows = load_table(GOLDEN_DIR)
     expected = _load_expected()
     result = compute_column_graph(
         ColumnGraphInput(
@@ -167,7 +156,7 @@ def test_effect_size_graph_matches_golden_hedges_g() -> None:
 
 
 def test_rank_interval_graphs_match_golden_rank_intervals() -> None:
-    titles, rows = _load_input()
+    titles, rows = load_table(GOLDEN_DIR)
     expected = _load_expected()
 
     dunn = compute_column_graph(

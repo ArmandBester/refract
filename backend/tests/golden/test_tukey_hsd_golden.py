@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import json
 from pathlib import Path
 from typing import Any
@@ -12,15 +11,9 @@ from app.stats.tukey_hsd import (
     TukeyHsdParams,
     compute_tukey_hsd,
 )
-from tests.golden.golden_checks import assert_close, assert_normality
+from tests.golden.golden_checks import assert_close, assert_normality, load_rows
 
 GOLDEN_DIR = Path(__file__).parent / "tukey_hsd"
-
-
-def _load_input() -> list[list[str | None]]:
-    with (GOLDEN_DIR / "input.csv").open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    return [[cell if cell != "" else None for cell in row] for row in rows[1:]]
 
 
 def _assert_close(
@@ -64,7 +57,7 @@ def _build_input(
 
 def test_tukey_hsd_golden_against_r() -> None:
     """Compare Tukey HSD results with base R TukeyHSD() and qtukey() values."""
-    rows = _load_input()
+    rows = load_rows(GOLDEN_DIR)
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
     assert len(expected["cases"]) >= 12
 

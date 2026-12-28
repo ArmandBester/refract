@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import json
 from pathlib import Path
 from typing import Any
@@ -12,19 +11,9 @@ from app.stats.kruskal_wallis import (
     KruskalWallisParams,
     compute_kruskal_wallis,
 )
-from tests.golden.golden_checks import assert_close, assert_normality
+from tests.golden.golden_checks import assert_close, assert_normality, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "kruskal_wallis"
-
-
-def _load_input() -> tuple[list[str], list[list[str | None]]]:
-    with (GOLDEN_DIR / "input.csv").open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    titles = rows[0]
-    data: list[list[str | None]] = [
-        [cell if cell != "" else None for cell in row] for row in rows[1:]
-    ]
-    return titles, data
 
 
 def _assert_close(
@@ -68,7 +57,7 @@ def _build_input(
 
 def test_kruskal_wallis_golden_against_r() -> None:
     """Compare Kruskal-Wallis results with R-generated values."""
-    _, rows = _load_input()
+    _, rows = load_table(GOLDEN_DIR)
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
     assert len(expected["cases"]) >= 10
 

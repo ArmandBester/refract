@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import html
 import json
 from pathlib import Path
@@ -9,15 +8,9 @@ from app.graphs.contingency import compute_contingency_graph
 from app.graphs.contingency_models import ContingencyGraphParams, ContingencyGraphStyle
 from app.stats.contingency import format_p_value, format_statistic
 from app.stats.contingency_models import ContingencyColumn, ContingencyInput
-from tests.golden.golden_checks import assert_close, assert_close_sequence
+from tests.golden.golden_checks import assert_close, assert_close_sequence, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "contingency"
-
-
-def _load_table(file_name: str) -> tuple[list[str], list[list[str]]]:
-    with (GOLDEN_DIR / file_name).open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    return rows[0], rows[1:]
 
 
 def _input(
@@ -25,7 +18,7 @@ def _input(
     *,
     row_labels: list[str] | None = None,
 ) -> ContingencyInput:
-    header, rows = _load_table(file_name)
+    header, rows = load_table(GOLDEN_DIR, file_name)
     if row_labels is not None:
         rows = [[label, *row[1:]] for label, row in zip(row_labels, rows, strict=True)]
     columns = [ContingencyColumn(title=header[0], role="label")]
@@ -35,7 +28,7 @@ def _input(
         table_name="Contingency graph golden data",
         kind="contingency",
         columns=columns,
-        rows=[[cell if cell != "" else None for cell in row] for row in rows],
+        rows=rows,
     )
 
 

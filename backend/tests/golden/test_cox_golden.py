@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-import csv
 import json
 from pathlib import Path
 from typing import Any
 
 from app.stats.cox import CoxColumn, CoxInput, CoxParams, compute_cox
-from tests.golden.golden_checks import assert_close
+from tests.golden.golden_checks import assert_close, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "cox"
 
@@ -16,12 +15,7 @@ def _assert_close(actual: float | None, expected: float | None, *, label: str) -
 
 
 def _input(case: dict[str, Any]) -> CoxInput:
-    with (GOLDEN_DIR / case["input_file"]).open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    header = rows[0]
-    body: list[list[str | None]] = []
-    for row in rows[1:]:
-        body.append([cell if cell != "" else None for cell in row])
+    header, body = load_table(GOLDEN_DIR, case["input_file"])
     columns = [
         CoxColumn(title=title, role=case["roles"][index]) for index, title in enumerate(header)
     ]

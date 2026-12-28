@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import json
 from pathlib import Path
 from typing import Any
@@ -12,19 +11,9 @@ from app.stats.one_way_anova import (
     OneWayAnovaParams,
     compute_one_way_anova,
 )
-from tests.golden.golden_checks import assert_close, assert_normality
+from tests.golden.golden_checks import assert_close, assert_normality, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "one_way_anova"
-
-
-def _load_input() -> tuple[list[str], list[list[str | None]]]:
-    with (GOLDEN_DIR / "input.csv").open(newline="", encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    titles = rows[0]
-    data: list[list[str | None]] = [
-        [cell if cell != "" else None for cell in row] for row in rows[1:]
-    ]
-    return titles, data
 
 
 def _assert_close(
@@ -69,7 +58,7 @@ def _build_input(
 
 def test_one_way_anova_golden_against_r() -> None:
     """Compare ordinary and Welch ANOVA results with R-generated values."""
-    titles, rows = _load_input()
+    titles, rows = load_table(GOLDEN_DIR)
     expected = json.loads((GOLDEN_DIR / "expected.json").read_text(encoding="utf-8"))
     assert len(expected["cases"]) >= 10
 
