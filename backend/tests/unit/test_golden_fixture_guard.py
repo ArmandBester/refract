@@ -75,6 +75,37 @@ def test_blank_generate_r_fails(tmp_path: Path, content: str) -> None:
     assert CHECK_FIXTURES(tmp_path) == ["sample/generate.R: file is empty"]
 
 
+def test_generator_existing_input_passes(tmp_path: Path) -> None:
+    _write_fixture(tmp_path)
+    (tmp_path / "sample" / "generate.R").write_text(
+        'rows <- read.csv(file.path(out_dir, "input.csv"))\n'
+        "# Ignore a comment reference to missing.csv\n",
+        encoding="utf-8",
+    )
+
+    assert CHECK_FIXTURES(tmp_path) == []
+
+
+def test_generator_missing_input_fails(tmp_path: Path) -> None:
+    _write_fixture(tmp_path)
+    (tmp_path / "sample" / "generate.R").write_text(
+        'rows <- read.csv("missing.csv")\n', encoding="utf-8"
+    )
+
+    assert CHECK_FIXTURES(tmp_path) == ["sample: generate.R reads missing input missing.csv"]
+
+
+def test_generator_outside_fixture_input_fails(tmp_path: Path) -> None:
+    _write_fixture(tmp_path)
+    (tmp_path / "sample" / "generate.R").write_text(
+        'rows <- read.csv("other/input.csv")\n', encoding="utf-8"
+    )
+
+    assert CHECK_FIXTURES(tmp_path) == [
+        "sample: generate.R reads input outside fixture directory: other/input.csv"
+    ]
+
+
 @pytest.mark.parametrize("reference", ["missing.csv", "missing.json"])
 def test_missing_expected_json_fixture_reference_fails(tmp_path: Path, reference: str) -> None:
     _write_fixture(

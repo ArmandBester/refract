@@ -14,6 +14,7 @@ if str(_BACKEND_DIR) not in sys.path:
 from tests.golden.golden_shapes import csv_shape_error, json_shape_error  # noqa: E402
 
 FIXTURE_SUFFIXES = (".csv", ".json")
+INPUT_SUFFIXES = (".csv", ".json", ".tsv", ".txt")
 LOADER_CALLS = {"load_table", "load_rows", "load_json"}
 
 
@@ -171,6 +172,58 @@ def _csv_violations(path: Path, relative: Path) -> list[str]:
     return [error] if error is not None else []
 
 
+def _r_string_literals(text: str) -> list[str]:
+    literals: list[str] = []
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char == "#":
+            newline = text.find("\n", index)
+            index = len(text) if newline == -1 else newline + 1
+            continue
+        if char not in {"\"", "'"}:
+            index += 1
+            continue
+        quote = char
+        index += 1
+        current: list[str] = []
+        while index < len(text) and text[index] != quote:
+            if text[index] == "\\" and index + 1 < len(text):
+                index += 1
+            current.append(text[index])
+            index += 1
+        literals.append("".join(current))
+        index += 1
+    return literals
+
+
+def _generator_input_violations(
+    directory: Path, relative: Path, text: str
+) -> list[str]:
+    violations: list[str] = []
+    fixture_label = relative.as_posix()
+    for literal in sorted(set(_r_string_literals(text))):
+        normalized = literal.replace("\\", "/")
+        if not normalized.lower().endswith(INPUT_SUFFIXES):
+            continue
+        if "/" in normalized:
+            expected_suffix = f"/{fixture_label}/{normalized.rsplit('/', 1)[1]}"
+            if normalized != expected_suffix[1:] and not normalized.endswith(
+                expected_suffix
+            ):
+                violations.append(
+                    f"{relative}: generate.R reads input outside fixture directory: "
+                    f"{literal}"
+                )
+                continue
+        name = normalized.rsplit("/", 1)[-1]
+        if not (directory / name).is_file():
+            violations.append(
+                f"{relative}: generate.R reads missing input {name}"
+            )
+    return violations
+
+
 def check_golden_fixtures(golden_dir: Path) -> list[str]:
     violations: list[str] = []
     fixture_usage: dict[str, set[str]] = {}
@@ -206,8 +259,14 @@ def check_golden_fixtures(golden_dir: Path) -> list[str]:
         generator_path = directory / "generate.R"
         if not generator_path.is_file():
             violations.append(f"{relative}: missing generate.R")
-        elif not generator_path.read_text(encoding="utf-8").strip():
-            violations.append(f"{relative}/generate.R: file is empty")
+        else:
+            generator_text = generator_path.read_text(encoding="utf-8")
+            if not generator_text.strip():
+                violations.append(f"{relative}/generate.R: file is empty")
+            else:
+                violations.extend(
+                    _generator_input_violations(directory, relative, generator_text)
+                )
         expected_path = directory / "expected.json"
         referenced_names: set[str] = set()
         if not expected_path.is_file():

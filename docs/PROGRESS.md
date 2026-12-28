@@ -2760,3 +2760,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Shared golden shape rules. Moved the CSV non-empty and row-width rules and the JSON object-root rule into `backend/tests/golden/golden_shapes.py`. Both `scripts/check_golden_fixtures.py` and `backend/tests/golden/golden_checks.py` now call these helpers, so guard and loader checks share one set of messages. Updated focused guard tests. Unit tests and both guards passed.
 
 - Slice: Golden generator guard. Extended `scripts/check_golden_fixtures.py` so every golden fixture directory must contain a non-empty `generate.R`. Added focused guard tests for a missing generator and blank generator content. Updated guard tests and fixture setup. Both guard scripts and focused tests passed.
+
+- Slice: Golden generator input guard. Extended `scripts/check_golden_fixtures.py` so generator input references must point inside the fixture directory and exist as files. Added focused guard tests for existing, missing, and outside inputs, plus ignored comments. Both guard scripts and focused tests passed.
