@@ -2780,3 +2780,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Nested golden Python guard. Extended `scripts/check_golden_shared_loaders.py` to fail with a clear message when Python files exist below the golden directory, because the shared-loader check only scans top-level files. Added a focused guard test. Unit tests and both guards passed.
 
 - Slice: Golden R and subprocess guard. Extended `scripts/check_golden_shared_loaders.py` to block `subprocess` and `rpy2` imports and process calls such as `os.system`, `os.popen`, and `os.spawn*`, including `getattr` calls. Added focused guard tests. Unit tests and both guards passed.
+
+- Slice: Golden Python read and parse errors. Extended both golden guards to report clear messages when a golden Python file cannot be read or has invalid syntax, instead of raising a traceback. Added focused tests for both guards. Unit tests and both guards passed.

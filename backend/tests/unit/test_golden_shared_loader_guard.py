@@ -32,6 +32,24 @@ def test_nested_python_file_fails(tmp_path: Path) -> None:
     assert CHECK_LOADERS(tmp_path) == ["sub/test_nested.py: nested Python file not allowed"]
 
 
+def test_unreadable_python_file_fails(tmp_path: Path) -> None:
+    (tmp_path / "test_bad.py").write_bytes(b"\xff")
+
+    violations = CHECK_LOADERS(tmp_path)
+
+    assert len(violations) == 1
+    assert violations[0].startswith("test_bad.py: cannot read Python file: ")
+
+
+def test_invalid_python_file_fails(tmp_path: Path) -> None:
+    (tmp_path / "test_bad.py").write_text("def broken(:\n", encoding="utf-8")
+
+    violations = CHECK_LOADERS(tmp_path)
+
+    assert len(violations) == 1
+    assert violations[0].startswith("test_bad.py: invalid Python: line 1")
+
+
 def test_subprocess_import_fails(tmp_path: Path) -> None:
     (tmp_path / "test_bad.py").write_text("import subprocess\n", encoding="utf-8")
 

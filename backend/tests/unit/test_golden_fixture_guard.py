@@ -67,6 +67,24 @@ def test_empty_golden_test_set_fails(tmp_path: Path) -> None:
     assert CHECK_FIXTURES(tmp_path) == [f"golden test set is empty: {tmp_path}"]
 
 
+def test_unreadable_python_file_fails(tmp_path: Path) -> None:
+    (tmp_path / "test_bad.py").write_bytes(b"\xff")
+
+    violations = CHECK_FIXTURES(tmp_path)
+
+    assert len(violations) == 1
+    assert violations[0].startswith("test_bad.py: cannot read Python file: ")
+
+
+def test_invalid_python_file_fails(tmp_path: Path) -> None:
+    (tmp_path / "test_bad.py").write_text("def broken(:\n", encoding="utf-8")
+
+    violations = CHECK_FIXTURES(tmp_path)
+
+    assert len(violations) == 1
+    assert violations[0].startswith("test_bad.py: invalid Python: line 1")
+
+
 def test_valid_fixture_directory_passes(tmp_path: Path) -> None:
     _write_fixture(
         tmp_path,

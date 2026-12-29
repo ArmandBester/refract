@@ -22,6 +22,24 @@ _R_STRING_LITERAL = re.compile(
 )
 
 
+def _load_python_tree(
+    path: Path, relative: Path
+) -> tuple[ast.Module | None, list[str]]:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        return None, [f"{relative}: cannot read Python file: {error}"]
+    try:
+        return ast.parse(text, filename=str(relative)), []
+    except SyntaxError as error:
+        location = f"line {error.lineno}"
+        if error.offset is not None:
+            location += f", column {error.offset}"
+        return None, [
+            f"{relative}: invalid Python: {location}: {error.msg}"
+        ]
+
+
 def _last_string(node: ast.AST) -> str | None:
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
@@ -256,7 +274,10 @@ def check_golden_fixtures(golden_dir: Path) -> list[str]:
 
     for python_path in sorted(golden_dir.glob("*.py")):
         relative = python_path.relative_to(golden_dir)
-        tree = ast.parse(python_path.read_text(encoding="utf-8"))
+        tree, python_violations = _load_python_tree(python_path, relative)
+        if tree is None:
+            violations.extend(python_violations)
+            continue
         constants = _module_constants(tree)
         fixture_dir_name = _fixture_dir_name(tree)
         named_fixtures = _fixture_names(tree, constants)
