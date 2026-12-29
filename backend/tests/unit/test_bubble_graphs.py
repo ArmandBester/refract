@@ -826,6 +826,17 @@ def test_bubble_graph_trend_line_needs_varying_x() -> None:
     assert any("different X values" in note for note in single.notes)
 
 
+def test_bubble_graph_trend_line_skips_overflowing_fit() -> None:
+    data = _input(rows=[["1.5e308", "1e308"], ["1.7e308", "1e307"]])
+    result = compute_bubble_graph(
+        data, BubbleGraphParams(x_column=0, y_column=1, trend_line="linear")
+    )
+    assert len(result.figure.data) == 1
+    assert "annotations" not in result.figure.layout
+    assert any("could not be computed" in note for note in result.notes)
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
 def test_bubble_graph_trend_line_on_log_axes() -> None:
     data = _input(rows=[["1", "2"], ["10", "20"], ["100", "30"]])
     result = compute_bubble_graph(

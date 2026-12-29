@@ -12,6 +12,7 @@ _TREND_LINE_WIDTH = 2.0
 _TREND_LINE_POINTS = 100
 _NO_FIT_NOTE = "Trend line needs at least two plotted points with different X values."
 _NO_VALUE_NOTE = "Trend line could not be computed for these values."
+_NO_LINE_NOTE = "Trend line could not be drawn for these values."
 
 
 def _grid(x_min: float, x_max: float, x_log: bool) -> list[float]:
@@ -49,38 +50,31 @@ def linear_trend_line(
     if ss_tot > 0:
         r2 = max(0.0, min(1.0, 1.0 - ss_res / ss_tot))
 
-    text = f"y = {format_number(slope)}x"
-    text += (
-        f" + {format_number(intercept)}" if intercept >= 0 else f" - {format_number(-intercept)}"
-    )
+    sign = "+" if intercept >= 0 else "-"
+    text = f"y = {format_number(slope)}x {sign} {format_number(abs(intercept))}"
     notes: list[str] = []
     if r2 is None:
         notes.append("R² is not defined because Y does not vary.")
     else:
         text += f"<br>R² = {format_number(r2)}"
 
-    line_x: list[float] = []
-    line_y: list[float] = []
-    skipped = 0
-    for value in _grid(min(xs), max(xs), x_log):
+    grid = _grid(min(xs), max(xs), x_log)
+    points: list[tuple[float, float]] = []
+    for value in grid:
         fitted = slope * value + intercept
-        if not math.isfinite(fitted) or (y_log and fitted <= 0):
-            skipped += 1
-            continue
-        line_x.append(value)
-        line_y.append(fitted)
-    if len(line_x) < 2:
-        return None, None, [*notes, "Trend line could not be drawn on this axis scale."]
-    if skipped and y_log:
+        if math.isfinite(fitted) and (not y_log or fitted > 0):
+            points.append((value, fitted))
+    if len(points) < 2:
+        return None, None, [*notes, _NO_LINE_NOTE]
+    if y_log and len(points) < len(grid):
         notes.append(
             "The trend line stops where fitted values are zero or below on the log Y axis."
         )
     trace: dict[str, Any] = {
-        "x": line_x,
-        "y": line_y,
+        "x": [value for value, _ in points],
+        "y": [fitted for _, fitted in points],
         "mode": "lines",
         "line": {"color": _TREND_LINE_COLOR, "width": _TREND_LINE_WIDTH},
-        "name": "",
         "showlegend": False,
         "hoverinfo": "skip",
     }

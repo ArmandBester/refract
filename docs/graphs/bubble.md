@@ -125,10 +125,11 @@ When `trend_line` is `linear`, the plot shows an ordinary least squares line
 through the plotted bubbles and a text block at the top left with the equation and
 R². The line is a solid dark gray line drawn behind the bubbles. The fit uses the
 plotted X and Y values. On log axes the line is sampled across the plotted X range
-and stops where fitted values fall outside the axis. When Y does not vary, the
-plot shows the equation without R² and a note explains why. With fewer than two
-plotted points, or when all plotted X values are equal, the line is left off and a
-note explains what is needed.
+and stops where fitted values are zero or below on a log Y axis. When Y does not
+vary, the plot shows the equation without R² and a note explains why. With fewer
+than two plotted points, or when all plotted X values are equal, the line is left
+off and a note explains what is needed. If the fit or line cannot be computed from
+the plotted values, the line is left off and a note explains the problem.
 
 When `show_size_legend` is true and a size column is selected, the figure shows
 a size legend in the corner set by `size_legend_position`. `auto` puts it in the

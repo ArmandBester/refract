@@ -2846,3 +2846,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Review: Simplified bubble axis range validation and frontend parsing. Removed repeated axis setup in the builder and duplicate optional-number ternaries. Added a one-bound Y test and aligned docs and panel text. Tests and docs match.
 
 - Slice: Bubble plot linear trend line. Added explicit trend_line none/linear with an ordinary least squares line behind bubbles, an equation and R² annotation, notes for missing fits and constant Y, log-axis sampling, unit and API tests, a frontend checkbox, and docs.
+
+- Review: Simplified bubble trend line code. Replaced the append loop and skipped counter with a filtered point list, simplified equation sign formatting, removed the unused trace name, generalized the no-line note, added an overflow-fit test, and aligned docs. Tests and docs match.
