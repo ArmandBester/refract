@@ -168,7 +168,7 @@ def main() -> int:
     violations = check_golden_shared_loaders(golden_dir)
 
     if violations:
-        print("Golden tests must use tests.golden.golden_checks for fixture loading.")
+        print("Golden tests must use shared loaders and must not call R or subprocesses.")
         print("\n".join(violations))
         return 1
 
