@@ -259,6 +259,14 @@ def test_bubble_graph_validation() -> None:
         BubbleGraphParams(x_reference_lines=[1, 1])
     with pytest.raises(ValidationError, match="must be finite numbers"):
         BubbleGraphParams(x_reference_lines=[float("nan")])
+    with pytest.raises(ValidationError, match="Set both X axis range values"):
+        BubbleGraphParams(x_axis_min=0)
+    with pytest.raises(ValidationError, match="X axis minimum must be less"):
+        BubbleGraphParams(x_axis_min=2, x_axis_max=1)
+    with pytest.raises(ValidationError, match="Y axis range values must be finite"):
+        BubbleGraphParams(y_axis_min=float("nan"), y_axis_max=1)
+    with pytest.raises(ValidationError, match="positive on a log scale"):
+        BubbleGraphParams(x_axis_scale="log", x_axis_min=0, x_axis_max=10)
     with pytest.raises(ValidationError):
         BubbleGraphParams(bubble_opacity=1.1)
     with pytest.raises(ValidationError):
@@ -375,6 +383,27 @@ def test_bubble_graph_log_axes_and_reference_lines() -> None:
     assert shapes[1]["y0"] == 4.0
     assert shapes[1]["y1"] == 4.0
     assert [item["text"] for item in layout["annotations"]] == ["2.5", "4"]
+
+
+def test_bubble_graph_axis_ranges() -> None:
+    data = _input()
+    result = compute_bubble_graph(
+        data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            x_axis_min=-1.0,
+            x_axis_max=10.0,
+            y_axis_min=0.0,
+            y_axis_max=5.0,
+        ),
+    )
+    layout = result.figure.layout
+    assert layout["xaxis"]["range"] == [-1.0, 10.0]
+    assert layout["yaxis"]["range"] == [0.0, 5.0]
+    defaults = compute_bubble_graph(data, BubbleGraphParams(x_column=0, y_column=1)).figure.layout
+    assert "range" not in defaults["xaxis"]
+    assert "range" not in defaults["yaxis"]
 
 
 def test_bubble_graph_log_axes_skip_nonpositive_rows() -> None:

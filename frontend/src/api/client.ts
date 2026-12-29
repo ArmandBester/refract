@@ -4724,6 +4724,10 @@ export interface BubbleGraphParams {
   y_axis_scale: BubbleAxisScale;
   x_reference_lines: number[];
   y_reference_lines: number[];
+  x_axis_min: number | null;
+  x_axis_max: number | null;
+  y_axis_min: number | null;
+  y_axis_max: number | null;
   bubble_min_size: number;
   bubble_max_size: number;
   bubble_opacity: number;

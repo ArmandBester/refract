@@ -42,6 +42,10 @@ const DEFAULT_PARAMS: BubbleGraphParams = {
   y_axis_scale: "linear",
   x_reference_lines: [],
   y_reference_lines: [],
+  x_axis_min: null,
+  x_axis_max: null,
+  y_axis_min: null,
+  y_axis_max: null,
   bubble_min_size: 4,
   bubble_max_size: 50,
   bubble_opacity: 0.7,
@@ -160,6 +164,44 @@ function parseReferenceLines(
   return { values, error: null };
 }
 
+function parseAxisRange(
+  rawMin: string,
+  rawMax: string,
+  axis: string,
+  logScale: boolean,
+): { min: number | null; max: number | null; error: string | null } {
+  const hasMin = rawMin.trim() !== "";
+  const hasMax = rawMax.trim() !== "";
+  if (!hasMin && !hasMax) return { min: null, max: null, error: null };
+  if (!hasMin || !hasMax) {
+    return {
+      min: null,
+      max: null,
+      error: `Enter both ${axis} axis range values, or leave both blank.`,
+    };
+  }
+  const min = Number(rawMin);
+  const max = Number(rawMax);
+  if (!Number.isFinite(min) || !Number.isFinite(max)) {
+    return { min: null, max: null, error: "Enter finite axis range values." };
+  }
+  if (min >= max) {
+    return {
+      min: null,
+      max: null,
+      error: `${axis} axis minimum must be less than maximum.`,
+    };
+  }
+  if (logScale && min <= 0) {
+    return {
+      min: null,
+      max: null,
+      error: `${axis} axis range values must be positive on a log scale.`,
+    };
+  }
+  return { min, max, error: null };
+}
+
 export default function BubbleGraphPanel({
   tableId,
   revision,
@@ -251,6 +293,26 @@ function BubbleGraphPanelContent({
   );
   const [yReferenceLines, setYReferenceLines] = useState<string>(
     (initialParams?.y_reference_lines ?? []).join(", "),
+  );
+  const [xAxisMin, setXAxisMin] = useState<string>(
+    initialParams?.x_axis_min === null || initialParams?.x_axis_min === undefined
+      ? ""
+      : String(initialParams.x_axis_min),
+  );
+  const [xAxisMax, setXAxisMax] = useState<string>(
+    initialParams?.x_axis_max === null || initialParams?.x_axis_max === undefined
+      ? ""
+      : String(initialParams.x_axis_max),
+  );
+  const [yAxisMin, setYAxisMin] = useState<string>(
+    initialParams?.y_axis_min === null || initialParams?.y_axis_min === undefined
+      ? ""
+      : String(initialParams.y_axis_min),
+  );
+  const [yAxisMax, setYAxisMax] = useState<string>(
+    initialParams?.y_axis_max === null || initialParams?.y_axis_max === undefined
+      ? ""
+      : String(initialParams.y_axis_max),
   );
   const [bubbleMinSize, setBubbleMinSize] = useState<string>(
     String(initialParams?.bubble_min_size ?? 4),
@@ -509,6 +571,26 @@ function BubbleGraphPanelContent({
       setFormError(parsedYReference.error);
       return;
     }
+    const parsedXAxisRange = parseAxisRange(
+      xAxisMin,
+      xAxisMax,
+      "X",
+      xAxisScale === "log",
+    );
+    if (parsedXAxisRange.error !== null) {
+      setFormError(parsedXAxisRange.error);
+      return;
+    }
+    const parsedYAxisRange = parseAxisRange(
+      yAxisMin,
+      yAxisMax,
+      "Y",
+      yAxisScale === "log",
+    );
+    if (parsedYAxisRange.error !== null) {
+      setFormError(parsedYAxisRange.error);
+      return;
+    }
     const parsedCategoryOrder = parseCategoryOrder(categoryOrder);
     if (parsedCategoryOrder.error !== null) {
       setFormError(parsedCategoryOrder.error);
@@ -536,6 +618,10 @@ function BubbleGraphPanelContent({
       y_axis_scale: yAxisScale,
       x_reference_lines: parsedXReference.values,
       y_reference_lines: parsedYReference.values,
+      x_axis_min: parsedXAxisRange.min,
+      x_axis_max: parsedXAxisRange.max,
+      y_axis_min: parsedYAxisRange.min,
+      y_axis_max: parsedYAxisRange.max,
       bubble_min_size: parsedBubbleMin,
       bubble_max_size: parsedBubbleMax,
       bubble_opacity: parsedOpacity,
@@ -598,6 +684,18 @@ function BubbleGraphPanelContent({
           setYAxisScale(defaults.y_axis_scale);
           setXReferenceLines(defaults.x_reference_lines.join(", "));
           setYReferenceLines(defaults.y_reference_lines.join(", "));
+          setXAxisMin(
+            defaults.x_axis_min === null ? "" : String(defaults.x_axis_min),
+          );
+          setXAxisMax(
+            defaults.x_axis_max === null ? "" : String(defaults.x_axis_max),
+          );
+          setYAxisMin(
+            defaults.y_axis_min === null ? "" : String(defaults.y_axis_min),
+          );
+          setYAxisMax(
+            defaults.y_axis_max === null ? "" : String(defaults.y_axis_max),
+          );
           setBubbleMinSize(String(defaults.bubble_min_size));
           setBubbleMaxSize(String(defaults.bubble_max_size));
           setBubbleOpacity(String(defaults.bubble_opacity));
@@ -797,6 +895,53 @@ function BubbleGraphPanelContent({
               value={yReferenceLines}
               placeholder="e.g. 0, 5"
               onChange={(event) => setYReferenceLines(event.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="table-form-row descriptive-controls">
+          <div>
+            <label htmlFor="bubble-x-axis-min">X axis minimum (optional)</label>
+            <input
+              id="bubble-x-axis-min"
+              type="number"
+              step="any"
+              value={xAxisMin}
+              placeholder="Automatic"
+              onChange={(event) => setXAxisMin(event.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor="bubble-x-axis-max">X axis maximum (optional)</label>
+            <input
+              id="bubble-x-axis-max"
+              type="number"
+              step="any"
+              value={xAxisMax}
+              placeholder="Automatic"
+              onChange={(event) => setXAxisMax(event.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor="bubble-y-axis-min">Y axis minimum (optional)</label>
+            <input
+              id="bubble-y-axis-min"
+              type="number"
+              step="any"
+              value={yAxisMin}
+              placeholder="Automatic"
+              onChange={(event) => setYAxisMin(event.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor="bubble-y-axis-max">Y axis maximum (optional)</label>
+            <input
+              id="bubble-y-axis-max"
+              type="number"
+              step="any"
+              value={yAxisMax}
+              placeholder="Automatic"
+              onChange={(event) => setYAxisMax(event.target.value)}
             />
           </div>
         </div>

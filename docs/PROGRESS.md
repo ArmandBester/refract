@@ -2840,3 +2840,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Bubble explicit color column type. Added color_column_type auto/numeric/categorical with backend handling, frontend selector, unit and API tests, and docs.
 
 - Review: Simplified bubble color type detection with one color-column guard and a direct parsed-value check. Tests and docs still match.
+
+- Slice: Bubble explicit axis ranges. Added x_axis_min, x_axis_max, y_axis_min, and y_axis_max with validation, layout ranges, frontend fields, unit and API tests, and docs.

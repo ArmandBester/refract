@@ -93,6 +93,10 @@ def _apply_axis_controls(
 ) -> None:
     layout["xaxis"]["type"] = params.x_axis_scale
     layout["yaxis"]["type"] = params.y_axis_scale
+    if params.x_axis_min is not None and params.x_axis_max is not None:
+        layout["xaxis"]["range"] = [params.x_axis_min, params.x_axis_max]
+    if params.y_axis_min is not None and params.y_axis_max is not None:
+        layout["yaxis"]["range"] = [params.y_axis_min, params.y_axis_max]
     shapes: list[dict[str, Any]] = []
     annotations: list[dict[str, Any]] = []
     line_style = {"color": "#777777", "width": 1.0, "dash": "dash"}

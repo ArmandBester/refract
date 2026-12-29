@@ -32,6 +32,10 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `y_axis_scale` | `"linear"` | `linear`, `log` | Scale for the y axis |
 | `x_reference_lines` | `[]` | up to 10 finite, unique numbers; positive on log scale | Vertical reference lines at these x values |
 | `y_reference_lines` | `[]` | up to 10 finite, unique numbers; positive on log scale | Horizontal reference lines at these y values |
+| `x_axis_min` | `null` | finite number; positive on log scale; set with `x_axis_max` | Lower bound of the x axis; leave both `null` for automatic |
+| `x_axis_max` | `null` | finite number above `x_axis_min`; positive on log scale | Upper bound of the x axis; leave both `null` for automatic |
+| `y_axis_min` | `null` | finite number; positive on log scale; set with `y_axis_max` | Lower bound of the y axis; leave both `null` for automatic |
+| `y_axis_max` | `null` | finite number above `y_axis_min`; positive on log scale | Upper bound of the y axis; leave both `null` for automatic |
 | `bubble_min_size` | `4.0` | `0 <= x <= 200`, below `bubble_max_size` | Minimum bubble diameter in pixels for positive size values |
 | `bubble_max_size` | `50.0` | `0 <= x <= 200`, above `bubble_min_size` | Maximum bubble diameter in pixels |
 | `bubble_opacity` | `0.7` | `0 <= x <= 1` | Fill opacity of bubbles and size legend reference bubbles |
@@ -91,7 +95,11 @@ are skipped and reported in `result.notes`.
 
 When either axis uses a log scale, rows with a non-positive value on a log axis are
 skipped and reported in `result.notes`. Reference lines are drawn as dashed lines
-with their values labeled, and values on a log axis must be positive.
+with their values labeled, and values on a log axis must be positive. Set both
+bounds for an axis (`x_axis_min` and `x_axis_max`, or `y_axis_min` and
+`y_axis_max`) to fix its displayed range; leave both `null` for an automatic
+range. Setting only one bound is invalid, the minimum must be less than the
+maximum, and log-axis bounds must be positive.
 
 Bubble diameters use a square-root size scale. Positive size values map between
 `bubble_min_size` and `bubble_max_size` pixels. The scale uses `size_range_min`
@@ -136,9 +144,9 @@ It offers x and y column pickers, optional size and color column pickers, a
 fields, bubble minimum and maximum size, bubble opacity, outline color and width,
 optional size range minimum and maximum, color palette, comma-separated category
 order and `name=#rrggbb` category color fields, optional color minimum and maximum,
-a color column type selector, a colorbar title field, point label source, label
-column, placement, overlap, and size legend position controls, and the shared
-style controls. Core/style
+a color column type selector, a colorbar title field, x and y axis minimum and
+maximum fields, point label source, label column, placement, overlap, and size
+legend position controls, and the shared style controls. Core/style
 settings persist per table on **Update graph** (ADR 0007).
 
 ## Validation
@@ -146,8 +154,8 @@ settings persist per table on **Update graph** (ADR 0007).
 - **Unit tests:** `backend/tests/unit/test_bubble_graphs.py` covers column selection,
   axis scales and reference lines, log-axis row skipping, size controls, bubble
   opacity and outline controls, zero-size skipping, size and color handling,
-  explicit color column type, color palette, category order and colors, fixed
-  range, colorbar title, point labels
+  explicit color column type, axis ranges, color palette, category order and
+  colors, fixed range, colorbar title, point labels
   from a column, row numbers, case labels, label overlap handling, size legend
   corner positions, colorbar movement, and categorical legend clearance,
   categorical legend entries, size

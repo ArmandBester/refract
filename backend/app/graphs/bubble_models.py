@@ -41,6 +41,10 @@ class BubbleGraphParams(BaseModel):
     y_axis_scale: Literal["linear", "log"] = "linear"
     x_reference_lines: list[float] = Field(default_factory=list, max_length=10)
     y_reference_lines: list[float] = Field(default_factory=list, max_length=10)
+    x_axis_min: float | None = None
+    x_axis_max: float | None = None
+    y_axis_min: float | None = None
+    y_axis_max: float | None = None
     bubble_min_size: float = Field(default=4.0, ge=0.0, le=200.0)
     bubble_max_size: float = Field(default=50.0, ge=0.0, le=200.0)
     bubble_opacity: float = Field(default=0.7, ge=0.0, le=1.0)
@@ -94,6 +98,24 @@ class BubbleGraphParams(BaseModel):
                 raise ValueError(f"{name} reference line values must be unique.")
             if scale == "log" and any(value <= 0 for value in lines):
                 raise ValueError(f"{name} reference line values must be positive on a log scale.")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_axis_ranges(self) -> BubbleGraphParams:
+        for name, low, high, scale in (
+            ("X", self.x_axis_min, self.x_axis_max, self.x_axis_scale),
+            ("Y", self.y_axis_min, self.y_axis_max, self.y_axis_scale),
+        ):
+            if low is None and high is None:
+                continue
+            if low is None or high is None:
+                raise ValueError(f"Set both {name} axis range values, or leave both empty.")
+            if not math.isfinite(low) or not math.isfinite(high):
+                raise ValueError(f"{name} axis range values must be finite numbers.")
+            if low >= high:
+                raise ValueError(f"{name} axis minimum must be less than maximum.")
+            if scale == "log" and low <= 0:
+                raise ValueError(f"{name} axis range values must be positive on a log scale.")
         return self
 
     @model_validator(mode="after")
