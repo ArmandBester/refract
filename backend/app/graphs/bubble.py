@@ -84,20 +84,11 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
     for row in data.rows:
         x_kind, x_value = _parse_value(cell_at(row, x_index))
         y_kind, y_value = _parse_value(cell_at(row, y_index))
-        if x_kind in {"missing"} or y_kind in {"missing"}:
-            if x_kind == "non_numeric" or y_kind == "non_numeric":
-                non_numeric += 1
-            else:
-                missing += 1
-            continue
         if x_value is None or y_value is None:
             if x_kind == "non_numeric" or y_kind == "non_numeric":
                 non_numeric += 1
             else:
                 missing += 1
-            continue
-        if x_kind == "non_numeric" or y_kind == "non_numeric":
-            non_numeric += 1
             continue
 
         size_value = 1.0
@@ -117,26 +108,18 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         color_value_numeric: float | None = None
         color_value_categorical: str | None = None
         if params.color_column is not None:
-            c_kind, c_value = _parse_value(cell_at(row, params.color_column))
-            if c_kind == "non_numeric":
-                # treat as categorical text
-                raw_color = cell_at(row, params.color_column)
-                text = "" if raw_color is None else str(raw_color).strip()
-                if text == "":
-                    missing += 1
-                    continue
-                color_value_categorical = text
-            elif c_value is None:
-                if c_kind == "missing":
-                    missing += 1
-                else:
-                    non_numeric += 1
+            raw_color = cell_at(row, params.color_column)
+            c_kind, c_value = _parse_value(raw_color)
+            if c_kind == "missing":
+                missing += 1
                 continue
+            if color_is_numeric:
+                if c_value is None:
+                    non_numeric += 1
+                    continue
+                color_value_numeric = c_value
             else:
-                if color_is_numeric:
-                    color_value_numeric = c_value
-                else:
-                    color_value_categorical = str(c_value)
+                color_value_categorical = str(raw_color).strip()
 
         xs.append(x_value)
         ys.append(y_value)
