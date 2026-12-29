@@ -11,6 +11,7 @@ import {
   type BubbleAxisScale,
   type BubbleColorPalette,
   type BubbleGraphParams,
+  type BubbleLabelOverlapMode,
   type BubbleLabelPosition,
   type BubbleLabelSource,
   type ColumnSpec,
@@ -53,6 +54,7 @@ const DEFAULT_PARAMS: BubbleGraphParams = {
   label_source: "none",
   label_column: null,
   label_position: "above",
+  label_overlap_mode: "show",
   style: DEFAULT_BUBBLE_STYLE,
 };
 
@@ -299,6 +301,9 @@ function BubbleGraphPanelContent({
   const [labelPosition, setLabelPosition] = useState<BubbleLabelPosition>(
     initialParams?.label_position ?? "above",
   );
+  const [labelOverlapMode, setLabelOverlapMode] = useState<BubbleLabelOverlapMode>(
+    initialParams?.label_overlap_mode ?? "show",
+  );
   const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
     styleToDraft(initialParams?.style ?? DEFAULT_BUBBLE_STYLE),
   );
@@ -534,6 +539,7 @@ function BubbleGraphPanelContent({
       label_source: labelSource,
       label_column: labelColumnIndex,
       label_position: labelPosition,
+      label_overlap_mode: labelOverlapMode,
       style: parsedStyle.style,
     };
     setFormError(null);
@@ -609,6 +615,7 @@ function BubbleGraphPanelContent({
               : String(defaults.label_column),
           );
           setLabelPosition(defaults.label_position);
+          setLabelOverlapMode(defaults.label_overlap_mode);
           setStyleDraft(styleToDraft(defaults.style));
         }
         setApplied(defaults);
@@ -980,6 +987,20 @@ function BubbleGraphPanelContent({
               <option value="right">Right</option>
               <option value="below">Below</option>
               <option value="left">Left</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="bubble-label-overlap">Label overlap</label>
+            <select
+              id="bubble-label-overlap"
+              value={labelOverlapMode}
+              onChange={(event) =>
+                setLabelOverlapMode(event.target.value as BubbleLabelOverlapMode)
+              }
+            >
+              <option value="show">Show all</option>
+              <option value="stagger">Stagger around bubbles</option>
+              <option value="hide">Hide labels</option>
             </select>
           </div>
         </div>

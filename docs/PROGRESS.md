@@ -2826,3 +2826,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Bubble plot categorical color controls. Added explicit category_order and category_colors mapping with validation, ordered trace and legend assignment with custom colors, frontend fields and parsing, backend tests, and docs.
 
 - Review: Simplified bubble category ordering into one ordered loop. Tests and docs still match.
+
+- Slice: Bubble plot label overlap handling. Added label_overlap_mode show/stagger/hide with staggered placements and hidden labels, frontend selector, tests, and docs.

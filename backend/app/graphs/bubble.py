@@ -31,6 +31,7 @@ _TEXT_POSITIONS = {
     "below": "bottom center",
     "left": "middle left",
 }
+_TEXT_POSITION_ORDER = ("above", "right", "below", "left")
 
 
 def _marker_size(
@@ -66,11 +67,24 @@ def _parse_value(raw: Any) -> tuple[str, float | None]:
     return kind, None
 
 
-def _label_trace_options(labels: list[str], position: str, font_size: float) -> dict[str, Any]:
+def _label_positions(params: BubbleGraphParams, count: int) -> list[str]:
+    if params.label_overlap_mode != "stagger":
+        return [_TEXT_POSITIONS[params.label_position]] * count
+    start = _TEXT_POSITION_ORDER.index(params.label_position)
+    return [
+        _TEXT_POSITIONS[_TEXT_POSITION_ORDER[(start + index) % len(_TEXT_POSITION_ORDER)]]
+        for index in range(count)
+    ]
+
+
+def _label_trace_options(
+    labels: list[str], positions: list[str], font_size: float
+) -> dict[str, Any]:
+    textposition: str | list[str] = positions[0] if len(set(positions)) == 1 else positions
     return {
         "mode": "markers+text",
         "text": labels,
-        "textposition": _TEXT_POSITIONS[position],
+        "textposition": textposition,
         "textfont": {"size": font_size},
         "cliponaxis": False,
     }
@@ -178,7 +192,7 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
     colors_categorical: list[str] = []
     color_is_numeric = False
     color_categories: list[str] = []
-    labels_enabled = params.label_source != "none"
+    labels_enabled = params.label_source != "none" and params.label_overlap_mode != "hide"
     labels: list[str] = []
     missing_labels = 0
     missing = 0
@@ -310,6 +324,7 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
             notes=notes,
         )
 
+    label_positions = _label_positions(params, len(xs)) if labels_enabled else []
     size_range_min = 0.0
     size_range_max = 1.0
     if params.size_column is None:
@@ -420,7 +435,7 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                 trace_args.update(
                     _label_trace_options(
                         [labels[i] for i in indices],
-                        params.label_position,
+                        [label_positions[i] for i in indices],
                         style.font_size,
                     )
                 )
@@ -446,7 +461,7 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         if hover_details:
             trace_args["customdata"] = customdata_values
         if labels_enabled:
-            trace_args.update(_label_trace_options(labels, params.label_position, style.font_size))
+            trace_args.update(_label_trace_options(labels, label_positions, style.font_size))
         figure.add_trace(go.Scatter(**trace_args))
 
     layout = continuous_layout(style, showlegend=categorical_colors is not None)

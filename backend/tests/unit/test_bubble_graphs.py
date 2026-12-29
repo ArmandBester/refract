@@ -233,6 +233,8 @@ def test_bubble_graph_validation() -> None:
         BubbleGraphParams(size_range_min=-1, size_range_max=10)
     with pytest.raises(ValidationError, match="Size range minimum must be less"):
         BubbleGraphParams(size_range_min=5, size_range_max=5)
+    with pytest.raises(ValidationError):
+        BubbleGraphParams(label_overlap_mode="dodge")
     with pytest.raises(ValidationError, match="require label_column"):
         BubbleGraphParams(label_source="column")
     with pytest.raises(ValidationError, match="only used when"):
@@ -444,6 +446,60 @@ def test_bubble_graph_labels_from_column() -> None:
     assert trace["textfont"] == {"size": 14.0}
     assert trace["cliponaxis"] is False
     assert any("1 bubble(s) have no label" in note for note in result.notes)
+
+
+def test_bubble_graph_stagger_labels_cycle_positions() -> None:
+    columns = [
+        GraphColumnSpec(title="X", role="value", group=None),
+        GraphColumnSpec(title="Y", role="value", group=None),
+        GraphColumnSpec(title="Color", role="value", group=None),
+        GraphColumnSpec(title="Label", role="value", group=None),
+    ]
+    rows = [
+        ["1", "2", "red", "A"],
+        ["2", "4", "blue", "B"],
+        ["3", "6", "red", "C"],
+    ]
+    data = _input(rows=rows, columns=columns)
+    result = compute_bubble_graph(
+        data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            color_column=2,
+            label_source="column",
+            label_column=3,
+            label_position="right",
+            label_overlap_mode="stagger",
+        ),
+    )
+    traces = {trace["name"]: trace for trace in result.figure.data}
+    assert traces["red"]["textposition"] == ["middle right", "middle left"]
+    assert traces["blue"]["textposition"] == "bottom center"
+
+
+def test_bubble_graph_hide_overlap_mode_hides_labels() -> None:
+    columns = [
+        GraphColumnSpec(title="X", role="value", group=None),
+        GraphColumnSpec(title="Y", role="value", group=None),
+        GraphColumnSpec(title="Label", role="value", group=None),
+    ]
+    rows = [["1", "2", "A"], ["2", "4", ""]]
+    data = _input(rows=rows, columns=columns)
+    result = compute_bubble_graph(
+        data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            label_source="column",
+            label_column=2,
+            label_overlap_mode="hide",
+        ),
+    )
+    trace = result.figure.data[0]
+    assert trace["mode"] == "markers"
+    assert "text" not in trace
+    assert not any("have no label" in note for note in result.notes)
 
 
 def test_bubble_graph_labels_follow_categorical_color_traces() -> None:

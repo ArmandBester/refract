@@ -53,6 +53,7 @@ class BubbleGraphParams(BaseModel):
     label_source: Literal["none", "column", "row", "case"] = "none"
     label_column: int | None = Field(default=None, ge=0)
     label_position: Literal["above", "right", "below", "left"] = "above"
+    label_overlap_mode: Literal["show", "stagger", "hide"] = "show"
     style: BubbleGraphStyle = Field(default_factory=BubbleGraphStyle)
 
     @model_validator(mode="after")

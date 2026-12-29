@@ -46,6 +46,7 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `label_source` | `"none"` | `none`, `column`, `row`, `case` | Point label source: none, a table column, row number, or `Case N` |
 | `label_column` | `null` | column index, distinct, required when `label_source = "column"` | Column used for point labels |
 | `label_position` | `"above"` | `above`, `right`, `below`, `left` | Placement of point labels around each bubble |
+| `label_overlap_mode` | `"show"` | `show`, `stagger`, `hide` | Label overlap handling: show all, stagger around bubbles, or hide labels |
 | `style` | see below | `BubbleGraphStyle` | Explicit display style |
 
 `BubbleGraphStyle` uses the shared `GraphStyle` fields:
@@ -98,7 +99,11 @@ When `label_source` is `column`, each plotted bubble gets that row's label colum
 text; blank or missing labels are left off the plot and reported in `result.notes`.
 `row` shows the 1-based source row number, and `case` shows `Case N`. The
 `label_position` choice moves all labels above, right of, below, or left of their
-bubble. `label_column` must be `null` unless `label_source` is `column`.
+bubble. `label_overlap_mode` controls dense labels: `show` keeps all labels at the
+chosen placement, `stagger` cycles placements clockwise around each bubble in
+plot order starting from `label_position`, and `hide` hides all labels without
+clearing the label source or column. `label_column` must be `null` unless
+`label_source` is `column`.
 
 When `show_size_legend` is true and a size column is selected, the figure shows
 a size legend in the top-right corner. It uses reference bubbles for the minimum,
@@ -119,8 +124,8 @@ It offers x and y column pickers, optional size and color column pickers, a
 fields, bubble minimum and maximum size, bubble opacity, outline color and width,
 optional size range minimum and maximum, color palette, comma-separated category
 order and `name=#rrggbb` category color fields, optional color minimum and maximum,
-a colorbar title field, point label source, label column and placement controls,
-and the shared style controls. Core/style
+a colorbar title field, point label source, label column, placement, and overlap
+controls, and the shared style controls. Core/style
 settings persist per table on **Update graph** (ADR 0007).
 
 ## Validation
@@ -129,7 +134,7 @@ settings persist per table on **Update graph** (ADR 0007).
   axis scales and reference lines, log-axis row skipping, size controls, bubble
   opacity and outline controls, zero-size skipping, size and color handling, color
   palette, category order and colors, fixed range, colorbar title, point labels
-  from a column, row numbers, and case labels, categorical legend entries, size
+  from a column, row numbers, case labels, label overlap handling, categorical legend entries, size
   legend reference bubbles, point shape, hover details, skipped rows, style
   application, and validation errors.
 - **API tests:** `backend/tests/api/test_bubble_graphs.py` covers defaults and explicit

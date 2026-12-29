@@ -4703,6 +4703,7 @@ export type BubbleColorPalette =
 export type BubbleAxisScale = "linear" | "log";
 export type BubbleLabelSource = "none" | "column" | "row" | "case";
 export type BubbleLabelPosition = "above" | "right" | "below" | "left";
+export type BubbleLabelOverlapMode = "show" | "stagger" | "hide";
 
 export interface BubbleGraphParams {
   x_column: number;
@@ -4730,6 +4731,7 @@ export interface BubbleGraphParams {
   label_source: BubbleLabelSource;
   label_column: number | null;
   label_position: BubbleLabelPosition;
+  label_overlap_mode: BubbleLabelOverlapMode;
   style: BubbleGraphStyle;
 }
 
