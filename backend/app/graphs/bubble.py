@@ -310,12 +310,15 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         layout["legend2"] = {
             "title": {"text": escape_text(legend_size_title)},
             "itemsizing": "trace",
-            "x": 0.99,
+            "x": 1.02,
             "y": 0.98,
-            "xanchor": "right",
+            "xanchor": "left",
             "yanchor": "top",
             "bgcolor": style.background_color,
         }
+        margin = dict(layout.get("margin", {}))
+        margin["r"] = max(int(margin.get("r", 0) or 0), 90)
+        layout["margin"] = margin
     payload = serialize_figure(figure, layout)
     return BubbleGraphResult(
         table_id=data.table_id,
