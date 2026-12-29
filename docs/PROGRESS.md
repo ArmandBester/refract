@@ -2838,3 +2838,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Review: Simplified bubble color legend clearance with one top-corner branch and a shorter shift constant name. Tests and docs still match.
 
 - Slice: Bubble explicit color column type. Added color_column_type auto/numeric/categorical with backend handling, frontend selector, unit and API tests, and docs.
+
+- Review: Simplified bubble color type detection with one color-column guard and a direct parsed-value check. Tests and docs still match.
