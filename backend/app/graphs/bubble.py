@@ -268,7 +268,7 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         if colorbar_title is not None:
             marker["colorscale"] = "Viridis"
             marker["showscale"] = True
-            marker["colorbar"] = {"title": {"text": colorbar_title}}
+            marker["colorbar"] = {"title": {"text": colorbar_title}, "x": 1.25}
         trace_args = {
             "x": xs,
             "y": ys,
@@ -316,14 +316,25 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                 cliponaxis=False,
             )
         )
-        layout.setdefault("xaxis", {})["domain"] = [0.0, 0.82]
-        layout["xaxis2"] = {
-            "domain": [0.84, 1.0],
-            "range": [0.0, max(cursor - gap, 1.0)],
-            "visible": False,
-            "fixedrange": True,
-            "anchor": "y2",
-        }
+        has_colorbar = categorical_colors is None and params.color_column is not None
+        if has_colorbar:
+            layout.setdefault("xaxis", {})["domain"] = [0.18, 1.0]
+            layout["xaxis2"] = {
+                "domain": [0.0, 0.16],
+                "range": [0.0, max(cursor - gap, 1.0)],
+                "visible": False,
+                "fixedrange": True,
+                "anchor": "y2",
+            }
+        else:
+            layout.setdefault("xaxis", {})["domain"] = [0.0, 0.82]
+            layout["xaxis2"] = {
+                "domain": [0.84, 1.0],
+                "range": [0.0, max(cursor - gap, 1.0)],
+                "visible": False,
+                "fixedrange": True,
+                "anchor": "x2",
+            }
         layout["yaxis2"] = {
             "domain": [0.62, 0.95],
             "range": [-1.0, 1.0],
