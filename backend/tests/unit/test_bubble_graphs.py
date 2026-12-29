@@ -127,6 +127,32 @@ def test_bubble_graph_categorical_color() -> None:
     assert "colorscale" not in traces["red"]["marker"]
 
 
+def test_bubble_graph_custom_category_order_and_colors() -> None:
+    rows = [
+        ["1", "2", "3", "blue"],
+        ["2", "4", "6", "red"],
+        ["3", "6", "9", "green"],
+    ]
+    data = _input(rows=rows)
+    result = compute_bubble_graph(
+        data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            color_column=3,
+            category_order=["red", "green", "missing"],
+            category_colors={"green": "#112233", "missing": "#445566"},
+        ),
+    )
+    traces = result.figure.data
+    assert [trace["name"] for trace in traces] == ["red", "green", "blue"]
+    by_name = {trace["name"]: trace for trace in traces}
+    assert by_name["red"]["marker"]["color"] == "#2f6f9f"
+    assert by_name["green"]["marker"]["color"] == "#112233"
+    assert by_name["blue"]["marker"]["color"] == "#7f9db9"
+    assert result.figure.layout["showlegend"] is True
+
+
 def test_bubble_graph_numeric_color_uses_colorscale() -> None:
     data = _input()
     result = compute_bubble_graph(data, BubbleGraphParams(x_column=0, y_column=1, color_column=3))
@@ -177,6 +203,14 @@ def test_bubble_graph_validation() -> None:
         BubbleGraphParams(colorbar_title="x" * 201)
     with pytest.raises(ValidationError, match="Minimum bubble size must be less"):
         BubbleGraphParams(bubble_min_size=20, bubble_max_size=20)
+    with pytest.raises(ValidationError, match="Category order entries must not be blank"):
+        BubbleGraphParams(category_order=["red", ""])
+    with pytest.raises(ValidationError, match="Category order entries must be unique"):
+        BubbleGraphParams(category_order=["red", "red"])
+    with pytest.raises(ValidationError, match="Category color names must not be blank"):
+        BubbleGraphParams(category_colors={"": "#112233"})
+    with pytest.raises(ValidationError):
+        BubbleGraphParams(category_colors={"red": "red"})
     with pytest.raises(ValidationError, match="positive on a log scale"):
         BubbleGraphParams(y_axis_scale="log", y_reference_lines=[0])
     with pytest.raises(ValidationError, match="must be unique"):

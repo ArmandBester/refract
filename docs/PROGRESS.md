@@ -2822,3 +2822,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Bubble plot axis controls. Added explicit x_axis_scale, y_axis_scale, x_reference_lines, and y_reference_lines with validation, log-axis row skipping with notes, backend tests, frontend controls, and docs.
 
 - Review: Simplified bubble axis layout application by using existing axis dicts and one shape/annotation guard. Tests and docs still match.
+
+- Slice: Bubble plot categorical color controls. Added explicit category_order and category_colors mapping with validation, ordered trace and legend assignment with custom colors, frontend fields and parsing, backend tests, and docs.

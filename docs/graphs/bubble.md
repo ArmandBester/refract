@@ -38,6 +38,8 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `size_range_min` | `null` | finite number >= 0; set with `size_range_max` | Minimum data size value on the scale; leave both `null` for automatic |
 | `size_range_max` | `null` | finite number above `size_range_min`; set with `size_range_min` | Maximum data size value on the scale; leave both `null` for automatic |
 | `color_palette` | `"viridis"` | `viridis`, `plasma`, `inferno`, `magma`, `cividis`, `blues` | Colorscale for a numeric color column |
+| `category_order` | `[]` | non-blank, unique category names | Category order for text color columns; unlisted categories follow data order |
+| `category_colors` | `{}` | category names mapped to six-digit hex colors | Custom colors for text color categories |
 | `color_min` | `null` | finite number; set with `color_max` | Minimum value of a fixed color scale; leave both `null` for automatic |
 | `color_max` | `null` | finite number above `color_min`; set with `color_min` | Maximum value of a fixed color scale; leave both `null` for automatic |
 | `colorbar_title` | `""` | max 200 characters | Colorbar title; empty uses the color column name |
@@ -62,8 +64,13 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 
 The backend distinguishes numeric and categorical color columns. Numeric color
 columns use a continuous colorscale (Viridis by default) with a color bar;
-categorical columns use a fixed palette with one legend entry per category. The
-palette, fixed color range, and colorbar title apply only to numeric colors. Set
+categorical columns use a fixed palette with one legend entry per category.
+`category_order` sets the legend and trace order for categories present in the
+data; unlisted categories follow their first-seen data order. `category_colors`
+overrides individual category colors, and the ordered position sets the default
+palette slot for categories without an override. Names not in the data are
+ignored. The palette, fixed color range, and colorbar title apply only to numeric
+colors; category order and colors apply only to text color columns. Set
 both `color_min` and `color_max` for a fixed range, or leave both `null` for an
 automatic range. Setting only one bound is invalid. A blank colorbar title uses the
 color column name. The selected point shape applies to all bubbles. Hover
@@ -110,9 +117,10 @@ each save revision and form submit and renders the figure with `PlotlyChart.tsx`
 It offers x and y column pickers, optional size and color column pickers, a
 **Show size legend** checkbox, x and y axis scale selectors and reference line
 fields, bubble minimum and maximum size, bubble opacity, outline color and width,
-optional size range minimum and maximum, color palette, optional color minimum and
-maximum, a colorbar title field, point label source, label column and placement
-controls, and the shared style controls. Core/style
+optional size range minimum and maximum, color palette, comma-separated category
+order and `name=#rrggbb` category color fields, optional color minimum and maximum,
+a colorbar title field, point label source, label column and placement controls,
+and the shared style controls. Core/style
 settings persist per table on **Update graph** (ADR 0007).
 
 ## Validation
@@ -120,9 +128,10 @@ settings persist per table on **Update graph** (ADR 0007).
 - **Unit tests:** `backend/tests/unit/test_bubble_graphs.py` covers column selection,
   axis scales and reference lines, log-axis row skipping, size controls, bubble
   opacity and outline controls, zero-size skipping, size and color handling, color
-  palette, fixed range, colorbar title, point labels from a column, row numbers, and
-  case labels, categorical legend entries, size legend reference bubbles, point
-  shape, hover details, skipped rows, style application, and validation errors.
+  palette, category order and colors, fixed range, colorbar title, point labels
+  from a column, row numbers, and case labels, categorical legend entries, size
+  legend reference bubbles, point shape, hover details, skipped rows, style
+  application, and validation errors.
 - **API tests:** `backend/tests/api/test_bubble_graphs.py` covers defaults and explicit
   param echo, recomputation after cell edits, 422 validation, non-Multiple-variables
   table rejection, 404 for missing tables, and multi-user owner scoping.

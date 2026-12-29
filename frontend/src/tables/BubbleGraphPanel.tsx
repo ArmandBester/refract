@@ -45,6 +45,8 @@ const DEFAULT_PARAMS: BubbleGraphParams = {
   size_range_min: null,
   size_range_max: null,
   color_palette: "viridis",
+  category_order: [],
+  category_colors: {},
   color_min: null,
   color_max: null,
   colorbar_title: "",
@@ -70,6 +72,56 @@ const SETTINGS_RESET_FALLBACK = "The bubble plot settings could not be reset to 
 function graphErrorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   return "Bubble plot could not be computed.";
+}
+
+function parseCategoryOrder(raw: string): { values: string[]; error: string | null } {
+  if (raw.trim() === "") return { values: [], error: null };
+  const values: string[] = [];
+  for (const part of raw.split(",")) {
+    const value = part.trim();
+    if (value === "") {
+      return {
+        values: [],
+        error: "Enter category order as comma-separated names.",
+      };
+    }
+    values.push(value);
+  }
+  if (new Set(values).size !== values.length) {
+    return { values: [], error: "Category order names must be unique." };
+  }
+  return { values, error: null };
+}
+
+function parseCategoryColors(raw: string): {
+  values: Record<string, string>;
+  error: string | null;
+} {
+  if (raw.trim() === "") return { values: {}, error: null };
+  const values: Record<string, string> = {};
+  for (const part of raw.split(",")) {
+    const entry = part.trim();
+    const separator = entry.indexOf("=");
+    if (separator <= 0) {
+      return {
+        values: {},
+        error: "Enter category colors as name=#rrggbb pairs separated by commas.",
+      };
+    }
+    const name = entry.slice(0, separator).trim();
+    const color = entry.slice(separator + 1).trim();
+    if (name === "" || !isValidHexColor(color)) {
+      return {
+        values: {},
+        error: "Enter category colors as name=#rrggbb pairs separated by commas.",
+      };
+    }
+    if (name in values) {
+      return { values: {}, error: "Category color names must be unique." };
+    }
+    values[name] = color;
+  }
+  return { values, error: null };
 }
 
 function parseReferenceLines(
@@ -214,6 +266,14 @@ function BubbleGraphPanelContent({
   );
   const [colorPalette, setColorPalette] = useState<BubbleColorPalette>(
     initialParams?.color_palette ?? "viridis",
+  );
+  const [categoryOrder, setCategoryOrder] = useState<string>(
+    (initialParams?.category_order ?? []).join(", "),
+  );
+  const [categoryColors, setCategoryColors] = useState<string>(
+    Object.entries(initialParams?.category_colors ?? {})
+      .map(([name, color]) => `${name}=${color}`)
+      .join(", "),
   );
   const [colorMin, setColorMin] = useState<string>(
     initialParams?.color_min === null || initialParams?.color_min === undefined
@@ -433,6 +493,16 @@ function BubbleGraphPanelContent({
       setFormError(parsedYReference.error);
       return;
     }
+    const parsedCategoryOrder = parseCategoryOrder(categoryOrder);
+    if (parsedCategoryOrder.error !== null) {
+      setFormError(parsedCategoryOrder.error);
+      return;
+    }
+    const parsedCategoryColors = parseCategoryColors(categoryColors);
+    if (parsedCategoryColors.error !== null) {
+      setFormError(parsedCategoryColors.error);
+      return;
+    }
     const parsedStyle = parseGraphStyleDraft(styleDraft);
     if (parsedStyle.error !== null) {
       setFormError(parsedStyle.error);
@@ -456,6 +526,8 @@ function BubbleGraphPanelContent({
       size_range_min: sizeMin,
       size_range_max: sizeMax,
       color_palette: colorPalette,
+      category_order: parsedCategoryOrder.values,
+      category_colors: parsedCategoryColors.values,
       color_min: min,
       color_max: max,
       colorbar_title: colorbarTitle,
@@ -517,6 +589,12 @@ function BubbleGraphPanelContent({
             defaults.size_range_max === null ? "" : String(defaults.size_range_max),
           );
           setColorPalette(defaults.color_palette);
+          setCategoryOrder(defaults.category_order.join(", "));
+          setCategoryColors(
+            Object.entries(defaults.category_colors)
+              .map(([name, color]) => `${name}=${color}`)
+              .join(", "),
+          );
           setColorMin(
             defaults.color_min === null ? "" : String(defaults.color_min),
           );
@@ -562,8 +640,9 @@ function BubbleGraphPanelContent({
             column is selected, a size legend shows reference bubble values. Size
             controls set the bubble diameter range and the data range used to scale
             it. Opacity and outline controls help separate overlapping bubbles. X and
-            Y axes can use linear or log scales and optional reference lines. Rows
-            with zero size are skipped. Point labels can come from a text
+            Y axes can use linear or log scales and optional reference lines. Text
+            color columns can use custom category order and colors. Rows with zero
+            size are skipped. Point labels can come from a text
             column, the row number, or a case label. Rows with missing or
             non-numeric X or Y are skipped.
           </p>
@@ -832,6 +911,29 @@ function BubbleGraphPanelContent({
               maxLength={200}
               placeholder="Use column name"
               onChange={(event) => setColorbarTitle(event.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="table-form-row descriptive-controls">
+          <div>
+            <label htmlFor="bubble-category-order">Category order (optional)</label>
+            <input
+              id="bubble-category-order"
+              type="text"
+              value={categoryOrder}
+              placeholder="e.g. red, blue, green"
+              onChange={(event) => setCategoryOrder(event.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor="bubble-category-colors">Category colors (optional)</label>
+            <input
+              id="bubble-category-colors"
+              type="text"
+              value={categoryColors}
+              placeholder="e.g. red=#d62728, blue=#1f77b4"
+              onChange={(event) => setCategoryColors(event.target.value)}
             />
           </div>
         </div>

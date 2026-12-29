@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -14,6 +14,8 @@ from app.graphs.models import (
     GraphStyle,
     HexColor,
 )
+
+CategoryColor = Annotated[str, Field(pattern=HexColor)]
 
 
 class BubbleGraphStyle(GraphStyle):
@@ -43,6 +45,8 @@ class BubbleGraphParams(BaseModel):
     size_range_min: float | None = None
     size_range_max: float | None = None
     color_palette: Literal["viridis", "plasma", "inferno", "magma", "cividis", "blues"] = "viridis"
+    category_order: list[str] = Field(default_factory=list)
+    category_colors: dict[str, CategoryColor] = Field(default_factory=dict)
     color_min: float | None = None
     color_max: float | None = None
     colorbar_title: str = Field(default="", max_length=200)
@@ -101,6 +105,16 @@ class BubbleGraphParams(BaseModel):
             raise ValueError("Size range values must be zero or greater.")
         if self.size_range_min >= self.size_range_max:
             raise ValueError("Size range minimum must be less than maximum.")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_categories(self) -> BubbleGraphParams:
+        if any(not value.strip() for value in self.category_order):
+            raise ValueError("Category order entries must not be blank.")
+        if len(set(self.category_order)) != len(self.category_order):
+            raise ValueError("Category order entries must be unique.")
+        if any(not key.strip() for key in self.category_colors):
+            raise ValueError("Category color names must not be blank.")
         return self
 
     @model_validator(mode="after")

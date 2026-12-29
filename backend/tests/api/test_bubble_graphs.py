@@ -66,6 +66,8 @@ def test_bubble_graph_defaults(app_factory) -> None:
         assert result["params"]["size_range_min"] is None
         assert result["params"]["size_range_max"] is None
         assert result["params"]["color_palette"] == "viridis"
+        assert result["params"]["category_order"] == []
+        assert result["params"]["category_colors"] == {}
         assert result["params"]["color_min"] is None
         assert result["params"]["color_max"] is None
         assert result["params"]["colorbar_title"] == ""
@@ -148,6 +150,8 @@ def test_bubble_graph_settings_export_and_roundtrip(app_factory, monkeypatch) ->
             "size_range_min": 0,
             "size_range_max": 12,
             "color_palette": "cividis",
+            "category_order": ["blue", "red"],
+            "category_colors": {"blue": "#112233"},
             "color_min": 0,
             "color_max": 100,
             "colorbar_title": "Signal",

@@ -4722,6 +4722,8 @@ export interface BubbleGraphParams {
   size_range_min: number | null;
   size_range_max: number | null;
   color_palette: BubbleColorPalette;
+  category_order: string[];
+  category_colors: Record<string, string>;
   color_min: number | null;
   color_max: number | null;
   colorbar_title: string;
