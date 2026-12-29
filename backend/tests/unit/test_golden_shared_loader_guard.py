@@ -24,6 +24,14 @@ def test_empty_golden_test_set_fails(tmp_path: Path) -> None:
     assert CHECK_LOADERS(tmp_path) == [f"golden test set is empty: {tmp_path}"]
 
 
+def test_nested_python_file_fails(tmp_path: Path) -> None:
+    nested = tmp_path / "sub" / "test_nested.py"
+    nested.parent.mkdir()
+    nested.write_text("value = 1\n", encoding="utf-8")
+
+    assert CHECK_LOADERS(tmp_path) == ["sub/test_nested.py: nested Python file not allowed"]
+
+
 def test_shared_loader_usage_passes(tmp_path: Path) -> None:
     (tmp_path / "golden_checks.py").write_text("import csv\n", encoding="utf-8")
     (tmp_path / "test_ok.py").write_text(

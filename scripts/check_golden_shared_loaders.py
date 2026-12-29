@@ -56,6 +56,13 @@ def check_golden_shared_loaders(
 ) -> list[str]:
     if not golden_dir.is_dir():
         return [f"golden directory not found: {golden_dir}"]
+    nested = sorted(
+        path.relative_to(golden_dir)
+        for path in golden_dir.rglob("*.py")
+        if path.parent != golden_dir
+    )
+    if nested:
+        return [f"{relative}: nested Python file not allowed" for relative in nested]
     if not any(path.is_file() for path in golden_dir.glob("test_*.py")):
         return [f"golden test set is empty: {golden_dir}"]
 
