@@ -4717,6 +4717,8 @@ export interface BubbleGraphParams {
   y_column: number;
   size_column: number | null;
   color_column: number | null;
+  x_error_column: number | null;
+  y_error_column: number | null;
   color_column_type: BubbleColorColumnType;
   show_size_legend: boolean;
   size_legend_position: BubbleSizeLegendPosition;

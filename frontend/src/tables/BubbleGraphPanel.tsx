@@ -35,6 +35,8 @@ const DEFAULT_PARAMS: BubbleGraphParams = {
   y_column: 1,
   size_column: null,
   color_column: null,
+  x_error_column: null,
+  y_error_column: null,
   color_column_type: "auto",
   show_size_legend: true,
   size_legend_position: "auto",
@@ -265,6 +267,16 @@ function BubbleGraphPanelContent({
     initialParams?.color_column === null || initialParams?.color_column === undefined
       ? ""
       : String(initialParams.color_column),
+  );
+  const [xErrorColumn, setXErrorColumn] = useState<string>(
+    initialParams?.x_error_column === null || initialParams?.x_error_column === undefined
+      ? ""
+      : String(initialParams.x_error_column),
+  );
+  const [yErrorColumn, setYErrorColumn] = useState<string>(
+    initialParams?.y_error_column === null || initialParams?.y_error_column === undefined
+      ? ""
+      : String(initialParams.y_error_column),
   );
   const [colorColumnType, setColorColumnType] = useState<BubbleColorColumnType>(
     initialParams?.color_column_type ?? "auto",
@@ -520,6 +532,45 @@ function BubbleGraphPanelContent({
       }
       labelColumnIndex = parsedLabel;
     }
+    let xError: number | null = null;
+    if (xErrorColumn !== "") {
+      const parsedXError = Number(xErrorColumn);
+      if (
+        !Number.isInteger(parsedXError) ||
+        parsedXError < 0 ||
+        parsedXError >= columns.length
+      ) {
+        setFormError("Choose a valid X error column.");
+        return;
+      }
+      xError = parsedXError;
+    }
+    let yError: number | null = null;
+    if (yErrorColumn !== "") {
+      const parsedYError = Number(yErrorColumn);
+      if (
+        !Number.isInteger(parsedYError) ||
+        parsedYError < 0 ||
+        parsedYError >= columns.length
+      ) {
+        setFormError("Choose a valid Y error column.");
+        return;
+      }
+      yError = parsedYError;
+    }
+    const selectedColumns = [
+      x,
+      y,
+      size,
+      color,
+      labelColumnIndex,
+      xError,
+      yError,
+    ].filter((value): value is number => value !== null);
+    if (new Set(selectedColumns).size !== selectedColumns.length) {
+      setFormError("Bubble plot columns must be distinct.");
+      return;
+    }
     let min: number | null = null;
     let max: number | null = null;
     const hasMin = colorMin.trim() !== "";
@@ -600,6 +651,8 @@ function BubbleGraphPanelContent({
       y_column: y,
       size_column: size,
       color_column: color,
+      x_error_column: xError,
+      y_error_column: yError,
       color_column_type: colorColumnType,
       show_size_legend: showSizeLegend,
       size_legend_position: sizeLegendPosition,
@@ -666,6 +719,16 @@ function BubbleGraphPanelContent({
             defaults.color_column === null || defaults.color_column === undefined
               ? ""
               : String(defaults.color_column),
+          );
+          setXErrorColumn(
+            defaults.x_error_column === null || defaults.x_error_column === undefined
+              ? ""
+              : String(defaults.x_error_column),
+          );
+          setYErrorColumn(
+            defaults.y_error_column === null || defaults.y_error_column === undefined
+              ? ""
+              : String(defaults.y_error_column),
           );
           setColorColumnType(defaults.color_column_type);
           setShowSizeLegend(defaults.show_size_legend);
@@ -747,8 +810,9 @@ function BubbleGraphPanelContent({
             Y axes can use linear or log scales, fixed ranges, and optional reference lines. Text
             color columns can use custom category order and colors. Rows with zero
             size are skipped. Point labels can come from a text
-            column, the row number, or a case label. An optional linear trend line
-            shows the fit equation and R². Rows with missing or
+            column, the row number, or a case label.             An optional linear trend line
+            shows the fit equation and R². Optional columns can set
+            symmetric error bars for X and Y. Rows with missing or
             non-numeric X or Y are skipped.
           </p>
         </div>
@@ -927,6 +991,31 @@ function BubbleGraphPanelContent({
               placeholder="Automatic"
               onChange={(event) => setYAxisMax(event.target.value)}
             />
+          </div>
+        </div>
+
+        <div className="table-form-row descriptive-controls">
+          <div>
+            <label htmlFor="bubble-x-error-column">X error column (optional)</label>
+            <select
+              id="bubble-x-error-column"
+              value={xErrorColumn}
+              onChange={(event) => setXErrorColumn(event.target.value)}
+            >
+              <option value="">None</option>
+              {columns.map((_column, index) => columnOption(index))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="bubble-y-error-column">Y error column (optional)</label>
+            <select
+              id="bubble-y-error-column"
+              value={yErrorColumn}
+              onChange={(event) => setYErrorColumn(event.target.value)}
+            >
+              <option value="">None</option>
+              {columns.map((_column, index) => columnOption(index))}
+            </select>
           </div>
         </div>
 

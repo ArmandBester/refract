@@ -82,6 +82,8 @@ def test_bubble_graph_defaults(app_factory) -> None:
         assert result["params"]["label_position"] == "above"
         assert result["params"]["label_overlap_mode"] == "show"
         assert result["params"]["trend_line"] == "none"
+        assert result["params"]["x_error_column"] is None
+        assert result["params"]["y_error_column"] is None
         assert len(result["figure"]["data"]) == 1
         assert result["figure"]["data"][0]["mode"] == "markers"
         assert result["notes"] == []
@@ -174,6 +176,8 @@ def test_bubble_graph_settings_export_and_roundtrip(app_factory, monkeypatch) ->
             "label_position": "left",
             "label_overlap_mode": "stagger",
             "trend_line": "linear",
+            "x_error_column": None,
+            "y_error_column": None,
             "style": {
                 "color": "#aa3300",
                 "background_color": "#fafafa",

@@ -32,6 +32,8 @@ class BubbleGraphParams(BaseModel):
     y_column: int = Field(default=1, ge=0)
     size_column: int | None = Field(default=None, ge=0)
     color_column: int | None = Field(default=None, ge=0)
+    x_error_column: int | None = Field(default=None, ge=0)
+    y_error_column: int | None = Field(default=None, ge=0)
     color_column_type: Literal["auto", "numeric", "categorical"] = "auto"
     show_size_legend: bool = True
     size_legend_position: Literal[
@@ -74,6 +76,10 @@ class BubbleGraphParams(BaseModel):
             indices.append(self.color_column)
         if self.label_column is not None:
             indices.append(self.label_column)
+        if self.x_error_column is not None:
+            indices.append(self.x_error_column)
+        if self.y_error_column is not None:
+            indices.append(self.y_error_column)
         if len(set(indices)) != len(indices):
             raise ValueError("Bubble plot columns must be distinct.")
         return self

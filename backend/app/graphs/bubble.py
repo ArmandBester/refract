@@ -183,6 +183,14 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         params.label_column < 0 or params.label_column >= n_cols
     ):
         raise GraphInputError(f"Label column index {params.label_column} is out of range.")
+    if params.x_error_column is not None and (
+        params.x_error_column < 0 or params.x_error_column >= n_cols
+    ):
+        raise GraphInputError(f"X error column index {params.x_error_column} is out of range.")
+    if params.y_error_column is not None and (
+        params.y_error_column < 0 or params.y_error_column >= n_cols
+    ):
+        raise GraphInputError(f"Y error column index {params.y_error_column} is out of range.")
 
     x_index = params.x_column
     y_index = params.y_column
@@ -194,6 +202,8 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
     sizes: list[float] = []
     colors_numeric: list[float] = []
     colors_categorical: list[str] = []
+    x_errors: list[float] = []
+    y_errors: list[float] = []
     color_is_numeric = False
     color_categories: list[str] = []
     labels_enabled = params.label_source != "none" and params.label_overlap_mode != "hide"
@@ -203,6 +213,8 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
     non_numeric = 0
     invalid_size = 0
     zero_size = 0
+    invalid_x_error = 0
+    invalid_y_error = 0
     nonpositive_log = 0
     x_is_log = params.x_axis_scale == "log"
     y_is_log = params.y_axis_scale == "log"
@@ -268,6 +280,33 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
             else:
                 color_value_categorical = str(raw_color).strip()
 
+        x_error_value = 0.0
+        if params.x_error_column is not None:
+            e_kind, e_value = _parse_value(cell_at(row, params.x_error_column))
+            if e_value is None:
+                if e_kind == "non_numeric":
+                    non_numeric += 1
+                else:
+                    missing += 1
+                continue
+            if e_value < 0:
+                invalid_x_error += 1
+                continue
+            x_error_value = e_value
+        y_error_value = 0.0
+        if params.y_error_column is not None:
+            e_kind, e_value = _parse_value(cell_at(row, params.y_error_column))
+            if e_value is None:
+                if e_kind == "non_numeric":
+                    non_numeric += 1
+                else:
+                    missing += 1
+                continue
+            if e_value < 0:
+                invalid_y_error += 1
+                continue
+            y_error_value = e_value
+
         if labels_enabled:
             if params.label_source == "column":
                 assert params.label_column is not None
@@ -283,6 +322,10 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         xs.append(x_value)
         ys.append(y_value)
         sizes.append(size_value)
+        if params.x_error_column is not None:
+            x_errors.append(x_error_value)
+        if params.y_error_column is not None:
+            y_errors.append(y_error_value)
         if color_value_numeric is not None:
             colors_numeric.append(color_value_numeric)
         if color_value_categorical is not None:
@@ -307,6 +350,10 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         )
     if missing_labels:
         notes.append(f"{missing_labels} bubble(s) have no label.")
+    if invalid_x_error:
+        notes.append(f"{invalid_x_error} row(s) were skipped because of negative X error values.")
+    if invalid_y_error:
+        notes.append(f"{invalid_y_error} row(s) were skipped because of negative Y error values.")
 
     style = params.style
     figure = go.Figure()
@@ -443,6 +490,20 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                 "name": category,
                 "hovertemplate": hovertemplate,
             }
+            if params.x_error_column is not None:
+                trace_args["error_x"] = {
+                    "type": "data",
+                    "array": [x_errors[i] for i in indices],
+                    "visible": True,
+                    "color": style.color,
+                }
+            if params.y_error_column is not None:
+                trace_args["error_y"] = {
+                    "type": "data",
+                    "array": [y_errors[i] for i in indices],
+                    "visible": True,
+                    "color": style.color,
+                }
             if hover_details:
                 trace_args["customdata"] = [customdata_values[i] for i in indices]
             if labels_enabled:
@@ -472,6 +533,20 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
             "showlegend": False,
             "hovertemplate": hovertemplate,
         }
+        if params.x_error_column is not None:
+            trace_args["error_x"] = {
+                "type": "data",
+                "array": x_errors,
+                "visible": True,
+                "color": style.color,
+            }
+        if params.y_error_column is not None:
+            trace_args["error_y"] = {
+                "type": "data",
+                "array": y_errors,
+                "visible": True,
+                "color": style.color,
+            }
         if hover_details:
             trace_args["customdata"] = customdata_values
         if labels_enabled:

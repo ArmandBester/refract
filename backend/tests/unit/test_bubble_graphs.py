@@ -855,3 +855,38 @@ def test_bubble_graph_trend_line_on_log_axes() -> None:
     assert line["x"][-1] == pytest.approx(100.0)
     assert all(value > 0 for value in line["y"])
     assert "R² =" in result.figure.layout["annotations"][0]["text"]
+
+
+def test_bubble_graph_error_bars() -> None:
+    result = compute_bubble_graph(
+        _input(),
+        BubbleGraphParams(x_column=0, y_column=1, x_error_column=2, y_error_column=3),
+    )
+    trace = result.figure.data[0]
+    assert trace["error_x"]["array"] == [3.0, 6.0, 9.0, 12.0]
+    assert trace["error_y"]["array"] == [4.0, 5.0, 6.0, 7.0]
+    assert trace["error_x"]["visible"] is True
+    assert trace["error_y"]["visible"] is True
+
+
+def test_bubble_graph_negative_error_skips_row() -> None:
+    rows = [
+        ["1", "2", "-1", "4"],
+        ["2", "4", "3", "5"],
+    ]
+    data = _input(rows=rows)
+    result = compute_bubble_graph(data, BubbleGraphParams(x_column=0, y_column=1, x_error_column=2))
+    trace = result.figure.data[0]
+    assert trace["x"] == [2.0]
+    assert trace["y"] == [4.0]
+    assert any("negative X error" in note for note in result.notes)
+
+
+def test_bubble_graph_error_column_validation() -> None:
+    with pytest.raises(ValidationError, match="must be distinct"):
+        BubbleGraphParams(x_column=0, y_column=1, x_error_column=0)
+    with pytest.raises(GraphInputError, match="X error column index 99 is out of range"):
+        compute_bubble_graph(
+            _input(),
+            BubbleGraphParams(x_column=0, y_column=1, x_error_column=99),
+        )
