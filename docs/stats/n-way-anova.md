@@ -97,7 +97,9 @@ Covered cases:
 - Type I sums of squares depend on factor order. Refract uses the order of
   `factor_columns`; the frontend exposes the order with move controls.
 - Type II and Type III sums of squares are not available in this slice.
-- Partial eta squared is reported for each effect. Post-hoc tests are not included.
+- Partial eta squared is reported for each effect. Model-adjusted means with
+  confidence intervals are in the separate `n-way-anova-means` analysis. Post-hoc
+  comparisons are not included.
 
 ### Missing data and empty cells
 
@@ -112,6 +114,8 @@ Covered cases:
 
 ### Other limits
 
+- Model-adjusted means are computed by `n-way-anova-means`. See
+  `docs/stats/n-way-anova-means.md`.
 - Ordinary between-subjects ANOVA only. Repeated-measures and mixed models are
   separate analyses.
 - Each factor must have at least two levels. At least one complete row is required.

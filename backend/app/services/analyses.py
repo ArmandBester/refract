@@ -145,6 +145,11 @@ from app.stats.multiple_t import (
 )
 from app.stats.multiple_t_models import MultipleTColumn
 from app.stats.n_way_anova import compute_n_way_anova
+from app.stats.n_way_anova_means import (
+    NWayAnovaMeansResult,
+    compute_n_way_anova_means,
+)
+from app.stats.n_way_anova_means_models import NWayAnovaMeansParams
 from app.stats.n_way_anova_models import (
     NWayAnovaColumn,
     NWayAnovaInput,
@@ -968,6 +973,11 @@ def n_way_anova_table(table: DataTable, params: NWayAnovaParams) -> NWayAnovaRes
     return compute_n_way_anova(table_to_n_way_anova_input(table), params)
 
 
+def n_way_anova_means_table(table: DataTable, params: NWayAnovaMeansParams) -> NWayAnovaMeansResult:
+    """Run model-adjusted means after N-way ANOVA on a table snapshot."""
+    return compute_n_way_anova_means(table_to_n_way_anova_input(table), params)
+
+
 def table_to_repeated_measures_anova_input(
     table: DataTable,
 ) -> RepeatedMeasuresAnovaInput:
@@ -1448,6 +1458,7 @@ __all__ = [
     "friedman_table",
     "nemenyi_table",
     "n_way_anova_table",
+    "n_way_anova_means_table",
     "table_to_n_way_anova_input",
     "repeated_measures_anova_table",
     "repeated_measures_simple_effects_table",

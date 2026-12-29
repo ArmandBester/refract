@@ -4387,6 +4387,61 @@ export function computeNWayAnova(
   return runAnalysisJob<NWayAnovaResult>(tableId, "n-way-anova", params);
 }
 
+export type NWayAnovaMeansWeight = "proportional";
+
+export interface NWayAnovaMeansParams {
+  response_column: number;
+  factor_columns: number[];
+  margins: number[][];
+  confidence_level: number;
+  weights: NWayAnovaMeansWeight;
+}
+
+export interface NWayAnovaMeansFactor {
+  column_index: number;
+  column: string;
+  levels: string[];
+}
+
+export interface NWayAnovaAdjustedMean {
+  margin_index: number;
+  source: string;
+  factor_indices: number[];
+  level_indices: number[];
+  levels: string[];
+  available: boolean;
+  estimate: number | null;
+  standard_error: number | null;
+  df: number | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  note: string | null;
+}
+
+export interface NWayAnovaMeansResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: NWayAnovaMeansParams;
+  response_column: number;
+  response_title: string;
+  factors: NWayAnovaMeansFactor[];
+  n_rows_used: number;
+  n_rows_excluded: number;
+  residual_df: number;
+  residual_ms: number | null;
+  means: NWayAnovaAdjustedMean[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeNWayAnovaMeans(
+  tableId: number | string,
+  params: NWayAnovaMeansParams,
+): Promise<NWayAnovaMeansResult> {
+  return runAnalysisJob<NWayAnovaMeansResult>(tableId, "n-way-anova-means", params);
+}
+
 export type NonlinearCiMethod = "wald" | "profile";
 
 export type NonlinearRobustMethod = "none" | "rout";

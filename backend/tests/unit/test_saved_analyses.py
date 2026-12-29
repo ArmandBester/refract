@@ -21,6 +21,7 @@ EXPECTED_KEYS = {
     "dunn-posthoc",
     "two-way-anova",
     "n-way-anova",
+    "n-way-anova-means",
     "repeated-measures-anova",
     "repeated-measures-two-way-anova",
     "repeated-measures-simple-effects",
@@ -160,17 +161,19 @@ def test_input_fingerprint_ignores_unselected_columns_for_n_way_anova() -> None:
         ],
         rows=[["1", "a", "b", "5"], ["2", "a", "b", "6"]],
     )
-    params = {"response_column": 0, "factor_columns": [1, 2]}
-    original = input_fingerprint(table, "n-way-anova", params)
+    params = {"response_column": 0, "factor_columns": [1, 2], "margins": [[0], [0, 1]]}
+    for analysis_key in ("n-way-anova", "n-way-anova-means"):
+        original = input_fingerprint(table, analysis_key, params)
 
-    table.rows[0][3] = "500"
-    assert input_fingerprint(table, "n-way-anova", params) == original
+        table.rows[0][3] = "500"
+        assert input_fingerprint(table, analysis_key, params) == original
 
-    table.columns[3] = {"title": "Renamed", "role": "value", "group": None}
-    assert input_fingerprint(table, "n-way-anova", params) == original
+        table.columns[3] = {"title": "Renamed", "role": "value", "group": None}
+        assert input_fingerprint(table, analysis_key, params) == original
 
-    table.rows[0][1] = "changed"
-    assert input_fingerprint(table, "n-way-anova", params) != original
+        table.rows[0][1] = "changed"
+        assert input_fingerprint(table, analysis_key, params) != original
+        table.rows[0][1] = "a"
 
 
 def test_input_fingerprint_ignores_unrelated_column_for_two_group() -> None:

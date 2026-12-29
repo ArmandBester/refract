@@ -85,6 +85,10 @@ from app.stats.multiple_t import (
     MultipleTParams,
     MultipleTResult,
 )
+from app.stats.n_way_anova_means_models import (
+    NWayAnovaMeansParams,
+    NWayAnovaMeansResult,
+)
 from app.stats.n_way_anova_models import (
     NWayAnovaParams,
     NWayAnovaResult,
@@ -474,6 +478,21 @@ def n_way_anova_analysis(
 ) -> NWayAnovaResult:
     table = _get_owned_table(current_user, db, table_id)
     return _run_analysis(db, executor, table, "n-way-anova", params, NWayAnovaResult)
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/n-way-anova-means",
+    response_model=NWayAnovaMeansResult,
+)
+def n_way_anova_means_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    executor: AnalysisExecutorDep,
+    params: NWayAnovaMeansParams,
+) -> NWayAnovaMeansResult:
+    table = _get_owned_table(current_user, db, table_id)
+    return _run_analysis(db, executor, table, "n-way-anova-means", params, NWayAnovaMeansResult)
 
 
 @router.post(

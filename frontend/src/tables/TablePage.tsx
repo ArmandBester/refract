@@ -52,6 +52,7 @@ import VolcanoPanel from "./VolcanoPanel";
 import MultipleLinearRegressionPanel from "./MultipleLinearRegressionPanel";
 import LogisticRegressionPanel from "./LogisticRegressionPanel";
 import NAwayAnovaPanel from "./NAwayAnovaPanel";
+import NAwayAnovaMeansPanel from "./NAwayAnovaMeansPanel";
 import PcaPanel from "./PcaPanel";
 import GlobalNonlinearModelComparisonPanel from "./GlobalNonlinearModelComparisonPanel";
 import NonlinearModelComparisonPanel from "./NonlinearModelComparisonPanel";
@@ -276,6 +277,12 @@ export default function TablePage() {
           />
           <NAwayAnovaPanel
             key={`n-way-anova:${table.id}:${columnsSignature}`}
+            tableId={table.id}
+            revision={revision}
+            columns={currentColumns}
+          />
+          <NAwayAnovaMeansPanel
+            key={`n-way-anova-means:${table.id}:${columnsSignature}`}
             tableId={table.id}
             revision={revision}
             columns={currentColumns}
