@@ -44,8 +44,11 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 The backend distinguishes numeric and categorical color columns. Numeric color
 columns use a continuous Viridis colorscale with a color bar; categorical columns
 use a fixed palette with one legend entry per category. The selected point shape
-applies to all bubbles. Negative size values cause the row to be skipped. Rows with
-missing or non-numeric X or Y are skipped and reported in `result.notes`.
+applies to all bubbles. Hover text always shows X and Y; when a size column is
+selected it also shows that column's value, and when a color column is selected
+it also shows that column's value (the category for categorical colors). Negative
+size values cause the row to be skipped. Rows with missing or non-numeric X or Y
+are skipped and reported in `result.notes`.
 
 ## Frontend
 
@@ -56,8 +59,8 @@ Core/style settings persist per table on **Update graph** (ADR 0007).
 ## Validation
 
 - **Unit tests:** `backend/tests/unit/test_bubble_graphs.py` covers column selection,
-  size and color handling, categorical legend entries, point shape, skipped rows,
-  style application, and validation errors.
+  size and color handling, categorical legend entries, point shape, hover details,
+  skipped rows, style application, and validation errors.
 - **API tests:** `backend/tests/api/test_bubble_graphs.py` covers defaults and explicit
   param echo, recomputation after cell edits, 422 validation, non-Multiple-variables
   table rejection, 404 for missing tables, and multi-user owner scoping.

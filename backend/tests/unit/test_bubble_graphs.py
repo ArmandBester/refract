@@ -139,3 +139,29 @@ def test_bubble_graph_no_size_column() -> None:
     result = compute_bubble_graph(data, BubbleGraphParams(x_column=0, y_column=1))
     assert len(result.figure.data[0]["x"]) == 4
     assert len(result.figure.data[0]["marker"]["size"]) == 4
+    assert "customdata" not in result.figure.data[0]
+
+
+def test_bubble_graph_hover_details_numeric() -> None:
+    data = _input()
+    result = compute_bubble_graph(
+        data, BubbleGraphParams(x_column=0, y_column=1, size_column=2, color_column=3)
+    )
+    trace = result.figure.data[0]
+    assert "Size:" in trace["hovertemplate"]
+    assert "Color:" in trace["hovertemplate"]
+    assert trace["customdata"][0] == [3.0, 4.0]
+
+
+def test_bubble_graph_hover_details_categorical() -> None:
+    rows = [
+        ["1", "2", "3", "red"],
+        ["2", "4", "6", "blue"],
+    ]
+    data = _input(rows=rows)
+    result = compute_bubble_graph(
+        data, BubbleGraphParams(x_column=0, y_column=1, size_column=2, color_column=3)
+    )
+    trace = result.figure.data[0]
+    assert "Color: %{customdata[1]}" in trace["hovertemplate"]
+    assert trace["customdata"][0] == [3.0, "red"]

@@ -242,7 +242,8 @@ function BubbleGraphPanelContent({
           <p className="muted">
             Built on the server from selected table columns. X and Y set position,
             an optional column sets bubble size, and an optional column sets color.
-            Rows with missing or non-numeric X or Y are skipped.
+            Hover shows X, Y, and any selected size and color values. Rows with
+            missing or non-numeric X or Y are skipped.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Updating graph…</span>}

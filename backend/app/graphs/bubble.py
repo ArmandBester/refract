@@ -197,44 +197,67 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         "symbol": style.point_shape,
         "line": {"width": 0.5, "color": "#ffffff"},
     }
-    hovertemplate = (
-        f"{escape_text(x_title)}: %{{x}}<br>{escape_text(y_title)}: %{{y}}<extra></extra>"
-    )
+    hover_lines = [
+        f"{escape_text(x_title)}: %{{x}}",
+        f"{escape_text(y_title)}: %{{y}}",
+    ]
+    customdata_values: list[list[Any]] = [[] for _ in xs]
+    detail_count = 0
+    if params.size_column is not None:
+        size_title = _title(data.columns[params.size_column], params.size_column)
+        hover_lines.append(f"{escape_text(size_title)}: %{{customdata[{detail_count}]:.6g}}")
+        for index, size_value in enumerate(sizes):
+            customdata_values[index].append(size_value)
+        detail_count += 1
+    if params.color_column is not None:
+        color_title = _title(data.columns[params.color_column], params.color_column)
+        if color_is_numeric:
+            hover_lines.append(f"{escape_text(color_title)}: %{{customdata[{detail_count}]:.6g}}")
+            for index, color_value in enumerate(colors_numeric):
+                customdata_values[index].append(color_value)
+        else:
+            hover_lines.append(f"{escape_text(color_title)}: %{{customdata[{detail_count}]}}")
+            for index, color_text in enumerate(colors_categorical):
+                customdata_values[index].append(escape_text(color_text))
+        detail_count += 1
+    hovertemplate = "<br>".join(hover_lines) + "<extra></extra>"
 
     if categorical_colors is not None:
         for category, color in categorical_colors.items():
             indices = [i for i, value in enumerate(colors_categorical) if value == category]
-            figure.add_trace(
-                go.Scatter(
-                    x=[xs[i] for i in indices],
-                    y=[ys[i] for i in indices],
-                    mode="markers",
-                    marker={
-                        **base_marker,
-                        "size": [marker_sizes[i] for i in indices],
-                        "color": color,
-                    },
-                    name=category,
-                    hovertemplate=hovertemplate,
-                )
-            )
+            trace_args: dict[str, Any] = {
+                "x": [xs[i] for i in indices],
+                "y": [ys[i] for i in indices],
+                "mode": "markers",
+                "marker": {
+                    **base_marker,
+                    "size": [marker_sizes[i] for i in indices],
+                    "color": color,
+                },
+                "name": category,
+                "hovertemplate": hovertemplate,
+            }
+            if detail_count:
+                trace_args["customdata"] = [customdata_values[i] for i in indices]
+            figure.add_trace(go.Scatter(**trace_args))
     else:
         marker = {**base_marker, "size": marker_sizes, "color": marker_color}
         if colorbar_title is not None:
             marker["colorscale"] = "Viridis"
             marker["showscale"] = True
             marker["colorbar"] = {"title": {"text": colorbar_title}}
-        figure.add_trace(
-            go.Scatter(
-                x=xs,
-                y=ys,
-                mode="markers",
-                marker=marker,
-                name="",
-                showlegend=False,
-                hovertemplate=hovertemplate,
-            )
-        )
+        trace_args = {
+            "x": xs,
+            "y": ys,
+            "mode": "markers",
+            "marker": marker,
+            "name": "",
+            "showlegend": False,
+            "hovertemplate": hovertemplate,
+        }
+        if detail_count:
+            trace_args["customdata"] = customdata_values
+        figure.add_trace(go.Scatter(**trace_args))
     layout = continuous_layout(style, showlegend=categorical_colors is not None)
     payload = serialize_figure(figure, layout)
     return BubbleGraphResult(
