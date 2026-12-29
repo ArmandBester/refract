@@ -235,6 +235,8 @@ def test_bubble_graph_validation() -> None:
         BubbleGraphParams(size_range_min=5, size_range_max=5)
     with pytest.raises(ValidationError):
         BubbleGraphParams(label_overlap_mode="dodge")
+    with pytest.raises(ValidationError):
+        BubbleGraphParams(size_legend_position="middle")
     with pytest.raises(ValidationError, match="require label_column"):
         BubbleGraphParams(label_source="column")
     with pytest.raises(ValidationError, match="only used when"):
@@ -411,6 +413,53 @@ def test_bubble_graph_size_legend_with_numeric_color() -> None:
     assert result.figure.layout["xaxis"]["domain"] == [0.18, 1.0]
     assert result.figure.layout["xaxis2"]["domain"] == [0.0, 0.16]
     assert result.figure.layout["yaxis2"]["domain"] == [0.62, 0.95]
+
+
+def test_bubble_graph_size_legend_corner_positions() -> None:
+    data = _input()
+    bottom_right = compute_bubble_graph(
+        data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            size_column=2,
+            size_legend_position="bottom_right",
+        ),
+    ).figure.layout
+    assert bottom_right["xaxis"]["domain"] == [0.0, 0.82]
+    assert bottom_right["xaxis2"]["domain"] == [0.84, 1.0]
+    assert bottom_right["yaxis2"]["domain"] == [0.05, 0.38]
+    bottom_left = compute_bubble_graph(
+        data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            size_column=2,
+            size_legend_position="bottom_left",
+        ),
+    ).figure.layout
+    assert bottom_left["xaxis"]["domain"] == [0.18, 1.0]
+    assert bottom_left["xaxis2"]["domain"] == [0.0, 0.16]
+    assert bottom_left["yaxis2"]["domain"] == [0.05, 0.38]
+
+
+def test_bubble_graph_size_legend_right_corner_with_colorbar_moves_left() -> None:
+    data = _input()
+    result = compute_bubble_graph(
+        data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            size_column=2,
+            color_column=3,
+            size_legend_position="bottom_right",
+        ),
+    )
+    layout = result.figure.layout
+    assert layout["xaxis"]["domain"] == [0.18, 1.0]
+    assert layout["xaxis2"]["domain"] == [0.0, 0.16]
+    assert layout["yaxis2"]["domain"] == [0.05, 0.38]
+    assert any("Size legend moved to the left margin" in note for note in result.notes)
 
 
 def test_bubble_graph_labels_from_column() -> None:

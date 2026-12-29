@@ -4704,6 +4704,12 @@ export type BubbleAxisScale = "linear" | "log";
 export type BubbleLabelSource = "none" | "column" | "row" | "case";
 export type BubbleLabelPosition = "above" | "right" | "below" | "left";
 export type BubbleLabelOverlapMode = "show" | "stagger" | "hide";
+export type BubbleSizeLegendPosition =
+  | "auto"
+  | "top_left"
+  | "top_right"
+  | "bottom_left"
+  | "bottom_right";
 
 export interface BubbleGraphParams {
   x_column: number;
@@ -4711,6 +4717,7 @@ export interface BubbleGraphParams {
   size_column: number | null;
   color_column: number | null;
   show_size_legend: boolean;
+  size_legend_position: BubbleSizeLegendPosition;
   x_axis_scale: BubbleAxisScale;
   y_axis_scale: BubbleAxisScale;
   x_reference_lines: number[];

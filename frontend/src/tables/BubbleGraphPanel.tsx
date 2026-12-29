@@ -14,6 +14,7 @@ import {
   type BubbleLabelOverlapMode,
   type BubbleLabelPosition,
   type BubbleLabelSource,
+  type BubbleSizeLegendPosition,
   type ColumnSpec,
 } from "../api/client";
 import {
@@ -34,6 +35,7 @@ const DEFAULT_PARAMS: BubbleGraphParams = {
   size_column: null,
   color_column: null,
   show_size_legend: true,
+  size_legend_position: "auto",
   x_axis_scale: "linear",
   y_axis_scale: "linear",
   x_reference_lines: [],
@@ -229,6 +231,10 @@ function BubbleGraphPanelContent({
   const [showSizeLegend, setShowSizeLegend] = useState<boolean>(
     initialParams?.show_size_legend ?? true,
   );
+  const [sizeLegendPosition, setSizeLegendPosition] =
+    useState<BubbleSizeLegendPosition>(
+      initialParams?.size_legend_position ?? "auto",
+    );
   const [xAxisScale, setXAxisScale] = useState<BubbleAxisScale>(
     initialParams?.x_axis_scale ?? "linear",
   );
@@ -519,6 +525,7 @@ function BubbleGraphPanelContent({
       size_column: size,
       color_column: color,
       show_size_legend: showSizeLegend,
+      size_legend_position: sizeLegendPosition,
       x_axis_scale: xAxisScale,
       y_axis_scale: yAxisScale,
       x_reference_lines: parsedXReference.values,
@@ -579,6 +586,7 @@ function BubbleGraphPanelContent({
               : String(defaults.color_column),
           );
           setShowSizeLegend(defaults.show_size_legend);
+          setSizeLegendPosition(defaults.size_legend_position);
           setXAxisScale(defaults.x_axis_scale);
           setYAxisScale(defaults.y_axis_scale);
           setXReferenceLines(defaults.x_reference_lines.join(", "));
@@ -713,6 +721,26 @@ function BubbleGraphPanelContent({
               />{" "}
               Show size legend
             </label>
+          </div>
+          <div>
+            <label htmlFor="bubble-size-legend-position">
+              Size legend position
+            </label>
+            <select
+              id="bubble-size-legend-position"
+              value={sizeLegendPosition}
+              onChange={(event) =>
+                setSizeLegendPosition(
+                  event.target.value as BubbleSizeLegendPosition,
+                )
+              }
+            >
+              <option value="auto">Automatic</option>
+              <option value="top_left">Top left</option>
+              <option value="top_right">Top right</option>
+              <option value="bottom_left">Bottom left</option>
+              <option value="bottom_right">Bottom right</option>
+            </select>
           </div>
         </div>
 

@@ -503,7 +503,15 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
             )
         )
         has_colorbar = categorical_colors is None and params.color_column is not None
-        if has_colorbar:
+        corner: str = params.size_legend_position
+        if corner == "auto":
+            corner = "top_left" if has_colorbar else "top_right"
+        elif has_colorbar and corner.endswith("_right"):
+            corner = corner.removesuffix("_right") + "_left"
+            notes.append(
+                "Size legend moved to the left margin because the colorbar uses the right margin."
+            )
+        if corner.endswith("_left"):
             layout.setdefault("xaxis", {})["domain"] = [0.18, 1.0]
             layout["xaxis2"] = {
                 "domain": [0.0, 0.16],
@@ -521,8 +529,9 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                 "fixedrange": True,
                 "anchor": "x2",
             }
+        y_bottom = 0.62 if corner.startswith("top_") else 0.05
         layout["yaxis2"] = {
-            "domain": [0.62, 0.95],
+            "domain": [y_bottom, y_bottom + 0.33],
             "range": [-1.0, 1.0],
             "visible": False,
             "fixedrange": True,

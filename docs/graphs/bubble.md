@@ -26,6 +26,7 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `size_column` | `null` | column index in range, distinct, or `null` | Column used for bubble size |
 | `color_column` | `null` | column index in range, distinct, or `null` | Column used for bubble color |
 | `show_size_legend` | `true` | boolean | Show reference bubbles for the size column when a size column is selected |
+| `size_legend_position` | `"auto"` | `auto`, `top_left`, `top_right`, `bottom_left`, `bottom_right` | Corner for the size legend; `auto` puts it top-left with a colorbar and top-right otherwise |
 | `x_axis_scale` | `"linear"` | `linear`, `log` | Scale for the x axis |
 | `y_axis_scale` | `"linear"` | `linear`, `log` | Scale for the y axis |
 | `x_reference_lines` | `[]` | up to 10 finite, unique numbers; positive on log scale | Vertical reference lines at these x values |
@@ -106,14 +107,17 @@ clearing the label source or column. `label_column` must be `null` unless
 `label_source` is `column`.
 
 When `show_size_legend` is true and a size column is selected, the figure shows
-a size legend in the top-right corner. It uses reference bubbles for the minimum,
-median, and maximum plotted size values (fewer when values repeat), with the
-value below each bubble. The reference bubbles use the same square-root size
-scale and point shape as the data bubbles, and their diameter matches the data
-bubbles that have the same size value. The legend uses `style.color` and does not
-show hover text. The legend has no effect when no size column is selected. When
-the color column uses a continuous scale, the size legend moves to the top-left
-corner so it does not overlap the colorbar on the right.
+a size legend in the corner set by `size_legend_position`. `auto` puts it in the
+top-right corner, or in the top-left corner when the color column uses a
+continuous scale. The legend uses reference bubbles for the minimum, median, and
+maximum plotted size values (fewer when values repeat), with the value below each
+bubble. The reference bubbles use the same square-root size scale and point shape
+as the data bubbles, and their diameter matches the data bubbles that have the
+same size value. The legend uses `style.color` and does not show hover text. The
+legend has no effect when no size column is selected. A continuous colorbar uses
+the right margin, so a right-side choice (`top_right` or `bottom_right`) moves
+the legend to the left margin in the same top or bottom half and adds a note to
+`result.notes`.
 
 ## Frontend
 
@@ -124,8 +128,8 @@ It offers x and y column pickers, optional size and color column pickers, a
 fields, bubble minimum and maximum size, bubble opacity, outline color and width,
 optional size range minimum and maximum, color palette, comma-separated category
 order and `name=#rrggbb` category color fields, optional color minimum and maximum,
-a colorbar title field, point label source, label column, placement, and overlap
-controls, and the shared style controls. Core/style
+a colorbar title field, point label source, label column, placement, overlap,
+and size legend position controls, and the shared style controls. Core/style
 settings persist per table on **Update graph** (ADR 0007).
 
 ## Validation
@@ -134,7 +138,8 @@ settings persist per table on **Update graph** (ADR 0007).
   axis scales and reference lines, log-axis row skipping, size controls, bubble
   opacity and outline controls, zero-size skipping, size and color handling, color
   palette, category order and colors, fixed range, colorbar title, point labels
-  from a column, row numbers, case labels, label overlap handling, categorical legend entries, size
+  from a column, row numbers, case labels, label overlap handling, size legend
+  corner positions and colorbar movement, categorical legend entries, size
   legend reference bubbles, point shape, hover details, skipped rows, style
   application, and validation errors.
 - **API tests:** `backend/tests/api/test_bubble_graphs.py` covers defaults and explicit
@@ -153,8 +158,9 @@ settings persist per table on **Update graph** (ADR 0007).
 - The size legend shows up to three reference values (minimum, median, maximum).
   It uses a hidden inset axis with reference bubbles sized on the same square-root
   scale as the data bubbles. The main plot is narrowed to leave room for it. The
-  legend sits in the right margin, or in the left margin when a numeric colorbar
-  is shown.
+  legend sits in the chosen corner. `auto` uses the right margin, or the left
+  margin when a numeric colorbar is shown. A right-side choice also uses the left
+  margin when a numeric colorbar is shown.
 - Core/style settings persist per table on **Update graph** (ADR 0007).
 - PNG/SVG/PDF export and per-table saved export defaults are available via the export
   controls and `/graphs/bubble/export`; see `docs/graphs/export.md`.

@@ -33,6 +33,9 @@ class BubbleGraphParams(BaseModel):
     size_column: int | None = Field(default=None, ge=0)
     color_column: int | None = Field(default=None, ge=0)
     show_size_legend: bool = True
+    size_legend_position: Literal[
+        "auto", "top_left", "top_right", "bottom_left", "bottom_right"
+    ] = "auto"
     x_axis_scale: Literal["linear", "log"] = "linear"
     y_axis_scale: Literal["linear", "log"] = "linear"
     x_reference_lines: list[float] = Field(default_factory=list, max_length=10)

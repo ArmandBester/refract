@@ -2830,3 +2830,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Bubble plot label overlap handling. Added label_overlap_mode show/stagger/hide with staggered placements and hidden labels, frontend selector, tests, and docs.
 
 - Review: Simplified bubble label position cycling into one loop, added a single-trace stagger unit test, and recorded in the docs that local preview confirmed show, stagger, and hide change the rendered labels.
+
+- Slice: Bubble size legend corner control. Added explicit size_legend_position with auto, top-left, top-right, bottom-left, and bottom-right choices, a note when a right-side choice moves left for a continuous colorbar, frontend selector, backend tests, and docs.

@@ -75,7 +75,8 @@ and Grouped table graphs.
     means analysis and optional Holm comparison brackets from the validated
     comparisons analysis for the plotted margin.
   - `BubbleGraphParams` for Multiple variables tables (`x_column`, `y_column`,
-    optional `size_column`, optional `color_column`, `show_size_legend`, and nested
+    optional `size_column`, optional `color_column`, `show_size_legend`,
+    `size_legend_position`, and nested
     `BubbleGraphStyle` with `X`/`Y` axis-title defaults). The graph plots one marker
     trace with position from X/Y, size scaled by square root, and color from a
     continuous or categorical color column. When a size column is selected, an
