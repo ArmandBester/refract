@@ -38,10 +38,11 @@ Every option is echoed in the result.
   Only significant comparisons are drawn when `only_significant_brackets` is true.
   Comparison indices are mapped by margin level indices, not by list position, so
   interaction margins and emmeans ordering stay aligned.
-- Unavailable comparisons and comparisons involving unplotted means are skipped
-  with notes. More than 100 brackets returns HTTP 422; select only significant
-  brackets or a smaller margin. Bracket shapes and annotations raise the y-axis
-  range so labels stay visible.
+- Unavailable comparisons, comparisons without a finite Holm-adjusted p-value, and
+  comparisons involving unplotted means are skipped with notes. The graph does not
+  fall back to raw p-values. More than 100 brackets returns HTTP 422; select only
+  significant brackets or a smaller margin. Bracket shapes and annotations raise
+  the y-axis range so labels stay visible.
 - Result includes `response_title`, `factors`, `margin_source`, plotted
   `categories`, `brackets`, `notes`, and the echoed `params`.
 
@@ -71,6 +72,8 @@ variables tables have no other graph family. Export defaults use the shared
 
 ## Known differences and limits
 
+- A table needs at least one response column and two factor columns. With fewer
+  than 3 columns, the graph panel starts blank and reset keeps it blank.
 - One margin per graph. Use separate graph settings to plot another main effect or
   interaction.
 - Brackets compare all unordered pairs of level combinations of the plotted margin.

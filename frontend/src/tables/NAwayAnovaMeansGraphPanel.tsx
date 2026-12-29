@@ -9,20 +9,27 @@ import {
   getNWayAnovaMeansGraphSettings,
   saveNWayAnovaMeansGraphSettings,
   type ColumnSpec,
-  type GraphStyle,
   type NWayAnovaMeansGraphParams,
 } from "../api/client";
 import {
-  confidencePercentDraft,
   DEFAULT_N_WAY_ANOVA_MEANS_STYLE,
   errorMessage,
   parseGraphStyleDraft,
   styleToDraft,
-  type GraphStyleDraft,
 } from "./graphDefaults";
 import GraphExportControls from "./GraphExportControls";
 import GraphStyleControls from "./GraphStyleControls";
 import PlotlyChart from "./PlotlyChart";
+import {
+  DEFAULT_N_WAY_ANOVA_MEANS_GRAPH_PARAMS,
+  columnTitle,
+  draftFromParams,
+  marginKeyForOption,
+  marginLabel,
+  marginOptions,
+  retainMarginKey,
+  type GraphDraft,
+} from "./nWayAnovaMeansGraphDraft";
 
 const SETTINGS_FALLBACK =
   "Saved N-way ANOVA adjusted-mean graph settings could not be loaded; using defaults.";
@@ -31,65 +38,9 @@ const SETTINGS_SAVE_FALLBACK =
 const SETTINGS_RESET_FALLBACK =
   "The N-way ANOVA adjusted-mean graph settings could not be reset to defaults.";
 
-function columnTitle(columns: ColumnSpec[], index: number): string {
-  const title = columns[index]?.title.trim();
-  return title || `Column ${index + 1}`;
-}
-
 function graphErrorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   return "N-way ANOVA adjusted-mean graph could not be computed.";
-}
-
-function marginOptions(factorCount: number): number[][] {
-  const options: number[][] = [];
-  for (let mask = 1; mask < 1 << factorCount; mask += 1) {
-    const option: number[] = [];
-    for (let position = 0; position < factorCount; position += 1) {
-      if ((mask & (1 << position)) !== 0) option.push(position);
-    }
-    options.push(option);
-  }
-  return options.sort((left, right) => {
-    if (left.length !== right.length) return left.length - right.length;
-    for (let index = 0; index < left.length; index += 1) {
-      if (left[index] !== right[index]) return left[index] - right[index];
-    }
-    return 0;
-  });
-}
-
-function marginColumnKey(columnIndices: number[]): string {
-  return [...columnIndices].sort((left, right) => left - right).join(",");
-}
-
-function marginKeyForOption(option: number[], factorIndices: number[]): string {
-  return marginColumnKey(option.map((position) => factorIndices[position]));
-}
-
-function marginLabel(
-  option: number[],
-  columns: ColumnSpec[],
-  factorIndices: number[],
-): string {
-  return option.map((position) => columnTitle(columns, factorIndices[position])).join(" x ");
-}
-
-function defaultParams(columns: ColumnSpec[]): NWayAnovaMeansGraphParams | null {
-  if (columns.length < 3) return null;
-  return {
-    analysis: {
-      response_column: 0,
-      factor_columns: [1, 2],
-      margins: [[0]],
-      confidence_level: 0.95,
-      weights: "proportional",
-    },
-    show_comparison_brackets: false,
-    only_significant_brackets: true,
-    alpha: 0.05,
-    style: DEFAULT_N_WAY_ANOVA_MEANS_STYLE,
-  };
 }
 
 export default function NAwayAnovaMeansGraphPanel({
@@ -116,7 +67,11 @@ export default function NAwayAnovaMeansGraphPanel({
   }
 
   const savedParams = settingsQuery.data?.saved ? settingsQuery.data.params : null;
-  const initialParams = savedParams ?? defaultParams(columns);
+  const initialParams =
+    savedParams ??
+    (columns.length >= 3
+      ? (settingsQuery.data?.params ?? DEFAULT_N_WAY_ANOVA_MEANS_GRAPH_PARAMS)
+      : null);
   return (
     <NAwayAnovaMeansGraphPanelContent
       key={tableId}
@@ -145,31 +100,7 @@ function NAwayAnovaMeansGraphPanelContent({
   settingsLoadError: string | null;
 }) {
   const queryClient = useQueryClient();
-  const initialFactors = initialParams ? [...initialParams.analysis.factor_columns] : [];
-  const [responseIndex, setResponseIndex] = useState(
-    initialParams ? String(initialParams.analysis.response_column) : "",
-  );
-  const [factorIndices, setFactorIndices] = useState<number[]>(initialFactors);
-  const [selectedMarginKey, setSelectedMarginKey] = useState(() =>
-    initialParams && initialFactors.length > 0
-      ? marginKeyForOption(initialParams.analysis.margins[0], initialFactors)
-      : "",
-  );
-  const [confidenceDraft, setConfidenceDraft] = useState(
-    initialParams ? confidencePercentDraft(initialParams.analysis.confidence_level) : "95",
-  );
-  const [showBracketsDraft, setShowBracketsDraft] = useState(
-    initialParams?.show_comparison_brackets ?? false,
-  );
-  const [onlySignificantDraft, setOnlySignificantDraft] = useState(
-    initialParams?.only_significant_brackets ?? true,
-  );
-  const [alphaDraft, setAlphaDraft] = useState(
-    initialParams ? String(initialParams.alpha) : "0.05",
-  );
-  const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
-    styleToDraft(initialParams?.style ?? DEFAULT_N_WAY_ANOVA_MEANS_STYLE),
-  );
+  const [draft, setDraft] = useState<GraphDraft>(() => draftFromParams(initialParams));
   const [applied, setApplied] = useState<NWayAnovaMeansGraphParams | null>(initialParams);
   const [formError, setFormError] = useState<string | null>(null);
   const [settingsError, setSettingsError] = useState<string | null>(null);
@@ -182,6 +113,16 @@ function NAwayAnovaMeansGraphPanelContent({
     enabled: applied !== null,
   });
   const data = resultQuery.data;
+  const {
+    responseIndex,
+    factorIndices,
+    selectedMarginKey,
+    confidenceDraft,
+    showBracketsDraft,
+    onlySignificantDraft,
+    alphaDraft,
+    styleDraft,
+  } = draft;
   const responseColumn = responseIndex === "" ? null : Number(responseIndex);
   const options = factorIndices.length >= 2 ? marginOptions(factorIndices.length) : [];
   const marginOption =
@@ -194,13 +135,16 @@ function NAwayAnovaMeansGraphPanelContent({
     ? marginKeyForOption(marginOption, factorIndices)
     : "";
 
+  const updateDraft = (patch: Partial<GraphDraft>) => {
+    setDraft((current) => ({ ...current, ...patch }));
+  };
+
   const updateFactorIndices = (next: number[]) => {
-    setFactorIndices(next);
-    setSelectedMarginKey((current) => {
-      if (!current) return current;
-      const needed = current.split(",").map(Number);
-      return needed.every((columnIndex) => next.includes(columnIndex)) ? current : "";
-    });
+    setDraft((current) => ({
+      ...current,
+      factorIndices: next,
+      selectedMarginKey: retainMarginKey(current.selectedMarginKey, next),
+    }));
   };
 
   const toggleFactor = (index: number) => {
@@ -219,10 +163,18 @@ function NAwayAnovaMeansGraphPanelContent({
   };
 
   const changeResponse = (value: string) => {
-    setResponseIndex(value);
-    if (value === "") return;
-    const response = Number(value);
-    updateFactorIndices(factorIndices.filter((index) => index !== response));
+    setDraft((current) => {
+      const nextFactors =
+        value === ""
+          ? current.factorIndices
+          : current.factorIndices.filter((index) => index !== Number(value));
+      return {
+        ...current,
+        responseIndex: value,
+        factorIndices: nextFactors,
+        selectedMarginKey: retainMarginKey(current.selectedMarginKey, nextFactors),
+      };
+    });
   };
 
   const applyParams = (event: FormEvent) => {
@@ -269,9 +221,9 @@ function NAwayAnovaMeansGraphPanelContent({
       show_comparison_brackets: showBracketsDraft,
       only_significant_brackets: onlySignificantDraft,
       alpha,
-      style: parsedStyle.style as GraphStyle,
+      style: parsedStyle.style,
     };
-    setSelectedMarginKey(marginKeyForOption(marginOption, factorIndices));
+    updateDraft({ selectedMarginKey: marginKeyForOption(marginOption, factorIndices) });
     setFormError(null);
     setSettingsError(null);
     setApplied(nextParams);
@@ -294,18 +246,8 @@ function NAwayAnovaMeansGraphPanelContent({
     setResettingSettings(true);
     void clearNWayAnovaMeansGraphSettings(tableId)
       .then((cleared) => {
-        const defaults = cleared.params;
-        const defaultFactors = defaults.analysis.factor_columns;
-        setResponseIndex(String(defaults.analysis.response_column));
-        setFactorIndices(defaultFactors);
-        setSelectedMarginKey(
-          marginKeyForOption(defaults.analysis.margins[0], defaultFactors),
-        );
-        setConfidenceDraft(confidencePercentDraft(defaults.analysis.confidence_level));
-        setShowBracketsDraft(defaults.show_comparison_brackets);
-        setOnlySignificantDraft(defaults.only_significant_brackets);
-        setAlphaDraft(String(defaults.alpha));
-        setStyleDraft(styleToDraft(defaults.style));
+        const defaults = columns.length >= 3 ? cleared.params : null;
+        setDraft(draftFromParams(defaults));
         setApplied(defaults);
         queryClient.setQueryData(["n-way-anova-means-graph-settings", tableId], cleared);
       })
@@ -315,10 +257,6 @@ function NAwayAnovaMeansGraphPanelContent({
       .finally(() => {
         setResettingSettings(false);
       });
-  };
-
-  const resetStyle = () => {
-    setStyleDraft(styleToDraft(DEFAULT_N_WAY_ANOVA_MEANS_STYLE));
   };
 
   return (
@@ -366,7 +304,7 @@ function NAwayAnovaMeansGraphPanelContent({
               max="99.99"
               step="any"
               value={confidenceDraft}
-              onChange={(event) => setConfidenceDraft(event.target.value)}
+              onChange={(event) => updateDraft({ confidenceDraft: event.target.value })}
             />
           </div>
           <div>
@@ -375,7 +313,7 @@ function NAwayAnovaMeansGraphPanelContent({
               id="n-way-anova-means-graph-margin"
               value={marginSelectValue}
               disabled={options.length === 0}
-              onChange={(event) => setSelectedMarginKey(event.target.value)}
+              onChange={(event) => updateDraft({ selectedMarginKey: event.target.value })}
             >
               {options.length === 0 && <option value="">Choose two factors first</option>}
               {options.map((option) => {
@@ -453,7 +391,9 @@ function NAwayAnovaMeansGraphPanelContent({
                   id="n-way-anova-means-graph-brackets"
                   type="checkbox"
                   checked={showBracketsDraft}
-                  onChange={(event) => setShowBracketsDraft(event.target.checked)}
+                  onChange={(event) =>
+                    updateDraft({ showBracketsDraft: event.target.checked })
+                  }
                 />{" "}
                 Show comparison brackets
               </label>
@@ -468,7 +408,9 @@ function NAwayAnovaMeansGraphPanelContent({
                   type="checkbox"
                   checked={onlySignificantDraft}
                   disabled={!showBracketsDraft}
-                  onChange={(event) => setOnlySignificantDraft(event.target.checked)}
+                  onChange={(event) =>
+                    updateDraft({ onlySignificantDraft: event.target.checked })
+                  }
                 />{" "}
                 Only significant comparisons
               </label>
@@ -483,7 +425,7 @@ function NAwayAnovaMeansGraphPanelContent({
                 step="any"
                 value={alphaDraft}
                 disabled={!showBracketsDraft}
-                onChange={(event) => setAlphaDraft(event.target.value)}
+                onChange={(event) => updateDraft({ alphaDraft: event.target.value })}
               />
             </div>
           </div>
@@ -497,8 +439,10 @@ function NAwayAnovaMeansGraphPanelContent({
         <GraphStyleControls
           idPrefix="n-way-anova-means-graph"
           draft={styleDraft}
-          onChange={setStyleDraft}
-          onReset={resetStyle}
+          onChange={(next) => updateDraft({ styleDraft: next })}
+          onReset={() =>
+            updateDraft({ styleDraft: styleToDraft(DEFAULT_N_WAY_ANOVA_MEANS_STYLE) })
+          }
           showPointControls
           xTitleLabel="Category axis title"
           yTitleLabel="Mean axis title"

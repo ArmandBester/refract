@@ -25,16 +25,20 @@ from app.stats.n_way_anova_means_models import NWayAnovaAdjustedMean, NWayAnovaM
 __all__ = ["compute_n_way_anova_means_graph"]
 
 
-def _is_plottable(mean: NWayAnovaAdjustedMean) -> bool:
-    return (
-        mean.available
-        and mean.estimate is not None
-        and mean.ci_lower is not None
-        and mean.ci_upper is not None
-        and math.isfinite(mean.estimate)
-        and math.isfinite(mean.ci_lower)
-        and math.isfinite(mean.ci_upper)
-    )
+def _point_values(mean: NWayAnovaAdjustedMean) -> tuple[float, float, float] | None:
+    if (
+        not mean.available
+        or mean.estimate is None
+        or mean.ci_lower is None
+        or mean.ci_upper is None
+    ):
+        return None
+    estimate = float(mean.estimate)
+    lower = float(mean.ci_lower)
+    upper = float(mean.ci_upper)
+    if not (math.isfinite(estimate) and math.isfinite(lower) and math.isfinite(upper)):
+        return None
+    return estimate, lower, upper
 
 
 def _bracket_list(
@@ -47,21 +51,19 @@ def _bracket_list(
     unavailable = 0
     skipped = 0
     any_available = False
+    met_alpha = False
     for comparison in comparisons.comparisons:
         if not comparison.available:
             unavailable += 1
             continue
         any_available = True
-        p_value = (
-            comparison.p_value_adjusted
-            if comparison.p_value_adjusted is not None
-            else comparison.p_value
-        )
-        if p_value is None:
+        p_value = comparison.p_value_adjusted
+        if p_value is None or not math.isfinite(p_value):
             unavailable += 1
             continue
         if params.only_significant_brackets and p_value >= params.alpha:
             continue
+        met_alpha = True
         first = positions.get(tuple(comparison.margin_level_indices_a))
         second = positions.get(tuple(comparison.margin_level_indices_b))
         if first is None or second is None:
@@ -88,7 +90,7 @@ def _bracket_list(
         notes.append(
             f"{skipped} comparison(s) were skipped because an adjusted mean was not plotted."
         )
-    if not brackets and params.only_significant_brackets and any_available:
+    if not brackets and params.only_significant_brackets and any_available and not met_alpha:
         notes.append(
             f"No Holm-adjusted comparison met alpha {params.alpha:g}, so no brackets were drawn."
         )
@@ -104,17 +106,24 @@ def compute_n_way_anova_means_graph(
     """Build a point-and-error plot of adjusted means with optional Holm brackets."""
     style = params.style
     notes: list[str] = []
-    selected_means = [mean for mean in analysis.means if mean.margin_index == 0]
-    available_means = [mean for mean in selected_means if _is_plottable(mean)]
-    unavailable = len(selected_means) - len(available_means)
+    plottable: list[tuple[NWayAnovaAdjustedMean, tuple[float, float, float]]] = []
+    selected_count = 0
+    for mean in analysis.means:
+        if mean.margin_index != 0:
+            continue
+        selected_count += 1
+        values = _point_values(mean)
+        if values is not None:
+            plottable.append((mean, values))
+    unavailable = selected_count - len(plottable)
     if unavailable:
         notes.append(f"{unavailable} non-estimable adjusted mean(s) were not plotted.")
-    if not available_means:
+    if not plottable:
         notes.append("No model-adjusted means could be plotted for the selected margin.")
 
     positions: dict[tuple[int, ...], int] = {}
     categories: list[str] = []
-    for index, mean in enumerate(available_means):
+    for index, (mean, _values) in enumerate(plottable):
         positions[tuple(mean.level_indices)] = index
         categories.append(" / ".join(mean.levels))
 
@@ -126,10 +135,10 @@ def compute_n_way_anova_means_graph(
 
     figure = go.Figure()
     bracket_render = None
-    if available_means:
-        estimates = [float(mean.estimate or 0.0) for mean in available_means]
-        ci_lowers = [float(mean.ci_lower or 0.0) for mean in available_means]
-        ci_uppers = [float(mean.ci_upper or 0.0) for mean in available_means]
+    if plottable:
+        estimates = [values[0] for _mean, values in plottable]
+        ci_lowers = [values[1] for _mean, values in plottable]
+        ci_uppers = [values[2] for _mean, values in plottable]
         upper_errors = [
             upper - estimate for upper, estimate in zip(ci_uppers, estimates, strict=True)
         ]
@@ -139,7 +148,7 @@ def compute_n_way_anova_means_graph(
         confidence_percent = f"{float(params.analysis.confidence_level) * 100:g}%"
         figure.add_trace(
             go.Scatter(
-                x=[float(index) for index in range(len(available_means))],
+                x=[float(index) for index in range(len(plottable))],
                 y=estimates,
                 mode="markers",
                 showlegend=False,

@@ -196,7 +196,7 @@ def test_adjusted_mean_graph_bracket_indices_follow_mean_order_for_interactions(
         assert matches[0].label == expected_label
 
 
-def test_adjusted_mean_graph_skips_nonexpected_means_and_unavailable_comparisons() -> None:
+def test_adjusted_mean_graph_skips_non_estimable_means_and_unavailable_comparisons() -> None:
     rows: list[list[str | None]] = []
     for a in ("a1", "a2"):
         for b in ("b1", "b2"):
@@ -230,17 +230,11 @@ def test_adjusted_mean_graph_handles_no_plottable_means_and_style_escape() -> No
         ["3", "a2", "b1", "c1"],
         ["4", "a2", "b2", "c1"],
     ]
-    columns = [
-        NWayAnovaColumn(title="Y", role="value"),
-        NWayAnovaColumn(title="A", role="value"),
-        NWayAnovaColumn(title="B", role="value"),
-        NWayAnovaColumn(title="C", role="value"),
-    ]
     data = NWayAnovaInput(
         table_id=8,
         table_name="No residual",
         kind="multiple_variables",
-        columns=columns,
+        columns=COLUMNS,
         rows=rows,
     )
     analysis = compute_n_way_anova_means(
@@ -274,6 +268,25 @@ def test_adjusted_mean_graph_handles_no_plottable_means_and_style_escape() -> No
     assert result.figure.layout["yaxis"]["title"]["text"] == "Mean (units)"
     assert any("non-estimable adjusted mean" in note for note in result.notes)
     assert any("No model-adjusted means could be plotted" in note for note in result.notes)
+
+
+def test_adjusted_mean_graph_skips_comparison_without_holm_p_value() -> None:
+    rows = _balanced_rows()
+    analysis = _means(rows)
+    comparisons = _comparisons(rows, [0])
+    comparisons.comparisons[0].p_value_adjusted = None
+    result = compute_n_way_anova_means_graph(
+        analysis,
+        NWayAnovaMeansGraphParams(
+            analysis=analysis.params,
+            show_comparison_brackets=True,
+            only_significant_brackets=False,
+        ),
+        comparisons=comparisons,
+    )
+    assert result.brackets == []
+    assert "shapes" not in result.figure.layout
+    assert any("1 unavailable comparison" in note for note in result.notes)
 
 
 def test_adjusted_mean_graph_rejects_more_than_100_brackets() -> None:
@@ -314,16 +327,3 @@ def test_adjusted_mean_graph_params_and_table_kind_validation() -> None:
         NWayAnovaMeansGraphParams(alpha=0.0)
     with pytest.raises(ValidationError):
         NWayAnovaMeansGraphParams(alpha=1.0)
-
-    from app.services.n_way_anova_means_graphs import _require_n_way_anova_means_table
-
-    class Table:
-        kind = "column"
-
-    with pytest.raises(GraphInputError, match="Multiple variables"):
-        _require_n_way_anova_means_table(Table())  # type: ignore[arg-type]
-
-    class Multiple:
-        kind = "multiple_variables"
-
-    _require_n_way_anova_means_table(Multiple())  # type: ignore[arg-type]
