@@ -54,6 +54,10 @@ def test_bubble_graph_defaults(app_factory) -> None:
         assert result["params"]["size_column"] is None
         assert result["params"]["color_column"] is None
         assert result["params"]["show_size_legend"] is True
+        assert result["params"]["x_axis_scale"] == "linear"
+        assert result["params"]["y_axis_scale"] == "linear"
+        assert result["params"]["x_reference_lines"] == []
+        assert result["params"]["y_reference_lines"] == []
         assert result["params"]["bubble_min_size"] == 4.0
         assert result["params"]["bubble_max_size"] == 50.0
         assert result["params"]["bubble_opacity"] == 0.7
@@ -132,6 +136,10 @@ def test_bubble_graph_settings_export_and_roundtrip(app_factory, monkeypatch) ->
             "size_column": 2,
             "color_column": None,
             "show_size_legend": False,
+            "x_axis_scale": "log",
+            "y_axis_scale": "linear",
+            "x_reference_lines": [2.5],
+            "y_reference_lines": [0],
             "bubble_min_size": 10,
             "bubble_max_size": 40,
             "bubble_opacity": 0.4,

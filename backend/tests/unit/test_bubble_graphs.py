@@ -65,6 +65,9 @@ def test_bubble_graph_draws_markers() -> None:
     assert result.figure.layout["title"]["text"] == "&lt;Bubble&gt;"
     assert result.figure.layout["xaxis"]["title"]["text"] == "X axis"
     assert result.figure.layout["yaxis"]["title"]["text"] == "Y axis"
+    assert result.figure.layout["xaxis"]["type"] == "linear"
+    assert result.figure.layout["yaxis"]["type"] == "linear"
+    assert "shapes" not in result.figure.layout
     legend = result.figure.data[1]
     assert legend["mode"] == "markers+text"
     assert legend["xaxis"] == "x2"
@@ -174,6 +177,12 @@ def test_bubble_graph_validation() -> None:
         BubbleGraphParams(colorbar_title="x" * 201)
     with pytest.raises(ValidationError, match="Minimum bubble size must be less"):
         BubbleGraphParams(bubble_min_size=20, bubble_max_size=20)
+    with pytest.raises(ValidationError, match="positive on a log scale"):
+        BubbleGraphParams(y_axis_scale="log", y_reference_lines=[0])
+    with pytest.raises(ValidationError, match="must be unique"):
+        BubbleGraphParams(x_reference_lines=[1, 1])
+    with pytest.raises(ValidationError, match="must be finite numbers"):
+        BubbleGraphParams(x_reference_lines=[float("nan")])
     with pytest.raises(ValidationError):
         BubbleGraphParams(bubble_opacity=1.1)
     with pytest.raises(ValidationError):
@@ -258,6 +267,50 @@ def test_bubble_graph_skips_zero_size_with_note() -> None:
     assert trace["x"] == [2.0, 4.0]
     assert trace["marker"]["size"] == pytest.approx([36.5269, 50.0], abs=1e-3)
     assert any("2 row(s) were skipped because of zero size values" in note for note in result.notes)
+
+
+def test_bubble_graph_log_axes_and_reference_lines() -> None:
+    data = _input()
+    result = compute_bubble_graph(
+        data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            x_axis_scale="log",
+            y_axis_scale="log",
+            x_reference_lines=[2.5],
+            y_reference_lines=[4.0],
+        ),
+    )
+    layout = result.figure.layout
+    assert layout["xaxis"]["type"] == "log"
+    assert layout["yaxis"]["type"] == "log"
+    shapes = layout["shapes"]
+    assert len(shapes) == 2
+    assert shapes[0]["xref"] == "x"
+    assert shapes[0]["x0"] == 2.5
+    assert shapes[0]["x1"] == 2.5
+    assert shapes[0]["line"]["dash"] == "dash"
+    assert shapes[1]["yref"] == "y"
+    assert shapes[1]["y0"] == 4.0
+    assert shapes[1]["y1"] == 4.0
+    assert [item["text"] for item in layout["annotations"]] == ["2.5", "4"]
+
+
+def test_bubble_graph_log_axes_skip_nonpositive_rows() -> None:
+    rows = [
+        ["0", "2", "3", "4"],
+        ["1", "0", "3", "4"],
+        ["2", "4", "3", "4"],
+    ]
+    data = _input(rows=rows)
+    result = compute_bubble_graph(
+        data,
+        BubbleGraphParams(x_column=0, y_column=1, x_axis_scale="log", y_axis_scale="log"),
+    )
+    assert result.figure.data[0]["x"] == [2.0]
+    assert result.figure.data[0]["y"] == [4.0]
+    assert any("log axes require positive values" in note for note in result.notes)
 
 
 def test_bubble_graph_bubble_opacity_and_outline() -> None:

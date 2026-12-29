@@ -2818,3 +2818,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Bubble plot opacity and outline controls. Added explicit bubble_opacity, bubble_outline_color, and bubble_outline_width parameters for data and size legend bubbles, frontend controls and validation, backend tests, and docs.
 
 - Review: Simplified bubble opacity and outline rendering by reusing the data bubble marker base for size legend reference bubbles. Tests and docs still match.
+
+- Slice: Bubble plot axis controls. Added explicit x_axis_scale, y_axis_scale, x_reference_lines, and y_reference_lines with validation, log-axis row skipping with notes, backend tests, frontend controls, and docs.

@@ -4700,6 +4700,7 @@ export type BubbleColorPalette =
   | "magma"
   | "cividis"
   | "blues";
+export type BubbleAxisScale = "linear" | "log";
 export type BubbleLabelSource = "none" | "column" | "row" | "case";
 export type BubbleLabelPosition = "above" | "right" | "below" | "left";
 
@@ -4709,6 +4710,10 @@ export interface BubbleGraphParams {
   size_column: number | null;
   color_column: number | null;
   show_size_legend: boolean;
+  x_axis_scale: BubbleAxisScale;
+  y_axis_scale: BubbleAxisScale;
+  x_reference_lines: number[];
+  y_reference_lines: number[];
   bubble_min_size: number;
   bubble_max_size: number;
   bubble_opacity: number;

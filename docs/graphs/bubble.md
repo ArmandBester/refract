@@ -26,6 +26,10 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `size_column` | `null` | column index in range, distinct, or `null` | Column used for bubble size |
 | `color_column` | `null` | column index in range, distinct, or `null` | Column used for bubble color |
 | `show_size_legend` | `true` | boolean | Show reference bubbles for the size column when a size column is selected |
+| `x_axis_scale` | `"linear"` | `linear`, `log` | Scale for the x axis |
+| `y_axis_scale` | `"linear"` | `linear`, `log` | Scale for the y axis |
+| `x_reference_lines` | `[]` | up to 10 finite, unique numbers; positive on log scale | Vertical reference lines at these x values |
+| `y_reference_lines` | `[]` | up to 10 finite, unique numbers; positive on log scale | Horizontal reference lines at these y values |
 | `bubble_min_size` | `4.0` | `0 <= x <= 200`, below `bubble_max_size` | Minimum bubble diameter in pixels for positive size values |
 | `bubble_max_size` | `50.0` | `0 <= x <= 200`, above `bubble_min_size` | Maximum bubble diameter in pixels |
 | `bubble_opacity` | `0.7` | `0 <= x <= 1` | Fill opacity of bubbles and size legend reference bubbles |
@@ -70,6 +74,10 @@ be skipped. Zero size values are also skipped and reported in `result.notes`;
 they do not draw a minimum-size bubble. Rows with missing or non-numeric X or Y
 are skipped and reported in `result.notes`.
 
+When either axis uses a log scale, rows with a non-positive value on a log axis are
+skipped and reported in `result.notes`. Reference lines are drawn as dashed lines
+with their values labeled, and values on a log axis must be positive.
+
 Bubble diameters use a square-root size scale. Positive size values map between
 `bubble_min_size` and `bubble_max_size` pixels. The scale uses `size_range_min`
 and `size_range_max` when both are set; when both are `null`, it uses zero to the
@@ -100,20 +108,21 @@ corner so it does not overlap the colorbar on the right.
 The frontend `BubbleGraphPanel.tsx` sends explicit params through TanStack Query on
 each save revision and form submit and renders the figure with `PlotlyChart.tsx`.
 It offers x and y column pickers, optional size and color column pickers, a
-**Show size legend** checkbox, bubble minimum and maximum size, bubble opacity,
-outline color and width, optional size range minimum and maximum, color palette,
-optional color minimum and maximum, a colorbar title field, point label source,
-label column and placement controls, and the shared style controls. Core/style
+**Show size legend** checkbox, x and y axis scale selectors and reference line
+fields, bubble minimum and maximum size, bubble opacity, outline color and width,
+optional size range minimum and maximum, color palette, optional color minimum and
+maximum, a colorbar title field, point label source, label column and placement
+controls, and the shared style controls. Core/style
 settings persist per table on **Update graph** (ADR 0007).
 
 ## Validation
 
 - **Unit tests:** `backend/tests/unit/test_bubble_graphs.py` covers column selection,
-  size controls, bubble opacity and outline controls, zero-size skipping, size and
-  color handling, color palette, fixed
-  range, colorbar title, point labels from a column, row numbers, and case labels,
-  categorical legend entries, size legend reference bubbles, point shape, hover
-  details, skipped rows, style application, and validation errors.
+  axis scales and reference lines, log-axis row skipping, size controls, bubble
+  opacity and outline controls, zero-size skipping, size and color handling, color
+  palette, fixed range, colorbar title, point labels from a column, row numbers, and
+  case labels, categorical legend entries, size legend reference bubbles, point
+  shape, hover details, skipped rows, style application, and validation errors.
 - **API tests:** `backend/tests/api/test_bubble_graphs.py` covers defaults and explicit
   param echo, recomputation after cell edits, 422 validation, non-Multiple-variables
   table rejection, 404 for missing tables, and multi-user owner scoping.

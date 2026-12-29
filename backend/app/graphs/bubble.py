@@ -11,6 +11,7 @@ from app.graphs.bubble_models import (
     BubbleGraphInput,
     BubbleGraphParams,
     BubbleGraphResult,
+    BubbleGraphStyle,
 )
 from app.graphs.common import continuous_layout, escape_text, format_number, serialize_figure
 from app.graphs.models import GraphInputError
@@ -75,6 +76,73 @@ def _label_trace_options(labels: list[str], position: str, font_size: float) -> 
     }
 
 
+def _apply_axis_controls(
+    layout: dict[str, Any], params: BubbleGraphParams, style: BubbleGraphStyle
+) -> None:
+    layout.setdefault("xaxis", {})["type"] = params.x_axis_scale
+    layout.setdefault("yaxis", {})["type"] = params.y_axis_scale
+    shapes: list[dict[str, Any]] = []
+    annotations: list[dict[str, Any]] = []
+    line_style = {"color": "#777777", "width": 1.0, "dash": "dash"}
+    label_font = {"size": max(style.font_size - 2.0, 6.0), "color": "#555555"}
+    for value in params.x_reference_lines:
+        shapes.append(
+            {
+                "type": "line",
+                "xref": "x",
+                "yref": "paper",
+                "x0": value,
+                "x1": value,
+                "y0": 0.0,
+                "y1": 1.0,
+                "line": line_style,
+            }
+        )
+        annotations.append(
+            {
+                "text": format_number(value),
+                "xref": "x",
+                "yref": "paper",
+                "x": value,
+                "y": 0.98,
+                "xanchor": "center",
+                "yanchor": "top",
+                "showarrow": False,
+                "font": label_font,
+            }
+        )
+    for value in params.y_reference_lines:
+        shapes.append(
+            {
+                "type": "line",
+                "xref": "paper",
+                "yref": "y",
+                "x0": 0.0,
+                "x1": 1.0,
+                "y0": value,
+                "y1": value,
+                "line": line_style,
+            }
+        )
+        annotations.append(
+            {
+                "text": format_number(value),
+                "xref": "paper",
+                "yref": "y",
+                "x": 0.98,
+                "y": value,
+                "xanchor": "right",
+                "yanchor": "middle",
+                "showarrow": False,
+                "font": label_font,
+            }
+        )
+    if shapes:
+        layout.setdefault("shapes", []).extend(shapes)
+    if annotations:
+        layout.setdefault("annotations", []).extend(annotations)
+
+
 def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> BubbleGraphResult:
     """Build a bubble plot from selected columns of a Multiple variables table."""
     if data.kind != "multiple_variables":
@@ -118,6 +186,9 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
     non_numeric = 0
     invalid_size = 0
     zero_size = 0
+    nonpositive_log = 0
+    x_is_log = params.x_axis_scale == "log"
+    y_is_log = params.y_axis_scale == "log"
 
     # Determine whether color column is numeric by sampling
     if params.color_column is not None:
@@ -141,6 +212,9 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                 non_numeric += 1
             else:
                 missing += 1
+            continue
+        if (x_is_log and x_value <= 0) or (y_is_log and y_value <= 0):
+            nonpositive_log += 1
             continue
 
         size_value = 1.0
@@ -209,6 +283,10 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         notes.append(f"{invalid_size} row(s) were skipped because of negative size values.")
     if zero_size:
         notes.append(f"{zero_size} row(s) were skipped because of zero size values.")
+    if nonpositive_log:
+        notes.append(
+            f"{nonpositive_log} row(s) were skipped because log axes require positive values."
+        )
     if missing_labels:
         notes.append(f"{missing_labels} bubble(s) have no label.")
 
@@ -218,6 +296,7 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
     if not xs:
         notes.append("No rows could be plotted for this bubble plot.")
         layout = continuous_layout(style, showlegend=False)
+        _apply_axis_controls(layout, params, style)
         payload = serialize_figure(figure, layout)
         return BubbleGraphResult(
             table_id=data.table_id,
@@ -367,6 +446,7 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         figure.add_trace(go.Scatter(**trace_args))
 
     layout = continuous_layout(style, showlegend=categorical_colors is not None)
+    _apply_axis_controls(layout, params, style)
     if params.size_column is not None and params.show_size_legend:
         reference_values = _size_legend_values(sizes)
         reference_sizes = [

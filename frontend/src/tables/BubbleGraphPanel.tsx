@@ -8,6 +8,7 @@ import {
   exportBubbleGraph,
   getBubbleGraphSettings,
   saveBubbleGraphSettings,
+  type BubbleAxisScale,
   type BubbleColorPalette,
   type BubbleGraphParams,
   type BubbleLabelPosition,
@@ -32,6 +33,10 @@ const DEFAULT_PARAMS: BubbleGraphParams = {
   size_column: null,
   color_column: null,
   show_size_legend: true,
+  x_axis_scale: "linear",
+  y_axis_scale: "linear",
+  x_reference_lines: [],
+  y_reference_lines: [],
   bubble_min_size: 4,
   bubble_max_size: 50,
   bubble_opacity: 0.7,
@@ -65,6 +70,36 @@ const SETTINGS_RESET_FALLBACK = "The bubble plot settings could not be reset to 
 function graphErrorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   return "Bubble plot could not be computed.";
+}
+
+function parseReferenceLines(
+  raw: string,
+  axis: string,
+  logScale: boolean,
+): { values: number[]; error: string | null } {
+  if (raw.trim() === "") return { values: [], error: null };
+  const values: number[] = [];
+  for (const part of raw.split(",")) {
+    const text = part.trim();
+    const value = Number(text);
+    if (text === "" || !Number.isFinite(value)) {
+      return {
+        values: [],
+        error: `Enter ${axis} reference lines as comma-separated numbers.`,
+      };
+    }
+    if (logScale && value <= 0) {
+      return {
+        values: [],
+        error: `${axis} reference lines must be positive on a log scale.`,
+      };
+    }
+    values.push(value);
+  }
+  if (new Set(values).size !== values.length) {
+    return { values: [], error: `${axis} reference lines must be unique.` };
+  }
+  return { values, error: null };
 }
 
 export default function BubbleGraphPanel({
@@ -139,6 +174,18 @@ function BubbleGraphPanelContent({
   );
   const [showSizeLegend, setShowSizeLegend] = useState<boolean>(
     initialParams?.show_size_legend ?? true,
+  );
+  const [xAxisScale, setXAxisScale] = useState<BubbleAxisScale>(
+    initialParams?.x_axis_scale ?? "linear",
+  );
+  const [yAxisScale, setYAxisScale] = useState<BubbleAxisScale>(
+    initialParams?.y_axis_scale ?? "linear",
+  );
+  const [xReferenceLines, setXReferenceLines] = useState<string>(
+    (initialParams?.x_reference_lines ?? []).join(", "),
+  );
+  const [yReferenceLines, setYReferenceLines] = useState<string>(
+    (initialParams?.y_reference_lines ?? []).join(", "),
   );
   const [bubbleMinSize, setBubbleMinSize] = useState<string>(
     String(initialParams?.bubble_min_size ?? 4),
@@ -368,6 +415,24 @@ function BubbleGraphPanelContent({
       min = parsedMin;
       max = parsedMax;
     }
+    const parsedXReference = parseReferenceLines(
+      xReferenceLines,
+      "X",
+      xAxisScale === "log",
+    );
+    if (parsedXReference.error !== null) {
+      setFormError(parsedXReference.error);
+      return;
+    }
+    const parsedYReference = parseReferenceLines(
+      yReferenceLines,
+      "Y",
+      yAxisScale === "log",
+    );
+    if (parsedYReference.error !== null) {
+      setFormError(parsedYReference.error);
+      return;
+    }
     const parsedStyle = parseGraphStyleDraft(styleDraft);
     if (parsedStyle.error !== null) {
       setFormError(parsedStyle.error);
@@ -379,6 +444,10 @@ function BubbleGraphPanelContent({
       size_column: size,
       color_column: color,
       show_size_legend: showSizeLegend,
+      x_axis_scale: xAxisScale,
+      y_axis_scale: yAxisScale,
+      x_reference_lines: parsedXReference.values,
+      y_reference_lines: parsedYReference.values,
       bubble_min_size: parsedBubbleMin,
       bubble_max_size: parsedBubbleMax,
       bubble_opacity: parsedOpacity,
@@ -432,6 +501,10 @@ function BubbleGraphPanelContent({
               : String(defaults.color_column),
           );
           setShowSizeLegend(defaults.show_size_legend);
+          setXAxisScale(defaults.x_axis_scale);
+          setYAxisScale(defaults.y_axis_scale);
+          setXReferenceLines(defaults.x_reference_lines.join(", "));
+          setYReferenceLines(defaults.y_reference_lines.join(", "));
           setBubbleMinSize(String(defaults.bubble_min_size));
           setBubbleMaxSize(String(defaults.bubble_max_size));
           setBubbleOpacity(String(defaults.bubble_opacity));
@@ -488,7 +561,8 @@ function BubbleGraphPanelContent({
             Hover shows X, Y, and any selected size and color values. When a size
             column is selected, a size legend shows reference bubble values. Size
             controls set the bubble diameter range and the data range used to scale
-            it. Opacity and outline controls help separate overlapping bubbles. Rows
+            it. Opacity and outline controls help separate overlapping bubbles. X and
+            Y axes can use linear or log scales and optional reference lines. Rows
             with zero size are skipped. Point labels can come from a text
             column, the row number, or a case label. Rows with missing or
             non-numeric X or Y are skipped.
@@ -553,6 +627,55 @@ function BubbleGraphPanelContent({
               />{" "}
               Show size legend
             </label>
+          </div>
+        </div>
+
+        <div className="table-form-row descriptive-controls">
+          <div>
+            <label htmlFor="bubble-x-axis-scale">X axis scale</label>
+            <select
+              id="bubble-x-axis-scale"
+              value={xAxisScale}
+              onChange={(event) =>
+                setXAxisScale(event.target.value as BubbleAxisScale)
+              }
+            >
+              <option value="linear">Linear</option>
+              <option value="log">Log</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="bubble-y-axis-scale">Y axis scale</label>
+            <select
+              id="bubble-y-axis-scale"
+              value={yAxisScale}
+              onChange={(event) =>
+                setYAxisScale(event.target.value as BubbleAxisScale)
+              }
+            >
+              <option value="linear">Linear</option>
+              <option value="log">Log</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="bubble-x-reference-lines">X reference lines (optional)</label>
+            <input
+              id="bubble-x-reference-lines"
+              type="text"
+              value={xReferenceLines}
+              placeholder="e.g. 0, 5"
+              onChange={(event) => setXReferenceLines(event.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor="bubble-y-reference-lines">Y reference lines (optional)</label>
+            <input
+              id="bubble-y-reference-lines"
+              type="text"
+              value={yReferenceLines}
+              placeholder="e.g. 0, 5"
+              onChange={(event) => setYReferenceLines(event.target.value)}
+            />
           </div>
         </div>
 

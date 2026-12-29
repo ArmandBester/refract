@@ -31,6 +31,10 @@ class BubbleGraphParams(BaseModel):
     size_column: int | None = Field(default=None, ge=0)
     color_column: int | None = Field(default=None, ge=0)
     show_size_legend: bool = True
+    x_axis_scale: Literal["linear", "log"] = "linear"
+    y_axis_scale: Literal["linear", "log"] = "linear"
+    x_reference_lines: list[float] = Field(default_factory=list, max_length=10)
+    y_reference_lines: list[float] = Field(default_factory=list, max_length=10)
     bubble_min_size: float = Field(default=4.0, ge=0.0, le=200.0)
     bubble_max_size: float = Field(default=50.0, ge=0.0, le=200.0)
     bubble_opacity: float = Field(default=0.7, ge=0.0, le=1.0)
@@ -67,6 +71,20 @@ class BubbleGraphParams(BaseModel):
                 raise ValueError("Column labels require label_column.")
         elif self.label_column is not None:
             raise ValueError("label_column is only used when label_source is 'column'.")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_axes(self) -> BubbleGraphParams:
+        for name, lines, scale in (
+            ("X", self.x_reference_lines, self.x_axis_scale),
+            ("Y", self.y_reference_lines, self.y_axis_scale),
+        ):
+            if any(not math.isfinite(value) for value in lines):
+                raise ValueError(f"{name} reference line values must be finite numbers.")
+            if len(set(lines)) != len(lines):
+                raise ValueError(f"{name} reference line values must be unique.")
+            if scale == "log" and any(value <= 0 for value in lines):
+                raise ValueError(f"{name} reference line values must be positive on a log scale.")
         return self
 
     @model_validator(mode="after")
