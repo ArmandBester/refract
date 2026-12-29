@@ -197,29 +197,34 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         "symbol": style.point_shape,
         "line": {"width": 0.5, "color": "#ffffff"},
     }
+    hover_details: list[tuple[str, list[Any], bool]] = []
+    if params.size_column is not None:
+        hover_details.append(
+            (_title(data.columns[params.size_column], params.size_column), sizes, True)
+        )
+    if params.color_column is not None:
+        hover_details.append(
+            (
+                _title(data.columns[params.color_column], params.color_column),
+                colors_numeric
+                if color_is_numeric
+                else [escape_text(value) for value in colors_categorical],
+                color_is_numeric,
+            )
+        )
+
     hover_lines = [
         f"{escape_text(x_title)}: %{{x}}",
         f"{escape_text(y_title)}: %{{y}}",
     ]
     customdata_values: list[list[Any]] = [[] for _ in xs]
-    detail_count = 0
-    if params.size_column is not None:
-        size_title = _title(data.columns[params.size_column], params.size_column)
-        hover_lines.append(f"{escape_text(size_title)}: %{{customdata[{detail_count}]:.6g}}")
-        for index, size_value in enumerate(sizes):
-            customdata_values[index].append(size_value)
-        detail_count += 1
-    if params.color_column is not None:
-        color_title = _title(data.columns[params.color_column], params.color_column)
-        if color_is_numeric:
-            hover_lines.append(f"{escape_text(color_title)}: %{{customdata[{detail_count}]:.6g}}")
-            for index, color_value in enumerate(colors_numeric):
-                customdata_values[index].append(color_value)
-        else:
-            hover_lines.append(f"{escape_text(color_title)}: %{{customdata[{detail_count}]}}")
-            for index, color_text in enumerate(colors_categorical):
-                customdata_values[index].append(escape_text(color_text))
-        detail_count += 1
+    for detail_index, (detail_title, detail_values, is_numeric) in enumerate(hover_details):
+        format_spec = ":.6g" if is_numeric else ""
+        hover_lines.append(
+            f"{escape_text(detail_title)}: %{{customdata[{detail_index}]{format_spec}}}"
+        )
+        for point_index, detail_value in enumerate(detail_values):
+            customdata_values[point_index].append(detail_value)
     hovertemplate = "<br>".join(hover_lines) + "<extra></extra>"
 
     if categorical_colors is not None:
@@ -237,7 +242,7 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                 "name": category,
                 "hovertemplate": hovertemplate,
             }
-            if detail_count:
+            if hover_details:
                 trace_args["customdata"] = [customdata_values[i] for i in indices]
             figure.add_trace(go.Scatter(**trace_args))
     else:
@@ -255,7 +260,7 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
             "showlegend": False,
             "hovertemplate": hovertemplate,
         }
-        if detail_count:
+        if hover_details:
             trace_args["customdata"] = customdata_values
         figure.add_trace(go.Scatter(**trace_args))
     layout = continuous_layout(style, showlegend=categorical_colors is not None)
