@@ -890,3 +890,33 @@ def test_bubble_graph_error_column_validation() -> None:
             _input(),
             BubbleGraphParams(x_column=0, y_column=1, x_error_column=99),
         )
+
+
+def test_bubble_graph_categorical_error_bars_use_category_color() -> None:
+    columns = [
+        GraphColumnSpec(title="X", role="value", group=None),
+        GraphColumnSpec(title="Y", role="value", group=None),
+        GraphColumnSpec(title="Color", role="value", group=None),
+        GraphColumnSpec(title="X error", role="value", group=None),
+        GraphColumnSpec(title="Y error", role="value", group=None),
+    ]
+    rows = [
+        ["1", "2", "red", "1", "2"],
+        ["2", "4", "blue", "3", "4"],
+    ]
+    data = _input(rows=rows, columns=columns)
+    result = compute_bubble_graph(
+        data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            color_column=2,
+            x_error_column=3,
+            y_error_column=4,
+        ),
+    )
+    traces = {trace["name"]: trace for trace in result.figure.data}
+    assert traces["red"]["error_x"]["color"] == "#2f6f9f"
+    assert traces["red"]["error_y"]["color"] == "#2f6f9f"
+    assert traces["blue"]["error_x"]["color"] == "#c0504d"
+    assert traces["blue"]["error_y"]["color"] == "#c0504d"

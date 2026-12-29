@@ -495,14 +495,14 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                     "type": "data",
                     "array": [x_errors[i] for i in indices],
                     "visible": True,
-                    "color": style.color,
+                    "color": color,
                 }
             if params.y_error_column is not None:
                 trace_args["error_y"] = {
                     "type": "data",
                     "array": [y_errors[i] for i in indices],
                     "visible": True,
-                    "color": style.color,
+                    "color": color,
                 }
             if hover_details:
                 trace_args["customdata"] = [customdata_values[i] for i in indices]
