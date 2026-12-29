@@ -68,13 +68,10 @@ def _parse_value(raw: Any) -> tuple[str, float | None]:
 
 
 def _label_positions(params: BubbleGraphParams, count: int) -> list[str]:
-    if params.label_overlap_mode != "stagger":
-        return [_TEXT_POSITIONS[params.label_position]] * count
-    start = _TEXT_POSITION_ORDER.index(params.label_position)
-    return [
-        _TEXT_POSITIONS[_TEXT_POSITION_ORDER[(start + index) % len(_TEXT_POSITION_ORDER)]]
-        for index in range(count)
-    ]
+    order = _TEXT_POSITION_ORDER
+    start = order.index(params.label_position)
+    step = 1 if params.label_overlap_mode == "stagger" else 0
+    return [_TEXT_POSITIONS[order[(start + step * index) % len(order)]] for index in range(count)]
 
 
 def _label_trace_options(

@@ -478,6 +478,21 @@ def test_bubble_graph_stagger_labels_cycle_positions() -> None:
     assert traces["blue"]["textposition"] == "bottom center"
 
 
+def test_bubble_graph_stagger_labels_on_single_trace() -> None:
+    data = _input(rows=[["1", "2", "3", "4"], ["2", "4", "6", "5"], ["3", "6", "9", "6"]])
+    result = compute_bubble_graph(
+        data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            label_source="row",
+            label_overlap_mode="stagger",
+        ),
+    )
+    trace = result.figure.data[0]
+    assert trace["textposition"] == ["top center", "middle right", "bottom center"]
+
+
 def test_bubble_graph_hide_overlap_mode_hides_labels() -> None:
     columns = [
         GraphColumnSpec(title="X", role="value", group=None),

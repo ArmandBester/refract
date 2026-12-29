@@ -141,7 +141,9 @@ settings persist per table on **Update graph** (ADR 0007).
   param echo, recomputation after cell edits, 422 validation, non-Multiple-variables
   table rejection, 404 for missing tables, and multi-user owner scoping.
 - **Visual check:** the panel was checked in local preview on a Multiple variables
-  table. The bubble plot rendered, and categorical colors showed a legend.
+  table. The bubble plot rendered, and categorical colors showed a legend. With
+  point labels on, `show`, `stagger`, and `hide` changed the rendered labels as
+  described.
 
 ### Known limitations and conventions
 
