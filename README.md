@@ -76,9 +76,12 @@ cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy
 cd frontend && pnpm lint && pnpm build
 ```
 
-Golden reference checks (requires R and the R packages installed in CI):
+Golden reference checks (requires R 4.6.2 and these R packages: `mcr`, `multcomp`,
+`dunn.test`, `emmeans`, `pROC`, `survival`, and `nlme`; `survival` and `nlme` are
+recommended packages that normally come with R):
 
 ```bash
+Rscript -e 'install.packages(c("mcr", "multcomp", "dunn.test", "emmeans", "pROC", "survival", "nlme"), repos = "https://cloud.r-project.org")'
 (cd backend && uv run ruff check tests/golden && uv run ruff format --check tests/golden && uv run mypy --strict --explicit-package-bases tests/golden)
 ./scripts/check_golden.sh
 ```
@@ -86,6 +89,11 @@ Golden reference checks (requires R and the R packages installed in CI):
 This runs both golden guard scripts first, then runs every
 `backend/tests/golden/**/generate.R`, fails if any golden file changes, and runs
 the golden tests. CI runs the same checks in its `golden` job.
+
+The non-base R packages are used by these generators: `mcr` (Deming regression),
+`multcomp` (Dunnett), `dunn.test` (Dunn post-hoc), `emmeans` (repeated-measures
+simple effects), `pROC` (ROC), `survival` (survival and Cox), and `nlme`
+(repeated-measures mixed model). Other generators use base R.
 
 The analyses, saved-analysis, project, table, auth, graph-settings, graph, graph-export, health,
 analysis-export, acceptance, migration, and SPA API test modules also run
