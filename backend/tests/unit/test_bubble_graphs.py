@@ -139,7 +139,6 @@ def test_bubble_graph_color_scale_options() -> None:
         y_column=1,
         color_column=3,
         color_palette="plasma",
-        color_range="fixed",
         color_min=-2.0,
         color_max=10.0,
         colorbar_title="<Signal>",
@@ -161,12 +160,10 @@ def test_bubble_graph_validation() -> None:
         compute_bubble_graph(_input(), BubbleGraphParams(x_column=99, y_column=1))
     with pytest.raises(ValidationError):
         BubbleGraphParams(x_column=0, y_column=0)
-    with pytest.raises(ValidationError, match="requires color_min and color_max"):
-        BubbleGraphParams(color_range="fixed")
-    with pytest.raises(ValidationError, match="minimum must be less than maximum"):
-        BubbleGraphParams(color_range="fixed", color_min=5, color_max=5)
-    with pytest.raises(ValidationError, match="does not use color_min"):
+    with pytest.raises(ValidationError, match="Set both color_min and color_max"):
         BubbleGraphParams(color_min=0)
+    with pytest.raises(ValidationError, match="minimum must be less than maximum"):
+        BubbleGraphParams(color_min=5, color_max=5)
     with pytest.raises(ValidationError):
         BubbleGraphParams(color_palette="rainbow")
     with pytest.raises(ValidationError):

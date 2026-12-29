@@ -27,9 +27,8 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `color_column` | `null` | column index in range, distinct, or `null` | Column used for bubble color |
 | `show_size_legend` | `true` | boolean | Show reference bubbles for the size column when a size column is selected |
 | `color_palette` | `"viridis"` | `viridis`, `plasma`, `inferno`, `magma`, `cividis`, `blues` | Colorscale for a numeric color column |
-| `color_range` | `"auto"` | `auto`, `fixed` | Use the plotted values or an explicit range for numeric colors |
-| `color_min` | `null` | finite number, required when `color_range = "fixed"` | Minimum value of the color scale |
-| `color_max` | `null` | finite number above `color_min`, required when `color_range = "fixed"` | Maximum value of the color scale |
+| `color_min` | `null` | finite number; set with `color_max` | Minimum value of a fixed color scale; leave both `null` for automatic |
+| `color_max` | `null` | finite number above `color_min`; set with `color_min` | Maximum value of a fixed color scale; leave both `null` for automatic |
 | `colorbar_title` | `""` | max 200 characters | Colorbar title; empty uses the color column name |
 | `style` | see below | `BubbleGraphStyle` | Explicit display style |
 
@@ -50,10 +49,10 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 The backend distinguishes numeric and categorical color columns. Numeric color
 columns use a continuous colorscale (Viridis by default) with a color bar;
 categorical columns use a fixed palette with one legend entry per category. The
-palette, fixed color range, and colorbar title apply only to numeric colors. With
-a fixed color range, the color scale uses `color_min` and `color_max`; with an
-automatic range, `color_min` and `color_max` must be `null`. A blank colorbar title
-uses the color column name. The selected point shape applies to all bubbles. Hover
+palette, fixed color range, and colorbar title apply only to numeric colors. Set
+both `color_min` and `color_max` for a fixed range, or leave both `null` for an
+automatic range. Setting only one bound is invalid. A blank colorbar title uses the
+color column name. The selected point shape applies to all bubbles. Hover
 text always shows X and Y; when a size column is selected it also shows that
 column's value, and when a color column is selected it also shows that column's
 value (the category for categorical colors). Negative size values cause the row to
@@ -75,8 +74,8 @@ corner so it does not overlap the colorbar on the right.
 The frontend `BubbleGraphPanel.tsx` sends explicit params through TanStack Query on
 each save revision and form submit and renders the figure with `PlotlyChart.tsx`.
 It offers x and y column pickers, optional size and color column pickers, a
-**Show size legend** checkbox, color palette, color range, color minimum and
-maximum, a colorbar title field, and the shared style controls. Core/style
+**Show size legend** checkbox, color palette, optional color minimum and maximum,
+a colorbar title field, and the shared style controls. Core/style
 settings persist per table on **Update graph** (ADR 0007).
 
 ## Validation

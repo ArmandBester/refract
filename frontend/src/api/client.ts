@@ -4700,7 +4700,6 @@ export type BubbleColorPalette =
   | "magma"
   | "cividis"
   | "blues";
-export type BubbleColorRange = "auto" | "fixed";
 
 export interface BubbleGraphParams {
   x_column: number;
@@ -4709,7 +4708,6 @@ export interface BubbleGraphParams {
   color_column: number | null;
   show_size_legend: boolean;
   color_palette: BubbleColorPalette;
-  color_range: BubbleColorRange;
   color_min: number | null;
   color_max: number | null;
   colorbar_title: string;

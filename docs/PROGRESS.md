@@ -2804,3 +2804,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Bubble size legend layout with a numeric color column. Moved the inset size legend to the left margin when a colorbar is shown, removed the unused colorbar x setting, and added a unit test for the numeric-color layout. Ruff, formatting, mypy, and bubble tests passed.
 
 - Slice: Bubble plot color scale controls. Added explicit color palette, automatic or fixed color range, and colorbar title parameters with validation, backend tests, frontend controls, and docs. Ruff, formatting, mypy, bubble tests, and frontend lint/build passed.
+
+- Review: Simplified bubble color range. Removed the separate range mode; both bounds set means fixed, both null means automatic. Updated frontend, tests, and docs.

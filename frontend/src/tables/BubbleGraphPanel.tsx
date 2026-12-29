@@ -9,7 +9,6 @@ import {
   getBubbleGraphSettings,
   saveBubbleGraphSettings,
   type BubbleColorPalette,
-  type BubbleColorRange,
   type BubbleGraphParams,
   type ColumnSpec,
 } from "../api/client";
@@ -31,7 +30,6 @@ const DEFAULT_PARAMS: BubbleGraphParams = {
   color_column: null,
   show_size_legend: true,
   color_palette: "viridis",
-  color_range: "auto",
   color_min: null,
   color_max: null,
   colorbar_title: "",
@@ -132,9 +130,6 @@ function BubbleGraphPanelContent({
   const [colorPalette, setColorPalette] = useState<BubbleColorPalette>(
     initialParams?.color_palette ?? "viridis",
   );
-  const [colorRange, setColorRange] = useState<BubbleColorRange>(
-    initialParams?.color_range ?? "auto",
-  );
   const [colorMin, setColorMin] = useState<string>(
     initialParams?.color_min === null || initialParams?.color_min === undefined
       ? ""
@@ -208,15 +203,17 @@ function BubbleGraphPanelContent({
     }
     let min: number | null = null;
     let max: number | null = null;
-    if (colorRange === "fixed") {
+    const hasMin = colorMin.trim() !== "";
+    const hasMax = colorMax.trim() !== "";
+    if (hasMin || hasMax) {
       const parsedMin = Number(colorMin);
       const parsedMax = Number(colorMax);
-      if (colorMin.trim() === "" || !Number.isFinite(parsedMin)) {
-        setFormError("Enter a finite minimum color value.");
+      if (!hasMin || !hasMax) {
+        setFormError("Enter both color range values, or leave both blank.");
         return;
       }
-      if (colorMax.trim() === "" || !Number.isFinite(parsedMax)) {
-        setFormError("Enter a finite maximum color value.");
+      if (!Number.isFinite(parsedMin) || !Number.isFinite(parsedMax)) {
+        setFormError("Enter finite color range values.");
         return;
       }
       if (parsedMin >= parsedMax) {
@@ -238,7 +235,6 @@ function BubbleGraphPanelContent({
       color_column: color,
       show_size_legend: showSizeLegend,
       color_palette: colorPalette,
-      color_range: colorRange,
       color_min: min,
       color_max: max,
       colorbar_title: colorbarTitle,
@@ -282,7 +278,6 @@ function BubbleGraphPanelContent({
           );
           setShowSizeLegend(defaults.show_size_legend);
           setColorPalette(defaults.color_palette);
-          setColorRange(defaults.color_range);
           setColorMin(
             defaults.color_min === null ? "" : String(defaults.color_min),
           );
@@ -402,42 +397,27 @@ function BubbleGraphPanelContent({
             </select>
           </div>
           <div>
-            <label htmlFor="bubble-color-range">Color range</label>
-            <select
-              id="bubble-color-range"
-              value={colorRange}
-              onChange={(event) =>
-                setColorRange(event.target.value as BubbleColorRange)
-              }
-            >
-              <option value="auto">Automatic</option>
-              <option value="fixed">Fixed</option>
-            </select>
+            <label htmlFor="bubble-color-min">Color minimum (optional)</label>
+            <input
+              id="bubble-color-min"
+              type="number"
+              step="any"
+              value={colorMin}
+              placeholder="Automatic"
+              onChange={(event) => setColorMin(event.target.value)}
+            />
           </div>
-          {colorRange === "fixed" && (
-            <>
-              <div>
-                <label htmlFor="bubble-color-min">Color minimum</label>
-                <input
-                  id="bubble-color-min"
-                  type="number"
-                  step="any"
-                  value={colorMin}
-                  onChange={(event) => setColorMin(event.target.value)}
-                />
-              </div>
-              <div>
-                <label htmlFor="bubble-color-max">Color maximum</label>
-                <input
-                  id="bubble-color-max"
-                  type="number"
-                  step="any"
-                  value={colorMax}
-                  onChange={(event) => setColorMax(event.target.value)}
-                />
-              </div>
-            </>
-          )}
+          <div>
+            <label htmlFor="bubble-color-max">Color maximum (optional)</label>
+            <input
+              id="bubble-color-max"
+              type="number"
+              step="any"
+              value={colorMax}
+              placeholder="Automatic"
+              onChange={(event) => setColorMax(event.target.value)}
+            />
+          </div>
           <div>
             <label htmlFor="bubble-colorbar-title">Colorbar title</label>
             <input

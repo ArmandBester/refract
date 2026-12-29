@@ -280,11 +280,7 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
             marker["colorscale"] = _COLORSCALES[params.color_palette]
             marker["showscale"] = True
             marker["colorbar"] = {"title": {"text": colorbar_title}}
-            if (
-                params.color_range == "fixed"
-                and params.color_min is not None
-                and params.color_max is not None
-            ):
+            if params.color_min is not None and params.color_max is not None:
                 marker["cmin"] = params.color_min
                 marker["cmax"] = params.color_max
         trace_args = {

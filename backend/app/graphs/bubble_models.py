@@ -26,7 +26,6 @@ class BubbleGraphParams(BaseModel):
     color_column: int | None = Field(default=None, ge=0)
     show_size_legend: bool = True
     color_palette: Literal["viridis", "plasma", "inferno", "magma", "cividis", "blues"] = "viridis"
-    color_range: Literal["auto", "fixed"] = "auto"
     color_min: float | None = None
     color_max: float | None = None
     colorbar_title: str = Field(default="", max_length=200)
@@ -45,15 +44,14 @@ class BubbleGraphParams(BaseModel):
 
     @model_validator(mode="after")
     def _validate_color_range(self) -> BubbleGraphParams:
-        if self.color_range == "fixed":
-            if self.color_min is None or self.color_max is None:
-                raise ValueError("Fixed color range requires color_min and color_max.")
-            if not math.isfinite(self.color_min) or not math.isfinite(self.color_max):
-                raise ValueError("Color range values must be finite numbers.")
-            if self.color_min >= self.color_max:
-                raise ValueError("Color range minimum must be less than maximum.")
-        elif self.color_min is not None or self.color_max is not None:
-            raise ValueError("Automatic color range does not use color_min or color_max.")
+        if self.color_min is None and self.color_max is None:
+            return self
+        if self.color_min is None or self.color_max is None:
+            raise ValueError("Set both color_min and color_max, or leave both empty.")
+        if not math.isfinite(self.color_min) or not math.isfinite(self.color_max):
+            raise ValueError("Color range values must be finite numbers.")
+        if self.color_min >= self.color_max:
+            raise ValueError("Color range minimum must be less than maximum.")
         return self
 
 
