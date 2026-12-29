@@ -167,7 +167,8 @@ settings persist per table on **Update graph** (ADR 0007).
 - **Visual check:** the panel was checked in local preview on a Multiple variables
   table. The bubble plot rendered, and categorical colors showed a legend. With
   point labels on, `show`, `stagger`, and `hide` changed the rendered labels as
-  described.
+  described. Axis minimum and maximum fields set the rendered axis ranges, and
+  clearing them returned the axes to automatic ranges.
 
 ### Known limitations and conventions
 

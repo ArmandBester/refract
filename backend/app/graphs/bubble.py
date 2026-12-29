@@ -91,12 +91,13 @@ def _label_trace_options(
 def _apply_axis_controls(
     layout: dict[str, Any], params: BubbleGraphParams, style: BubbleGraphStyle
 ) -> None:
-    layout["xaxis"]["type"] = params.x_axis_scale
-    layout["yaxis"]["type"] = params.y_axis_scale
-    if params.x_axis_min is not None and params.x_axis_max is not None:
-        layout["xaxis"]["range"] = [params.x_axis_min, params.x_axis_max]
-    if params.y_axis_min is not None and params.y_axis_max is not None:
-        layout["yaxis"]["range"] = [params.y_axis_min, params.y_axis_max]
+    for axis, scale, low, high in (
+        ("xaxis", params.x_axis_scale, params.x_axis_min, params.x_axis_max),
+        ("yaxis", params.y_axis_scale, params.y_axis_min, params.y_axis_max),
+    ):
+        layout[axis]["type"] = scale
+        if low is not None and high is not None:
+            layout[axis]["range"] = [low, high]
     shapes: list[dict[str, Any]] = []
     annotations: list[dict[str, Any]] = []
     line_style = {"color": "#777777", "width": 1.0, "dash": "dash"}

@@ -261,6 +261,8 @@ def test_bubble_graph_validation() -> None:
         BubbleGraphParams(x_reference_lines=[float("nan")])
     with pytest.raises(ValidationError, match="Set both X axis range values"):
         BubbleGraphParams(x_axis_min=0)
+    with pytest.raises(ValidationError, match="Set both Y axis range values"):
+        BubbleGraphParams(y_axis_max=5)
     with pytest.raises(ValidationError, match="X axis minimum must be less"):
         BubbleGraphParams(x_axis_min=2, x_axis_max=1)
     with pytest.raises(ValidationError, match="Y axis range values must be finite"):

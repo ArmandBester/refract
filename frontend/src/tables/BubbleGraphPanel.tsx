@@ -164,40 +164,33 @@ function parseReferenceLines(
   return { values, error: null };
 }
 
+function optionalNumberText(value: number | null | undefined): string {
+  return value === null || value === undefined ? "" : String(value);
+}
+
 function parseAxisRange(
   rawMin: string,
   rawMax: string,
   axis: string,
   logScale: boolean,
 ): { min: number | null; max: number | null; error: string | null } {
-  const hasMin = rawMin.trim() !== "";
-  const hasMax = rawMax.trim() !== "";
-  if (!hasMin && !hasMax) return { min: null, max: null, error: null };
-  if (!hasMin || !hasMax) {
-    return {
-      min: null,
-      max: null,
-      error: `Enter both ${axis} axis range values, or leave both blank.`,
-    };
+  const emptyMin = rawMin.trim() === "";
+  const emptyMax = rawMax.trim() === "";
+  if (emptyMin && emptyMax) return { min: null, max: null, error: null };
+  const fail = (error: string) => ({ min: null, max: null, error });
+  if (emptyMin || emptyMax) {
+    return fail(`Enter both ${axis} axis range values, or leave both blank.`);
   }
   const min = Number(rawMin);
   const max = Number(rawMax);
   if (!Number.isFinite(min) || !Number.isFinite(max)) {
-    return { min: null, max: null, error: "Enter finite axis range values." };
+    return fail(`Enter finite ${axis} axis range values.`);
   }
   if (min >= max) {
-    return {
-      min: null,
-      max: null,
-      error: `${axis} axis minimum must be less than maximum.`,
-    };
+    return fail(`${axis} axis minimum must be less than maximum.`);
   }
   if (logScale && min <= 0) {
-    return {
-      min: null,
-      max: null,
-      error: `${axis} axis range values must be positive on a log scale.`,
-    };
+    return fail(`${axis} axis range values must be positive on a log scale.`);
   }
   return { min, max, error: null };
 }
@@ -295,24 +288,16 @@ function BubbleGraphPanelContent({
     (initialParams?.y_reference_lines ?? []).join(", "),
   );
   const [xAxisMin, setXAxisMin] = useState<string>(
-    initialParams?.x_axis_min === null || initialParams?.x_axis_min === undefined
-      ? ""
-      : String(initialParams.x_axis_min),
+    optionalNumberText(initialParams?.x_axis_min),
   );
   const [xAxisMax, setXAxisMax] = useState<string>(
-    initialParams?.x_axis_max === null || initialParams?.x_axis_max === undefined
-      ? ""
-      : String(initialParams.x_axis_max),
+    optionalNumberText(initialParams?.x_axis_max),
   );
   const [yAxisMin, setYAxisMin] = useState<string>(
-    initialParams?.y_axis_min === null || initialParams?.y_axis_min === undefined
-      ? ""
-      : String(initialParams.y_axis_min),
+    optionalNumberText(initialParams?.y_axis_min),
   );
   const [yAxisMax, setYAxisMax] = useState<string>(
-    initialParams?.y_axis_max === null || initialParams?.y_axis_max === undefined
-      ? ""
-      : String(initialParams.y_axis_max),
+    optionalNumberText(initialParams?.y_axis_max),
   );
   const [bubbleMinSize, setBubbleMinSize] = useState<string>(
     String(initialParams?.bubble_min_size ?? 4),
@@ -684,18 +669,10 @@ function BubbleGraphPanelContent({
           setYAxisScale(defaults.y_axis_scale);
           setXReferenceLines(defaults.x_reference_lines.join(", "));
           setYReferenceLines(defaults.y_reference_lines.join(", "));
-          setXAxisMin(
-            defaults.x_axis_min === null ? "" : String(defaults.x_axis_min),
-          );
-          setXAxisMax(
-            defaults.x_axis_max === null ? "" : String(defaults.x_axis_max),
-          );
-          setYAxisMin(
-            defaults.y_axis_min === null ? "" : String(defaults.y_axis_min),
-          );
-          setYAxisMax(
-            defaults.y_axis_max === null ? "" : String(defaults.y_axis_max),
-          );
+          setXAxisMin(optionalNumberText(defaults.x_axis_min));
+          setXAxisMax(optionalNumberText(defaults.x_axis_max));
+          setYAxisMin(optionalNumberText(defaults.y_axis_min));
+          setYAxisMax(optionalNumberText(defaults.y_axis_max));
           setBubbleMinSize(String(defaults.bubble_min_size));
           setBubbleMaxSize(String(defaults.bubble_max_size));
           setBubbleOpacity(String(defaults.bubble_opacity));
@@ -761,7 +738,7 @@ function BubbleGraphPanelContent({
             column is selected, a size legend shows reference bubble values. Size
             controls set the bubble diameter range and the data range used to scale
             it. Opacity and outline controls help separate overlapping bubbles. X and
-            Y axes can use linear or log scales and optional reference lines. Text
+            Y axes can use linear or log scales, fixed ranges, and optional reference lines. Text
             color columns can use custom category order and colors. Rows with zero
             size are skipped. Point labels can come from a text
             column, the row number, or a case label. Rows with missing or

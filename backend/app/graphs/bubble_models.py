@@ -106,10 +106,10 @@ class BubbleGraphParams(BaseModel):
             ("X", self.x_axis_min, self.x_axis_max, self.x_axis_scale),
             ("Y", self.y_axis_min, self.y_axis_max, self.y_axis_scale),
         ):
-            if low is None and high is None:
-                continue
-            if low is None or high is None:
+            if (low is None) != (high is None):
                 raise ValueError(f"Set both {name} axis range values, or leave both empty.")
+            if low is None or high is None:
+                continue
             if not math.isfinite(low) or not math.isfinite(high):
                 raise ValueError(f"{name} axis range values must be finite numbers.")
             if low >= high:

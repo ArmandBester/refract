@@ -2842,3 +2842,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Review: Simplified bubble color type detection with one color-column guard and a direct parsed-value check. Tests and docs still match.
 
 - Slice: Bubble explicit axis ranges. Added x_axis_min, x_axis_max, y_axis_min, and y_axis_max with validation, layout ranges, frontend fields, unit and API tests, and docs.
+
+- Review: Simplified bubble axis range validation and frontend parsing. Removed repeated axis setup in the builder and duplicate optional-number ternaries. Added a one-bound Y test and aligned docs and panel text. Tests and docs match.
