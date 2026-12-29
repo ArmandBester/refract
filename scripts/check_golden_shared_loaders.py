@@ -2,7 +2,14 @@
 """Fail when golden tests bypass shared loaders or call R or subprocesses."""
 
 import ast
+import sys
 from pathlib import Path
+
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
+
+from golden_guard_common import load_python_tree  # noqa: E402
 
 PROCESS_CALLS = {
     "create_subprocess_exec",
@@ -67,24 +74,6 @@ def _is_blocked_module(name: str) -> bool:
     return name == "subprocess" or name == "rpy2" or name.startswith("rpy2.")
 
 
-def _load_python_tree(
-    path: Path, relative: Path
-) -> tuple[ast.Module | None, list[str]]:
-    try:
-        text = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as error:
-        return None, [f"{relative}: cannot read Python file: {error}"]
-    try:
-        return ast.parse(text, filename=str(relative)), []
-    except SyntaxError as error:
-        location = f"line {error.lineno}"
-        if error.offset is not None:
-            location += f", column {error.offset}"
-        return None, [
-            f"{relative}: invalid Python: {location}: {error.msg}"
-        ]
-
-
 def _getattr_name(node: ast.AST) -> str | None:
     if not isinstance(node, ast.Call) or _reference_name(node.func) != "getattr":
         return None
@@ -120,9 +109,9 @@ def check_golden_shared_loaders(
         if path.name == "golden_checks.py":
             continue
         relative = path.relative_to(golden_dir)
-        tree, python_violations = _load_python_tree(path, relative)
-        if tree is None:
-            violations.extend(python_violations)
+        tree, error = load_python_tree(path, relative)
+        if error is not None:
+            violations.append(error)
             continue
         read_hits: set[tuple[int, str]] = set()
         process_hits: set[tuple[int, str]] = set()

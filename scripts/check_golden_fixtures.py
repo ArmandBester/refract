@@ -8,9 +8,13 @@ import re
 import sys
 from pathlib import Path
 
-_BACKEND_DIR = Path(__file__).resolve().parents[1] / "backend"
-if str(_BACKEND_DIR) not in sys.path:
-    sys.path.insert(0, str(_BACKEND_DIR))
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+_BACKEND_DIR = _SCRIPTS_DIR.parent / "backend"
+for _path in (_SCRIPTS_DIR, _BACKEND_DIR):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
+
+from golden_guard_common import load_python_tree  # noqa: E402
 
 from tests.golden.golden_shapes import csv_shape_error, json_shape_error  # noqa: E402
 
@@ -20,24 +24,6 @@ LOADER_CALLS = {"load_table", "load_rows", "load_json", "load_expected"}
 _R_STRING_LITERAL = re.compile(
     r"""#.*|"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'"""
 )
-
-
-def _load_python_tree(
-    path: Path, relative: Path
-) -> tuple[ast.Module | None, list[str]]:
-    try:
-        text = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as error:
-        return None, [f"{relative}: cannot read Python file: {error}"]
-    try:
-        return ast.parse(text, filename=str(relative)), []
-    except SyntaxError as error:
-        location = f"line {error.lineno}"
-        if error.offset is not None:
-            location += f", column {error.offset}"
-        return None, [
-            f"{relative}: invalid Python: {location}: {error.msg}"
-        ]
 
 
 def _last_string(node: ast.AST) -> str | None:
@@ -274,9 +260,9 @@ def check_golden_fixtures(golden_dir: Path) -> list[str]:
 
     for python_path in sorted(golden_dir.glob("*.py")):
         relative = python_path.relative_to(golden_dir)
-        tree, python_violations = _load_python_tree(python_path, relative)
-        if tree is None:
-            violations.extend(python_violations)
+        tree, error = load_python_tree(python_path, relative)
+        if error is not None:
+            violations.append(error)
             continue
         constants = _module_constants(tree)
         fixture_dir_name = _fixture_dir_name(tree)
