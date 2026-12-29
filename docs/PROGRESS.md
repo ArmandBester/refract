@@ -2820,3 +2820,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Review: Simplified bubble opacity and outline rendering by reusing the data bubble marker base for size legend reference bubbles. Tests and docs still match.
 
 - Slice: Bubble plot axis controls. Added explicit x_axis_scale, y_axis_scale, x_reference_lines, and y_reference_lines with validation, log-axis row skipping with notes, backend tests, frontend controls, and docs.
+
+- Review: Simplified bubble axis layout application by using existing axis dicts and one shape/annotation guard. Tests and docs still match.

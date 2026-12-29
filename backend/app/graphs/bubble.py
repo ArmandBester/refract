@@ -79,8 +79,8 @@ def _label_trace_options(labels: list[str], position: str, font_size: float) -> 
 def _apply_axis_controls(
     layout: dict[str, Any], params: BubbleGraphParams, style: BubbleGraphStyle
 ) -> None:
-    layout.setdefault("xaxis", {})["type"] = params.x_axis_scale
-    layout.setdefault("yaxis", {})["type"] = params.y_axis_scale
+    layout["xaxis"]["type"] = params.x_axis_scale
+    layout["yaxis"]["type"] = params.y_axis_scale
     shapes: list[dict[str, Any]] = []
     annotations: list[dict[str, Any]] = []
     line_style = {"color": "#777777", "width": 1.0, "dash": "dash"}
@@ -139,7 +139,6 @@ def _apply_axis_controls(
         )
     if shapes:
         layout.setdefault("shapes", []).extend(shapes)
-    if annotations:
         layout.setdefault("annotations", []).extend(annotations)
 
 
