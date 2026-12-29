@@ -63,11 +63,9 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
     colors_categorical: list[str] = []
     color_is_numeric = False
     color_categories: list[str] = []
-    hover_labels: list[str] = []
     missing = 0
     non_numeric = 0
     invalid_size = 0
-    total = 0
 
     # Determine whether color column is numeric by sampling
     if params.color_column is not None:
@@ -83,8 +81,7 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                 numeric_count += 1
         color_is_numeric = sample_count > 0 and numeric_count == sample_count
 
-    for row_index, row in enumerate(data.rows):
-        total += 1
+    for row in data.rows:
         x_kind, x_value = _parse_value(cell_at(row, x_index))
         y_kind, y_value = _parse_value(cell_at(row, y_index))
         if x_kind in {"missing"} or y_kind in {"missing"}:
@@ -150,8 +147,6 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
             colors_categorical.append(color_value_categorical)
             if color_value_categorical not in color_categories:
                 color_categories.append(color_value_categorical)
-        label = f"Row {row_index + 1}"
-        hover_labels.append(label)
 
     notes: list[str] = []
     if missing:
@@ -183,11 +178,15 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
             notes=notes,
         )
 
-    # Scale sizes to pixel marker sizes
-    max_size = max(sizes) if sizes else 1.0
-    if max_size <= 0:
-        max_size = 1.0
-    marker_sizes = [max(4.0, min(50.0, 6.0 + 34.0 * math.sqrt(s / max_size))) for s in sizes]
+    if params.size_column is None:
+        marker_sizes = [float(style.point_size) for _ in xs]
+    else:
+        max_size = max(sizes) if sizes else 1.0
+        if max_size <= 0:
+            max_size = 1.0
+        marker_sizes = [
+            max(4.0, min(50.0, 6.0 + 34.0 * math.sqrt(s / max_size))) for s in sizes
+        ]
 
     # Build color
     if params.color_column is None:
@@ -234,7 +233,6 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         if colorbar is not None:
             marker["colorbar"] = colorbar
 
-    text_list = [escape_text(label) for label in hover_labels]
     hovertemplate = (
         f"{escape_text(x_title)}: %{{x}}<br>"
         f"{escape_text(y_title)}: %{{y}}<extra></extra>"
@@ -246,7 +244,6 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
             y=ys,
             mode="markers",
             marker=marker,
-            text=text_list,
             name="",
             showlegend=False,
             hovertemplate=hovertemplate,
