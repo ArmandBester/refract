@@ -2836,3 +2836,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Bubble categorical color legend clearance. Moved a top-side size legend down when a categorical color legend is shown so the color legend strip above the plot does not overlap the size legend title or bubbles. Added unit tests and docs.
 
 - Review: Simplified bubble color legend clearance with one top-corner branch and a shorter shift constant name. Tests and docs still match.
+
+- Slice: Bubble explicit color column type. Added color_column_type auto/numeric/categorical with backend handling, frontend selector, unit and API tests, and docs.

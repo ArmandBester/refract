@@ -4701,6 +4701,7 @@ export type BubbleColorPalette =
   | "cividis"
   | "blues";
 export type BubbleAxisScale = "linear" | "log";
+export type BubbleColorColumnType = "auto" | "numeric" | "categorical";
 export type BubbleLabelSource = "none" | "column" | "row" | "case";
 export type BubbleLabelPosition = "above" | "right" | "below" | "left";
 export type BubbleLabelOverlapMode = "show" | "stagger" | "hide";
@@ -4716,6 +4717,7 @@ export interface BubbleGraphParams {
   y_column: number;
   size_column: number | null;
   color_column: number | null;
+  color_column_type: BubbleColorColumnType;
   show_size_legend: boolean;
   size_legend_position: BubbleSizeLegendPosition;
   x_axis_scale: BubbleAxisScale;

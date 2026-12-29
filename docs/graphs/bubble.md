@@ -25,6 +25,7 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `y_column` | `1` | column index in range, distinct from `x_column` | Column used for the y position |
 | `size_column` | `null` | column index in range, distinct, or `null` | Column used for bubble size |
 | `color_column` | `null` | column index in range, distinct, or `null` | Column used for bubble color |
+| `color_column_type` | `"auto"` | `auto`, `numeric`, `categorical` | How the color column is read: detect from the data, numeric scale, or text categories |
 | `show_size_legend` | `true` | boolean | Show reference bubbles for the size column when a size column is selected |
 | `size_legend_position` | `"auto"` | `auto`, `top_left`, `top_right`, `bottom_left`, `bottom_right` | Corner for the size legend; `auto` puts it top-left with a colorbar and top-right otherwise |
 | `x_axis_scale` | `"linear"` | `linear`, `log` | Scale for the x axis |
@@ -67,6 +68,11 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 The backend distinguishes numeric and categorical color columns. Numeric color
 columns use a continuous colorscale (Viridis by default) with a color bar;
 categorical columns use a fixed palette with one legend entry per category.
+`color_column_type` sets this choice explicitly. `auto` treats the column as
+numeric only when every non-missing cell is a finite number. `numeric` skips
+non-numeric color cells and reports them in `result.notes`. `categorical` treats
+all non-missing values as text categories, including numeric-looking codes. The
+type has no effect when no color column is selected.
 `category_order` sets the legend and trace order for categories present in the
 data; unlisted categories follow their first-seen data order. `category_colors`
 overrides individual category colors, and the ordered position sets the default
@@ -130,16 +136,18 @@ It offers x and y column pickers, optional size and color column pickers, a
 fields, bubble minimum and maximum size, bubble opacity, outline color and width,
 optional size range minimum and maximum, color palette, comma-separated category
 order and `name=#rrggbb` category color fields, optional color minimum and maximum,
-a colorbar title field, point label source, label column, placement, overlap,
-and size legend position controls, and the shared style controls. Core/style
+a color column type selector, a colorbar title field, point label source, label
+column, placement, overlap, and size legend position controls, and the shared
+style controls. Core/style
 settings persist per table on **Update graph** (ADR 0007).
 
 ## Validation
 
 - **Unit tests:** `backend/tests/unit/test_bubble_graphs.py` covers column selection,
   axis scales and reference lines, log-axis row skipping, size controls, bubble
-  opacity and outline controls, zero-size skipping, size and color handling, color
-  palette, category order and colors, fixed range, colorbar title, point labels
+  opacity and outline controls, zero-size skipping, size and color handling,
+  explicit color column type, color palette, category order and colors, fixed
+  range, colorbar title, point labels
   from a column, row numbers, case labels, label overlap handling, size legend
   corner positions, colorbar movement, and categorical legend clearance,
   categorical legend entries, size

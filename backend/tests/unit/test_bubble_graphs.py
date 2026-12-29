@@ -153,6 +153,46 @@ def test_bubble_graph_custom_category_order_and_colors() -> None:
     assert result.figure.layout["showlegend"] is True
 
 
+def test_bubble_graph_explicit_color_column_type() -> None:
+    numeric_rows = [
+        ["1", "2", "3", "10"],
+        ["2", "4", "6", "20"],
+        ["3", "6", "9", "30"],
+    ]
+    numeric_data = _input(rows=numeric_rows)
+    categorical = compute_bubble_graph(
+        numeric_data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            color_column=3,
+            color_column_type="categorical",
+        ),
+    )
+    assert categorical.figure.layout["showlegend"] is True
+    assert [trace["name"] for trace in categorical.figure.data] == ["10", "20", "30"]
+    assert "colorscale" not in categorical.figure.data[0]["marker"]
+
+    text_rows = [
+        ["1", "2", "3", "red"],
+        ["2", "4", "6", "blue"],
+        ["3", "6", "9", "red"],
+    ]
+    text_data = _input(rows=text_rows)
+    numeric = compute_bubble_graph(
+        text_data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            color_column=3,
+            color_column_type="numeric",
+        ),
+    )
+    assert numeric.figure.data == []
+    assert any("non-numeric" in note for note in numeric.notes)
+    assert any("No rows could be plotted" in note for note in numeric.notes)
+
+
 def test_bubble_graph_numeric_color_uses_colorscale() -> None:
     data = _input()
     result = compute_bubble_graph(data, BubbleGraphParams(x_column=0, y_column=1, color_column=3))
@@ -199,6 +239,8 @@ def test_bubble_graph_validation() -> None:
         BubbleGraphParams(color_min=5, color_max=5)
     with pytest.raises(ValidationError):
         BubbleGraphParams(color_palette="rainbow")
+    with pytest.raises(ValidationError):
+        BubbleGraphParams(color_column_type="text")
     with pytest.raises(ValidationError):
         BubbleGraphParams(colorbar_title="x" * 201)
     with pytest.raises(ValidationError, match="Minimum bubble size must be less"):

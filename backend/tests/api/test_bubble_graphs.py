@@ -53,6 +53,7 @@ def test_bubble_graph_defaults(app_factory) -> None:
         assert result["params"]["y_column"] == 1
         assert result["params"]["size_column"] is None
         assert result["params"]["color_column"] is None
+        assert result["params"]["color_column_type"] == "auto"
         assert result["params"]["show_size_legend"] is True
         assert result["params"]["size_legend_position"] == "auto"
         assert result["params"]["x_axis_scale"] == "linear"
@@ -139,6 +140,7 @@ def test_bubble_graph_settings_export_and_roundtrip(app_factory, monkeypatch) ->
             "y_column": 0,
             "size_column": 2,
             "color_column": None,
+            "color_column_type": "categorical",
             "show_size_legend": False,
             "size_legend_position": "bottom_left",
             "x_axis_scale": "log",

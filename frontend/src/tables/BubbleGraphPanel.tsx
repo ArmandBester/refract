@@ -9,6 +9,7 @@ import {
   getBubbleGraphSettings,
   saveBubbleGraphSettings,
   type BubbleAxisScale,
+  type BubbleColorColumnType,
   type BubbleColorPalette,
   type BubbleGraphParams,
   type BubbleLabelOverlapMode,
@@ -34,6 +35,7 @@ const DEFAULT_PARAMS: BubbleGraphParams = {
   y_column: 1,
   size_column: null,
   color_column: null,
+  color_column_type: "auto",
   show_size_legend: true,
   size_legend_position: "auto",
   x_axis_scale: "linear",
@@ -227,6 +229,9 @@ function BubbleGraphPanelContent({
     initialParams?.color_column === null || initialParams?.color_column === undefined
       ? ""
       : String(initialParams.color_column),
+  );
+  const [colorColumnType, setColorColumnType] = useState<BubbleColorColumnType>(
+    initialParams?.color_column_type ?? "auto",
   );
   const [showSizeLegend, setShowSizeLegend] = useState<boolean>(
     initialParams?.show_size_legend ?? true,
@@ -524,6 +529,7 @@ function BubbleGraphPanelContent({
       y_column: y,
       size_column: size,
       color_column: color,
+      color_column_type: colorColumnType,
       show_size_legend: showSizeLegend,
       size_legend_position: sizeLegendPosition,
       x_axis_scale: xAxisScale,
@@ -585,6 +591,7 @@ function BubbleGraphPanelContent({
               ? ""
               : String(defaults.color_column),
           );
+          setColorColumnType(defaults.color_column_type);
           setShowSizeLegend(defaults.show_size_legend);
           setSizeLegendPosition(defaults.size_legend_position);
           setXAxisScale(defaults.x_axis_scale);
@@ -651,7 +658,8 @@ function BubbleGraphPanelContent({
           <p className="muted">
             Built on the server from selected table columns. X and Y set position,
             an optional column sets bubble size, and an optional column sets color.
-            Hover shows X, Y, and any selected size and color values. When a size
+            A color column can be read as text categories, numeric values, or detected
+            from the data. Hover shows X, Y, and any selected size and color values. When a size
             column is selected, a size legend shows reference bubble values. Size
             controls set the bubble diameter range and the data range used to scale
             it. Opacity and outline controls help separate overlapping bubbles. X and
@@ -899,6 +907,20 @@ function BubbleGraphPanelContent({
         </div>
 
         <div className="table-form-row descriptive-controls">
+          <div>
+            <label htmlFor="bubble-color-column-type">Color column type</label>
+            <select
+              id="bubble-color-column-type"
+              value={colorColumnType}
+              onChange={(event) =>
+                setColorColumnType(event.target.value as BubbleColorColumnType)
+              }
+            >
+              <option value="auto">Automatic</option>
+              <option value="numeric">Numeric</option>
+              <option value="categorical">Categorical</option>
+            </select>
+          </div>
           <div>
             <label htmlFor="bubble-color-palette">Color palette</label>
             <select

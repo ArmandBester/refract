@@ -201,8 +201,7 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
     x_is_log = params.x_axis_scale == "log"
     y_is_log = params.y_axis_scale == "log"
 
-    # Determine whether color column is numeric by sampling
-    if params.color_column is not None:
+    if params.color_column is not None and params.color_column_type == "auto":
         numeric_count = 0
         sample_count = 0
         for row in data.rows:
@@ -214,6 +213,8 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
             if kind == "value" and value is not None:
                 numeric_count += 1
         color_is_numeric = sample_count > 0 and numeric_count == sample_count
+    elif params.color_column is not None:
+        color_is_numeric = params.color_column_type == "numeric"
 
     for row_number, row in enumerate(data.rows, start=1):
         x_kind, x_value = _parse_value(cell_at(row, x_index))
