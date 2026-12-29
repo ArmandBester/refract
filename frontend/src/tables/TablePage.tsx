@@ -51,6 +51,7 @@ import NewmanKeulsPanel from "./NewmanKeulsPanel";
 import VolcanoPanel from "./VolcanoPanel";
 import MultipleLinearRegressionPanel from "./MultipleLinearRegressionPanel";
 import LogisticRegressionPanel from "./LogisticRegressionPanel";
+import PoissonRegressionPanel from "./PoissonRegressionPanel";
 import NAwayAnovaPanel from "./NAwayAnovaPanel";
 import NAwayAnovaMeansPanel from "./NAwayAnovaMeansPanel";
 import NAwayAnovaMeansGraphPanel from "./NAwayAnovaMeansGraphPanel";
@@ -273,6 +274,11 @@ export default function TablePage() {
       ) : table.kind === "multiple_variables" ? (
         <>
           <LogisticRegressionPanel
+            tableId={table.id}
+            revision={revision}
+            columns={currentColumns}
+          />
+          <PoissonRegressionPanel
             tableId={table.id}
             revision={revision}
             columns={currentColumns}

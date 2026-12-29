@@ -36,8 +36,8 @@ to request computed results without moving any statistical logic into TypeScript
   `repeated-measures-mixed-model`, `deming-regression`,
   `compare-slopes-intercepts`, `nonlinear-regression`,
   `nonlinear-model-comparison`, `survival`, `cox`, `parts-of-whole`, `roc`,
-  `bland-altman`, `logistic-regression`, `pca`, `n-way-anova`,
-  `n-way-anova-means`, and `n-way-anova-comparisons`. Each endpoint
+  `bland-altman`, `logistic-regression`, `poisson-regression`, `pca`,
+  `n-way-anova`, `n-way-anova-means`, and `n-way-anova-comparisons`. Each endpoint
   loads the owner-scoped
   table through its project, converts it to the analysis input snapshot, and calls the
   pure compute function. Missing or unowned tables return 404; analysis input errors
@@ -83,6 +83,12 @@ to request computed results without moving any statistical logic into TypeScript
   rows used/excluded, event counts, residual degrees of freedom, coefficients (log
   odds, standard error, z, p-value, confidence interval, odds ratio and its
   interval), log-likelihoods, deviances, AIC, McFadden R squared, and the overall
+  likelihood-ratio test. Poisson regression echoes the selected outcome column with
+  its minimum and maximum count, selected predictor columns with coding (`numeric`
+  or `categorical`), levels and reference levels, rows used/excluded, outcome total
+  and zero-count rows, residual degrees of freedom, coefficients (log rate ratio,
+  standard error, z, p-value, confidence interval, incidence rate ratio and its
+  interval), log-likelihoods, deviances, AIC, McFadden R squared, and the overall
   likelihood-ratio test. PCA echoes the selected columns, rows used/excluded, variable
   means and sample standard deviations, positive-component eigenvalues, variance
   proportions and cumulative proportions, Kaiser and parallel-analysis retention flags
@@ -119,7 +125,9 @@ to request computed results without moving any statistical logic into TypeScript
   comparison, global nonlinear model comparison, and XY graph panels, plus
   Bland-Altman graph and analysis panels when the table has exactly one X and one
   Y column. Multiple variables tables render a logistic regression panel where the
-  user chooses the outcome, predictors, and reference levels, an N-way ANOVA panel
+  user chooses the outcome, predictors, and reference levels, a Poisson regression
+  panel where the user chooses the count outcome, predictors, and reference levels,
+  an N-way ANOVA panel
   where the user chooses the response, 2 to 5 ordered factors, and alpha, adjusted
   means and comparisons panels where the user chooses the response, factors, margins,
   and comparison requests, and a PCA panel where the user chooses columns, reported
@@ -141,7 +149,9 @@ to request computed results without moving any statistical logic into TypeScript
   Bland-Altman analysis runs on XY tables with exactly one X (reference) and one
   Y (comparison) column; the difference is fixed as `Y - X`. Logistic regression
   runs on `multiple_variables` tables and requires explicit reference levels for
-  categorical columns. N-way ANOVA runs on `multiple_variables` tables with 2 to 5
+  categorical columns. Poisson regression runs on `multiple_variables` tables with a
+  non-negative count outcome and explicit reference levels for categorical
+  predictors. N-way ANOVA runs on `multiple_variables` tables with 2 to 5
   ordered factor columns, all interactions, Type I sequential sums of squares, and
   partial eta squared. N-way ANOVA adjusted means use proportional weights and plain
   confidence intervals, and report non-estimable means as unavailable rows. N-way

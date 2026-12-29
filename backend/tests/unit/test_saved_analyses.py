@@ -33,6 +33,7 @@ EXPECTED_KEYS = {
     "compare-slopes-intercepts",
     "multiple-linear-regression",
     "logistic-regression",
+    "poisson-regression",
     "pca",
     "nonlinear-regression",
     "nonlinear-model-comparison",

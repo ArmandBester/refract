@@ -230,6 +230,13 @@ from app.stats.pca_models import (
     PcaParams,
     PcaResult,
 )
+from app.stats.poisson_regression import compute_poisson_regression
+from app.stats.poisson_regression_models import (
+    PoissonRegressionColumn,
+    PoissonRegressionInput,
+    PoissonRegressionParams,
+    PoissonRegressionResult,
+)
 from app.stats.repeated_measures_anova import (
     RepeatedMeasuresAnovaColumn,
     RepeatedMeasuresAnovaInput,
@@ -1306,6 +1313,32 @@ def logistic_regression_table(
 ) -> LogisticRegressionResult:
     """Run logistic regression on a Multiple variables table snapshot."""
     return compute_logistic_regression(table_to_logistic_regression_input(table), params)
+
+
+def table_to_poisson_regression_input(table: DataTable) -> PoissonRegressionInput:
+    columns: list[PoissonRegressionColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        columns.append(
+            PoissonRegressionColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+            )
+        )
+    return PoissonRegressionInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def poisson_regression_table(
+    table: DataTable, params: PoissonRegressionParams
+) -> PoissonRegressionResult:
+    """Run Poisson regression on a Multiple variables table snapshot."""
+    return compute_poisson_regression(table_to_poisson_regression_input(table), params)
 
 
 def table_to_pca_input(table: DataTable) -> PcaInput:

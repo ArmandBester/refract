@@ -4241,6 +4241,89 @@ export function computeLogisticRegression(
   return runAnalysisJob<LogisticRegressionResult>(tableId, "logistic-regression", params);
 }
 
+export interface PoissonRegressionReferenceLevel {
+  column_index: number;
+  level: string;
+}
+
+export interface PoissonRegressionParams {
+  outcome_column: number;
+  predictor_columns: number[];
+  reference_levels: PoissonRegressionReferenceLevel[];
+  confidence_level: number;
+  alpha: number;
+}
+
+export interface PoissonOutcome {
+  column_index: number;
+  column: string;
+  min_count: number;
+  max_count: number;
+}
+
+export interface PoissonPredictor {
+  column_index: number;
+  column: string;
+  coding: "numeric" | "categorical";
+  levels: string[];
+  reference_level: string | null;
+}
+
+export interface PoissonCoefficient {
+  term: string;
+  column_index: number | null;
+  column: string | null;
+  coding: "numeric" | "categorical" | null;
+  level: string | null;
+  reference_level: string | null;
+  estimate: number;
+  standard_error: number;
+  z: number;
+  p_value: number;
+  ci_lower: number;
+  ci_upper: number;
+  rate_ratio: number;
+  rr_ci_lower: number;
+  rr_ci_upper: number;
+}
+
+export interface PoissonRegressionResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: PoissonRegressionParams;
+  outcome: PoissonOutcome;
+  predictors: PoissonPredictor[];
+  available: boolean;
+  note: string | null;
+  n_rows_used: number;
+  n_rows_excluded: number;
+  total_count: number;
+  zero_count: number;
+  residual_degrees_of_freedom: number | null;
+  coefficients: PoissonCoefficient[];
+  log_likelihood: number | null;
+  null_log_likelihood: number | null;
+  null_deviance: number | null;
+  residual_deviance: number | null;
+  aic: number | null;
+  mcfadden_r2: number | null;
+  overall: {
+    statistic: number | null;
+    df: number | null;
+    p_value: number | null;
+  };
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computePoissonRegression(
+  tableId: number | string,
+  params: PoissonRegressionParams,
+): Promise<PoissonRegressionResult> {
+  return runAnalysisJob<PoissonRegressionResult>(tableId, "poisson-regression", params);
+}
+
 export interface PcaParams {
   column_indices: number[];
   components: number;

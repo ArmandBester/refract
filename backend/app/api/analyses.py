@@ -137,6 +137,10 @@ from app.stats.pca_models import (
     PcaParams,
     PcaResult,
 )
+from app.stats.poisson_regression_models import (
+    PoissonRegressionParams,
+    PoissonRegressionResult,
+)
 from app.stats.repeated_measures_anova import (
     RepeatedMeasuresAnovaParams,
     RepeatedMeasuresAnovaResult,
@@ -451,6 +455,28 @@ def logistic_regression_analysis(
         "logistic-regression",
         params,
         LogisticRegressionResult,
+    )
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/poisson-regression",
+    response_model=PoissonRegressionResult,
+)
+def poisson_regression_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    executor: AnalysisExecutorDep,
+    params: PoissonRegressionParams,
+) -> PoissonRegressionResult:
+    table = _get_owned_table(current_user, db, table_id)
+    return _run_analysis(
+        db,
+        executor,
+        table,
+        "poisson-regression",
+        params,
+        PoissonRegressionResult,
     )
 
 
