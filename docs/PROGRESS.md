@@ -2812,3 +2812,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Review: Simplified bubble point label rendering with one shared trace option helper and a single row/case label branch. Tests and docs still match.
 
 - Slice: Bubble plot size controls. Added explicit bubble_min_size, bubble_max_size, size_range_min, and size_range_max with validation, zero-size row skipping with notes, updated sizing math, frontend controls, backend tests, and docs.
+
+- Review: Simplified bubble size scale by removing unreachable zero/range guards and documenting that size controls apply only with a size column.

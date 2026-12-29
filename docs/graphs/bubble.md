@@ -72,6 +72,7 @@ Bubble diameters use a square-root size scale. Positive size values map between
 and `size_range_max` when both are set; when both are `null`, it uses zero to the
 largest plotted size value. Values outside a fixed range are clamped to the nearest
 bubble size limit. The same scale applies to the size legend reference bubbles.
+The size controls have no effect when no size column is selected.
 
 When `label_source` is `column`, each plotted bubble gets that row's label column
 text; blank or missing labels are left off the plot and reported in `result.notes`.

@@ -39,14 +39,9 @@ def _marker_size(
     min_size: float,
     max_size: float,
 ) -> float:
-    if value <= 0:
-        return 0.0
     low_root = math.sqrt(range_min)
     high_root = math.sqrt(range_max)
-    if high_root <= low_root:
-        normalized = 1.0
-    else:
-        normalized = (math.sqrt(value) - low_root) / (high_root - low_root)
+    normalized = (math.sqrt(value) - low_root) / (high_root - low_root)
     normalized = max(0.0, min(1.0, normalized))
     return min_size + (max_size - min_size) * normalized
 
@@ -244,8 +239,6 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
     else:
         size_range_min = params.size_range_min if params.size_range_min is not None else 0.0
         size_range_max = params.size_range_max if params.size_range_max is not None else max(sizes)
-        if size_range_max <= 0:
-            size_range_max = 1.0
         marker_sizes = [
             _marker_size(
                 size,
