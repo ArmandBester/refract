@@ -89,6 +89,8 @@ export default function NAwayAnovaPanel({
     });
   };
 
+  const responseColumn = responseIndex === "" ? null : Number(responseIndex);
+
   return (
     <section className="card descriptive-panel">
       <div className="row">
@@ -141,8 +143,7 @@ export default function NAwayAnovaPanel({
       <fieldset className="logistic-columns">
         <legend>Factors</legend>
         {columns.map((_column, index) => {
-          const response = responseIndex === "" ? null : Number(responseIndex);
-          const disabled = response === index;
+          const disabled = responseColumn === index;
           return (
             <label key={index} className="checkbox-row">
               <input

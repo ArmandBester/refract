@@ -9,14 +9,6 @@ import numpy as np
 MAX_DESIGN_COLUMNS = 10_000
 
 
-def design_column_count(level_counts: list[int]) -> int:
-    """Return the number of columns in the full factorial design matrix."""
-    count = 1
-    for level_count in level_counts:
-        count *= level_count
-    return count
-
-
 def term_factor_indices(factor_count: int) -> list[tuple[int, ...]]:
     """Return model terms in base R `aov(y ~ F1 * F2 * ...)` order."""
     terms: list[tuple[int, ...]] = []
@@ -79,7 +71,6 @@ def sequential_sums_of_squares(
 __all__ = [
     "MAX_DESIGN_COLUMNS",
     "build_design",
-    "design_column_count",
     "sequential_sums_of_squares",
     "term_factor_indices",
 ]

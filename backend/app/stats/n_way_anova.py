@@ -18,7 +18,6 @@ from app.stats.n_way_anova_checks import build_checks
 from app.stats.n_way_anova_design import (
     MAX_DESIGN_COLUMNS,
     build_design,
-    design_column_count,
     sequential_sums_of_squares,
     term_factor_indices,
 )
@@ -119,7 +118,7 @@ def compute_n_way_anova(data: NWayAnovaInput, params: NWayAnovaParams) -> NWayAn
     for title, levels in zip(factor_titles, level_lists, strict=True):
         if len(levels) < 2:
             raise NWayAnovaInputError(f"Factor '{title}' must have at least two levels.")
-    design_columns = design_column_count([len(levels) for levels in level_lists])
+    design_columns = math.prod(len(levels) for levels in level_lists)
     if design_columns > MAX_DESIGN_COLUMNS:
         raise NWayAnovaInputError(
             f"The selected factors create {design_columns} design columns, over the limit "
@@ -131,7 +130,7 @@ def compute_n_way_anova(data: NWayAnovaInput, params: NWayAnovaParams) -> NWayAn
         {level: position for position, level in enumerate(levels)} for levels in level_lists
     ]
     numeric_values = [value for value, _factor_values in used_rows]
-    max_absolute = max([abs(value) for value in numeric_values] + [0.0])
+    max_absolute = max(abs(value) for value in numeric_values)
     scale = power_of_two_scale(max_absolute)
     scaled_values = [value / scale for value in numeric_values]
     factor_rows = [
@@ -148,7 +147,7 @@ def compute_n_way_anova(data: NWayAnovaInput, params: NWayAnovaParams) -> NWayAn
     factor_array = np.asarray(factor_rows, dtype=int)
     design, term_ends = build_design(factor_array, [len(levels) for levels in level_lists])
     sequential, sse_resid, rank_full, sse_total = sequential_sums_of_squares(y, design, term_ends)
-    df_total = y.size - 1 if y.size >= 1 else 0
+    df_total = y.size - 1
     df_resid = y.size - rank_full if y.size >= rank_full else 0
     ms_resid = sse_resid / df_resid if df_resid > 0 else None
 
@@ -210,7 +209,7 @@ def compute_n_way_anova(data: NWayAnovaInput, params: NWayAnovaParams) -> NWayAn
                 for scaled, factor_row in zip(scaled_values, factor_rows, strict=True)
                 if factor_row[factor_position] == level_index
             ]
-            means.append(_finite_or_none(float(np.mean(values)) * scale) if values else None)
+            means.append(_finite_or_none(float(np.mean(values)) * scale))
         factors.append(
             NWayAnovaFactor(
                 column_index=column_index,
@@ -229,7 +228,7 @@ def compute_n_way_anova(data: NWayAnovaInput, params: NWayAnovaParams) -> NWayAn
                 level_indices=list(key),
                 levels=[level_lists[position][index] for position, index in enumerate(key)],
                 n=sample_count,
-                mean=(_finite_or_none(float(np.mean(values)) * scale) if sample_count else None),
+                mean=_finite_or_none(float(np.mean(values)) * scale),
                 sd=(
                     _finite_or_none(float(np.std(values, ddof=1)) * scale)
                     if sample_count >= 2

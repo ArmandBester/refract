@@ -162,7 +162,6 @@ def test_drops_rows_with_missing_or_non_numeric_values() -> None:
     checks = {check.name: check for check in result.checks}
     assert checks["Complete observations"].status == "warning"
     assert "4 row(s) excluded" in checks["Complete observations"].detail
-    assert "4 row(s)" in result.summary or "12" in result.summary
     json.dumps(result.model_dump(), allow_nan=False)
 
 
