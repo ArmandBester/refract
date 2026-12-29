@@ -398,14 +398,8 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                 textfont={"size": style.font_size},
                 marker={
                     "size": reference_sizes,
-                    "sizemode": "diameter",
-                    "opacity": params.bubble_opacity,
-                    "symbol": style.point_shape,
+                    **base_marker,
                     "color": style.color,
-                    "line": {
-                        "width": params.bubble_outline_width,
-                        "color": params.bubble_outline_color,
-                    },
                 },
                 showlegend=False,
                 hoverinfo="skip",

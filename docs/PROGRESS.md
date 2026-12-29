@@ -2816,3 +2816,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Review: Simplified bubble size scale by removing unreachable zero/range guards and documenting that size controls apply only with a size column.
 
 - Slice: Bubble plot opacity and outline controls. Added explicit bubble_opacity, bubble_outline_color, and bubble_outline_width parameters for data and size legend bubbles, frontend controls and validation, backend tests, and docs.
+
+- Review: Simplified bubble opacity and outline rendering by reusing the data bubble marker base for size legend reference bubbles. Tests and docs still match.
