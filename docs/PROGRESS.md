@@ -2824,3 +2824,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Review: Simplified bubble axis layout application by using existing axis dicts and one shape/annotation guard. Tests and docs still match.
 
 - Slice: Bubble plot categorical color controls. Added explicit category_order and category_colors mapping with validation, ordered trace and legend assignment with custom colors, frontend fields and parsing, backend tests, and docs.
+
+- Review: Simplified bubble category ordering into one ordered loop. Tests and docs still match.

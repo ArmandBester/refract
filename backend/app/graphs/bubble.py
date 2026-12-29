@@ -351,12 +351,10 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
             "#b8a038",
             "#4c8c8c",
         ]
-        ordered_categories = [
-            category for category in params.category_order if category in color_categories
-        ]
-        ordered_categories.extend(
-            category for category in color_categories if category not in ordered_categories
-        )
+        ordered_categories: list[str] = []
+        for category in [*params.category_order, *color_categories]:
+            if category in color_categories and category not in ordered_categories:
+                ordered_categories.append(category)
         categorical_colors = {
             category: params.category_colors.get(category, palette[i % len(palette)])
             for i, category in enumerate(ordered_categories)
