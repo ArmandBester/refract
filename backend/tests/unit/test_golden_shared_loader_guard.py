@@ -32,6 +32,52 @@ def test_nested_python_file_fails(tmp_path: Path) -> None:
     assert CHECK_LOADERS(tmp_path) == ["sub/test_nested.py: nested Python file not allowed"]
 
 
+def test_subprocess_import_fails(tmp_path: Path) -> None:
+    (tmp_path / "test_bad.py").write_text("import subprocess\n", encoding="utf-8")
+
+    assert CHECK_LOADERS(tmp_path) == ["test_bad.py:1: blocked import subprocess"]
+
+
+def test_subprocess_from_import_fails(tmp_path: Path) -> None:
+    (tmp_path / "test_bad.py").write_text("from subprocess import run\n", encoding="utf-8")
+
+    assert CHECK_LOADERS(tmp_path) == ["test_bad.py:1: blocked import subprocess"]
+
+
+@pytest.mark.parametrize(
+    ("statement", "module"),
+    [("import rpy2", "rpy2"), ("from rpy2.robjects import r", "rpy2.robjects")],
+)
+def test_rpy2_import_fails(tmp_path: Path, statement: str, module: str) -> None:
+    (tmp_path / "test_bad.py").write_text(f"{statement}\n", encoding="utf-8")
+
+    assert CHECK_LOADERS(tmp_path) == [f"test_bad.py:1: blocked import {module}"]
+
+
+def test_os_system_call_fails(tmp_path: Path) -> None:
+    (tmp_path / "test_bad.py").write_text(
+        'import os\n\ndef test_bad() -> None:\n    os.system("Rscript generate.R")\n',
+        encoding="utf-8",
+    )
+
+    assert CHECK_LOADERS(tmp_path) == ["test_bad.py:4: blocked subprocess call system"]
+
+
+def test_getattr_process_call_fails(tmp_path: Path) -> None:
+    (tmp_path / "test_bad.py").write_text(
+        'import os\n\ndef test_bad() -> None:\n    getattr(os, "system")("Rscript generate.R")\n',
+        encoding="utf-8",
+    )
+
+    assert CHECK_LOADERS(tmp_path) == ["test_bad.py:4: blocked subprocess call system"]
+
+
+def test_process_name_import_fails(tmp_path: Path) -> None:
+    (tmp_path / "test_bad.py").write_text("from os import system\n", encoding="utf-8")
+
+    assert CHECK_LOADERS(tmp_path) == ["test_bad.py:1: blocked process import system"]
+
+
 def test_shared_loader_usage_passes(tmp_path: Path) -> None:
     (tmp_path / "golden_checks.py").write_text("import csv\n", encoding="utf-8")
     (tmp_path / "test_ok.py").write_text(

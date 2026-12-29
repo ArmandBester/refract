@@ -1,8 +1,36 @@
 #!/usr/bin/env python3
-"""Fail when golden tests bypass the shared loaders."""
+"""Fail when golden tests bypass shared loaders or call R or subprocesses."""
 
 import ast
 from pathlib import Path
+
+PROCESS_CALLS = {
+    "create_subprocess_exec",
+    "create_subprocess_shell",
+    "execl",
+    "execle",
+    "execlp",
+    "execlpe",
+    "execv",
+    "execve",
+    "execvp",
+    "execvpe",
+    "fork",
+    "forkpty",
+    "popen",
+    "posix_spawn",
+    "posix_spawnp",
+    "spawnl",
+    "spawnle",
+    "spawnlp",
+    "spawnlpe",
+    "spawnv",
+    "spawnve",
+    "spawnvp",
+    "spawnvpe",
+    "startfile",
+    "system",
+}
 
 DIRECT_READ_CALLS = {
     "open",
@@ -35,17 +63,17 @@ def _reference_name(node: ast.AST) -> str | None:
     return None
 
 
-def _getattr_read_name(node: ast.AST) -> str | None:
+def _is_blocked_module(name: str) -> bool:
+    return name == "subprocess" or name == "rpy2" or name.startswith("rpy2.")
+
+
+def _getattr_name(node: ast.AST) -> str | None:
     if not isinstance(node, ast.Call) or _reference_name(node.func) != "getattr":
         return None
     if len(node.args) < 2:
         return None
     argument = node.args[1]
-    if (
-        isinstance(argument, ast.Constant)
-        and isinstance(argument.value, str)
-        and _is_direct_read(argument.value)
-    ):
+    if isinstance(argument, ast.Constant) and isinstance(argument.value, str):
         return argument.value
     return None
 
@@ -76,25 +104,50 @@ def check_golden_shared_loaders(
         relative = path.relative_to(golden_dir)
         tree = ast.parse(path.read_text(encoding="utf-8"))
         read_hits: set[tuple[int, str]] = set()
+        process_hits: set[tuple[int, str]] = set()
 
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
-                if any(alias.name == "csv" for alias in node.names):
-                    violations.append(f"{relative}:{node.lineno}: import csv")
+                for alias in node.names:
+                    if alias.name == "csv":
+                        violations.append(f"{relative}:{node.lineno}: import csv")
+                    elif _is_blocked_module(alias.name):
+                        violations.append(
+                            f"{relative}:{node.lineno}: blocked import {alias.name}"
+                        )
             elif isinstance(node, ast.ImportFrom):
-                if node.module == "csv":
+                module = node.module or ""
+                if module == "csv":
                     violations.append(f"{relative}:{node.lineno}: from csv import")
+                elif _is_blocked_module(module):
+                    violations.append(
+                        f"{relative}:{node.lineno}: blocked import {module}"
+                    )
                 else:
                     for alias in node.names:
-                        if _is_direct_read(alias.name):
+                        if alias.name in PROCESS_CALLS:
+                            violations.append(
+                                f"{relative}:{node.lineno}: blocked process import {alias.name}"
+                            )
+                        elif _is_direct_read(alias.name):
                             read_hits.add((node.lineno, alias.name))
             else:
                 reference = _reference_name(node)
                 if reference is not None and _is_direct_read(reference):
                     read_hits.add((node.lineno, reference))
-                getattr_read = _getattr_read_name(node)
-                if getattr_read is not None:
-                    read_hits.add((node.lineno, getattr_read))
+                if isinstance(node, ast.Call):
+                    call_name = _reference_name(node.func)
+                    if call_name in PROCESS_CALLS:
+                        process_hits.add((node.lineno, call_name))
+                getattr_name = _getattr_name(node)
+                if getattr_name is not None:
+                    if _is_direct_read(getattr_name):
+                        read_hits.add((node.lineno, getattr_name))
+                    if getattr_name in PROCESS_CALLS:
+                        process_hits.add((node.lineno, getattr_name))
+
+        for line_number, name in sorted(process_hits):
+            violations.append(f"{relative}:{line_number}: blocked subprocess call {name}")
 
         for line_number, name in sorted(read_hits):
             key = (relative.as_posix(), name)

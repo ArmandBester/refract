@@ -2778,3 +2778,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Full golden regeneration change check. Updated `scripts/check_golden.sh` to fail when any golden fixture file changes after regeneration, not only `expected.json`. This catches generated files such as `parallel_normals.json`. Shell syntax check, path check, and both guards passed.
 
 - Slice: Nested golden Python guard. Extended `scripts/check_golden_shared_loaders.py` to fail with a clear message when Python files exist below the golden directory, because the shared-loader check only scans top-level files. Added a focused guard test. Unit tests and both guards passed.
+
+- Slice: Golden R and subprocess guard. Extended `scripts/check_golden_shared_loaders.py` to block `subprocess` and `rpy2` imports and process calls such as `os.system`, `os.popen`, and `os.spawn*`, including `getattr` calls. Added focused guard tests. Unit tests and both guards passed.
