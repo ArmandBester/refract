@@ -169,19 +169,13 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
 
     # Build color
     categorical_colors: dict[str, str] | None = None
+    colorbar_title: str | None = None
     marker_color: Any
-    showscale = False
-    colorbar = None
     if params.color_column is None:
         marker_color = style.color
-    elif color_is_numeric and colors_numeric and len(colors_numeric) == len(xs):
+    elif color_is_numeric:
         marker_color = colors_numeric
-        showscale = True
-        colorbar = {
-            "title": {
-                "text": escape_text(_title(data.columns[params.color_column], params.color_column))
-            }
-        }
+        colorbar_title = escape_text(_title(data.columns[params.color_column], params.color_column))
     else:
         palette = [
             "#2f6f9f",
@@ -208,32 +202,28 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
     )
 
     if categorical_colors is not None:
-        for category in color_categories:
+        for category, color in categorical_colors.items():
             indices = [i for i, value in enumerate(colors_categorical) if value == category]
-            marker = {
-                **base_marker,
-                "size": [marker_sizes[i] for i in indices],
-                "color": categorical_colors[category],
-            }
             figure.add_trace(
                 go.Scatter(
                     x=[xs[i] for i in indices],
                     y=[ys[i] for i in indices],
                     mode="markers",
-                    marker=marker,
+                    marker={
+                        **base_marker,
+                        "size": [marker_sizes[i] for i in indices],
+                        "color": color,
+                    },
                     name=category,
-                    showlegend=True,
                     hovertemplate=hovertemplate,
                 )
             )
-        layout = continuous_layout(style, showlegend=True)
     else:
         marker = {**base_marker, "size": marker_sizes, "color": marker_color}
-        if showscale:
+        if colorbar_title is not None:
             marker["colorscale"] = "Viridis"
             marker["showscale"] = True
-            if colorbar is not None:
-                marker["colorbar"] = colorbar
+            marker["colorbar"] = {"title": {"text": colorbar_title}}
         figure.add_trace(
             go.Scatter(
                 x=xs,
@@ -245,7 +235,7 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                 hovertemplate=hovertemplate,
             )
         )
-        layout = continuous_layout(style, showlegend=False)
+    layout = continuous_layout(style, showlegend=categorical_colors is not None)
     payload = serialize_figure(figure, layout)
     return BubbleGraphResult(
         table_id=data.table_id,
