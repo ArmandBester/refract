@@ -123,7 +123,35 @@ def test_bubble_graph_categorical_color() -> None:
 def test_bubble_graph_numeric_color_uses_colorscale() -> None:
     data = _input()
     result = compute_bubble_graph(data, BubbleGraphParams(x_column=0, y_column=1, color_column=3))
-    assert "colorbar" in result.figure.data[0]["marker"]
+    marker = result.figure.data[0]["marker"]
+    assert marker["colorscale"][0][1] == "#440154"
+    assert marker["colorscale"][-1][1] == "#fde725"
+    assert marker["colorbar"]["title"]["text"] == "Color"
+    assert marker["showscale"] is True
+    assert "cmin" not in marker
+    assert "cmax" not in marker
+
+
+def test_bubble_graph_color_scale_options() -> None:
+    data = _input()
+    params = BubbleGraphParams(
+        x_column=0,
+        y_column=1,
+        color_column=3,
+        color_palette="plasma",
+        color_range="fixed",
+        color_min=-2.0,
+        color_max=10.0,
+        colorbar_title="<Signal>",
+    )
+    result = compute_bubble_graph(data, params)
+    marker = result.figure.data[0]["marker"]
+    assert result.params == params
+    assert marker["colorscale"][0][1] == "#0d0887"
+    assert marker["colorscale"][-1][1] == "#f0f921"
+    assert marker["cmin"] == -2.0
+    assert marker["cmax"] == 10.0
+    assert marker["colorbar"]["title"]["text"] == "&lt;Signal&gt;"
 
 
 def test_bubble_graph_validation() -> None:
@@ -133,6 +161,16 @@ def test_bubble_graph_validation() -> None:
         compute_bubble_graph(_input(), BubbleGraphParams(x_column=99, y_column=1))
     with pytest.raises(ValidationError):
         BubbleGraphParams(x_column=0, y_column=0)
+    with pytest.raises(ValidationError, match="requires color_min and color_max"):
+        BubbleGraphParams(color_range="fixed")
+    with pytest.raises(ValidationError, match="minimum must be less than maximum"):
+        BubbleGraphParams(color_range="fixed", color_min=5, color_max=5)
+    with pytest.raises(ValidationError, match="does not use color_min"):
+        BubbleGraphParams(color_min=0)
+    with pytest.raises(ValidationError):
+        BubbleGraphParams(color_palette="rainbow")
+    with pytest.raises(ValidationError):
+        BubbleGraphParams(colorbar_title="x" * 201)
 
 
 def test_bubble_graph_empty_result() -> None:

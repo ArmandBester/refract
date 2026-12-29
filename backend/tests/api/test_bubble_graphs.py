@@ -54,6 +54,11 @@ def test_bubble_graph_defaults(app_factory) -> None:
         assert result["params"]["size_column"] is None
         assert result["params"]["color_column"] is None
         assert result["params"]["show_size_legend"] is True
+        assert result["params"]["color_palette"] == "viridis"
+        assert result["params"]["color_range"] == "auto"
+        assert result["params"]["color_min"] is None
+        assert result["params"]["color_max"] is None
+        assert result["params"]["colorbar_title"] == ""
         assert len(result["figure"]["data"]) == 1
         assert result["figure"]["data"][0]["mode"] == "markers"
         assert result["notes"] == []
@@ -118,6 +123,11 @@ def test_bubble_graph_settings_export_and_roundtrip(app_factory, monkeypatch) ->
             "size_column": 2,
             "color_column": None,
             "show_size_legend": False,
+            "color_palette": "cividis",
+            "color_range": "fixed",
+            "color_min": 0,
+            "color_max": 100,
+            "colorbar_title": "Signal",
             "style": {
                 "color": "#aa3300",
                 "background_color": "#fafafa",

@@ -4693,6 +4693,14 @@ export function clearNWayAnovaMeansGraphSettings(
 }
 
 export type BubbleGraphStyle = GraphStyle;
+export type BubbleColorPalette =
+  | "viridis"
+  | "plasma"
+  | "inferno"
+  | "magma"
+  | "cividis"
+  | "blues";
+export type BubbleColorRange = "auto" | "fixed";
 
 export interface BubbleGraphParams {
   x_column: number;
@@ -4700,6 +4708,11 @@ export interface BubbleGraphParams {
   size_column: number | null;
   color_column: number | null;
   show_size_legend: boolean;
+  color_palette: BubbleColorPalette;
+  color_range: BubbleColorRange;
+  color_min: number | null;
+  color_max: number | null;
+  colorbar_title: string;
   style: BubbleGraphStyle;
 }
 

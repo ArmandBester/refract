@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import math
+from typing import Literal
+
 from pydantic import BaseModel, Field, model_validator
 
 from app.graphs.models import FigurePayload, GraphColumnSpec, GraphExportParams, GraphStyle
@@ -22,6 +25,11 @@ class BubbleGraphParams(BaseModel):
     size_column: int | None = Field(default=None, ge=0)
     color_column: int | None = Field(default=None, ge=0)
     show_size_legend: bool = True
+    color_palette: Literal["viridis", "plasma", "inferno", "magma", "cividis", "blues"] = "viridis"
+    color_range: Literal["auto", "fixed"] = "auto"
+    color_min: float | None = None
+    color_max: float | None = None
+    colorbar_title: str = Field(default="", max_length=200)
     style: BubbleGraphStyle = Field(default_factory=BubbleGraphStyle)
 
     @model_validator(mode="after")
@@ -33,6 +41,19 @@ class BubbleGraphParams(BaseModel):
             indices.append(self.color_column)
         if len(set(indices)) != len(indices):
             raise ValueError("Bubble plot columns must be distinct.")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_color_range(self) -> BubbleGraphParams:
+        if self.color_range == "fixed":
+            if self.color_min is None or self.color_max is None:
+                raise ValueError("Fixed color range requires color_min and color_max.")
+            if not math.isfinite(self.color_min) or not math.isfinite(self.color_max):
+                raise ValueError("Color range values must be finite numbers.")
+            if self.color_min >= self.color_max:
+                raise ValueError("Color range minimum must be less than maximum.")
+        elif self.color_min is not None or self.color_max is not None:
+            raise ValueError("Automatic color range does not use color_min or color_max.")
         return self
 
 

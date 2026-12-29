@@ -8,6 +8,8 @@ import {
   exportBubbleGraph,
   getBubbleGraphSettings,
   saveBubbleGraphSettings,
+  type BubbleColorPalette,
+  type BubbleColorRange,
   type BubbleGraphParams,
   type ColumnSpec,
 } from "../api/client";
@@ -28,8 +30,22 @@ const DEFAULT_PARAMS: BubbleGraphParams = {
   size_column: null,
   color_column: null,
   show_size_legend: true,
+  color_palette: "viridis",
+  color_range: "auto",
+  color_min: null,
+  color_max: null,
+  colorbar_title: "",
   style: DEFAULT_BUBBLE_STYLE,
 };
+
+const COLOR_PALETTES: { value: BubbleColorPalette; label: string }[] = [
+  { value: "viridis", label: "Viridis" },
+  { value: "plasma", label: "Plasma" },
+  { value: "inferno", label: "Inferno" },
+  { value: "magma", label: "Magma" },
+  { value: "cividis", label: "Cividis" },
+  { value: "blues", label: "Blues" },
+];
 
 const SETTINGS_FALLBACK = "Saved bubble plot settings could not be loaded; using defaults.";
 const SETTINGS_SAVE_FALLBACK = "The bubble plot settings could not be saved.";
@@ -113,6 +129,25 @@ function BubbleGraphPanelContent({
   const [showSizeLegend, setShowSizeLegend] = useState<boolean>(
     initialParams?.show_size_legend ?? true,
   );
+  const [colorPalette, setColorPalette] = useState<BubbleColorPalette>(
+    initialParams?.color_palette ?? "viridis",
+  );
+  const [colorRange, setColorRange] = useState<BubbleColorRange>(
+    initialParams?.color_range ?? "auto",
+  );
+  const [colorMin, setColorMin] = useState<string>(
+    initialParams?.color_min === null || initialParams?.color_min === undefined
+      ? ""
+      : String(initialParams.color_min),
+  );
+  const [colorMax, setColorMax] = useState<string>(
+    initialParams?.color_max === null || initialParams?.color_max === undefined
+      ? ""
+      : String(initialParams.color_max),
+  );
+  const [colorbarTitle, setColorbarTitle] = useState<string>(
+    initialParams?.colorbar_title ?? "",
+  );
   const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
     styleToDraft(initialParams?.style ?? DEFAULT_BUBBLE_STYLE),
   );
@@ -171,6 +206,26 @@ function BubbleGraphPanelContent({
       }
       color = parsed;
     }
+    let min: number | null = null;
+    let max: number | null = null;
+    if (colorRange === "fixed") {
+      const parsedMin = Number(colorMin);
+      const parsedMax = Number(colorMax);
+      if (colorMin.trim() === "" || !Number.isFinite(parsedMin)) {
+        setFormError("Enter a finite minimum color value.");
+        return;
+      }
+      if (colorMax.trim() === "" || !Number.isFinite(parsedMax)) {
+        setFormError("Enter a finite maximum color value.");
+        return;
+      }
+      if (parsedMin >= parsedMax) {
+        setFormError("Minimum color value must be less than maximum.");
+        return;
+      }
+      min = parsedMin;
+      max = parsedMax;
+    }
     const parsedStyle = parseGraphStyleDraft(styleDraft);
     if (parsedStyle.error !== null) {
       setFormError(parsedStyle.error);
@@ -182,6 +237,11 @@ function BubbleGraphPanelContent({
       size_column: size,
       color_column: color,
       show_size_legend: showSizeLegend,
+      color_palette: colorPalette,
+      color_range: colorRange,
+      color_min: min,
+      color_max: max,
+      colorbar_title: colorbarTitle,
       style: parsedStyle.style,
     };
     setFormError(null);
@@ -221,6 +281,15 @@ function BubbleGraphPanelContent({
               : String(defaults.color_column),
           );
           setShowSizeLegend(defaults.show_size_legend);
+          setColorPalette(defaults.color_palette);
+          setColorRange(defaults.color_range);
+          setColorMin(
+            defaults.color_min === null ? "" : String(defaults.color_min),
+          );
+          setColorMax(
+            defaults.color_max === null ? "" : String(defaults.color_max),
+          );
+          setColorbarTitle(defaults.colorbar_title);
           setStyleDraft(styleToDraft(defaults.style));
         }
         setApplied(defaults);
@@ -312,6 +381,73 @@ function BubbleGraphPanelContent({
               />{" "}
               Show size legend
             </label>
+          </div>
+        </div>
+
+        <div className="table-form-row descriptive-controls">
+          <div>
+            <label htmlFor="bubble-color-palette">Color palette</label>
+            <select
+              id="bubble-color-palette"
+              value={colorPalette}
+              onChange={(event) =>
+                setColorPalette(event.target.value as BubbleColorPalette)
+              }
+            >
+              {COLOR_PALETTES.map((palette) => (
+                <option key={palette.value} value={palette.value}>
+                  {palette.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="bubble-color-range">Color range</label>
+            <select
+              id="bubble-color-range"
+              value={colorRange}
+              onChange={(event) =>
+                setColorRange(event.target.value as BubbleColorRange)
+              }
+            >
+              <option value="auto">Automatic</option>
+              <option value="fixed">Fixed</option>
+            </select>
+          </div>
+          {colorRange === "fixed" && (
+            <>
+              <div>
+                <label htmlFor="bubble-color-min">Color minimum</label>
+                <input
+                  id="bubble-color-min"
+                  type="number"
+                  step="any"
+                  value={colorMin}
+                  onChange={(event) => setColorMin(event.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="bubble-color-max">Color maximum</label>
+                <input
+                  id="bubble-color-max"
+                  type="number"
+                  step="any"
+                  value={colorMax}
+                  onChange={(event) => setColorMax(event.target.value)}
+                />
+              </div>
+            </>
+          )}
+          <div>
+            <label htmlFor="bubble-colorbar-title">Colorbar title</label>
+            <input
+              id="bubble-colorbar-title"
+              type="text"
+              value={colorbarTitle}
+              maxLength={200}
+              placeholder="Use column name"
+              onChange={(event) => setColorbarTitle(event.target.value)}
+            />
           </div>
         </div>
 

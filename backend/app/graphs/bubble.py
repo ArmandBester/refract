@@ -20,6 +20,14 @@ _BUBBLE_MIN_SIZE = 4.0
 _BUBBLE_MAX_SIZE = 50.0
 _BUBBLE_BASE_SIZE = 6.0
 _BUBBLE_SIZE_RANGE = 34.0
+_COLORSCALES = {
+    "viridis": "Viridis",
+    "plasma": "Plasma",
+    "inferno": "Inferno",
+    "magma": "Magma",
+    "cividis": "Cividis",
+    "blues": "Blues",
+}
 
 
 def _marker_size(value: float, max_size: float) -> float:
@@ -193,7 +201,10 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         marker_color = style.color
     elif color_is_numeric:
         marker_color = colors_numeric
-        colorbar_title = escape_text(_title(data.columns[params.color_column], params.color_column))
+        title_text = params.colorbar_title.strip() or _title(
+            data.columns[params.color_column], params.color_column
+        )
+        colorbar_title = escape_text(title_text)
     else:
         palette = [
             "#2f6f9f",
@@ -266,9 +277,16 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
     else:
         marker = {**base_marker, "size": marker_sizes, "color": marker_color}
         if colorbar_title is not None:
-            marker["colorscale"] = "Viridis"
+            marker["colorscale"] = _COLORSCALES[params.color_palette]
             marker["showscale"] = True
             marker["colorbar"] = {"title": {"text": colorbar_title}}
+            if (
+                params.color_range == "fixed"
+                and params.color_min is not None
+                and params.color_max is not None
+            ):
+                marker["cmin"] = params.color_min
+                marker["cmax"] = params.color_max
         trace_args = {
             "x": xs,
             "y": ys,
