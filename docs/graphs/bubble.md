@@ -57,7 +57,9 @@ median, and maximum plotted size values (fewer when values repeat), with the
 value below each bubble. The reference bubbles use the same square-root size
 scale and point shape as the data bubbles, and their diameter matches the data
 bubbles that have the same size value. The legend uses `style.color` and does not
-show hover text. The legend has no effect when no size column is selected.
+show hover text. The legend has no effect when no size column is selected. When
+the color column uses a continuous scale, the size legend moves to the top-left
+corner so it does not overlap the colorbar on the right.
 
 ## Frontend
 
@@ -84,9 +86,10 @@ persist per table on **Update graph** (ADR 0007).
 - Bubble plots are only available on Multiple variables tables.
 - Size scaling uses a square-root scale between 4 and 50 pixels.
 - The size legend shows up to three reference values (minimum, median, maximum).
-  It uses a hidden inset axis in the right margin of the plot, with reference
-  bubbles sized on the same square-root scale as the data bubbles. The main plot
-  is narrowed to leave room for it.
+  It uses a hidden inset axis with reference bubbles sized on the same square-root
+  scale as the data bubbles. The main plot is narrowed to leave room for it. The
+  legend sits in the right margin, or in the left margin when a numeric colorbar
+  is shown.
 - Core/style settings persist per table on **Update graph** (ADR 0007).
 - PNG/SVG/PDF export and per-table saved export defaults are available via the export
   controls and `/graphs/bubble/export`; see `docs/graphs/export.md`.
