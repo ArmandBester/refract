@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import math
 from itertools import combinations, product
-from typing import Any
 
 from scipy import stats
 
@@ -36,6 +35,7 @@ from app.stats.n_way_anova_means_core import (
     calculate_adjusted_mean,
     complement_counts,
     finite_or_none,
+    validate_indices,
 )
 from app.stats.n_way_anova_models import NWayAnovaInput
 from app.stats.p_adjust import adjust_p_values
@@ -55,50 +55,16 @@ __all__ = [
 MAX_COMPARISONS = 10_000
 
 
-def _validate_indices(
-    indices: list[int],
-    factor_count: int,
-    *,
-    label: str,
-    empty_message: str | None,
-) -> None:
-    if not indices:
-        if empty_message is not None:
-            raise NWayAnovaComparisonsInputError(empty_message)
-        return
-    for index in indices:
-        if index < 0 or index >= factor_count:
-            raise NWayAnovaComparisonsInputError(
-                f"{label} factor index {index} is outside the selected factors."
-            )
-    if any(indices[position] >= indices[position + 1] for position in range(len(indices) - 1)):
-        raise NWayAnovaComparisonsInputError(
-            f"{label} factor indices must be in increasing order without repeats."
-        )
-
-
 def _validate_requests(
     requests: list[NWayAnovaComparisonRequest],
     factor_count: int,
     level_counts: list[int],
 ) -> None:
-    if not requests:
-        raise NWayAnovaComparisonsInputError("Choose at least one comparison request.")
     seen: set[tuple[tuple[int, ...], tuple[int, ...]]] = set()
     total = 0
     for request in requests:
-        _validate_indices(
-            request.margin,
-            factor_count,
-            label="Margin",
-            empty_message="Each margin must select at least one factor.",
-        )
-        _validate_indices(
-            request.by,
-            factor_count,
-            label="By",
-            empty_message=None,
-        )
+        validate_indices(request.margin, factor_count, label="Margin")
+        validate_indices(request.by, factor_count, label="By", allow_empty=True)
         overlap = set(request.margin) & set(request.by)
         if overlap:
             raise NWayAnovaComparisonsInputError("Margin and by factor indices cannot overlap.")
@@ -124,12 +90,6 @@ def _unavailable_note(first: AdjustedMeanCalculation, second: AdjustedMeanCalcul
     return "Comparison is not estimable. " + " ".join(notes)
 
 
-def _family_key(
-    request_index: int, by_level_indices: tuple[int, ...]
-) -> tuple[int, tuple[int, ...]]:
-    return (request_index, by_level_indices)
-
-
 def _emmeans_level_combos(ranges: list[range]) -> list[tuple[int, ...]]:
     """Return level combinations in emmeans grid order (first factor fastest)."""
     if not ranges:
@@ -146,7 +106,7 @@ def _build_request_comparisons(
     scale: float,
     t_critical: float,
     comparison_index_start: int,
-) -> tuple[list[NWayAnovaComparison], list[tuple[tuple[int, tuple[int, ...]], list[int]]]]:
+) -> tuple[list[NWayAnovaComparison], list[list[int]]]:
     factor_count = len(prepared.factor_indices)
     full_margin = sorted([*request.margin, *request.by])
     complement, counts = complement_counts(factor_count, full_margin, prepared.cells)
@@ -164,7 +124,7 @@ def _build_request_comparisons(
     margin_combos = _emmeans_level_combos(margin_level_ranges)
 
     comparisons: list[NWayAnovaComparison] = []
-    families: list[tuple[tuple[int, tuple[int, ...]], list[int]]] = []
+    families: list[list[int]] = []
     comparison_index = comparison_index_start
     for by_levels in by_groups:
         by_level_indices = list(by_levels)
@@ -204,61 +164,73 @@ def _build_request_comparisons(
             ]
             first = calculations[first_index]
             second = calculations[second_index]
-            base: dict[str, Any] = {
-                "comparison_index": comparison_index,
-                "request_index": request_index,
-                "source": source,
-                "by_source": by_source,
-                "margin": list(request.margin),
-                "by": list(request.by),
-                "margin_level_indices_a": list(margin_a),
-                "margin_level_indices_b": list(margin_b),
-                "margin_levels_a": levels_a,
-                "margin_levels_b": levels_b,
-                "by_level_indices": by_level_indices,
-                "by_levels": by_level_names,
-            }
+            current_index = comparison_index
             comparison_index += 1
-            if not first.available or not second.available:
-                comparisons.append(
-                    NWayAnovaComparison(
-                        **base,
-                        available=False,
-                        note=_unavailable_note(first, second),
-                    )
+            available = first.available and second.available
+            estimate: float | None = None
+            standard_error: float | None = None
+            df: float | None = None
+            t_statistic: float | None = None
+            p_value: float | None = None
+            ci_lower: float | None = None
+            ci_upper: float | None = None
+            note: str | None = None
+            if available:
+                assert first.estimate_scaled is not None and second.estimate_scaled is not None
+                assert first.variance_factor is not None and second.variance_factor is not None
+                assert ms_resid is not None
+                estimate_scaled = first.estimate_scaled - second.estimate_scaled
+                variance_factor = first.variance_factor + second.variance_factor
+                standard_error_scaled = math.sqrt(ms_resid * variance_factor)
+                estimate = estimate_scaled * scale
+                standard_error = standard_error_scaled * scale
+                if standard_error > 0 and math.isfinite(standard_error):
+                    raw_t = estimate / standard_error
+                    t_statistic = finite_or_none(raw_t)
+                    p_value = finite_or_none(float(2.0 * stats.t.sf(abs(raw_t), df_resid)))
+                df = float(df_resid)
+                estimate = finite_or_none(estimate)
+                standard_error = finite_or_none(standard_error)
+                ci_lower = (
+                    finite_or_none(estimate - t_critical * standard_error)
+                    if estimate is not None and standard_error is not None
+                    else None
                 )
-                continue
-            assert first.estimate_scaled is not None and second.estimate_scaled is not None
-            assert first.variance_factor is not None and second.variance_factor is not None
-            assert ms_resid is not None
-            estimate_scaled = first.estimate_scaled - second.estimate_scaled
-            variance_factor = first.variance_factor + second.variance_factor
-            standard_error_scaled = math.sqrt(ms_resid * variance_factor)
-            estimate = estimate_scaled * scale
-            standard_error = standard_error_scaled * scale
-            if standard_error > 0 and math.isfinite(standard_error):
-                t_statistic = estimate / standard_error
-                p_value = float(2.0 * stats.t.sf(abs(t_statistic), df_resid))
+                ci_upper = (
+                    finite_or_none(estimate + t_critical * standard_error)
+                    if estimate is not None and standard_error is not None
+                    else None
+                )
             else:
-                t_statistic = None
-                p_value = None
-            ci_lower = estimate - t_critical * standard_error
-            ci_upper = estimate + t_critical * standard_error
+                note = _unavailable_note(first, second)
             comparisons.append(
                 NWayAnovaComparison(
-                    **base,
-                    available=True,
-                    estimate=finite_or_none(estimate),
-                    standard_error=finite_or_none(standard_error),
-                    df=float(df_resid),
-                    t_statistic=finite_or_none(t_statistic),
-                    p_value=finite_or_none(p_value),
-                    ci_lower=finite_or_none(ci_lower),
-                    ci_upper=finite_or_none(ci_upper),
+                    comparison_index=current_index,
+                    request_index=request_index,
+                    source=source,
+                    by_source=by_source,
+                    margin=list(request.margin),
+                    by=list(request.by),
+                    margin_level_indices_a=list(margin_a),
+                    margin_level_indices_b=list(margin_b),
+                    margin_levels_a=levels_a,
+                    margin_levels_b=levels_b,
+                    by_level_indices=by_level_indices,
+                    by_levels=by_level_names,
+                    available=available,
+                    estimate=estimate,
+                    standard_error=standard_error,
+                    df=df,
+                    t_statistic=t_statistic,
+                    p_value=p_value,
+                    ci_lower=ci_lower,
+                    ci_upper=ci_upper,
+                    note=note,
                 )
             )
-            family_indices.append(comparison_index - 1)
-        families.append((_family_key(request_index, tuple(by_levels)), family_indices))
+            if available:
+                family_indices.append(current_index)
+        families.append(family_indices)
     return comparisons, families
 
 
@@ -293,7 +265,7 @@ def compute_n_way_anova_comparisons(
         else float("nan")
     )
     comparisons: list[NWayAnovaComparison] = []
-    families: list[tuple[tuple[int, tuple[int, ...]], list[int]]] = []
+    families: list[list[int]] = []
     for request_index, request in enumerate(params.requests):
         request_comparisons, request_families = _build_request_comparisons(
             prepared,
@@ -309,7 +281,7 @@ def compute_n_way_anova_comparisons(
         families.extend(request_families)
 
     max_family_size = 0
-    for _key, indices in families:
+    for indices in families:
         available_indices = [index for index in indices if comparisons[index].available]
         max_family_size = max(max_family_size, len(available_indices))
         raw_p_values: list[float] = []

@@ -72,10 +72,11 @@ def _make_input(
 def _params(
     requests: list[NWayAnovaComparisonRequest] | None = None,
     confidence_level: float = 0.95,
+    factor_columns: list[int] | None = None,
 ) -> NWayAnovaComparisonsParams:
     return NWayAnovaComparisonsParams(
         response_column=0,
-        factor_columns=[1, 2, 3],
+        factor_columns=factor_columns if factor_columns is not None else [1, 2, 3],
         requests=(
             requests if requests is not None else [NWayAnovaComparisonRequest(margin=[0], by=[])]
         ),
@@ -361,22 +362,9 @@ def test_zero_residual_df_marks_comparisons_unavailable() -> None:
         ["3", "a2", "b1", "c1"],
         ["4", "a2", "b2", "c1"],
     ]
-    columns = [
-        NWayAnovaColumn(title="Y", role="value"),
-        NWayAnovaColumn(title="A", role="value"),
-        NWayAnovaColumn(title="B", role="value"),
-        NWayAnovaColumn(title="C", role="value"),
-    ]
     result = compute_n_way_anova_comparisons(
-        _make_input(rows, columns),
-        NWayAnovaComparisonsParams(
-            response_column=0,
-            factor_columns=[1, 2],
-            requests=[NWayAnovaComparisonRequest(margin=[0], by=[])],
-            confidence_level=0.95,
-            weights="proportional",
-            adjustment="holm",
-        ),
+        _make_input(rows),
+        _params(factor_columns=[1, 2]),
     )
     assert result.residual_df == 0.0
     assert result.residual_ms is None
@@ -414,42 +402,20 @@ def test_large_values_stay_finite_and_json_safe() -> None:
 def test_rejects_too_many_design_columns_with_clear_error() -> None:
     level_count = math.isqrt(MAX_DESIGN_COLUMNS) + 1
     rows = [[str(index + 1), f"a{index}", f"b{index}"] for index in range(level_count)]
-    columns = [
-        NWayAnovaColumn(title="Y", role="value"),
-        NWayAnovaColumn(title="A", role="value"),
-        NWayAnovaColumn(title="B", role="value"),
-    ]
     expected_columns = level_count * level_count
-    params = NWayAnovaComparisonsParams(
-        response_column=0,
-        factor_columns=[1, 2],
-        requests=[NWayAnovaComparisonRequest(margin=[0], by=[])],
-        confidence_level=0.95,
-        weights="proportional",
-        adjustment="holm",
-    )
     with pytest.raises(
         NWayAnovaInputError,
         match=(f"{expected_columns} design columns, over the limit of {MAX_DESIGN_COLUMNS}"),
     ):
-        compute_n_way_anova_comparisons(_make_input(rows, columns), params)
+        compute_n_way_anova_comparisons(_make_input(rows), _params(factor_columns=[1, 2]))
 
 
 def test_rejects_too_many_comparisons_with_clear_error() -> None:
     levels = max(2, math.isqrt(2 * MAX_COMPARISONS) + 2)
     a_levels = tuple(f"a{index}" for index in range(levels))
     rows = _balanced_rows(a_levels=a_levels, b_levels=("b1", "b2"), c_levels=("c1",))
-    columns = COLUMNS
-    params = NWayAnovaComparisonsParams(
-        response_column=0,
-        factor_columns=[1, 2],
-        requests=[NWayAnovaComparisonRequest(margin=[0], by=[])],
-        confidence_level=0.95,
-        weights="proportional",
-        adjustment="holm",
-    )
     with pytest.raises(NWayAnovaInputError, match="comparisons, over the limit"):
-        compute_n_way_anova_comparisons(_make_input(rows, columns), params)
+        compute_n_way_anova_comparisons(_make_input(rows), _params(factor_columns=[1, 2]))
 
 
 def test_rejects_invalid_inputs_and_requests() -> None:
@@ -461,29 +427,9 @@ def test_rejects_invalid_inputs_and_requests() -> None:
             _params(),
         )
     with pytest.raises(NWayAnovaInputError, match="cannot repeat"):
-        compute_n_way_anova_comparisons(
-            _make_input(),
-            NWayAnovaComparisonsParams(
-                response_column=0,
-                factor_columns=[1, 1, 2],
-                requests=[NWayAnovaComparisonRequest(margin=[0], by=[])],
-                confidence_level=0.95,
-                weights="proportional",
-                adjustment="holm",
-            ),
-        )
+        compute_n_way_anova_comparisons(_make_input(), _params(factor_columns=[1, 1, 2]))
     with pytest.raises(NWayAnovaInputError, match="cannot also be a factor"):
-        compute_n_way_anova_comparisons(
-            _make_input(),
-            NWayAnovaComparisonsParams(
-                response_column=0,
-                factor_columns=[0, 1, 2],
-                requests=[NWayAnovaComparisonRequest(margin=[0], by=[])],
-                confidence_level=0.95,
-                weights="proportional",
-                adjustment="holm",
-            ),
-        )
+        compute_n_way_anova_comparisons(_make_input(), _params(factor_columns=[0, 1, 2]))
     with pytest.raises(ValidationError):
         NWayAnovaComparisonsParams(
             response_column=0,

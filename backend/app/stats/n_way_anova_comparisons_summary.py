@@ -43,16 +43,11 @@ def summarize_n_way_anova_comparisons(result: NWayAnovaComparisonsResult) -> str
         f"p-values are computed within each by group; confidence intervals are plain "
         f"{confidence_text} intervals and are not adjusted for multiple comparisons."
     ]
-    group_order: list[tuple[int, tuple[int, ...]]] = []
     grouped: dict[tuple[int, tuple[int, ...]], list[NWayAnovaComparison]] = {}
     for comparison in result.comparisons:
         key = (comparison.request_index, tuple(comparison.by_level_indices))
-        if key not in grouped:
-            grouped[key] = []
-            group_order.append(key)
-        grouped[key].append(comparison)
-    for key in group_order:
-        rows = grouped[key]
+        grouped.setdefault(key, []).append(comparison)
+    for rows in grouped.values():
         label = _group_label(rows[0])
         entries: list[str] = []
         for comparison in rows:

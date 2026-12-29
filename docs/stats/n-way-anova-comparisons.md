@@ -67,8 +67,8 @@ with all interactions, fitted by least squares. It matches the N-way ANOVA fit
 and returns the same pooled residual mean square `MS_residual` and residual
 degrees of freedom `df_residual`.
 
-For a request, let the full margin `G` be the union of `margin` and `by`
-(factors not in `by` are averaged over). Let `O` be the factors not in `G`. For
+For a request, let the full margin `G` be the union of `margin` and `by`.
+Factors not in `G` are averaged over. Let `O` be the factors not in `G`. For
 each combination `o` of `O` levels, let `N_o` be the total number of kept rows
 with those `O` levels, and let `N` be the total number of kept rows. The
 proportional weight is

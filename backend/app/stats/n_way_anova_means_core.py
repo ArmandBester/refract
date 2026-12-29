@@ -37,33 +37,32 @@ def validate_margins(margins: list[list[int]], factor_count: int) -> None:
         raise NWayAnovaMeansInputError("Choose at least one margin.")
     seen: set[tuple[int, ...]] = set()
     for margin in margins:
-        validate_margin_indices(
-            margin,
-            factor_count,
-            empty_message="Each margin must select at least one factor.",
-        )
+        validate_indices(margin, factor_count, label="Margin")
         key = tuple(margin)
         if key in seen:
             raise NWayAnovaMeansInputError("Margins cannot repeat.")
         seen.add(key)
 
 
-def validate_margin_indices(
+def validate_indices(
     indices: list[int],
     factor_count: int,
     *,
-    empty_message: str,
+    label: str,
+    allow_empty: bool = False,
 ) -> None:
     if not indices:
-        raise NWayAnovaMeansInputError(empty_message)
+        if allow_empty:
+            return
+        raise NWayAnovaMeansInputError("Each margin must select at least one factor.")
     for index in indices:
         if index < 0 or index >= factor_count:
             raise NWayAnovaMeansInputError(
-                f"Margin factor index {index} is outside the selected factors."
+                f"{label} factor index {index} is outside the selected factors."
             )
     if any(indices[position] >= indices[position + 1] for position in range(len(indices) - 1)):
         raise NWayAnovaMeansInputError(
-            "Margin factor indices must be in increasing order without repeats."
+            f"{label} factor indices must be in increasing order without repeats."
         )
 
 
@@ -80,7 +79,7 @@ def complement_counts(
     return complement, counts
 
 
-def full_cell_key(
+def _full_cell_key(
     factor_count: int,
     margin: list[int],
     margin_levels: tuple[int, ...],
@@ -95,7 +94,7 @@ def full_cell_key(
     return tuple(full)
 
 
-def missing_cell_note(
+def _missing_cell_note(
     missing: tuple[int, ...],
     factor_titles: list[str],
     level_lists: list[list[str]],
@@ -121,7 +120,7 @@ def calculate_adjusted_mean(
     references = [
         (
             count / prepared.n_rows_used,
-            full_cell_key(factor_count, margin, margin_levels, complement, complement_key),
+            _full_cell_key(factor_count, margin, margin_levels, complement, complement_key),
         )
         for complement_key, count in sorted(counts.items())
     ]
@@ -135,7 +134,7 @@ def calculate_adjusted_mean(
             available=False,
             estimate_scaled=None,
             variance_factor=None,
-            note=missing_cell_note(missing, prepared.factor_titles, prepared.level_lists),
+            note=_missing_cell_note(missing, prepared.factor_titles, prepared.level_lists),
         )
     if df_resid <= 0 or ms_resid is None:
         return AdjustedMeanCalculation(
@@ -166,8 +165,6 @@ __all__ = [
     "calculate_adjusted_mean",
     "complement_counts",
     "finite_or_none",
-    "full_cell_key",
-    "missing_cell_note",
-    "validate_margin_indices",
+    "validate_indices",
     "validate_margins",
 ]
