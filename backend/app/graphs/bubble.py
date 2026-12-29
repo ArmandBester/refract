@@ -42,9 +42,7 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
     ):
         if index < 0 or index >= n_cols:
             raise GraphInputError(f"{name} column index {index} is out of range.")
-    if params.size_column is not None and (
-        params.size_column < 0 or params.size_column >= n_cols
-    ):
+    if params.size_column is not None and (params.size_column < 0 or params.size_column >= n_cols):
         raise GraphInputError(f"Size column index {params.size_column} is out of range.")
     if params.color_column is not None and (
         params.color_column < 0 or params.color_column >= n_cols
@@ -167,27 +165,24 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         max_size = max(sizes) if sizes else 1.0
         if max_size <= 0:
             max_size = 1.0
-        marker_sizes = [
-            max(4.0, min(50.0, 6.0 + 34.0 * math.sqrt(s / max_size))) for s in sizes
-        ]
+        marker_sizes = [max(4.0, min(50.0, 6.0 + 34.0 * math.sqrt(s / max_size))) for s in sizes]
 
     # Build color
+    categorical_colors: dict[str, str] | None = None
+    marker_color: Any
+    showscale = False
+    colorbar = None
     if params.color_column is None:
-        marker_color: Any = style.color
-        showscale = False
-        colorbar = None
+        marker_color = style.color
     elif color_is_numeric and colors_numeric and len(colors_numeric) == len(xs):
         marker_color = colors_numeric
         showscale = True
         colorbar = {
             "title": {
-                "text": escape_text(
-                    _title(data.columns[params.color_column], params.color_column)
-                )
+                "text": escape_text(_title(data.columns[params.color_column], params.color_column))
             }
         }
     else:
-        # categorical
         palette = [
             "#2f6f9f",
             "#c0504d",
@@ -198,42 +193,59 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
             "#b8a038",
             "#4c8c8c",
         ]
-        color_map = {cat: palette[i % len(palette)] for i, cat in enumerate(color_categories)}
-        marker_color = [color_map.get(c, style.color) for c in colors_categorical]
-        showscale = False
-        colorbar = None
+        categorical_colors = {
+            cat: palette[i % len(palette)] for i, cat in enumerate(color_categories)
+        }
 
-    marker: dict[str, Any] = {
-        "size": marker_sizes,
+    base_marker: dict[str, Any] = {
         "sizemode": "diameter",
-        "color": marker_color,
         "opacity": 0.7,
+        "symbol": style.point_shape,
         "line": {"width": 0.5, "color": "#ffffff"},
     }
-    if showscale:
-        marker["colorscale"] = "Viridis"
-        marker["showscale"] = True
-        if colorbar is not None:
-            marker["colorbar"] = colorbar
-
     hovertemplate = (
-        f"{escape_text(x_title)}: %{{x}}<br>"
-        f"{escape_text(y_title)}: %{{y}}<extra></extra>"
+        f"{escape_text(x_title)}: %{{x}}<br>{escape_text(y_title)}: %{{y}}<extra></extra>"
     )
 
-    figure.add_trace(
-        go.Scatter(
-            x=xs,
-            y=ys,
-            mode="markers",
-            marker=marker,
-            name="",
-            showlegend=False,
-            hovertemplate=hovertemplate,
+    if categorical_colors is not None:
+        for category in color_categories:
+            indices = [i for i, value in enumerate(colors_categorical) if value == category]
+            marker = {
+                **base_marker,
+                "size": [marker_sizes[i] for i in indices],
+                "color": categorical_colors[category],
+            }
+            figure.add_trace(
+                go.Scatter(
+                    x=[xs[i] for i in indices],
+                    y=[ys[i] for i in indices],
+                    mode="markers",
+                    marker=marker,
+                    name=category,
+                    showlegend=True,
+                    hovertemplate=hovertemplate,
+                )
+            )
+        layout = continuous_layout(style, showlegend=True)
+    else:
+        marker = {**base_marker, "size": marker_sizes, "color": marker_color}
+        if showscale:
+            marker["colorscale"] = "Viridis"
+            marker["showscale"] = True
+            if colorbar is not None:
+                marker["colorbar"] = colorbar
+        figure.add_trace(
+            go.Scatter(
+                x=xs,
+                y=ys,
+                mode="markers",
+                marker=marker,
+                name="",
+                showlegend=False,
+                hovertemplate=hovertemplate,
+            )
         )
-    )
-
-    layout = continuous_layout(style, showlegend=False)
+        layout = continuous_layout(style, showlegend=False)
     payload = serialize_figure(figure, layout)
     return BubbleGraphResult(
         table_id=data.table_id,

@@ -46,6 +46,7 @@ def test_bubble_graph_draws_markers() -> None:
             title="<Bubble>",
             x_axis_title="X axis",
             y_axis_title="Y axis",
+            point_shape="diamond",
         ),
     )
     result = compute_bubble_graph(data, params)
@@ -57,6 +58,7 @@ def test_bubble_graph_draws_markers() -> None:
     assert trace["mode"] == "markers"
     assert trace["x"] == [1.0, 2.0, 3.0, 4.0]
     assert trace["y"] == [2.0, 4.0, 6.0, 8.0]
+    assert trace["marker"]["symbol"] == "diamond"
     assert trace["marker"]["size"] == [6.0, 23.0, 31.5, 40.0] or len(trace["marker"]["size"]) == 4
     assert result.figure.layout["title"]["text"] == "&lt;Bubble&gt;"
     assert result.figure.layout["xaxis"]["title"]["text"] == "X axis"
@@ -87,18 +89,20 @@ def test_bubble_graph_categorical_color() -> None:
         ["3", "6", "9", "red"],
     ]
     data = _input(rows=rows)
-    result = compute_bubble_graph(
-        data, BubbleGraphParams(x_column=0, y_column=1, color_column=3)
-    )
-    assert len(result.figure.data) == 1
-    assert "colorscale" not in result.figure.data[0]["marker"]
+    result = compute_bubble_graph(data, BubbleGraphParams(x_column=0, y_column=1, color_column=3))
+    assert len(result.figure.data) == 2
+    assert result.figure.layout["showlegend"] is True
+    traces = {trace["name"]: trace for trace in result.figure.data}
+    assert set(traces) == {"red", "blue"}
+    assert traces["red"]["x"] == [1.0, 3.0]
+    assert traces["blue"]["x"] == [2.0]
+    assert traces["red"]["showlegend"] is True
+    assert "colorscale" not in traces["red"]["marker"]
 
 
 def test_bubble_graph_numeric_color_uses_colorscale() -> None:
     data = _input()
-    result = compute_bubble_graph(
-        data, BubbleGraphParams(x_column=0, y_column=1, color_column=3)
-    )
+    result = compute_bubble_graph(data, BubbleGraphParams(x_column=0, y_column=1, color_column=3))
     assert "colorbar" in result.figure.data[0]["marker"]
 
 

@@ -43,7 +43,8 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 
 The backend distinguishes numeric and categorical color columns. Numeric color
 columns use a continuous Viridis colorscale with a color bar; categorical columns
-use a fixed palette. Negative size values cause the row to be skipped. Rows with
+use a fixed palette with one legend entry per category. The selected point shape
+applies to all bubbles. Negative size values cause the row to be skipped. Rows with
 missing or non-numeric X or Y are skipped and reported in `result.notes`.
 
 ## Frontend
@@ -55,11 +56,13 @@ Core/style settings persist per table on **Update graph** (ADR 0007).
 ## Validation
 
 - **Unit tests:** `backend/tests/unit/test_bubble_graphs.py` covers column selection,
-  size and color handling, skipped rows, style application, and validation errors.
+  size and color handling, categorical legend entries, point shape, skipped rows,
+  style application, and validation errors.
 - **API tests:** `backend/tests/api/test_bubble_graphs.py` covers defaults and explicit
   param echo, recomputation after cell edits, 422 validation, non-Multiple-variables
   table rejection, 404 for missing tables, and multi-user owner scoping.
-- **Not validated:** visual Plotly.js rendering/layout is not screenshot-tested here.
+- **Visual check:** the panel was checked in local preview on a Multiple variables
+  table. The bubble plot rendered, and categorical colors showed a legend.
 
 ### Known limitations and conventions
 
