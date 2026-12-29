@@ -462,6 +462,41 @@ def test_bubble_graph_size_legend_right_corner_with_colorbar_moves_left() -> Non
     assert any("Size legend moved to the left margin" in note for note in result.notes)
 
 
+def test_bubble_graph_top_size_legend_clears_categorical_color_legend() -> None:
+    data = _input(
+        rows=[
+            ["1", "2", "3", "red"],
+            ["2", "4", "6", "blue"],
+            ["3", "6", "9", "green"],
+        ]
+    )
+    top = compute_bubble_graph(
+        data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            size_column=2,
+            color_column=3,
+            size_legend_position="top_right",
+        ),
+    ).figure.layout
+    assert top["showlegend"] is True
+    assert top["xaxis2"]["domain"] == [0.84, 1.0]
+    assert top["yaxis2"]["domain"] == pytest.approx([0.47, 0.80])
+    bottom = compute_bubble_graph(
+        data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            size_column=2,
+            color_column=3,
+            size_legend_position="bottom_left",
+        ),
+    ).figure.layout
+    assert bottom["showlegend"] is True
+    assert bottom["yaxis2"]["domain"] == [0.05, 0.38]
+
+
 def test_bubble_graph_labels_from_column() -> None:
     columns = [
         GraphColumnSpec(title="X", role="value", group=None),

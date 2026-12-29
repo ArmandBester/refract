@@ -2832,3 +2832,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Review: Simplified bubble label position cycling into one loop, added a single-trace stagger unit test, and recorded in the docs that local preview confirmed show, stagger, and hide change the rendered labels.
 
 - Slice: Bubble size legend corner control. Added explicit size_legend_position with auto, top-left, top-right, bottom-left, and bottom-right choices, a note when a right-side choice moves left for a continuous colorbar, frontend selector, backend tests, and docs.
+
+- Slice: Bubble categorical color legend clearance. Moved a top-side size legend down when a categorical color legend is shown so the color legend strip above the plot does not overlap the size legend title or bubbles. Added unit tests and docs.

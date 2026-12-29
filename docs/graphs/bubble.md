@@ -117,7 +117,9 @@ same size value. The legend uses `style.color` and does not show hover text. The
 legend has no effect when no size column is selected. A continuous colorbar uses
 the right margin, so a right-side choice (`top_right` or `bottom_right`) moves
 the legend to the left margin in the same top or bottom half and adds a note to
-`result.notes`.
+`result.notes`. When both the size legend and a categorical color legend are
+shown, a top-side size legend moves down below the plot top so its title and
+reference bubbles do not overlap the color legend strip above the plot.
 
 ## Frontend
 
@@ -139,7 +141,8 @@ settings persist per table on **Update graph** (ADR 0007).
   opacity and outline controls, zero-size skipping, size and color handling, color
   palette, category order and colors, fixed range, colorbar title, point labels
   from a column, row numbers, case labels, label overlap handling, size legend
-  corner positions and colorbar movement, categorical legend entries, size
+  corner positions, colorbar movement, and categorical legend clearance,
+  categorical legend entries, size
   legend reference bubbles, point shape, hover details, skipped rows, style
   application, and validation errors.
 - **API tests:** `backend/tests/api/test_bubble_graphs.py` covers defaults and explicit
