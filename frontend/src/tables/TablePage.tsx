@@ -63,6 +63,7 @@ import NonlinearParameterComparisonPanel from "./NonlinearParameterComparisonPan
 import NonlinearRegressionPanel from "./NonlinearRegressionPanel";
 import SimpleLinearRegressionPanel from "./SimpleLinearRegressionPanel";
 import XyGraphPanel from "./XyGraphPanel";
+import BubbleGraphPanel from "./BubbleGraphPanel";
 
 const KIND_LABELS = {
   column: "Column",
@@ -303,6 +304,12 @@ export default function TablePage() {
           />
           <NAwayAnovaMeansGraphPanel
             key={`n-way-anova-means-graph:${table.id}:${columnsSignature}`}
+            tableId={table.id}
+            revision={revision}
+            columns={currentColumns}
+          />
+          <BubbleGraphPanel
+            key={`bubble-graph:${table.id}:${columnsSignature}`}
             tableId={table.id}
             revision={revision}
             columns={currentColumns}

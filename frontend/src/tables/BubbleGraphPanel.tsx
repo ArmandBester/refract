@@ -1,0 +1,352 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type FormEvent } from "react";
+
+import {
+  ApiError,
+  clearBubbleGraphSettings,
+  computeBubbleGraph,
+  exportBubbleGraph,
+  getBubbleGraphSettings,
+  saveBubbleGraphSettings,
+  type BubbleGraphParams,
+  type ColumnSpec,
+} from "../api/client";
+import {
+  DEFAULT_BUBBLE_STYLE,
+  errorMessage,
+  parseGraphStyleDraft,
+  styleToDraft,
+  type GraphStyleDraft,
+} from "./graphDefaults";
+import GraphExportControls from "./GraphExportControls";
+import GraphStyleControls from "./GraphStyleControls";
+import PlotlyChart from "./PlotlyChart";
+
+const DEFAULT_PARAMS: BubbleGraphParams = {
+  x_column: 0,
+  y_column: 1,
+  size_column: null,
+  color_column: null,
+  style: DEFAULT_BUBBLE_STYLE,
+};
+
+const SETTINGS_FALLBACK = "Saved bubble plot settings could not be loaded; using defaults.";
+const SETTINGS_SAVE_FALLBACK = "The bubble plot settings could not be saved.";
+const SETTINGS_RESET_FALLBACK = "The bubble plot settings could not be reset to defaults.";
+
+function graphErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  return "Bubble plot could not be computed.";
+}
+
+export default function BubbleGraphPanel({
+  tableId,
+  revision,
+  columns,
+}: {
+  tableId: number;
+  revision: number;
+  columns: ColumnSpec[];
+}) {
+  const settingsQuery = useQuery({
+    queryKey: ["bubble-graph-settings", tableId],
+    queryFn: () => getBubbleGraphSettings(tableId),
+  });
+
+  if (settingsQuery.isPending) {
+    return (
+      <section className="card graph-panel">
+        <h2>Bubble plot</h2>
+        <p className="muted">Loading bubble plot settings…</p>
+      </section>
+    );
+  }
+
+  const savedParams = settingsQuery.data?.saved ? settingsQuery.data.params : null;
+  const initialParams = savedParams ?? (columns.length >= 2 ? DEFAULT_PARAMS : null);
+
+  return (
+    <BubbleGraphPanelContent
+      key={tableId}
+      tableId={tableId}
+      revision={revision}
+      columns={columns}
+      initialParams={initialParams}
+      settingsLoadError={
+        settingsQuery.isError ? errorMessage(settingsQuery.error, SETTINGS_FALLBACK) : null
+      }
+    />
+  );
+}
+
+function BubbleGraphPanelContent({
+  tableId,
+  revision,
+  columns,
+  initialParams,
+  settingsLoadError,
+}: {
+  tableId: number;
+  revision: number;
+  columns: ColumnSpec[];
+  initialParams: BubbleGraphParams | null;
+  settingsLoadError: string | null;
+}) {
+  const queryClient = useQueryClient();
+  const [xColumn, setXColumn] = useState<string>(
+    initialParams ? String(initialParams.x_column) : "0",
+  );
+  const [yColumn, setYColumn] = useState<string>(
+    initialParams ? String(initialParams.y_column) : "1",
+  );
+  const [sizeColumn, setSizeColumn] = useState<string>(
+    initialParams?.size_column === null || initialParams?.size_column === undefined
+      ? ""
+      : String(initialParams.size_column),
+  );
+  const [colorColumn, setColorColumn] = useState<string>(
+    initialParams?.color_column === null || initialParams?.color_column === undefined
+      ? ""
+      : String(initialParams.color_column),
+  );
+  const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
+    styleToDraft(initialParams?.style ?? DEFAULT_BUBBLE_STYLE),
+  );
+  const [applied, setApplied] = useState<BubbleGraphParams | null>(initialParams);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [resettingSettings, setResettingSettings] = useState(false);
+
+  const resultQuery = useQuery({
+    queryKey: ["bubble-graph", tableId, revision, applied],
+    queryFn: () => computeBubbleGraph(tableId, applied!),
+    enabled: applied !== null,
+  });
+  const data = resultQuery.data;
+
+  const applyParams = (event: FormEvent) => {
+    event.preventDefault();
+    const x = Number(xColumn);
+    const y = Number(yColumn);
+    if (!Number.isInteger(x) || x < 0 || x >= columns.length) {
+      setFormError("Choose a valid X column.");
+      return;
+    }
+    if (!Number.isInteger(y) || y < 0 || y >= columns.length) {
+      setFormError("Choose a valid Y column.");
+      return;
+    }
+    if (x === y) {
+      setFormError("X and Y columns must be different.");
+      return;
+    }
+    let size: number | null = null;
+    if (sizeColumn !== "") {
+      const parsed = Number(sizeColumn);
+      if (!Number.isInteger(parsed) || parsed < 0 || parsed >= columns.length) {
+        setFormError("Choose a valid size column.");
+        return;
+      }
+      if (parsed === x || parsed === y) {
+        setFormError("Size column must differ from X and Y.");
+        return;
+      }
+      size = parsed;
+    }
+    let color: number | null = null;
+    if (colorColumn !== "") {
+      const parsed = Number(colorColumn);
+      if (!Number.isInteger(parsed) || parsed < 0 || parsed >= columns.length) {
+        setFormError("Choose a valid color column.");
+        return;
+      }
+      if (parsed === x || parsed === y || parsed === size) {
+        setFormError("Color column must differ from the other columns.");
+        return;
+      }
+      color = parsed;
+    }
+    const parsedStyle = parseGraphStyleDraft(styleDraft);
+    if (parsedStyle.error !== null) {
+      setFormError(parsedStyle.error);
+      return;
+    }
+    const nextParams: BubbleGraphParams = {
+      x_column: x,
+      y_column: y,
+      size_column: size,
+      color_column: color,
+      style: parsedStyle.style,
+    };
+    setFormError(null);
+    setSettingsError(null);
+    setApplied(nextParams);
+    setSavingSettings(true);
+    void saveBubbleGraphSettings(tableId, nextParams)
+      .then((saved) => {
+        queryClient.setQueryData(["bubble-graph-settings", tableId], saved);
+      })
+      .catch((error) => {
+        setSettingsError(errorMessage(error, SETTINGS_SAVE_FALLBACK));
+      })
+      .finally(() => {
+        setSavingSettings(false);
+      });
+  };
+
+  const resetToDefaults = () => {
+    setFormError(null);
+    setSettingsError(null);
+    setResettingSettings(true);
+    void clearBubbleGraphSettings(tableId)
+      .then((cleared) => {
+        const defaults = columns.length >= 2 ? cleared.params : null;
+        if (defaults) {
+          setXColumn(String(defaults.x_column));
+          setYColumn(String(defaults.y_column));
+          setSizeColumn(
+            defaults.size_column === null || defaults.size_column === undefined
+              ? ""
+              : String(defaults.size_column),
+          );
+          setColorColumn(
+            defaults.color_column === null || defaults.color_column === undefined
+              ? ""
+              : String(defaults.color_column),
+          );
+          setStyleDraft(styleToDraft(defaults.style));
+        }
+        setApplied(defaults);
+        queryClient.setQueryData(["bubble-graph-settings", tableId], cleared);
+      })
+      .catch((error) => {
+        setSettingsError(errorMessage(error, SETTINGS_RESET_FALLBACK));
+      })
+      .finally(() => {
+        setResettingSettings(false);
+      });
+  };
+
+  const columnOption = (index: number) => (
+    <option key={index} value={String(index)}>
+      {columns[index]?.title?.trim() || `Column ${index + 1}`}
+    </option>
+  );
+
+  return (
+    <section className="card graph-panel">
+      <div className="row">
+        <div>
+          <h2>Bubble plot</h2>
+          <p className="muted">
+            Built on the server from selected table columns. X and Y set position,
+            an optional column sets bubble size, and an optional column sets color.
+            Rows with missing or non-numeric X or Y are skipped.
+          </p>
+        </div>
+        {resultQuery.isFetching && <span className="muted">Updating graph…</span>}
+      </div>
+
+      {settingsLoadError && <p className="error">{settingsLoadError}</p>}
+
+      <form onSubmit={applyParams}>
+        <div className="table-form-row descriptive-controls">
+          <div>
+            <label htmlFor="bubble-x-column">X column</label>
+            <select
+              id="bubble-x-column"
+              value={xColumn}
+              onChange={(event) => setXColumn(event.target.value)}
+            >
+              {columns.map((_column, index) => columnOption(index))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="bubble-y-column">Y column</label>
+            <select
+              id="bubble-y-column"
+              value={yColumn}
+              onChange={(event) => setYColumn(event.target.value)}
+            >
+              {columns.map((_column, index) => columnOption(index))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="bubble-size-column">Size column (optional)</label>
+            <select
+              id="bubble-size-column"
+              value={sizeColumn}
+              onChange={(event) => setSizeColumn(event.target.value)}
+            >
+              <option value="">None</option>
+              {columns.map((_column, index) => columnOption(index))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="bubble-color-column">Color column (optional)</label>
+            <select
+              id="bubble-color-column"
+              value={colorColumn}
+              onChange={(event) => setColorColumn(event.target.value)}
+            >
+              <option value="">None</option>
+              {columns.map((_column, index) => columnOption(index))}
+            </select>
+          </div>
+        </div>
+
+        <GraphStyleControls
+          idPrefix="bubble-graph"
+          draft={styleDraft}
+          onChange={setStyleDraft}
+          onReset={() => setStyleDraft(styleToDraft(DEFAULT_BUBBLE_STYLE))}
+          showPointControls
+        />
+
+        <div className="graph-form-actions graph-export-actions">
+          <button type="submit" disabled={savingSettings || resettingSettings}>
+            {savingSettings ? "Saving settings…" : "Update graph"}
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            disabled={savingSettings || resettingSettings}
+            onClick={resetToDefaults}
+          >
+            {resettingSettings ? "Resetting…" : "Reset to defaults"}
+          </button>
+        </div>
+      </form>
+
+      {formError && <p className="error">{formError}</p>}
+      {settingsError && <p className="error">{settingsError}</p>}
+      {resultQuery.isError && <p className="error">{graphErrorMessage(resultQuery.error)}</p>}
+      {applied !== null && resultQuery.isLoading && <p>Generating bubble plot…</p>}
+
+      {data && (
+        <div className="graph-results">
+          <p className="muted">
+            Options used: X {data.x_column_title}; Y {data.y_column_title}.
+          </p>
+          {data.figure.data.length > 0 && (
+            <>
+              <PlotlyChart figure={data.figure} />
+              <GraphExportControls
+                tableId={tableId}
+                onExport={(params) => exportBubbleGraph(tableId, data.params, params)}
+              />
+            </>
+          )}
+          {data.notes.length > 0 && (
+            <ul className="descriptive-notes">
+              {data.notes.map((note, index) => (
+                <li key={index}>{note}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

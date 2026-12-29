@@ -1,0 +1,269 @@
+"""Pure graph computation for bubble plots on Multiple variables tables."""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+import plotly.graph_objects as go
+
+from app.graphs.bubble_models import (
+    BubbleGraphInput,
+    BubbleGraphParams,
+    BubbleGraphResult,
+)
+from app.graphs.common import continuous_layout, escape_text, serialize_figure
+from app.graphs.models import GraphInputError
+from app.stats.column_data import cell_at, classify_cell
+
+
+def _title(spec: Any, index: int) -> str:
+    title = getattr(spec, "title", "")
+    return title if str(title).strip() else f"Column {index + 1}"
+
+
+def _parse_value(raw: Any) -> tuple[str, float | None]:
+    kind, value = classify_cell(raw)
+    if kind == "value" and value is not None and math.isfinite(value):
+        return kind, value
+    return kind, None
+
+
+def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> BubbleGraphResult:
+    """Build a bubble plot from selected columns of a Multiple variables table."""
+    if data.kind != "multiple_variables":
+        raise GraphInputError("Bubble plots are supported for Multiple variables tables.")
+    if not data.columns:
+        raise GraphInputError("The table has no columns.")
+    n_cols = len(data.columns)
+    for index, name in (
+        (params.x_column, "X"),
+        (params.y_column, "Y"),
+    ):
+        if index < 0 or index >= n_cols:
+            raise GraphInputError(f"{name} column index {index} is out of range.")
+    if params.size_column is not None and (
+        params.size_column < 0 or params.size_column >= n_cols
+    ):
+        raise GraphInputError(f"Size column index {params.size_column} is out of range.")
+    if params.color_column is not None and (
+        params.color_column < 0 or params.color_column >= n_cols
+    ):
+        raise GraphInputError(f"Color column index {params.color_column} is out of range.")
+
+    x_index = params.x_column
+    y_index = params.y_column
+    x_title = _title(data.columns[x_index], x_index)
+    y_title = _title(data.columns[y_index], y_index)
+
+    xs: list[float] = []
+    ys: list[float] = []
+    sizes: list[float] = []
+    colors_numeric: list[float] = []
+    colors_categorical: list[str] = []
+    color_is_numeric = False
+    color_categories: list[str] = []
+    hover_labels: list[str] = []
+    missing = 0
+    non_numeric = 0
+    invalid_size = 0
+    total = 0
+
+    # Determine whether color column is numeric by sampling
+    if params.color_column is not None:
+        numeric_count = 0
+        sample_count = 0
+        for row in data.rows:
+            raw = cell_at(row, params.color_column)
+            kind, value = _parse_value(raw)
+            if kind == "missing":
+                continue
+            sample_count += 1
+            if kind == "value" and value is not None:
+                numeric_count += 1
+        color_is_numeric = sample_count > 0 and numeric_count == sample_count
+
+    for row_index, row in enumerate(data.rows):
+        total += 1
+        x_kind, x_value = _parse_value(cell_at(row, x_index))
+        y_kind, y_value = _parse_value(cell_at(row, y_index))
+        if x_kind in {"missing"} or y_kind in {"missing"}:
+            if x_kind == "non_numeric" or y_kind == "non_numeric":
+                non_numeric += 1
+            else:
+                missing += 1
+            continue
+        if x_value is None or y_value is None:
+            if x_kind == "non_numeric" or y_kind == "non_numeric":
+                non_numeric += 1
+            else:
+                missing += 1
+            continue
+        if x_kind == "non_numeric" or y_kind == "non_numeric":
+            non_numeric += 1
+            continue
+
+        size_value = 1.0
+        if params.size_column is not None:
+            s_kind, s_value = _parse_value(cell_at(row, params.size_column))
+            if s_value is None:
+                if s_kind == "non_numeric":
+                    non_numeric += 1
+                else:
+                    missing += 1
+                continue
+            if s_value < 0:
+                invalid_size += 1
+                continue
+            size_value = s_value
+
+        color_value_numeric: float | None = None
+        color_value_categorical: str | None = None
+        if params.color_column is not None:
+            c_kind, c_value = _parse_value(cell_at(row, params.color_column))
+            if c_kind == "non_numeric":
+                # treat as categorical text
+                raw_color = cell_at(row, params.color_column)
+                text = "" if raw_color is None else str(raw_color).strip()
+                if text == "":
+                    missing += 1
+                    continue
+                color_value_categorical = text
+            elif c_value is None:
+                if c_kind == "missing":
+                    missing += 1
+                else:
+                    non_numeric += 1
+                continue
+            else:
+                if color_is_numeric:
+                    color_value_numeric = c_value
+                else:
+                    color_value_categorical = str(c_value)
+
+        xs.append(x_value)
+        ys.append(y_value)
+        sizes.append(size_value)
+        if color_value_numeric is not None:
+            colors_numeric.append(color_value_numeric)
+        if color_value_categorical is not None:
+            colors_categorical.append(color_value_categorical)
+            if color_value_categorical not in color_categories:
+                color_categories.append(color_value_categorical)
+        label = f"Row {row_index + 1}"
+        hover_labels.append(label)
+
+    notes: list[str] = []
+    if missing:
+        notes.append(f"{missing} row(s) were skipped because of missing values.")
+    if non_numeric:
+        notes.append(
+            f"{non_numeric} row(s) were skipped because of non-numeric or non-finite values."
+        )
+    if invalid_size:
+        notes.append(f"{invalid_size} row(s) were skipped because of negative size values.")
+
+    style = params.style
+    figure = go.Figure()
+
+    if not xs:
+        notes.append("No rows could be plotted for this bubble plot.")
+        layout = continuous_layout(style, showlegend=False)
+        payload = serialize_figure(figure, layout)
+        return BubbleGraphResult(
+            table_id=data.table_id,
+            table_name=data.table_name,
+            kind=data.kind,
+            params=params,
+            x_column_index=x_index,
+            x_column_title=x_title,
+            y_column_index=y_index,
+            y_column_title=y_title,
+            figure=payload,
+            notes=notes,
+        )
+
+    # Scale sizes to pixel marker sizes
+    max_size = max(sizes) if sizes else 1.0
+    if max_size <= 0:
+        max_size = 1.0
+    marker_sizes = [max(4.0, min(50.0, 6.0 + 34.0 * math.sqrt(s / max_size))) for s in sizes]
+
+    # Build color
+    if params.color_column is None:
+        marker_color: Any = style.color
+        showscale = False
+        colorbar = None
+    elif color_is_numeric and colors_numeric and len(colors_numeric) == len(xs):
+        marker_color = colors_numeric
+        showscale = True
+        colorbar = {
+            "title": {
+                "text": escape_text(
+                    _title(data.columns[params.color_column], params.color_column)
+                )
+            }
+        }
+    else:
+        # categorical
+        palette = [
+            "#2f6f9f",
+            "#c0504d",
+            "#7f9db9",
+            "#e07b39",
+            "#6a9f58",
+            "#9b6bb3",
+            "#b8a038",
+            "#4c8c8c",
+        ]
+        color_map = {cat: palette[i % len(palette)] for i, cat in enumerate(color_categories)}
+        marker_color = [color_map.get(c, style.color) for c in colors_categorical]
+        showscale = False
+        colorbar = None
+
+    marker: dict[str, Any] = {
+        "size": marker_sizes,
+        "sizemode": "diameter",
+        "color": marker_color,
+        "opacity": 0.7,
+        "line": {"width": 0.5, "color": "#ffffff"},
+    }
+    if showscale:
+        marker["colorscale"] = "Viridis"
+        marker["showscale"] = True
+        if colorbar is not None:
+            marker["colorbar"] = colorbar
+
+    text_list = [escape_text(label) for label in hover_labels]
+    hovertemplate = (
+        f"{escape_text(x_title)}: %{{x}}<br>"
+        f"{escape_text(y_title)}: %{{y}}<extra></extra>"
+    )
+
+    figure.add_trace(
+        go.Scatter(
+            x=xs,
+            y=ys,
+            mode="markers",
+            marker=marker,
+            text=text_list,
+            name="",
+            showlegend=False,
+            hovertemplate=hovertemplate,
+        )
+    )
+
+    layout = continuous_layout(style, showlegend=False)
+    payload = serialize_figure(figure, layout)
+    return BubbleGraphResult(
+        table_id=data.table_id,
+        table_name=data.table_name,
+        kind=data.kind,
+        params=params,
+        x_column_index=x_index,
+        x_column_title=x_title,
+        y_column_index=y_index,
+        y_column_title=y_title,
+        figure=payload,
+        notes=notes,
+    )

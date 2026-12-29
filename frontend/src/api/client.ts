@@ -4692,6 +4692,87 @@ export function clearNWayAnovaMeansGraphSettings(
   );
 }
 
+export type BubbleGraphStyle = GraphStyle;
+
+export interface BubbleGraphParams {
+  x_column: number;
+  y_column: number;
+  size_column: number | null;
+  color_column: number | null;
+  style: BubbleGraphStyle;
+}
+
+export interface BubbleGraphResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: BubbleGraphParams;
+  x_column_index: number;
+  x_column_title: string;
+  y_column_index: number;
+  y_column_title: string;
+  figure: FigurePayload;
+  notes: string[];
+}
+
+export interface BubbleGraphSettingsResult {
+  table_id: number;
+  params: BubbleGraphParams;
+  saved: boolean;
+}
+
+export function computeBubbleGraph(
+  tableId: number | string,
+  params: BubbleGraphParams,
+): Promise<BubbleGraphResult> {
+  return apiFetch<BubbleGraphResult>(`/api/tables/${tableId}/graphs/bubble`, {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
+
+export function exportBubbleGraph(
+  tableId: number | string,
+  graph: BubbleGraphParams,
+  exportParams: GraphExportParams,
+): Promise<GraphExportFile> {
+  return apiFetchFile(
+    `/api/tables/${tableId}/graphs/bubble/export`,
+    {
+      method: "POST",
+      body: JSON.stringify({ graph, export: exportParams }),
+    },
+    `graph.${exportParams.format}`,
+  );
+}
+
+export function getBubbleGraphSettings(
+  tableId: number | string,
+): Promise<BubbleGraphSettingsResult> {
+  return apiFetch<BubbleGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/bubble/settings`,
+  );
+}
+
+export function saveBubbleGraphSettings(
+  tableId: number | string,
+  params: BubbleGraphParams,
+): Promise<BubbleGraphSettingsResult> {
+  return apiFetch<BubbleGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/bubble/settings`,
+    { method: "PUT", body: JSON.stringify(params) },
+  );
+}
+
+export function clearBubbleGraphSettings(
+  tableId: number | string,
+): Promise<BubbleGraphSettingsResult> {
+  return apiFetch<BubbleGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/bubble/settings`,
+    { method: "DELETE" },
+  );
+}
+
 export type NonlinearCiMethod = "wald" | "profile";
 
 export type NonlinearRobustMethod = "none" | "rout";

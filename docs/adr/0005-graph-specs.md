@@ -74,6 +74,11 @@ and Grouped table graphs.
     The graph plots adjusted means with plain confidence intervals from the validated
     means analysis and optional Holm comparison brackets from the validated
     comparisons analysis for the plotted margin.
+  - `BubbleGraphParams` for Multiple variables tables (`x_column`, `y_column`,
+    optional `size_column`, optional `color_column`, and nested `BubbleGraphStyle`
+    with `X`/`Y` axis-title defaults). The graph plots one marker trace with position
+    from X/Y, size scaled by square root, and color from a continuous or categorical
+    color column.
   - `ContingencyGraphParams` for Contingency tables (`graph_type` in `grouped`,
     `stacked`, `percent`; `percent_base` in `row`, `column`; `show_labels`;
     `show_expected_residuals`; and
@@ -88,7 +93,7 @@ and Grouped table graphs.
     percentages with a note. It runs no statistical test.
 - **Endpoint convention:** `POST /api/tables/{table_id}/graphs/<graph_key>`, with keys
   `column`, `xy`, `grouped`, `volcano`, `contingency`, `survival`, `pie`, `roc`,
-  `bland-altman`, and `n-way-anova-means`. The optional JSON body follows ADR 0004. Missing or
+  `bland-altman`, `n-way-anova-means`, and `bubble`. The optional JSON body follows ADR 0004. Missing or
   unowned tables return 404; invalid params return 422; a table whose kind does not
   match the route returns 422 with a plain-language detail. Graph results are rebuilt
   from the current saved table on demand; their underlying analysis results use the
@@ -97,7 +102,8 @@ and Grouped table graphs.
 - **Pure graph functions:** `compute_column_graph`, `compute_xy_graph`,
   `compute_grouped_graph`,   `compute_volcano_graph`, `compute_contingency_graph`,
   `compute_survival_graph`, `compute_pie_graph`, `compute_roc_graph`,
-  `compute_bland_altman_graph`, and `compute_n_way_anova_means_graph` compute
+  `compute_bland_altman_graph`, `compute_n_way_anova_means_graph`, and
+  `compute_bubble_graph` compute
   everything in Python,
   build the figure, and return the echoed params, figure JSON, per-family metadata
   (column, XY series, grouped availability/counts/notes, or volcano points/groups),
@@ -158,7 +164,8 @@ and Grouped table graphs.
   `GroupedGraphPanel.tsx` (Grouped), `ContingencyGraphPanel.tsx` (Contingency),
   `SurvivalGraphPanel.tsx` (Survival), `PieGraphPanel.tsx` (Parts of whole),
   `RocGraphPanel.tsx` (ROC), `BlandAltmanGraphPanel.tsx` (Bland-Altman),
-  `NAwayAnovaMeansGraphPanel.tsx` (N-way adjusted means), and
+  `NAwayAnovaMeansGraphPanel.tsx` (N-way adjusted means),
+  `BubbleGraphPanel.tsx` (Bubble), and
   `VolcanoPanel.tsx` (Volcano) send explicit graph options through TanStack Query
   on each save revision and form submit; `PlotlyChart.tsx` renders the figure with
   Plotly.js using `responsive: true` and `displaylogo: false`, purging the plot on

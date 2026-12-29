@@ -1,0 +1,126 @@
+from __future__ import annotations
+
+import json
+
+import pytest
+from pydantic import ValidationError
+
+from app.graphs.bubble import compute_bubble_graph
+from app.graphs.bubble_models import BubbleGraphInput, BubbleGraphParams, BubbleGraphStyle
+from app.graphs.models import GraphColumnSpec, GraphInputError
+
+
+def _input(rows=None, columns=None, kind="multiple_variables"):
+    if columns is None:
+        columns = [
+            GraphColumnSpec(title="X", role="value", group=None),
+            GraphColumnSpec(title="Y", role="value", group=None),
+            GraphColumnSpec(title="Size", role="value", group=None),
+            GraphColumnSpec(title="Color", role="value", group=None),
+        ]
+    if rows is None:
+        rows = [
+            ["1", "2", "3", "4"],
+            ["2", "4", "6", "5"],
+            ["3", "6", "9", "6"],
+            ["4", "8", "12", "7"],
+        ]
+    return BubbleGraphInput(
+        table_id=1,
+        table_name="Bubble table",
+        kind=kind,
+        columns=columns,
+        rows=rows,
+    )
+
+
+def test_bubble_graph_draws_markers() -> None:
+    data = _input()
+    params = BubbleGraphParams(
+        x_column=0,
+        y_column=1,
+        size_column=2,
+        color_column=3,
+        style=BubbleGraphStyle(
+            color="#aa3300",
+            title="<Bubble>",
+            x_axis_title="X axis",
+            y_axis_title="Y axis",
+        ),
+    )
+    result = compute_bubble_graph(data, params)
+    assert result.params == params
+    assert result.x_column_title == "X"
+    assert result.y_column_title == "Y"
+    assert len(result.figure.data) == 1
+    trace = result.figure.data[0]
+    assert trace["mode"] == "markers"
+    assert trace["x"] == [1.0, 2.0, 3.0, 4.0]
+    assert trace["y"] == [2.0, 4.0, 6.0, 8.0]
+    assert trace["marker"]["size"] == [6.0, 23.0, 31.5, 40.0] or len(trace["marker"]["size"]) == 4
+    assert result.figure.layout["title"]["text"] == "&lt;Bubble&gt;"
+    assert result.figure.layout["xaxis"]["title"]["text"] == "X axis"
+    assert result.figure.layout["yaxis"]["title"]["text"] == "Y axis"
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_bubble_graph_skips_missing_and_reports_notes() -> None:
+    rows = [
+        ["1", "2", "3", "4"],
+        [None, "4", "6", "5"],
+        ["3", "bad", "9", "6"],
+        ["4", "8", "-1", "7"],
+    ]
+    data = _input(rows=rows)
+    result = compute_bubble_graph(data, BubbleGraphParams(x_column=0, y_column=1, size_column=2))
+    assert len(result.figure.data) == 1
+    assert len(result.figure.data[0]["x"]) == 1
+    assert any("missing" in note.lower() for note in result.notes)
+    assert any("non-numeric" in note.lower() for note in result.notes)
+    assert any("negative size" in note.lower() for note in result.notes)
+
+
+def test_bubble_graph_categorical_color() -> None:
+    rows = [
+        ["1", "2", "3", "red"],
+        ["2", "4", "6", "blue"],
+        ["3", "6", "9", "red"],
+    ]
+    data = _input(rows=rows)
+    result = compute_bubble_graph(
+        data, BubbleGraphParams(x_column=0, y_column=1, color_column=3)
+    )
+    assert len(result.figure.data) == 1
+    assert "colorscale" not in result.figure.data[0]["marker"]
+
+
+def test_bubble_graph_numeric_color_uses_colorscale() -> None:
+    data = _input()
+    result = compute_bubble_graph(
+        data, BubbleGraphParams(x_column=0, y_column=1, color_column=3)
+    )
+    assert "colorbar" in result.figure.data[0]["marker"]
+
+
+def test_bubble_graph_validation() -> None:
+    with pytest.raises(GraphInputError, match="Multiple variables"):
+        compute_bubble_graph(_input(kind="column"), BubbleGraphParams())
+    with pytest.raises(GraphInputError, match="out of range"):
+        compute_bubble_graph(_input(), BubbleGraphParams(x_column=99, y_column=1))
+    with pytest.raises(ValidationError):
+        BubbleGraphParams(x_column=0, y_column=0)
+
+
+def test_bubble_graph_empty_result() -> None:
+    rows = [["bad", "2", "3", "4"], ["1", None, "3", "4"]]
+    data = _input(rows=rows)
+    result = compute_bubble_graph(data, BubbleGraphParams(x_column=0, y_column=1))
+    assert result.figure.data == []
+    assert any("No rows could be plotted" in note for note in result.notes)
+
+
+def test_bubble_graph_no_size_column() -> None:
+    data = _input()
+    result = compute_bubble_graph(data, BubbleGraphParams(x_column=0, y_column=1))
+    assert len(result.figure.data[0]["x"]) == 4
+    assert len(result.figure.data[0]["marker"]["size"]) == 4

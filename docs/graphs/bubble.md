@@ -1,0 +1,70 @@
+# Bubble plots on Multiple variables tables
+
+Graph key: `bubble`
+
+- Code: `backend/app/graphs/bubble_models.py` (`BubbleGraphParams`, `BubbleGraphStyle`,
+  `BubbleGraphInput`, `BubbleGraphResult`), `bubble.py` (pure computation), and
+  `backend/app/services/bubble_graphs.py` (service wrapper). The API route is
+  `backend/app/api/bubble_graphs.py` (`POST /api/tables/{table_id}/graphs/bubble`
+  and `/export`, plus `GET/PUT/DELETE .../graphs/bubble/settings`).
+- API: `POST /api/tables/{table_id}/graphs/bubble` with an optional JSON body of
+  explicit `BubbleGraphParams`. Missing/unowned tables return 404; invalid params or
+  non-Multiple-variables tables return 422 with a plain-language detail. Results are
+  computed on demand from the saved table. See ADR 0005.
+- Scope: Multiple variables tables (`kind = "multiple_variables"`), whose columns are
+  all numeric value columns.
+
+## Parameters
+
+All options are explicit Pydantic fields, validated by the API and echoed in
+`result.params`:
+
+| Parameter | Default | Constraints / choices | Meaning |
+| --- | --- | --- | --- |
+| `x_column` | `0` | column index in range | Column used for the x position |
+| `y_column` | `1` | column index in range, distinct from `x_column` | Column used for the y position |
+| `size_column` | `null` | column index in range, distinct, or `null` | Column used for bubble size |
+| `color_column` | `null` | column index in range, distinct, or `null` | Column used for bubble color |
+| `style` | see below | `BubbleGraphStyle` | Explicit display style |
+
+`BubbleGraphStyle` uses the shared `GraphStyle` fields:
+
+| Field | Default | Constraints |
+| --- | --- | --- |
+| `color` | `#2f6f9f` | six-digit hex color `#rrggbb` |
+| `background_color` | `#ffffff` | six-digit hex color `#rrggbb` |
+| `font_family` | `system-ui, -apple-system, "Segoe UI", sans-serif` | max 200 characters |
+| `font_size` | `14.0` | `6 <= x <= 72` |
+| `title` | `""` | max 200 characters |
+| `x_axis_title` | `"X"` | max 200 characters |
+| `y_axis_title` | `"Y"` | max 200 characters |
+| `point_shape` | `"circle"` | `circle`, `square`, `diamond`, `triangle-up`, `cross` |
+| `point_size` | `9.0` | `1 <= x <= 50` |
+
+The backend distinguishes numeric and categorical color columns. Numeric color
+columns use a continuous Viridis colorscale with a color bar; categorical columns
+use a fixed palette. Negative size values cause the row to be skipped. Rows with
+missing or non-numeric X or Y are skipped and reported in `result.notes`.
+
+## Frontend
+
+The frontend `BubbleGraphPanel.tsx` sends explicit params through TanStack Query on
+each save revision and form submit and renders the figure with `PlotlyChart.tsx`.
+Core/style settings persist per table on **Update graph** (ADR 0007).
+
+## Validation
+
+- **Unit tests:** `backend/tests/unit/test_bubble_graphs.py` covers column selection,
+  size and color handling, skipped rows, style application, and validation errors.
+- **API tests:** `backend/tests/api/test_bubble_graphs.py` covers defaults and explicit
+  param echo, recomputation after cell edits, 422 validation, non-Multiple-variables
+  table rejection, 404 for missing tables, and multi-user owner scoping.
+- **Not validated:** visual Plotly.js rendering/layout is not screenshot-tested here.
+
+### Known limitations and conventions
+
+- Bubble plots are only available on Multiple variables tables.
+- Size scaling uses a square-root scale between 4 and 50 pixels.
+- Core/style settings persist per table on **Update graph** (ADR 0007).
+- PNG/SVG/PDF export and per-table saved export defaults are available via the export
+  controls and `/graphs/bubble/export`; see `docs/graphs/export.md`.

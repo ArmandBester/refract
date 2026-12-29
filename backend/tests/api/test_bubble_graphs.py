@@ -1,0 +1,155 @@
+from __future__ import annotations
+
+import pytest
+
+from app.graphs.models import FigurePayload
+from app.services import bubble_graphs as bubble_service
+
+
+@pytest.fixture
+def app_factory(both_backends_app_factory):
+    return both_backends_app_factory
+
+
+def _create_project(client, name: str = "Bubble graph") -> int:
+    response = client.post("/api/projects", json={"name": name})
+    assert response.status_code == 201
+    return int(response.json()["id"])
+
+
+def _create_table(client, project_id: int) -> dict:
+    created = client.post(
+        f"/api/projects/{project_id}/tables",
+        json={
+            "name": "Bubble data",
+            "kind": "multiple_variables",
+            "columns": [
+                {"title": "X", "role": "value", "group": None},
+                {"title": "Y", "role": "value", "group": None},
+                {"title": "Size", "role": "value", "group": None},
+            ],
+        },
+    )
+    assert created.status_code == 201, created.text
+    table = created.json()
+    updated = client.patch(
+        f"/api/tables/{table['id']}",
+        json={"rows": [["1", "2", "3"], ["2", "4", "6"], ["3", "6", "9"]]},
+    )
+    assert updated.status_code == 200, updated.text
+    return updated.json()
+
+
+def test_bubble_graph_defaults(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id)
+        response = client.post(f"/api/tables/{table['id']}/graphs/bubble")
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert result["table_id"] == table["id"]
+        assert result["kind"] == "multiple_variables"
+        assert result["params"]["x_column"] == 0
+        assert result["params"]["y_column"] == 1
+        assert result["params"]["size_column"] is None
+        assert result["params"]["color_column"] is None
+        assert len(result["figure"]["data"]) == 1
+        assert result["figure"]["data"][0]["mode"] == "markers"
+        assert result["notes"] == []
+
+
+def test_bubble_graph_validation_and_scoping(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id)
+        invalid = client.post(
+            f"/api/tables/{table['id']}/graphs/bubble",
+            json={"x_column": 0, "y_column": 0},
+        )
+        assert invalid.status_code == 422
+        column = client.post(
+            f"/api/projects/{project_id}/tables",
+            json={"name": "Columns", "kind": "column"},
+        ).json()
+        wrong_kind = client.post(f"/api/tables/{column['id']}/graphs/bubble")
+        assert wrong_kind.status_code == 422
+        assert "Multiple variables" in wrong_kind.json()["detail"]
+        assert client.post("/api/tables/9999/graphs/bubble").status_code == 404
+        assert client.get(f"/api/tables/{column['id']}/graphs/bubble/settings").status_code == 422
+        assert client.post(f"/api/tables/{column['id']}/graphs/bubble/export").status_code == 422
+
+    with app_factory("multi_user") as client:
+        client.post("/api/auth/register", json={"username": "alice", "password": "password123"})
+        client.post("/api/auth/login", json={"username": "alice", "password": "password123"})
+        project_id = _create_project(client)
+        table = _create_table(client, project_id)
+        assert client.post(f"/api/tables/{table['id']}/graphs/bubble").status_code == 200
+        client.post("/api/auth/logout")
+
+        client.post("/api/auth/register", json={"username": "bob", "password": "password456"})
+        client.post("/api/auth/login", json={"username": "bob", "password": "password456"})
+        assert client.post(f"/api/tables/{table['id']}/graphs/bubble").status_code == 404
+        assert client.get(f"/api/tables/{table['id']}/graphs/bubble/settings").status_code == 404
+
+
+def test_bubble_graph_settings_export_and_roundtrip(app_factory, monkeypatch) -> None:
+    original = bubble_service.render_graph_export
+    captured = []
+
+    def capture(figure, export_params, *, filename_stem):
+        captured.append(figure)
+        return original(figure, export_params, filename_stem=filename_stem)
+
+    monkeypatch.setattr(bubble_service, "render_graph_export", capture)
+
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id)
+        table_id = table["id"]
+
+        defaults = client.get(f"/api/tables/{table_id}/graphs/bubble/settings")
+        assert defaults.status_code == 200
+        assert defaults.json()["saved"] is False
+
+        custom = {
+            "x_column": 1,
+            "y_column": 0,
+            "size_column": 2,
+            "color_column": None,
+            "style": {
+                "color": "#aa3300",
+                "background_color": "#fafafa",
+                "font_family": "Georgia, serif",
+                "font_size": 16,
+                "title": "Saved bubble",
+                "x_axis_title": "X axis",
+                "y_axis_title": "Y axis",
+                "point_shape": "diamond",
+                "point_size": 11,
+            },
+        }
+        saved = client.put(f"/api/tables/{table_id}/graphs/bubble/settings", json=custom)
+        assert saved.status_code == 200
+        assert saved.json() == {"table_id": table_id, "params": custom, "saved": True}
+        assert client.get(f"/api/tables/{table_id}/graphs/bubble/settings").json() == saved.json()
+
+        displayed = client.post(f"/api/tables/{table_id}/graphs/bubble", json=custom)
+        assert displayed.status_code == 200
+        export = client.post(
+            f"/api/tables/{table_id}/graphs/bubble/export",
+            json={
+                "graph": custom,
+                "export": {"format": "svg", "width_inches": 6, "height_inches": 4, "dpi": 150},
+            },
+        )
+        assert export.status_code == 200
+        assert export.headers["content-type"] == "image/svg+xml"
+        assert export.headers["content-disposition"] == (
+            'attachment; filename="Bubble-data-bubble.svg"'
+        )
+        assert b"Saved bubble" in export.content
+        assert captured == [FigurePayload.model_validate(displayed.json()["figure"])]
+
+        cleared = client.delete(f"/api/tables/{table_id}/graphs/bubble/settings")
+        assert cleared.status_code == 200
+        assert cleared.json()["saved"] is False

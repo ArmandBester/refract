@@ -1,6 +1,7 @@
 import {
   ApiError,
   type BlandAltmanGraphStyle,
+  type BubbleGraphStyle,
   type ContingencyGraphStyle,
   type GraphPointShape,
   type GraphStyle,
@@ -97,6 +98,12 @@ export const DEFAULT_BLAND_ALTMAN_STYLE: BlandAltmanGraphStyle = {
   x_axis_title: "Mean of measurements",
   y_axis_title: "Difference (Y - X)",
   line_width: 2,
+};
+
+export const DEFAULT_BUBBLE_STYLE: BubbleGraphStyle = {
+  ...BASE_STYLE,
+  x_axis_title: "X",
+  y_axis_title: "Y",
 };
 
 export const DEFAULT_N_WAY_ANOVA_MEANS_STYLE: GraphStyle = {
