@@ -12,9 +12,8 @@ Mann-Whitney U, paired Wilcoxon signed-rank, two-sample Kolmogorov-Smirnov), and
 multiple t tests with Benjamini-Hochberg, Benjamini-Krieger-Yekutieli, or Bonferroni
 adjustment, ordinary or Welch one-way ANOVA, Tukey HSD, Games-Howell, Tamhane T2,
 Dunnett, and Dunn post-hoc comparisons, Kruskal-Wallis, Friedman, Nemenyi, one-way
-repeated-measures ANOVA, two-way ANOVA, N-way ANOVA and adjusted means on Multiple
-variables tables,
-repeated-measures two-way ANOVA (mixed
+repeated-measures ANOVA, two-way ANOVA, N-way ANOVA, adjusted means on Multiple
+variables tables, repeated-measures two-way ANOVA (mixed
 design), repeated-measures simple-effects post-hoc tests, and repeated-measures
 post-hoc pairwise tests on Grouped tables, simple linear, Deming, and multiple linear
 regression, nonlinear curve fitting (fixed values, bounds, shared-parameter global
@@ -23,7 +22,9 @@ plots), saved analyses with pinned result cards, and async analysis jobs with SS
 progress, plus backend-built Plotly graphs for Column
 (dot, bar with error bars, box-and-whisker, violin, QQ, frequency histogram), XY
 (scatter, line, nonlinear), Grouped (bar), and Volcano tables with a style inspector,
-per-table persisted graph settings, and PNG/SVG/PDF export with saved defaults.
+N-way ANOVA adjusted-mean graphs with optional comparison brackets on Multiple
+variables tables, per-table persisted graph settings, and PNG/SVG/PDF export with
+saved defaults.
 Further analyses and polish arrive next — see `docs/playbook/roadmap.md` and
 `docs/PROGRESS.md`.
 
@@ -227,6 +228,8 @@ jobs and receive progress and results over Server-Sent Events. Defaults are
   grouping, and validation.
 - [docs/graphs/volcano.md](docs/graphs/volcano.md) — Volcano plots from multiple t
   tests, options, thresholds, and validation.
+- [docs/graphs/n-way-anova-means.md](docs/graphs/n-way-anova-means.md) — N-way ANOVA
+  adjusted-mean graphs, confidence intervals, optional comparison brackets, and export.
 - [docs/graphs/export.md](docs/graphs/export.md) — PNG/SVG/PDF export options, routes,
   saved defaults, and runtime requirements.
 - [docs/licenses.md](docs/licenses.md) — dependency license inventory.

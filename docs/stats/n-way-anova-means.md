@@ -115,6 +115,13 @@ Covered cases:
 - 3-way design with one empty cell and non-estimable means
 - 2-way design with missing response and factor values
 
+## Graph
+
+An adjusted-means graph with plain confidence intervals and optional Holm comparison
+brackets for the plotted margin is available through
+`POST /api/tables/{table_id}/graphs/n-way-anova-means`, with export and saved
+settings. See `docs/graphs/n-way-anova-means.md`.
+
 ## Known differences and limits
 
 - Only proportional weights are available. Equal-cell weights are not offered.

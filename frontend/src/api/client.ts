@@ -4528,6 +4528,86 @@ export function computeNWayAnovaComparisons(
   );
 }
 
+export interface NWayAnovaMeansGraphParams {
+  analysis: NWayAnovaMeansParams;
+  show_comparison_brackets: boolean;
+  only_significant_brackets: boolean;
+  alpha: number;
+  style: GraphStyle;
+}
+
+export interface NWayAnovaMeansGraphResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: NWayAnovaMeansGraphParams;
+  response_title: string;
+  factors: NWayAnovaMeansFactor[];
+  margin_source: string;
+  categories: string[];
+  figure: FigurePayload;
+  brackets: SignificanceBracket[];
+  notes: string[];
+}
+
+export interface NWayAnovaMeansGraphSettingsResult {
+  table_id: number;
+  params: NWayAnovaMeansGraphParams;
+  saved: boolean;
+}
+
+export function computeNWayAnovaMeansGraph(
+  tableId: number | string,
+  params: NWayAnovaMeansGraphParams,
+): Promise<NWayAnovaMeansGraphResult> {
+  return apiFetch<NWayAnovaMeansGraphResult>(
+    `/api/tables/${tableId}/graphs/n-way-anova-means`,
+    { method: "POST", body: JSON.stringify(params) },
+  );
+}
+
+export function exportNWayAnovaMeansGraph(
+  tableId: number | string,
+  graph: NWayAnovaMeansGraphParams,
+  exportParams: GraphExportParams,
+): Promise<GraphExportFile> {
+  return apiFetchFile(
+    `/api/tables/${tableId}/graphs/n-way-anova-means/export`,
+    {
+      method: "POST",
+      body: JSON.stringify({ graph, export: exportParams }),
+    },
+    `graph.${exportParams.format}`,
+  );
+}
+
+export function getNWayAnovaMeansGraphSettings(
+  tableId: number | string,
+): Promise<NWayAnovaMeansGraphSettingsResult> {
+  return apiFetch<NWayAnovaMeansGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/n-way-anova-means/settings`,
+  );
+}
+
+export function saveNWayAnovaMeansGraphSettings(
+  tableId: number | string,
+  params: NWayAnovaMeansGraphParams,
+): Promise<NWayAnovaMeansGraphSettingsResult> {
+  return apiFetch<NWayAnovaMeansGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/n-way-anova-means/settings`,
+    { method: "PUT", body: JSON.stringify(params) },
+  );
+}
+
+export function clearNWayAnovaMeansGraphSettings(
+  tableId: number | string,
+): Promise<NWayAnovaMeansGraphSettingsResult> {
+  return apiFetch<NWayAnovaMeansGraphSettingsResult>(
+    `/api/tables/${tableId}/graphs/n-way-anova-means/settings`,
+    { method: "DELETE" },
+  );
+}
+
 export type NonlinearCiMethod = "wald" | "profile";
 
 export type NonlinearRobustMethod = "none" | "rout";

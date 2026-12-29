@@ -1,7 +1,7 @@
 # ADR 0007: Persisted per-table graph settings
 
 - **Status:** Accepted
-- **Date:** 2026-12-27 (updated for ROC and Bland-Altman graph settings; earlier update 2026-12-22 for volcano graph settings)
+- **Date:** 2026-12-29 (updated for N-way adjusted-mean graph settings; earlier updates 2026-12-27 for ROC and Bland-Altman graph settings and 2026-12-22 for volcano graph settings)
 
 ## Context
 
@@ -39,26 +39,27 @@ Options considered:
   `tables.bland_altman_graph_settings` JSON column added by migration
   `0017_bland_altman_graph_settings.py`, which never overwrites primary XY or
   ROC settings. Contingency graph settings also use
-  `tables.graph_settings` (no migration): Contingency and Parts-of-whole tables
-  have no other graph family, so the slot cannot collide. Both columns are removed
-  with the table.
+  `tables.graph_settings` (no migration): Contingency, Parts-of-whole, and Multiple
+  variables tables have no other graph family, so the slot cannot collide. Both
+  columns are removed with the table.
 - **Routes:** owner-scoped per-family settings endpoints:
-  - `GET /api/tables/{table_id}/graphs/{column|xy|grouped|volcano|contingency|survival|pie|roc|bland-altman}/settings`
-  - `PUT /api/tables/{table_id}/graphs/{column|xy|grouped|volcano|contingency|survival|pie|roc|bland-altman}/settings`
-  - `DELETE /api/tables/{table_id}/graphs/{column|xy|grouped|volcano|contingency|survival|pie|roc|bland-altman}/settings`
+  - `GET /api/tables/{table_id}/graphs/{column|xy|grouped|volcano|contingency|survival|pie|roc|bland-altman|n-way-anova-means}/settings`
+  - `PUT /api/tables/{table_id}/graphs/{column|xy|grouped|volcano|contingency|survival|pie|roc|bland-altman|n-way-anova-means}/settings`
+  - `DELETE /api/tables/{table_id}/graphs/{column|xy|grouped|volcano|contingency|survival|pie|roc|bland-altman|n-way-anova-means}/settings`
   - `GET` returns saved params with `saved: true`, or the family's built-in defaults
     with `saved: false` when none are stored (including when stored JSON fails
     validation).
   - `PUT` validates the explicit family params model (`ColumnGraphParams`,
     `XyGraphParams`, `GroupedGraphParams`, `VolcanoGraphParams`, or
     `ContingencyGraphParams`, `SurvivalGraphParams`, `PieGraphParams`,
-    `RocGraphParams`, or `BlandAltmanGraphParams`), rejects a mismatched table
+    `RocGraphParams`, `BlandAltmanGraphParams`, or `NWayAnovaMeansGraphParams`),
+    rejects a mismatched table
     kind or invalid params with 422,
     stores the JSON, and returns the echoed params with `saved: true`. Volcano and
     ROC settings accept only Column and Grouped tables; Bland-Altman settings
     accept only XY tables (compute and export also require exactly one X and one
-    Y column); Contingency, Survival, and Pie settings accept only their own
-    table kinds.
+    Y column); N-way adjusted-mean settings accept only Multiple variables tables;
+    Contingency, Survival, and Pie settings accept only their own table kinds.
   - `DELETE` clears saved settings and returns built-in defaults with `saved: false`.
   - Missing or unowned tables return 404. Saving settings does not alter table cells
     or export defaults.
@@ -76,8 +77,10 @@ Options considered:
   (`graph_export_defaults`, ADR 0006) and graph settings (`graph_settings`,
   `volcano_graph_settings`, `roc_graph_settings`,
   `bland_altman_graph_settings`) are independent persistence slots;
-  Column/Grouped, volcano, ROC, and Bland-Altman settings on the same table do not
-  overwrite one another.
+  Column/Grouped, volcano, ROC, Bland-Altman, and N-way adjusted-mean settings on
+  the same table do not overwrite one another. On Multiple variables tables the
+  N-way adjusted-mean graph uses `graph_settings` because no other graph family
+  uses that slot.
 
 ## Consequences
 

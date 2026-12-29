@@ -1,7 +1,7 @@
 # ADR 0005: Graph specs and backend-built Plotly figures
 
 - **Status:** Accepted
-- **Date:** 2026-12-27 (updated for ROC and Bland-Altman graphs; earlier update 2026-12-25 for executor-backed graph analyses)
+- **Date:** 2026-12-29 (updated for the N-way ANOVA adjusted-means graph; earlier update 2026-12-27 for ROC and Bland-Altman graphs and 2026-12-25 for executor-backed graph analyses)
 
 ## Context
 
@@ -67,6 +67,13 @@ and Grouped table graphs.
     `line_width`). The graph plots pair means against differences `Y - X` from the
     validated Bland-Altman analysis, horizontal zero, bias, and limit-of-agreement
     lines, and an optional bias/LoA and proportional bias annotation.
+  - `NWayAnovaMeansGraphParams` for Multiple variables tables (`analysis` = nested
+    `NWayAnovaMeansParams` with exactly one margin, `show_comparison_brackets`,
+    `only_significant_brackets`, explicit `alpha`, and nested
+    `NWayAnovaMeansGraphStyle` with `Levels`/`Adjusted mean` axis-title defaults).
+    The graph plots adjusted means with plain confidence intervals from the validated
+    means analysis and optional Holm comparison brackets from the validated
+    comparisons analysis for the plotted margin.
   - `ContingencyGraphParams` for Contingency tables (`graph_type` in `grouped`,
     `stacked`, `percent`; `percent_base` in `row`, `column`; `show_labels`;
     `show_expected_residuals`; and
@@ -80,8 +87,8 @@ and Grouped table graphs.
     according to `percent_base`. Zero-total rows or columns plot zero
     percentages with a note. It runs no statistical test.
 - **Endpoint convention:** `POST /api/tables/{table_id}/graphs/<graph_key>`, with keys
-  `column`, `xy`, `grouped`, `volcano`, `contingency`, `survival`, `pie`, `roc`, and
-  `bland-altman`. The optional JSON body follows ADR 0004. Missing or
+  `column`, `xy`, `grouped`, `volcano`, `contingency`, `survival`, `pie`, `roc`,
+  `bland-altman`, and `n-way-anova-means`. The optional JSON body follows ADR 0004. Missing or
   unowned tables return 404; invalid params return 422; a table whose kind does not
   match the route returns 422 with a plain-language detail. Graph results are rebuilt
   from the current saved table on demand; their underlying analysis results use the
@@ -89,8 +96,9 @@ and Grouped table graphs.
   separately via `/graphs/<graph_key>/settings` (ADR 0007).
 - **Pure graph functions:** `compute_column_graph`, `compute_xy_graph`,
   `compute_grouped_graph`,   `compute_volcano_graph`, `compute_contingency_graph`,
-  `compute_survival_graph`, `compute_pie_graph`, `compute_roc_graph`, and
-  `compute_bland_altman_graph` compute everything in Python,
+  `compute_survival_graph`, `compute_pie_graph`, `compute_roc_graph`,
+  `compute_bland_altman_graph`, and `compute_n_way_anova_means_graph` compute
+  everything in Python,
   build the figure, and return the echoed params, figure JSON, per-family metadata
   (column, XY series, grouped availability/counts/notes, or volcano points/groups),
   and table-level notes. Column, Grouped, and Volcano builders take precomputed
@@ -149,7 +157,8 @@ and Grouped table graphs.
 - **Frontend:** `GraphPanel.tsx` (Column), `XyGraphPanel.tsx` (XY), and
   `GroupedGraphPanel.tsx` (Grouped), `ContingencyGraphPanel.tsx` (Contingency),
   `SurvivalGraphPanel.tsx` (Survival), `PieGraphPanel.tsx` (Parts of whole),
-  `RocGraphPanel.tsx` (ROC), `BlandAltmanGraphPanel.tsx` (Bland-Altman), and
+  `RocGraphPanel.tsx` (ROC), `BlandAltmanGraphPanel.tsx` (Bland-Altman),
+  `NAwayAnovaMeansGraphPanel.tsx` (N-way adjusted means), and
   `VolcanoPanel.tsx` (Volcano) send explicit graph options through TanStack Query
   on each save revision and form submit; `PlotlyChart.tsx` renders the figure with
   Plotly.js using `responsive: true` and `displaylogo: false`, purging the plot on

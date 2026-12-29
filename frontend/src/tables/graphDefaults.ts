@@ -99,6 +99,12 @@ export const DEFAULT_BLAND_ALTMAN_STYLE: BlandAltmanGraphStyle = {
   line_width: 2,
 };
 
+export const DEFAULT_N_WAY_ANOVA_MEANS_STYLE: GraphStyle = {
+  ...BASE_STYLE,
+  x_axis_title: "Levels",
+  y_axis_title: "Adjusted mean",
+};
+
 export const DEFAULT_PIE_STYLE: PieGraphStyle = {
   ...BASE_STYLE,
   series_colors: [...DEFAULT_PIE_COLORS],

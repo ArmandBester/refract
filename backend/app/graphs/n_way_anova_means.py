@@ -1,0 +1,210 @@
+"""Plotly figure builder for N-way ANOVA model-adjusted means with CIs."""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+import plotly.graph_objects as go
+
+from app.graphs.brackets import MAX_BRACKETS, stars_for_p_value
+from app.graphs.common import (
+    category_layout,
+    escape_text,
+    serialize_figure,
+)
+from app.graphs.models import GraphInputError, SignificanceBracket
+from app.graphs.n_way_anova_means_models import (
+    NWayAnovaMeansGraphParams,
+    NWayAnovaMeansGraphResult,
+)
+from app.graphs.significance import render_significance_brackets
+from app.stats.n_way_anova_comparisons_models import NWayAnovaComparisonsResult
+from app.stats.n_way_anova_means_models import NWayAnovaAdjustedMean, NWayAnovaMeansResult
+
+__all__ = ["compute_n_way_anova_means_graph"]
+
+
+def _is_plottable(mean: NWayAnovaAdjustedMean) -> bool:
+    return (
+        mean.available
+        and mean.estimate is not None
+        and mean.ci_lower is not None
+        and mean.ci_upper is not None
+        and math.isfinite(mean.estimate)
+        and math.isfinite(mean.ci_lower)
+        and math.isfinite(mean.ci_upper)
+    )
+
+
+def _bracket_list(
+    comparisons: NWayAnovaComparisonsResult,
+    positions: dict[tuple[int, ...], int],
+    params: NWayAnovaMeansGraphParams,
+    notes: list[str],
+) -> list[SignificanceBracket]:
+    brackets: list[SignificanceBracket] = []
+    unavailable = 0
+    skipped = 0
+    any_available = False
+    for comparison in comparisons.comparisons:
+        if not comparison.available:
+            unavailable += 1
+            continue
+        any_available = True
+        p_value = (
+            comparison.p_value_adjusted
+            if comparison.p_value_adjusted is not None
+            else comparison.p_value
+        )
+        if p_value is None:
+            unavailable += 1
+            continue
+        if params.only_significant_brackets and p_value >= params.alpha:
+            continue
+        first = positions.get(tuple(comparison.margin_level_indices_a))
+        second = positions.get(tuple(comparison.margin_level_indices_b))
+        if first is None or second is None:
+            skipped += 1
+            continue
+        brackets.append(
+            SignificanceBracket(
+                group_a_index=first,
+                group_b_index=second,
+                label=stars_for_p_value(p_value, params.alpha),
+                p_value=p_value,
+            )
+        )
+    if len(brackets) > MAX_BRACKETS:
+        raise GraphInputError(
+            f"Comparison brackets produce more than {MAX_BRACKETS} brackets. "
+            "Select only significant brackets or a smaller margin."
+        )
+    if unavailable:
+        notes.append(
+            f"{unavailable} unavailable comparison(s) were skipped for significance brackets."
+        )
+    if skipped:
+        notes.append(
+            f"{skipped} comparison(s) were skipped because an adjusted mean was not plotted."
+        )
+    if not brackets and params.only_significant_brackets and any_available:
+        notes.append(
+            f"No Holm-adjusted comparison met alpha {params.alpha:g}, so no brackets were drawn."
+        )
+    return brackets
+
+
+def compute_n_way_anova_means_graph(
+    analysis: NWayAnovaMeansResult,
+    params: NWayAnovaMeansGraphParams,
+    *,
+    comparisons: NWayAnovaComparisonsResult | None = None,
+) -> NWayAnovaMeansGraphResult:
+    """Build a point-and-error plot of adjusted means with optional Holm brackets."""
+    style = params.style
+    notes: list[str] = []
+    selected_means = [mean for mean in analysis.means if mean.margin_index == 0]
+    available_means = [mean for mean in selected_means if _is_plottable(mean)]
+    unavailable = len(selected_means) - len(available_means)
+    if unavailable:
+        notes.append(f"{unavailable} non-estimable adjusted mean(s) were not plotted.")
+    if not available_means:
+        notes.append("No model-adjusted means could be plotted for the selected margin.")
+
+    positions: dict[tuple[int, ...], int] = {}
+    categories: list[str] = []
+    for index, mean in enumerate(available_means):
+        positions[tuple(mean.level_indices)] = index
+        categories.append(" / ".join(mean.levels))
+
+    brackets: list[SignificanceBracket] = []
+    if params.show_comparison_brackets:
+        if comparisons is None:
+            raise GraphInputError("Comparison brackets require the comparison analysis result.")
+        brackets = _bracket_list(comparisons, positions, params, notes)
+
+    figure = go.Figure()
+    bracket_render = None
+    if available_means:
+        estimates = [float(mean.estimate or 0.0) for mean in available_means]
+        ci_lowers = [float(mean.ci_lower or 0.0) for mean in available_means]
+        ci_uppers = [float(mean.ci_upper or 0.0) for mean in available_means]
+        upper_errors = [
+            upper - estimate for upper, estimate in zip(ci_uppers, estimates, strict=True)
+        ]
+        lower_errors = [
+            estimate - lower for estimate, lower in zip(estimates, ci_lowers, strict=True)
+        ]
+        confidence_percent = f"{float(params.analysis.confidence_level) * 100:g}%"
+        figure.add_trace(
+            go.Scatter(
+                x=[float(index) for index in range(len(available_means))],
+                y=estimates,
+                mode="markers",
+                showlegend=False,
+                marker={
+                    "color": style.color,
+                    "symbol": style.point_shape,
+                    "size": style.point_size,
+                },
+                error_y={
+                    "type": "data",
+                    "symmetric": False,
+                    "array": upper_errors,
+                    "arrayminus": lower_errors,
+                    "color": style.color,
+                    "thickness": 1.5,
+                    "width": 4,
+                },
+                customdata=[
+                    [escape_text(category), lower, upper]
+                    for category, lower, upper in zip(categories, ci_lowers, ci_uppers, strict=True)
+                ],
+                hovertemplate=(
+                    f"%{{customdata[0]}}<br>Adjusted mean: %{{y:.4g}}"
+                    f"<br>{confidence_percent} CI: [%{{customdata[1]:.4g}}, "
+                    "%{customdata[2]:.4g}]<extra></extra>"
+                ),
+            )
+        )
+        if brackets:
+            bracket_tops: list[float | None] = list(ci_uppers)
+            bracket_mins: list[float | None] = list(ci_lowers)
+            bracket_render = render_significance_brackets(
+                brackets,
+                categories,
+                bracket_tops,
+                style,
+                mins=bracket_mins,
+                graph_label="N-way ANOVA adjusted-means graph",
+            )
+            notes.extend(bracket_render.notes)
+
+    shapes = bracket_render.shapes if bracket_render is not None else None
+    annotations = bracket_render.annotations if bracket_render is not None else None
+    layout: dict[str, Any] = category_layout(
+        style,
+        categories,
+        shapes=shapes or None,
+        annotations=annotations or None,
+    )
+    if bracket_render is not None and bracket_render.y_range is not None:
+        layout["yaxis"]["range"] = [bracket_render.y_range[0], bracket_render.y_range[1]]
+    payload = serialize_figure(figure, layout)
+    margin_source = " x ".join(
+        analysis.factors[position].column for position in params.analysis.margins[0]
+    )
+    return NWayAnovaMeansGraphResult(
+        table_id=analysis.table_id,
+        table_name=analysis.table_name,
+        kind=analysis.kind,
+        params=params,
+        response_title=analysis.response_title,
+        factors=analysis.factors,
+        margin_source=margin_source,
+        categories=categories,
+        figure=payload,
+        brackets=brackets,
+        notes=notes,
+    )

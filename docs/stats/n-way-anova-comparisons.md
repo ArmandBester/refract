@@ -151,6 +151,12 @@ Covered cases:
 - 2-way design with missing response and factor values
 - three-level 3-way design with Holm adjustment within each by group
 
+## Graph
+
+Optional comparison brackets on the N-way adjusted-means graph reuse this analysis for
+the plotted margin with `by = []` and Holm-adjusted p-values. See
+`docs/graphs/n-way-anova-means.md`.
+
 ## Known differences and limits
 
 - Only proportional weights are available. Equal-cell weights are not offered.

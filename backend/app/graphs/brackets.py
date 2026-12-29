@@ -34,6 +34,7 @@ from app.stats.tukey_hsd_models import TukeyHsdResult
 
 __all__ = [
     "EffectSizeInterval",
+    "MAX_BRACKETS",
     "RankDifferenceInterval",
     "ResolvedBrackets",
     "posthoc_result_model",
@@ -41,7 +42,7 @@ __all__ = [
     "stars_for_p_value",
 ]
 
-_MAX_BRACKETS = 100
+MAX_BRACKETS = 100
 
 
 @dataclass(frozen=True)
@@ -206,9 +207,9 @@ def resolve_posthoc_brackets(
                 p_value=p_value,
             )
         )
-    if len(brackets) > _MAX_BRACKETS:
+    if len(brackets) > MAX_BRACKETS:
         raise GraphInputError(
-            f"Post-hoc results produce more than {_MAX_BRACKETS} significance brackets."
+            f"Post-hoc results produce more than {MAX_BRACKETS} significance brackets."
         )
     notes: list[str] = []
     if unavailable:

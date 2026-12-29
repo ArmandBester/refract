@@ -53,6 +53,7 @@ import MultipleLinearRegressionPanel from "./MultipleLinearRegressionPanel";
 import LogisticRegressionPanel from "./LogisticRegressionPanel";
 import NAwayAnovaPanel from "./NAwayAnovaPanel";
 import NAwayAnovaMeansPanel from "./NAwayAnovaMeansPanel";
+import NAwayAnovaMeansGraphPanel from "./NAwayAnovaMeansGraphPanel";
 import NAwayAnovaComparisonsPanel from "./NAwayAnovaComparisonsPanel";
 import PcaPanel from "./PcaPanel";
 import GlobalNonlinearModelComparisonPanel from "./GlobalNonlinearModelComparisonPanel";
@@ -290,6 +291,12 @@ export default function TablePage() {
           />
           <NAwayAnovaComparisonsPanel
             key={`n-way-anova-comparisons:${table.id}:${columnsSignature}`}
+            tableId={table.id}
+            revision={revision}
+            columns={currentColumns}
+          />
+          <NAwayAnovaMeansGraphPanel
+            key={`n-way-anova-means-graph:${table.id}:${columnsSignature}`}
             tableId={table.id}
             revision={revision}
             columns={currentColumns}

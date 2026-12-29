@@ -20,6 +20,7 @@ from app.api import (
     exports,
     graphs,
     health,
+    n_way_anova_means_graphs,
     pie_graphs,
     projects,
     roc_graphs,
@@ -106,6 +107,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(analyses.router)
     app.include_router(analysis_jobs.router)
     app.include_router(graphs.router)
+    app.include_router(n_way_anova_means_graphs.router)
     app.include_router(contingency_graphs.router)
     app.include_router(survival_graphs.router)
     app.include_router(pie_graphs.router)

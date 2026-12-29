@@ -3,6 +3,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import pytest
+
+from app.graphs.n_way_anova_means import compute_n_way_anova_means_graph
+from app.graphs.n_way_anova_means_models import NWayAnovaMeansGraphParams
 from app.stats.n_way_anova import NWayAnovaColumn, NWayAnovaInput
 from app.stats.n_way_anova_means import (
     NWayAnovaMeansParams,
@@ -84,3 +88,51 @@ def test_n_way_anova_means_golden_against_r() -> None:
                 assert actual_mean.note is None
             else:
                 assert actual_mean.note
+
+
+def test_n_way_anova_means_graph_matches_golden_emmeans_values() -> None:
+    rows = load_rows(GOLDEN_DIR)
+    expected = load_expected(GOLDEN_DIR)
+    for case in expected["cases"]:
+        first_margin = case["params"]["margins"][0]
+        params = NWayAnovaMeansParams(
+            response_column=case["params"]["response_column"],
+            factor_columns=case["params"]["factor_columns"],
+            margins=[first_margin],
+            confidence_level=case["params"]["confidence_level"],
+            weights=case["params"]["weights"],
+        )
+        analysis = compute_n_way_anova_means(_build_input(case, rows), params)
+        graph = compute_n_way_anova_means_graph(
+            analysis,
+            NWayAnovaMeansGraphParams(analysis=params),
+        )
+        expected_means = [mean for mean in case["means"] if mean["margin_index"] == 0]
+        expected_by_levels = {tuple(mean["levels"]): mean for mean in expected_means}
+        plottable = [
+            mean
+            for mean in analysis.means
+            if mean.available
+            and mean.estimate is not None
+            and mean.ci_lower is not None
+            and mean.ci_upper is not None
+        ]
+        assert len(graph.categories) == len(plottable)
+        plotted = graph.figure.data[0] if graph.figure.data else None
+        if plottable:
+            assert plotted is not None
+        for index, (category, mean) in enumerate(zip(graph.categories, plottable, strict=True)):
+            want = expected_by_levels[tuple(mean.levels)]
+            assert category == " / ".join(mean.levels)
+            assert mean.available == want["available"]
+            _assert_close(mean.estimate, want["estimate"], label="graph estimate")
+            _assert_close(mean.ci_lower, want["ci_lower"], label="graph ci_lower")
+            _assert_close(mean.ci_upper, want["ci_upper"], label="graph ci_upper")
+            assert plotted is not None
+            assert plotted["y"][index] == mean.estimate
+            assert plotted["error_y"]["array"][index] == pytest.approx(
+                mean.ci_upper - mean.estimate
+            )
+            assert plotted["error_y"]["arrayminus"][index] == pytest.approx(
+                mean.estimate - mean.ci_lower
+            )

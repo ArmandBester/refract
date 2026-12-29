@@ -57,12 +57,13 @@ params:
 - `POST /api/tables/{table_id}/graphs/grouped/export`
 - `POST /api/tables/{table_id}/graphs/volcano/export`
 - `POST /api/tables/{table_id}/graphs/contingency/export`
+- `POST /api/tables/{table_id}/graphs/n-way-anova-means/export`
 
 Request body (all members optional; defaults are resolved and echoed):
 
 ```json
 {
-  "graph": { "...": "existing ColumnGraphParams, XyGraphParams, GroupedGraphParams, VolcanoGraphParams, or ContingencyGraphParams" },
+  "graph": { "...": "existing ColumnGraphParams, XyGraphParams, GroupedGraphParams, VolcanoGraphParams, ContingencyGraphParams, or NWayAnovaMeansGraphParams" },
   "export": {
     "format": "png",
     "width_inches": 8.0,
@@ -86,16 +87,17 @@ Responses:
 
 The service rebuilds the figure and passes the returned `FigurePayload` directly to
 the renderer, so export styling, statistics, row ordering, notes, and availability
-rules match on-screen graphs. Column, Grouped, and Volcano exports run their analyses
-through the same executor and cache as the graph endpoints; XY exports keep the direct
-XY fitting path and Contingency exports parse counts directly with no analysis worker.
+rules match on-screen graphs. Column, Grouped, Volcano, and N-way adjusted-mean
+exports run their analyses through the same executor and cache as the graph
+endpoints; XY exports keep the direct XY fitting path and Contingency exports parse
+counts directly with no analysis worker.
 Graph edits are applied on submit (**Update graph**); the frontend
 exports the currently displayed graph params, so unsaved form edits must be applied
 first.
 
 ### Filenames
 
-The filename stem is `<sanitized table name>-<column|xy|grouped|volcano|contingency>`, with the selected
+The filename stem is `<sanitized table name>-<column|xy|grouped|volcano|contingency|n-way-anova-means>`, with the selected
 extension. Sanitization NFKD-normalizes to ASCII, replaces non-`[A-Za-z0-9._-]` runs
 with `-`, trims leading/trailing `-._`, limits the stem to 80 characters, and falls
 back to `graph` if nothing remains (for example `Dose/response: trial #2` becomes
@@ -155,7 +157,7 @@ are removed with the table. Saving defaults never changes graph params or table 
 
 ## Frontend
 
-`GraphExportControls.tsx` is shared by Column, XY, Grouped, Volcano, and Contingency panels and appears below
+`GraphExportControls.tsx` is shared by Column, XY, Grouped, Volcano, Contingency, and N-way adjusted-mean panels and appears below
 the rendered figure:
 
 - format, width, height, and DPI inputs with client-side validation mirroring the
