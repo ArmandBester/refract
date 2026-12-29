@@ -25,6 +25,10 @@ class BubbleGraphParams(BaseModel):
     size_column: int | None = Field(default=None, ge=0)
     color_column: int | None = Field(default=None, ge=0)
     show_size_legend: bool = True
+    bubble_min_size: float = Field(default=4.0, ge=0.0, le=200.0)
+    bubble_max_size: float = Field(default=50.0, ge=0.0, le=200.0)
+    size_range_min: float | None = None
+    size_range_max: float | None = None
     color_palette: Literal["viridis", "plasma", "inferno", "magma", "cividis", "blues"] = "viridis"
     color_min: float | None = None
     color_max: float | None = None
@@ -54,6 +58,22 @@ class BubbleGraphParams(BaseModel):
                 raise ValueError("Column labels require label_column.")
         elif self.label_column is not None:
             raise ValueError("label_column is only used when label_source is 'column'.")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_size_scale(self) -> BubbleGraphParams:
+        if self.bubble_min_size >= self.bubble_max_size:
+            raise ValueError("Minimum bubble size must be less than maximum bubble size.")
+        if self.size_range_min is None and self.size_range_max is None:
+            return self
+        if self.size_range_min is None or self.size_range_max is None:
+            raise ValueError("Set both size_range_min and size_range_max, or leave both empty.")
+        if not math.isfinite(self.size_range_min) or not math.isfinite(self.size_range_max):
+            raise ValueError("Size range values must be finite numbers.")
+        if self.size_range_min < 0:
+            raise ValueError("Size range values must be zero or greater.")
+        if self.size_range_min >= self.size_range_max:
+            raise ValueError("Size range minimum must be less than maximum.")
         return self
 
     @model_validator(mode="after")

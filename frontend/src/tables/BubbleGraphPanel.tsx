@@ -31,6 +31,10 @@ const DEFAULT_PARAMS: BubbleGraphParams = {
   size_column: null,
   color_column: null,
   show_size_legend: true,
+  bubble_min_size: 4,
+  bubble_max_size: 50,
+  size_range_min: null,
+  size_range_max: null,
   color_palette: "viridis",
   color_min: null,
   color_max: null,
@@ -132,6 +136,22 @@ function BubbleGraphPanelContent({
   const [showSizeLegend, setShowSizeLegend] = useState<boolean>(
     initialParams?.show_size_legend ?? true,
   );
+  const [bubbleMinSize, setBubbleMinSize] = useState<string>(
+    String(initialParams?.bubble_min_size ?? 4),
+  );
+  const [bubbleMaxSize, setBubbleMaxSize] = useState<string>(
+    String(initialParams?.bubble_max_size ?? 50),
+  );
+  const [sizeRangeMin, setSizeRangeMin] = useState<string>(
+    initialParams?.size_range_min === null || initialParams?.size_range_min === undefined
+      ? ""
+      : String(initialParams.size_range_min),
+  );
+  const [sizeRangeMax, setSizeRangeMax] = useState<string>(
+    initialParams?.size_range_max === null || initialParams?.size_range_max === undefined
+      ? ""
+      : String(initialParams.size_range_max),
+  );
   const [colorPalette, setColorPalette] = useState<BubbleColorPalette>(
     initialParams?.color_palette ?? "viridis",
   );
@@ -217,6 +237,56 @@ function BubbleGraphPanelContent({
       }
       color = parsed;
     }
+    const parsedBubbleMin = Number(bubbleMinSize);
+    const parsedBubbleMax = Number(bubbleMaxSize);
+    if (
+      bubbleMinSize.trim() === "" ||
+      !Number.isFinite(parsedBubbleMin) ||
+      parsedBubbleMin < 0 ||
+      parsedBubbleMin > 200
+    ) {
+      setFormError("Enter a bubble minimum size from 0 to 200.");
+      return;
+    }
+    if (
+      bubbleMaxSize.trim() === "" ||
+      !Number.isFinite(parsedBubbleMax) ||
+      parsedBubbleMax < 0 ||
+      parsedBubbleMax > 200
+    ) {
+      setFormError("Enter a bubble maximum size from 0 to 200.");
+      return;
+    }
+    if (parsedBubbleMin >= parsedBubbleMax) {
+      setFormError("Minimum bubble size must be less than maximum.");
+      return;
+    }
+    let sizeMin: number | null = null;
+    let sizeMax: number | null = null;
+    const hasSizeMin = sizeRangeMin.trim() !== "";
+    const hasSizeMax = sizeRangeMax.trim() !== "";
+    if (hasSizeMin || hasSizeMax) {
+      const parsedSizeMin = Number(sizeRangeMin);
+      const parsedSizeMax = Number(sizeRangeMax);
+      if (!hasSizeMin || !hasSizeMax) {
+        setFormError("Enter both size range values, or leave both blank.");
+        return;
+      }
+      if (!Number.isFinite(parsedSizeMin) || !Number.isFinite(parsedSizeMax)) {
+        setFormError("Enter finite size range values.");
+        return;
+      }
+      if (parsedSizeMin < 0) {
+        setFormError("Size range values must be zero or greater.");
+        return;
+      }
+      if (parsedSizeMin >= parsedSizeMax) {
+        setFormError("Minimum size range value must be less than maximum.");
+        return;
+      }
+      sizeMin = parsedSizeMin;
+      sizeMax = parsedSizeMax;
+    }
     let labelColumnIndex: number | null = null;
     if (labelSource === "column") {
       if (labelColumn === "") {
@@ -272,6 +342,10 @@ function BubbleGraphPanelContent({
       size_column: size,
       color_column: color,
       show_size_legend: showSizeLegend,
+      bubble_min_size: parsedBubbleMin,
+      bubble_max_size: parsedBubbleMax,
+      size_range_min: sizeMin,
+      size_range_max: sizeMax,
       color_palette: colorPalette,
       color_min: min,
       color_max: max,
@@ -318,6 +392,14 @@ function BubbleGraphPanelContent({
               : String(defaults.color_column),
           );
           setShowSizeLegend(defaults.show_size_legend);
+          setBubbleMinSize(String(defaults.bubble_min_size));
+          setBubbleMaxSize(String(defaults.bubble_max_size));
+          setSizeRangeMin(
+            defaults.size_range_min === null ? "" : String(defaults.size_range_min),
+          );
+          setSizeRangeMax(
+            defaults.size_range_max === null ? "" : String(defaults.size_range_max),
+          );
           setColorPalette(defaults.color_palette);
           setColorMin(
             defaults.color_min === null ? "" : String(defaults.color_min),
@@ -361,9 +443,11 @@ function BubbleGraphPanelContent({
             Built on the server from selected table columns. X and Y set position,
             an optional column sets bubble size, and an optional column sets color.
             Hover shows X, Y, and any selected size and color values. When a size
-            column is selected, a size legend shows reference bubble values. Point
-            labels can come from a text column, the row number, or a case label.
-            Rows with missing or non-numeric X or Y are skipped.
+            column is selected, a size legend shows reference bubble values. Size
+            controls set the bubble diameter range and the data range used to scale
+            it. Rows with zero size are skipped. Point labels can come from a text
+            column, the row number, or a case label. Rows with missing or
+            non-numeric X or Y are skipped.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Updating graph…</span>}
@@ -425,6 +509,57 @@ function BubbleGraphPanelContent({
               />{" "}
               Show size legend
             </label>
+          </div>
+        </div>
+
+        <div className="table-form-row descriptive-controls">
+          <div>
+            <label htmlFor="bubble-min-size">Bubble minimum size (px)</label>
+            <input
+              id="bubble-min-size"
+              type="number"
+              min="0"
+              max="200"
+              step="any"
+              value={bubbleMinSize}
+              onChange={(event) => setBubbleMinSize(event.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor="bubble-max-size">Bubble maximum size (px)</label>
+            <input
+              id="bubble-max-size"
+              type="number"
+              min="0"
+              max="200"
+              step="any"
+              value={bubbleMaxSize}
+              onChange={(event) => setBubbleMaxSize(event.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor="bubble-size-range-min">Size range minimum (optional)</label>
+            <input
+              id="bubble-size-range-min"
+              type="number"
+              min="0"
+              step="any"
+              value={sizeRangeMin}
+              placeholder="Automatic"
+              onChange={(event) => setSizeRangeMin(event.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor="bubble-size-range-max">Size range maximum (optional)</label>
+            <input
+              id="bubble-size-range-max"
+              type="number"
+              min="0"
+              step="any"
+              value={sizeRangeMax}
+              placeholder="Automatic"
+              onChange={(event) => setSizeRangeMax(event.target.value)}
+            />
           </div>
         </div>
 

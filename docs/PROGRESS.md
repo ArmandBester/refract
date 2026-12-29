@@ -2810,3 +2810,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Bubble plot point labels. Added explicit label_source, label_column, and label_position parameters with validation, backend tests, frontend controls, and docs. Labels can use a text column, row number, or case label and sit above, right, below, or left of bubbles.
 
 - Review: Simplified bubble point label rendering with one shared trace option helper and a single row/case label branch. Tests and docs still match.
+
+- Slice: Bubble plot size controls. Added explicit bubble_min_size, bubble_max_size, size_range_min, and size_range_max with validation, zero-size row skipping with notes, updated sizing math, frontend controls, backend tests, and docs.

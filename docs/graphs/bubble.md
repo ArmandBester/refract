@@ -26,6 +26,10 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `size_column` | `null` | column index in range, distinct, or `null` | Column used for bubble size |
 | `color_column` | `null` | column index in range, distinct, or `null` | Column used for bubble color |
 | `show_size_legend` | `true` | boolean | Show reference bubbles for the size column when a size column is selected |
+| `bubble_min_size` | `4.0` | `0 <= x <= 200`, below `bubble_max_size` | Minimum bubble diameter in pixels for positive size values |
+| `bubble_max_size` | `50.0` | `0 <= x <= 200`, above `bubble_min_size` | Maximum bubble diameter in pixels |
+| `size_range_min` | `null` | finite number >= 0; set with `size_range_max` | Minimum data size value on the scale; leave both `null` for automatic |
+| `size_range_max` | `null` | finite number above `size_range_min`; set with `size_range_min` | Maximum data size value on the scale; leave both `null` for automatic |
 | `color_palette` | `"viridis"` | `viridis`, `plasma`, `inferno`, `magma`, `cividis`, `blues` | Colorscale for a numeric color column |
 | `color_min` | `null` | finite number; set with `color_max` | Minimum value of a fixed color scale; leave both `null` for automatic |
 | `color_max` | `null` | finite number above `color_min`; set with `color_min` | Maximum value of a fixed color scale; leave both `null` for automatic |
@@ -59,8 +63,15 @@ color column name. The selected point shape applies to all bubbles. Hover
 text always shows X and Y; when a size column is selected it also shows that
 column's value, and when a color column is selected it also shows that column's
 value (the category for categorical colors). Negative size values cause the row to
-be skipped. Rows with missing or non-numeric X or Y are skipped and reported in
-`result.notes`.
+be skipped. Zero size values are also skipped and reported in `result.notes`;
+they do not draw a minimum-size bubble. Rows with missing or non-numeric X or Y
+are skipped and reported in `result.notes`.
+
+Bubble diameters use a square-root size scale. Positive size values map between
+`bubble_min_size` and `bubble_max_size` pixels. The scale uses `size_range_min`
+and `size_range_max` when both are set; when both are `null`, it uses zero to the
+largest plotted size value. Values outside a fixed range are clamped to the nearest
+bubble size limit. The same scale applies to the size legend reference bubbles.
 
 When `label_source` is `column`, each plotted bubble gets that row's label column
 text; blank or missing labels are left off the plot and reported in `result.notes`.
@@ -83,18 +94,19 @@ corner so it does not overlap the colorbar on the right.
 The frontend `BubbleGraphPanel.tsx` sends explicit params through TanStack Query on
 each save revision and form submit and renders the figure with `PlotlyChart.tsx`.
 It offers x and y column pickers, optional size and color column pickers, a
-**Show size legend** checkbox, color palette, optional color minimum and maximum,
-a colorbar title field, point label source, label column and placement controls,
-and the shared style controls. Core/style
+**Show size legend** checkbox, bubble minimum and maximum size, optional size range
+minimum and maximum, color palette, optional color minimum and maximum, a colorbar
+title field, point label source, label column and placement controls, and the shared
+style controls. Core/style
 settings persist per table on **Update graph** (ADR 0007).
 
 ## Validation
 
 - **Unit tests:** `backend/tests/unit/test_bubble_graphs.py` covers column selection,
-  size and color handling, color palette, fixed range, colorbar title, point
-  labels from a column, row numbers, and case labels, categorical legend entries,
-  size legend reference bubbles, point shape, hover details, skipped rows, style
-  application, and validation errors.
+  size controls, zero-size skipping, size and color handling, color palette, fixed
+  range, colorbar title, point labels from a column, row numbers, and case labels,
+  categorical legend entries, size legend reference bubbles, point shape, hover
+  details, skipped rows, style application, and validation errors.
 - **API tests:** `backend/tests/api/test_bubble_graphs.py` covers defaults and explicit
   param echo, recomputation after cell edits, 422 validation, non-Multiple-variables
   table rejection, 404 for missing tables, and multi-user owner scoping.
@@ -104,7 +116,8 @@ settings persist per table on **Update graph** (ADR 0007).
 ### Known limitations and conventions
 
 - Bubble plots are only available on Multiple variables tables.
-- Size scaling uses a square-root scale between 4 and 50 pixels.
+- Size scaling uses a square-root scale with explicit bubble size limits and an
+  optional fixed data range. Zero-size rows are skipped.
 - The size legend shows up to three reference values (minimum, median, maximum).
   It uses a hidden inset axis with reference bubbles sized on the same square-root
   scale as the data bubbles. The main plot is narrowed to leave room for it. The

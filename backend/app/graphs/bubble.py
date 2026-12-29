@@ -16,10 +16,6 @@ from app.graphs.common import continuous_layout, escape_text, format_number, ser
 from app.graphs.models import GraphInputError
 from app.stats.column_data import cell_at, classify_cell
 
-_BUBBLE_MIN_SIZE = 4.0
-_BUBBLE_MAX_SIZE = 50.0
-_BUBBLE_BASE_SIZE = 6.0
-_BUBBLE_SIZE_RANGE = 34.0
 _COLORSCALES = {
     "viridis": "Viridis",
     "plasma": "Plasma",
@@ -36,9 +32,23 @@ _TEXT_POSITIONS = {
 }
 
 
-def _marker_size(value: float, max_size: float) -> float:
-    scaled = _BUBBLE_BASE_SIZE + _BUBBLE_SIZE_RANGE * math.sqrt(value / max_size)
-    return max(_BUBBLE_MIN_SIZE, min(_BUBBLE_MAX_SIZE, scaled))
+def _marker_size(
+    value: float,
+    range_min: float,
+    range_max: float,
+    min_size: float,
+    max_size: float,
+) -> float:
+    if value <= 0:
+        return 0.0
+    low_root = math.sqrt(range_min)
+    high_root = math.sqrt(range_max)
+    if high_root <= low_root:
+        normalized = 1.0
+    else:
+        normalized = (math.sqrt(value) - low_root) / (high_root - low_root)
+    normalized = max(0.0, min(1.0, normalized))
+    return min_size + (max_size - min_size) * normalized
 
 
 def _size_legend_values(sizes: list[float]) -> list[float]:
@@ -112,6 +122,7 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
     missing = 0
     non_numeric = 0
     invalid_size = 0
+    zero_size = 0
 
     # Determine whether color column is numeric by sampling
     if params.color_column is not None:
@@ -148,6 +159,9 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                 continue
             if s_value < 0:
                 invalid_size += 1
+                continue
+            if s_value == 0:
+                zero_size += 1
                 continue
             size_value = s_value
 
@@ -198,6 +212,8 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         )
     if invalid_size:
         notes.append(f"{invalid_size} row(s) were skipped because of negative size values.")
+    if zero_size:
+        notes.append(f"{zero_size} row(s) were skipped because of zero size values.")
     if missing_labels:
         notes.append(f"{missing_labels} bubble(s) have no label.")
 
@@ -221,14 +237,25 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
             notes=notes,
         )
 
+    size_range_min = 0.0
+    size_range_max = 1.0
     if params.size_column is None:
         marker_sizes = [float(style.point_size) for _ in xs]
-        size_max = 1.0
     else:
-        size_max = max(sizes) if sizes else 1.0
-        if size_max <= 0:
-            size_max = 1.0
-        marker_sizes = [_marker_size(size, size_max) for size in sizes]
+        size_range_min = params.size_range_min if params.size_range_min is not None else 0.0
+        size_range_max = params.size_range_max if params.size_range_max is not None else max(sizes)
+        if size_range_max <= 0:
+            size_range_max = 1.0
+        marker_sizes = [
+            _marker_size(
+                size,
+                size_range_min,
+                size_range_max,
+                params.bubble_min_size,
+                params.bubble_max_size,
+            )
+            for size in sizes
+        ]
 
     # Build color
     categorical_colors: dict[str, str] | None = None
@@ -346,7 +373,16 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
     layout = continuous_layout(style, showlegend=categorical_colors is not None)
     if params.size_column is not None and params.show_size_legend:
         reference_values = _size_legend_values(sizes)
-        reference_sizes = [_marker_size(value, size_max) for value in reference_values]
+        reference_sizes = [
+            _marker_size(
+                value,
+                size_range_min,
+                size_range_max,
+                params.bubble_min_size,
+                params.bubble_max_size,
+            )
+            for value in reference_values
+        ]
         legend_size_title = _title(data.columns[params.size_column], params.size_column)
         gap = max(14.0, style.font_size)
         cursor = 0.0

@@ -4709,6 +4709,10 @@ export interface BubbleGraphParams {
   size_column: number | null;
   color_column: number | null;
   show_size_legend: boolean;
+  bubble_min_size: number;
+  bubble_max_size: number;
+  size_range_min: number | null;
+  size_range_max: number | null;
   color_palette: BubbleColorPalette;
   color_min: number | null;
   color_max: number | null;

@@ -59,7 +59,7 @@ def test_bubble_graph_draws_markers() -> None:
     assert trace["x"] == [1.0, 2.0, 3.0, 4.0]
     assert trace["y"] == [2.0, 4.0, 6.0, 8.0]
     assert trace["marker"]["symbol"] == "diamond"
-    assert trace["marker"]["size"] == pytest.approx([23.0, 30.0416, 35.4449, 40.0], abs=1e-3)
+    assert trace["marker"]["size"] == pytest.approx([27.0, 36.5269, 43.8372, 50.0], abs=1e-3)
     assert result.figure.layout["title"]["text"] == "&lt;Bubble&gt;"
     assert result.figure.layout["xaxis"]["title"]["text"] == "X axis"
     assert result.figure.layout["yaxis"]["title"]["text"] == "Y axis"
@@ -68,7 +68,7 @@ def test_bubble_graph_draws_markers() -> None:
     assert legend["xaxis"] == "x2"
     assert legend["yaxis"] == "y2"
     assert legend["text"] == ["3", "9", "12"]
-    assert legend["marker"]["size"] == pytest.approx([23.0, 35.4449, 40.0], abs=1e-3)
+    assert legend["marker"]["size"] == pytest.approx([27.0, 43.8372, 50.0], abs=1e-3)
     assert result.figure.layout["xaxis2"]["visible"] is False
     assert result.figure.layout["yaxis2"]["visible"] is False
     assert result.figure.layout["annotations"][0]["text"] == "Size"
@@ -168,6 +168,18 @@ def test_bubble_graph_validation() -> None:
         BubbleGraphParams(color_palette="rainbow")
     with pytest.raises(ValidationError):
         BubbleGraphParams(colorbar_title="x" * 201)
+    with pytest.raises(ValidationError, match="Minimum bubble size must be less"):
+        BubbleGraphParams(bubble_min_size=20, bubble_max_size=20)
+    with pytest.raises(ValidationError):
+        BubbleGraphParams(bubble_min_size=-1)
+    with pytest.raises(ValidationError):
+        BubbleGraphParams(bubble_max_size=201)
+    with pytest.raises(ValidationError, match="Set both size_range_min"):
+        BubbleGraphParams(size_range_max=10)
+    with pytest.raises(ValidationError, match="zero or greater"):
+        BubbleGraphParams(size_range_min=-1, size_range_max=10)
+    with pytest.raises(ValidationError, match="Size range minimum must be less"):
+        BubbleGraphParams(size_range_min=5, size_range_max=5)
     with pytest.raises(ValidationError, match="require label_column"):
         BubbleGraphParams(label_source="column")
     with pytest.raises(ValidationError, match="only used when"):
@@ -211,7 +223,7 @@ def test_bubble_graph_size_legend_can_be_hidden() -> None:
 
 def test_bubble_graph_size_legend_reference_values() -> None:
     rows = [
-        ["1", "2", "0", "4"],
+        ["1", "2", "1", "4"],
         ["2", "4", "5", "5"],
         ["3", "6", "5", "6"],
         ["4", "8", "10", "7"],
@@ -219,8 +231,50 @@ def test_bubble_graph_size_legend_reference_values() -> None:
     data = _input(rows=rows)
     result = compute_bubble_graph(data, BubbleGraphParams(x_column=0, y_column=1, size_column=2))
     legend = result.figure.data[1]
-    assert legend["text"] == ["0", "5", "10"]
-    assert len(legend["marker"]["size"]) == 3
+    assert legend["text"] == ["1", "5", "10"]
+    assert legend["marker"]["size"] == pytest.approx([18.5465, 36.5269, 50.0], abs=1e-3)
+
+
+def test_bubble_graph_skips_zero_size_with_note() -> None:
+    rows = [
+        ["1", "2", "0", "4"],
+        ["2", "4", "3", "5"],
+        ["3", "6", "0", "6"],
+        ["4", "8", "6", "7"],
+    ]
+    data = _input(rows=rows)
+    result = compute_bubble_graph(data, BubbleGraphParams(x_column=0, y_column=1, size_column=2))
+    trace = result.figure.data[0]
+    assert trace["x"] == [2.0, 4.0]
+    assert trace["marker"]["size"] == pytest.approx([36.5269, 50.0], abs=1e-3)
+    assert any("2 row(s) were skipped because of zero size values" in note for note in result.notes)
+
+
+def test_bubble_graph_custom_size_scale() -> None:
+    rows = [
+        ["1", "2", "1", "4"],
+        ["2", "4", "4", "5"],
+        ["3", "6", "9", "6"],
+        ["4", "8", "16", "7"],
+        ["5", "10", "49", "8"],
+    ]
+    data = _input(rows=rows)
+    result = compute_bubble_graph(
+        data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            size_column=2,
+            bubble_min_size=10.0,
+            bubble_max_size=30.0,
+            size_range_min=0.0,
+            size_range_max=36.0,
+        ),
+    )
+    trace = result.figure.data[0]
+    assert trace["marker"]["size"] == pytest.approx(
+        [13.3333, 16.6667, 20.0, 23.3333, 30.0], abs=1e-3
+    )
 
 
 def test_bubble_graph_size_legend_with_numeric_color() -> None:
