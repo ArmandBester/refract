@@ -2808,3 +2808,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Review: Simplified bubble color range. Removed the separate range mode; both bounds set means fixed, both null means automatic. Updated frontend, tests, and docs.
 
 - Slice: Bubble plot point labels. Added explicit label_source, label_column, and label_position parameters with validation, backend tests, frontend controls, and docs. Labels can use a text column, row number, or case label and sit above, right, below, or left of bubbles.
+
+- Review: Simplified bubble point label rendering with one shared trace option helper and a single row/case label branch. Tests and docs still match.
