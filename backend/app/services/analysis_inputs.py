@@ -99,4 +99,25 @@ def analysis_input_fingerprint(
             indices = list(selected)
             columns = [columns[index] for index in indices]
             rows = [[row[index] if index < len(row) else None for index in indices] for row in rows]
+    if analysis_key == "n-way-anova":
+        response = params.get("response_column")
+        factors = params.get("factor_columns")
+        if (
+            isinstance(response, int)
+            and isinstance(factors, list)
+            and 2 <= len(factors) <= 5
+            and len(set(factors)) == len(factors)
+            and all(isinstance(index, int) for index in factors)
+            and response not in factors
+        ):
+            indices = sorted({response, *factors})
+            if (
+                indices
+                and all(0 <= index < len(columns) for index in indices)
+                and len(indices) < len(columns)
+            ):
+                columns = [columns[index] for index in indices]
+                rows = [
+                    [row[index] if index < len(row) else None for index in indices] for row in rows
+                ]
     return full_table_fingerprint(kind, columns, rows)

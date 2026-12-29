@@ -4330,6 +4330,63 @@ export function computePca(
   return runAnalysisJob<PcaResult>(tableId, "pca", params);
 }
 
+export interface NWayAnovaParams {
+  response_column: number;
+  factor_columns: number[];
+  alpha: number;
+}
+
+export interface NWayAnovaFactor {
+  column_index: number;
+  column: string;
+  levels: string[];
+  means: (number | null)[];
+}
+
+export interface NWayAnovaEffect {
+  source: string;
+  factor_indices: number[];
+  ss: number | null;
+  df: number | null;
+  ms: number | null;
+  statistic: number | null;
+  p_value: number | null;
+  partial_eta_squared: number | null;
+}
+
+export interface NWayAnovaCellSummary {
+  level_indices: number[];
+  levels: string[];
+  n: number;
+  mean: number | null;
+  sd: number | null;
+}
+
+export interface NWayAnovaResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: NWayAnovaParams;
+  response_column: number;
+  response_title: string;
+  factors: NWayAnovaFactor[];
+  n_rows_used: number;
+  n_rows_excluded: number;
+  cell_summaries: NWayAnovaCellSummary[];
+  effects: NWayAnovaEffect[];
+  residual_normality: NormalityTest;
+  homogeneity: OneWayAnovaHomogeneity;
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeNWayAnova(
+  tableId: number | string,
+  params: NWayAnovaParams,
+): Promise<NWayAnovaResult> {
+  return runAnalysisJob<NWayAnovaResult>(tableId, "n-way-anova", params);
+}
+
 export type NonlinearCiMethod = "wald" | "profile";
 
 export type NonlinearRobustMethod = "none" | "rout";

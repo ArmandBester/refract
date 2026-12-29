@@ -144,6 +144,13 @@ from app.stats.multiple_t import (
     compute_multiple_t,
 )
 from app.stats.multiple_t_models import MultipleTColumn
+from app.stats.n_way_anova import compute_n_way_anova
+from app.stats.n_way_anova_models import (
+    NWayAnovaColumn,
+    NWayAnovaInput,
+    NWayAnovaParams,
+    NWayAnovaResult,
+)
 from app.stats.nemenyi import (
     NemenyiColumn,
     NemenyiInput,
@@ -937,6 +944,30 @@ def two_way_anova_table(table: DataTable, params: TwoWayAnovaParams) -> TwoWayAn
     return compute_two_way_anova(table_to_two_way_anova_input(table), params)
 
 
+def table_to_n_way_anova_input(table: DataTable) -> NWayAnovaInput:
+    columns: list[NWayAnovaColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        columns.append(
+            NWayAnovaColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+            )
+        )
+    return NWayAnovaInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def n_way_anova_table(table: DataTable, params: NWayAnovaParams) -> NWayAnovaResult:
+    """Run N-way ANOVA on a Multiple variables table snapshot."""
+    return compute_n_way_anova(table_to_n_way_anova_input(table), params)
+
+
 def table_to_repeated_measures_anova_input(
     table: DataTable,
 ) -> RepeatedMeasuresAnovaInput:
@@ -1416,6 +1447,8 @@ __all__ = [
     "dunnett_table",
     "friedman_table",
     "nemenyi_table",
+    "n_way_anova_table",
+    "table_to_n_way_anova_input",
     "repeated_measures_anova_table",
     "repeated_measures_simple_effects_table",
     "repeated_measures_two_way_anova_table",

@@ -18,6 +18,7 @@ import type {
   KruskalWallisResult,
   MultipleLinearRegressionResult,
   MultipleTResult,
+  NWayAnovaResult,
   NemenyiResult,
   NewmanKeulsResult,
   NonlinearModelComparisonResult,
@@ -59,6 +60,7 @@ import HolmSidakResultView from "./HolmSidakResultView";
 import KruskalWallisResultView from "./KruskalWallisResultView";
 import MultipleLinearRegressionResultView from "./MultipleLinearRegressionResultView";
 import MultipleTTestResultView from "./MultipleTTestResultView";
+import NAwayAnovaResultView from "./NAwayAnovaResultView";
 import NemenyiResultView from "./NemenyiResultView";
 import NewmanKeulsResultView from "./NewmanKeulsResultView";
 import NonlinearModelComparisonResultView from "./NonlinearModelComparisonResultView";
@@ -117,6 +119,7 @@ const VIEWS: Record<string, (result: unknown) => ReactNode> = {
     <DunnPosthocResultView result={result as DunnPosthocResult} />
   ),
   "two-way-anova": (result) => <TwoWayAnovaResultView result={result as TwoWayAnovaResult} />,
+  "n-way-anova": (result) => <NAwayAnovaResultView result={result as NWayAnovaResult} />,
   "repeated-measures-anova": (result) => (
     <RepeatedMeasuresAnovaResultView result={result as RepeatedMeasuresAnovaResult} />
   ),

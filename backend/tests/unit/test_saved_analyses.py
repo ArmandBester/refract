@@ -20,6 +20,7 @@ EXPECTED_KEYS = {
     "nemenyi",
     "dunn-posthoc",
     "two-way-anova",
+    "n-way-anova",
     "repeated-measures-anova",
     "repeated-measures-two-way-anova",
     "repeated-measures-simple-effects",
@@ -143,6 +144,33 @@ def test_input_fingerprint_ignores_unselected_columns_for_pca() -> None:
 
     table.rows[0][1] = "300"
     assert input_fingerprint(table, "pca", params) != original
+
+
+def test_input_fingerprint_ignores_unselected_columns_for_n_way_anova() -> None:
+    table = DataTable(
+        id=1,
+        project_id=1,
+        name="Three columns",
+        kind="multiple_variables",
+        columns=[
+            {"title": "Y", "role": "value", "group": None},
+            {"title": "A", "role": "value", "group": None},
+            {"title": "B", "role": "value", "group": None},
+            {"title": "Unused", "role": "value", "group": None},
+        ],
+        rows=[["1", "a", "b", "5"], ["2", "a", "b", "6"]],
+    )
+    params = {"response_column": 0, "factor_columns": [1, 2]}
+    original = input_fingerprint(table, "n-way-anova", params)
+
+    table.rows[0][3] = "500"
+    assert input_fingerprint(table, "n-way-anova", params) == original
+
+    table.columns[3] = {"title": "Renamed", "role": "value", "group": None}
+    assert input_fingerprint(table, "n-way-anova", params) == original
+
+    table.rows[0][1] = "changed"
+    assert input_fingerprint(table, "n-way-anova", params) != original
 
 
 def test_input_fingerprint_ignores_unrelated_column_for_two_group() -> None:

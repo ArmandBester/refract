@@ -1,0 +1,17 @@
+Y1,A1,B1,C1,Y2,A2,B2,C2,Y3,A3,B3,C3,Y4,A4,B4,C4
+9.55,Control,Low,X,5.07,a1,b1,c1,8.72,a1,b1,c2,6.0000,a1,b1,z2
+10.5,Control,Low,X,5.47,a1,b1,c1,9.02,a1,b1,c2,7.2000,a1,b2,z1
+11.45,Control,Low,Y,5.87,a1,b1,c1,9.32,a1,b1,c2,,a1,b1,z1
+12.6,Control,Low,Y,5.94,a1,b1,c2,9.33,a1,b2,c1,7.6000,a1,b2,z2
+12.35,Control,High,X,6.34,a1,b1,c2,9.63,a1,b2,c1,6.0000,,b1,z1
+13.7,Control,High,X,6.74,a1,b1,c2,9.93,a1,b2,c1,7.2000,a1,b2,z1
+14.25,Control,High,Y,6.71,a1,b2,c1,9.94,a1,b2,c2,6.4000,a1,b1,z2
+15.8,Control,High,Y,7.11,a1,b2,c1,10.24,a1,b2,c2,,a1,b2,z1
+13.65,Drug,Low,X,7.58,a1,b2,c2,11.55,a2,b1,c1,8.5000,a2,b1,z1
+15.4,Drug,Low,X,7.98,a1,b2,c2,11.85,a2,b1,c1,not-a-number,a2,b2,z2
+17.05,Drug,Low,Y,7.35,a2,b1,c1,12.16,a2,b1,c2,8.9000,a2,b1,z1
+19,Drug,Low,Y,7.75,a2,b1,c1,12.46,a2,b1,c2,10.1000,a2,  ,z1
+20.45,Drug,High,X,8.22,a2,b1,c2,14.27,a2,b2,c1,8.5000,a2,b1,z2
+22.6,Drug,High,X,8.62,a2,b1,c2,14.57,a2,b2,c1,9.7000,a2,b2,z1
+24.95,Drug,High,Y,10.19,a2,b2,c1,15.58,a2,b2,c2,8.9000,a2,b1,z1
+27.3,Drug,High,Y,11.96,a2,b2,c2,15.88,a2,b2,c2,10.1000,a2,b2,z2

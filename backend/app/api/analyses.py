@@ -85,6 +85,10 @@ from app.stats.multiple_t import (
     MultipleTParams,
     MultipleTResult,
 )
+from app.stats.n_way_anova_models import (
+    NWayAnovaParams,
+    NWayAnovaResult,
+)
 from app.stats.nemenyi import (
     NemenyiParams,
     NemenyiResult,
@@ -455,6 +459,21 @@ def pca_analysis(
 ) -> PcaResult:
     table = _get_owned_table(current_user, db, table_id)
     return _run_analysis(db, executor, table, "pca", params, PcaResult)
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/n-way-anova",
+    response_model=NWayAnovaResult,
+)
+def n_way_anova_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    executor: AnalysisExecutorDep,
+    params: NWayAnovaParams,
+) -> NWayAnovaResult:
+    table = _get_owned_table(current_user, db, table_id)
+    return _run_analysis(db, executor, table, "n-way-anova", params, NWayAnovaResult)
 
 
 @router.post(

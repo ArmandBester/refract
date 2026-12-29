@@ -12,7 +12,8 @@ Mann-Whitney U, paired Wilcoxon signed-rank, two-sample Kolmogorov-Smirnov), and
 multiple t tests with Benjamini-Hochberg, Benjamini-Krieger-Yekutieli, or Bonferroni
 adjustment, ordinary or Welch one-way ANOVA, Tukey HSD, Games-Howell, Tamhane T2,
 Dunnett, and Dunn post-hoc comparisons, Kruskal-Wallis, Friedman, Nemenyi, one-way
-repeated-measures ANOVA, two-way ANOVA, repeated-measures two-way ANOVA (mixed
+repeated-measures ANOVA, two-way ANOVA, N-way ANOVA on Multiple variables tables,
+repeated-measures two-way ANOVA (mixed
 design), repeated-measures simple-effects post-hoc tests, and repeated-measures
 post-hoc pairwise tests on Grouped tables, simple linear, Deming, and multiple linear
 regression, nonlinear curve fitting (fixed values, bounds, shared-parameter global
@@ -165,6 +166,8 @@ jobs and receive progress and results over Server-Sent Events. Defaults are
   and R validation.
 - [docs/stats/two-way-anova.md](docs/stats/two-way-anova.md) — two-way ANOVA for
   Grouped tables, Type I sums of squares, effect sizes, formulas, and R validation.
+- [docs/stats/n-way-anova.md](docs/stats/n-way-anova.md) — N-way ANOVA for Multiple
+  variables tables, 2 to 5 ordered factors, all interactions, and R validation.
 - [docs/stats/repeated-measures-anova.md](docs/stats/repeated-measures-anova.md) —
   one-way repeated-measures ANOVA for Grouped tables, Mauchly, Greenhouse-Geisser,
   and Huynh-Feldt sphericity diagnostics, formulas, and R validation.

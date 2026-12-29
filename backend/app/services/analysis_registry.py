@@ -27,6 +27,7 @@ from app.stats.kruskal_wallis import KruskalWallisParams
 from app.stats.logistic_regression_models import LogisticRegressionParams
 from app.stats.multiple_linear_regression_models import MultipleLinearRegressionParams
 from app.stats.multiple_t import MultipleTParams
+from app.stats.n_way_anova_models import NWayAnovaParams
 from app.stats.nemenyi import NemenyiParams
 from app.stats.newman_keuls import NewmanKeulsParams
 from app.stats.nonlinear_model_comparison_global_models import (
@@ -150,6 +151,12 @@ ANALYSIS_SPECS: dict[str, AnalysisSpec] = {
         "Two-way ANOVA",
         TwoWayAnovaParams,
         analysis_service.two_way_anova_table,
+    ),
+    "n-way-anova": AnalysisSpec(
+        "n-way-anova",
+        "N-way ANOVA",
+        NWayAnovaParams,
+        analysis_service.n_way_anova_table,
     ),
     "repeated-measures-anova": AnalysisSpec(
         "repeated-measures-anova",

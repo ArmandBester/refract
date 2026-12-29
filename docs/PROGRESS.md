@@ -1,6 +1,6 @@
 # Refract progress
 
-_Last updated: 2026-12-27_
+_Last updated: 2026-12-29_
 
 ## Done
 
@@ -1350,7 +1350,7 @@ panel and trace counts. Result views update their residual plot caption.
    intervals (slice 65), ROUT robust nonlinear fitting with outlier removal
    (slice 66), nonlinear parameter comparison between two datasets (slice 67),
    and user-defined equations through the safe evaluator (slice 68).
-4. Phase 4 is complete: parts-of-whole tables with pie/donut graphs, ROC curves, and Bland-Altman plots. Phase 5 is in progress: the Multiple variables table kind, logistic regression, calculated columns, table subsets, table reshape, table value reshape, and principal component analysis are complete.
+4. Phase 4 is complete: parts-of-whole tables with pie/donut graphs, ROC curves, and Bland-Altman plots. Phase 5 is in progress: the Multiple variables table kind, logistic regression, calculated columns, table subsets, table reshape, table value reshape, principal component analysis, and N-way ANOVA are complete.
 5. Track Mean/SD/N summary-statistic entry as a later product slice.
 
 ## Known issues / follow-ups
@@ -2784,3 +2784,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Golden Python read and parse errors. Extended both golden guards to report clear messages when a golden Python file cannot be read or has invalid syntax, instead of raising a traceback. Added focused tests for both guards. Unit tests and both guards passed.
 
 - Slice: Golden R package setup docs. Documented the R packages that the golden generators need (`mcr`, `multcomp`, `dunn.test`, `emmeans`, `pROC`, `survival`, `nlme`) and the install command in `README.md`. Full `scripts/check_golden.sh` run passed after installing the missing packages.
+
+- Slice: N-way ANOVA on Multiple variables tables. Added `app/stats/n_way_anova*.py` for one response column and 2 to 5 ordered factor columns with all interactions, Type I sequential sums of squares, partial eta squared, observed cell summaries, factor marginal means, checks, and summary. Added `POST /api/tables/{table_id}/analyses/n-way-anova`, saved-analysis registry and fingerprint support, frontend panel/result view, and `docs/stats/n-way-anova.md`. Golden fixture `backend/tests/golden/n_way_anova/` compares 3-way balanced/unbalanced/empty-cell, factor-order, and missing-data cases against base R `aov`. Unit, API, golden tests, ruff, and mypy passed.
