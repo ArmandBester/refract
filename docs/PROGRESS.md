@@ -2844,3 +2844,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Bubble explicit axis ranges. Added x_axis_min, x_axis_max, y_axis_min, and y_axis_max with validation, layout ranges, frontend fields, unit and API tests, and docs.
 
 - Review: Simplified bubble axis range validation and frontend parsing. Removed repeated axis setup in the builder and duplicate optional-number ternaries. Added a one-bound Y test and aligned docs and panel text. Tests and docs match.
+
+- Slice: Bubble plot linear trend line. Added explicit trend_line none/linear with an ordinary least squares line behind bubbles, an equation and R² annotation, notes for missing fits and constant Y, log-axis sampling, unit and API tests, a frontend checkbox, and docs.

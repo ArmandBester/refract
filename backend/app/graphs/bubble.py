@@ -13,6 +13,7 @@ from app.graphs.bubble_models import (
     BubbleGraphResult,
     BubbleGraphStyle,
 )
+from app.graphs.bubble_trend import linear_trend_line
 from app.graphs.common import continuous_layout, escape_text, format_number, serialize_figure
 from app.graphs.models import GraphInputError
 from app.stats.column_data import cell_at, classify_cell
@@ -347,6 +348,15 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
             for size in sizes
         ]
 
+    trend_annotation: dict[str, Any] | None = None
+    if params.trend_line == "linear":
+        trend_trace, trend_annotation, trend_notes = linear_trend_line(
+            xs, ys, x_log=x_is_log, y_log=y_is_log, font_size=style.font_size
+        )
+        notes.extend(trend_notes)
+        if trend_trace is not None:
+            figure.add_trace(go.Scatter(**trend_trace))
+
     # Build color
     categorical_colors: dict[str, str] | None = None
     colorbar_title: str | None = None
@@ -470,6 +480,8 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
 
     layout = continuous_layout(style, showlegend=categorical_colors is not None)
     _apply_axis_controls(layout, params, style)
+    if trend_annotation is not None:
+        layout.setdefault("annotations", []).append(trend_annotation)
     if params.size_column is not None and params.show_size_legend:
         reference_values = _size_legend_values(sizes)
         reference_sizes = [

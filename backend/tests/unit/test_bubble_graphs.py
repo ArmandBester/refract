@@ -4,6 +4,7 @@ import json
 
 import pytest
 from pydantic import ValidationError
+from scipy.stats import linregress
 
 from app.graphs.bubble import compute_bubble_graph
 from app.graphs.bubble_models import BubbleGraphInput, BubbleGraphParams, BubbleGraphStyle
@@ -744,3 +745,102 @@ def test_bubble_graph_hover_details_categorical() -> None:
     trace = result.figure.data[0]
     assert "Color: %{customdata[1]}" in trace["hovertemplate"]
     assert trace["customdata"][0] == [3.0, "red"]
+
+
+def test_bubble_graph_trend_line_off_by_default() -> None:
+    result = compute_bubble_graph(_input(), BubbleGraphParams(x_column=0, y_column=1))
+    assert len(result.figure.data) == 1
+    assert "shapes" not in result.figure.layout
+    assert "annotations" not in result.figure.layout
+
+
+def test_bubble_graph_trend_line_draws_fit_and_annotation() -> None:
+    data = _input(rows=[["1", "1"], ["2", "2"], ["3", "2"]])
+    result = compute_bubble_graph(
+        data, BubbleGraphParams(x_column=0, y_column=1, trend_line="linear")
+    )
+    assert result.params.trend_line == "linear"
+    line = result.figure.data[0]
+    assert line["mode"] == "lines"
+    assert line["x"][0] == pytest.approx(1.0)
+    assert line["x"][-1] == pytest.approx(3.0)
+    assert line["y"][0] == pytest.approx(2.0 / 3.0 + 0.5)
+    assert line["y"][-1] == pytest.approx(2.0 / 3.0 + 1.5)
+    assert line["hoverinfo"] == "skip"
+    assert line["showlegend"] is False
+    annotation = result.figure.layout["annotations"][0]
+    assert annotation["text"] == "y = 0.5x + 0.666667<br>R² = 0.75"
+    assert annotation["xref"] == "paper"
+    assert annotation["x"] == 0.02
+    assert annotation["y"] == 0.98
+    assert result.figure.data[1]["mode"] == "markers"
+
+
+def test_bubble_graph_trend_line_matches_scipy() -> None:
+    xs = [1.0, 2.0, 2.5, 4.0, 5.5, 7.0]
+    ys = [2.1, 3.9, 4.2, 6.8, 8.1, 10.5]
+    rows = [[str(x), str(y)] for x, y in zip(xs, ys, strict=True)]
+    result = compute_bubble_graph(
+        _input(rows=rows), BubbleGraphParams(x_column=0, y_column=1, trend_line="linear")
+    )
+    fit = linregress(xs, ys)
+    expected = f"y = {fit.slope:.6g}x + {fit.intercept:.6g}<br>R² = {fit.rvalue**2:.6g}"
+    assert result.figure.layout["annotations"][0]["text"] == expected
+    line = result.figure.data[0]
+    assert line["y"][0] == pytest.approx(fit.intercept + fit.slope * min(xs))
+    assert line["y"][-1] == pytest.approx(fit.intercept + fit.slope * max(xs))
+
+
+def test_bubble_graph_trend_line_negative_intercept_text() -> None:
+    data = _input(rows=[["1", "1"], ["2", "3"], ["3", "5"]])
+    result = compute_bubble_graph(
+        data, BubbleGraphParams(x_column=0, y_column=1, trend_line="linear")
+    )
+    assert result.figure.layout["annotations"][0]["text"] == "y = 2x - 1<br>R² = 1"
+
+
+def test_bubble_graph_trend_line_constant_y_omits_r_squared() -> None:
+    data = _input(rows=[["1", "5"], ["2", "5"], ["3", "5"]])
+    result = compute_bubble_graph(
+        data, BubbleGraphParams(x_column=0, y_column=1, trend_line="linear")
+    )
+    annotation = result.figure.layout["annotations"][0]
+    assert annotation["text"] == "y = 0x + 5"
+    assert any("R² is not defined" in note for note in result.notes)
+    assert all(value == 5.0 for value in result.figure.data[0]["y"])
+
+
+def test_bubble_graph_trend_line_needs_varying_x() -> None:
+    no_line = compute_bubble_graph(
+        _input(rows=[["2", "1"], ["2", "3"]]),
+        BubbleGraphParams(x_column=0, y_column=1, trend_line="linear"),
+    )
+    assert len(no_line.figure.data) == 1
+    assert "annotations" not in no_line.figure.layout
+    assert any("different X values" in note for note in no_line.notes)
+    single = compute_bubble_graph(
+        _input(rows=[["1", "2"]]),
+        BubbleGraphParams(x_column=0, y_column=1, trend_line="linear"),
+    )
+    assert len(single.figure.data) == 1
+    assert any("different X values" in note for note in single.notes)
+
+
+def test_bubble_graph_trend_line_on_log_axes() -> None:
+    data = _input(rows=[["1", "2"], ["10", "20"], ["100", "30"]])
+    result = compute_bubble_graph(
+        data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            trend_line="linear",
+            x_axis_scale="log",
+            y_axis_scale="log",
+        ),
+    )
+    line = result.figure.data[0]
+    assert line["mode"] == "lines"
+    assert line["x"][0] == pytest.approx(1.0)
+    assert line["x"][-1] == pytest.approx(100.0)
+    assert all(value > 0 for value in line["y"])
+    assert "R² =" in result.figure.layout["annotations"][0]["text"]

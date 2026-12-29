@@ -53,6 +53,7 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `label_column` | `null` | column index, distinct, required when `label_source = "column"` | Column used for point labels |
 | `label_position` | `"above"` | `above`, `right`, `below`, `left` | Placement of point labels around each bubble |
 | `label_overlap_mode` | `"show"` | `show`, `stagger`, `hide` | Label overlap handling: show all, stagger around bubbles, or hide labels |
+| `trend_line` | `"none"` | `none`, `linear` | Optional ordinary least squares trend line with equation and R² |
 | `style` | see below | `BubbleGraphStyle` | Explicit display style |
 
 `BubbleGraphStyle` uses the shared `GraphStyle` fields:
@@ -120,6 +121,15 @@ plot order starting from `label_position`, and `hide` hides all labels without
 clearing the label source or column. `label_column` must be `null` unless
 `label_source` is `column`.
 
+When `trend_line` is `linear`, the plot shows an ordinary least squares line
+through the plotted bubbles and a text block at the top left with the equation and
+R². The line is a solid dark gray line drawn behind the bubbles. The fit uses the
+plotted X and Y values. On log axes the line is sampled across the plotted X range
+and stops where fitted values fall outside the axis. When Y does not vary, the
+plot shows the equation without R² and a note explains why. With fewer than two
+plotted points, or when all plotted X values are equal, the line is left off and a
+note explains what is needed.
+
 When `show_size_legend` is true and a size column is selected, the figure shows
 a size legend in the corner set by `size_legend_position`. `auto` puts it in the
 top-right corner, or in the top-left corner when the color column uses a
@@ -145,8 +155,9 @@ fields, bubble minimum and maximum size, bubble opacity, outline color and width
 optional size range minimum and maximum, color palette, comma-separated category
 order and `name=#rrggbb` category color fields, optional color minimum and maximum,
 a color column type selector, a colorbar title field, x and y axis minimum and
-maximum fields, point label source, label column, placement, overlap, and size
-legend position controls, and the shared style controls. Core/style
+maximum fields, point label source, label column, placement, overlap, a **Show
+linear trend line** checkbox, size legend position controls, and the shared style
+controls. Core/style
 settings persist per table on **Update graph** (ADR 0007).
 
 ## Validation
@@ -156,7 +167,8 @@ settings persist per table on **Update graph** (ADR 0007).
   opacity and outline controls, zero-size skipping, size and color handling,
   explicit color column type, axis ranges, color palette, category order and
   colors, fixed range, colorbar title, point labels
-  from a column, row numbers, case labels, label overlap handling, size legend
+  from a column, row numbers, case labels, label overlap handling, linear trend
+  line fit and notes, log-axis trend line handling, size legend
   corner positions, colorbar movement, and categorical legend clearance,
   categorical legend entries, size
   legend reference bubbles, point shape, hover details, skipped rows, style

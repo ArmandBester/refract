@@ -63,6 +63,7 @@ const DEFAULT_PARAMS: BubbleGraphParams = {
   label_column: null,
   label_position: "above",
   label_overlap_mode: "show",
+  trend_line: "none",
   style: DEFAULT_BUBBLE_STYLE,
 };
 
@@ -362,6 +363,9 @@ function BubbleGraphPanelContent({
   const [labelOverlapMode, setLabelOverlapMode] = useState<BubbleLabelOverlapMode>(
     initialParams?.label_overlap_mode ?? "show",
   );
+  const [showTrendLine, setShowTrendLine] = useState<boolean>(
+    initialParams?.trend_line === "linear",
+  );
   const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
     styleToDraft(initialParams?.style ?? DEFAULT_BUBBLE_STYLE),
   );
@@ -624,6 +628,7 @@ function BubbleGraphPanelContent({
       label_column: labelColumnIndex,
       label_position: labelPosition,
       label_overlap_mode: labelOverlapMode,
+      trend_line: showTrendLine ? "linear" : "none",
       style: parsedStyle.style,
     };
     setFormError(null);
@@ -706,6 +711,7 @@ function BubbleGraphPanelContent({
           );
           setLabelPosition(defaults.label_position);
           setLabelOverlapMode(defaults.label_overlap_mode);
+          setShowTrendLine(defaults.trend_line === "linear");
           setStyleDraft(styleToDraft(defaults.style));
         }
         setApplied(defaults);
@@ -741,7 +747,8 @@ function BubbleGraphPanelContent({
             Y axes can use linear or log scales, fixed ranges, and optional reference lines. Text
             color columns can use custom category order and colors. Rows with zero
             size are skipped. Point labels can come from a text
-            column, the row number, or a case label. Rows with missing or
+            column, the row number, or a case label. An optional linear trend line
+            shows the fit equation and R². Rows with missing or
             non-numeric X or Y are skipped.
           </p>
         </div>
@@ -1174,6 +1181,17 @@ function BubbleGraphPanelContent({
               <option value="stagger">Stagger around bubbles</option>
               <option value="hide">Hide labels</option>
             </select>
+          </div>
+          <div>
+            <label htmlFor="bubble-trend-line" className="inline-check">
+              <input
+                id="bubble-trend-line"
+                type="checkbox"
+                checked={showTrendLine}
+                onChange={(event) => setShowTrendLine(event.target.checked)}
+              />{" "}
+              Show linear trend line
+            </label>
           </div>
         </div>
 
