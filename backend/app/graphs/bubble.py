@@ -350,10 +350,9 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         )
     if missing_labels:
         notes.append(f"{missing_labels} bubble(s) have no label.")
-    if invalid_x_error:
-        notes.append(f"{invalid_x_error} row(s) were skipped because of negative X error values.")
-    if invalid_y_error:
-        notes.append(f"{invalid_y_error} row(s) were skipped because of negative Y error values.")
+    for axis, count in (("X", invalid_x_error), ("Y", invalid_y_error)):
+        if count:
+            notes.append(f"{count} row(s) were skipped because of negative {axis} error values.")
 
     style = params.style
     figure = go.Figure()
