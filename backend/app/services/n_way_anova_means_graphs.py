@@ -18,7 +18,6 @@ from app.services.graphs import (
     stored_graph_settings,
 )
 from app.stats.n_way_anova_comparisons_models import (
-    NWayAnovaComparisonRequest,
     NWayAnovaComparisonsParams,
     NWayAnovaComparisonsResult,
 )
@@ -42,18 +41,10 @@ def _require_n_way_anova_means_table(table: DataTable) -> None:
 
 def _comparison_params(params: NWayAnovaMeansGraphParams) -> NWayAnovaComparisonsParams:
     analysis = params.analysis
-    plotted_margin = analysis.margins[0]
     return NWayAnovaComparisonsParams(
         response_column=analysis.response_column,
         factor_columns=analysis.factor_columns,
-        requests=[
-            NWayAnovaComparisonRequest(
-                margin=[
-                    position for position in plotted_margin if position not in params.bracket_by
-                ],
-                by=list(params.bracket_by),
-            ),
-        ],
+        requests=[params.comparison_request()],
         confidence_level=analysis.confidence_level,
         weights=analysis.weights,
         adjustment="holm",

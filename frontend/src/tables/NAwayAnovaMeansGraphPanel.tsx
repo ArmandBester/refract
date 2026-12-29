@@ -281,8 +281,9 @@ function NAwayAnovaMeansGraphPanelContent({
           <p className="muted">
             Built on the server from N-way ANOVA adjusted means for one chosen margin.
             Points show model-adjusted means with plain confidence intervals. Optional
-            brackets use Holm-adjusted pairwise comparisons for the same margin; by
-            default only significant comparisons are drawn.
+            brackets use Holm-adjusted comparisons across the margin, or simple effects
+            within chosen by-group factors of the margin; by default only significant
+            comparisons are drawn.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Updating graph…</span>}

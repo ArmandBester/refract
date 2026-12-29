@@ -66,7 +66,7 @@ export default function NAwayAnovaMeansBracketControls({
       {showBrackets && marginOption !== null && marginOption.length > 1 && (
         <div>
           <span className="muted">
-            Compare within each level of (leave all unchecked for all pairs):
+Compare within levels of (leave all unchecked for all pairs):
           </span>
           {marginOption.map((position) => {
             const columnIndex = factorIndices[position];

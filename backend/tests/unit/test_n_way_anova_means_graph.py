@@ -258,6 +258,36 @@ def test_adjusted_mean_graph_draws_simple_effect_brackets_within_by_groups() -> 
     ]
 
 
+def test_adjusted_mean_graph_maps_simple_effects_with_by_factor_between_compared_factors() -> None:
+    rows = _balanced_rows()
+    analysis = _means(rows, margin=[0, 1, 2])
+    comparisons = _comparisons(rows, [0, 2], by=[1])
+    result = compute_n_way_anova_means_graph(
+        analysis,
+        NWayAnovaMeansGraphParams(
+            analysis=analysis.params,
+            show_comparison_brackets=True,
+            bracket_by=[1],
+            only_significant_brackets=False,
+        ),
+        comparisons=comparisons,
+    )
+    positions = {tuple(mean.level_indices): index for index, mean in enumerate(analysis.means)}
+    for comparison in comparisons.comparisons:
+        levels_a = dict(zip(comparison.margin, comparison.margin_level_indices_a, strict=True))
+        levels_b = dict(zip(comparison.margin, comparison.margin_level_indices_b, strict=True))
+        by_levels = dict(zip(comparison.by, comparison.by_level_indices, strict=True))
+        first = positions[(levels_a[0], by_levels[1], levels_a[2])]
+        second = positions[(levels_b[0], by_levels[1], levels_b[2])]
+        bracket = next(
+            item
+            for item in result.brackets
+            if (item.group_a_index, item.group_b_index) == (first, second)
+        )
+        assert bracket.p_value == pytest.approx(float(comparison.p_value_adjusted or 0.0))
+    assert len(result.brackets) == len(comparisons.comparisons)
+
+
 def test_adjusted_mean_graph_rejects_brackets_from_other_comparison_request() -> None:
     rows = _balanced_rows()
     analysis = _means(rows, margin=[0, 1])

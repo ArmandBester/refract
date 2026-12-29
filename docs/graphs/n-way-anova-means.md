@@ -51,8 +51,8 @@ Every option is echoed in the result.
 - Unavailable comparisons, comparisons without a finite Holm-adjusted p-value, and
   comparisons involving unplotted means are skipped with notes. The graph does not
   fall back to raw p-values. More than 100 brackets returns HTTP 422; select only
-  significant brackets or a smaller margin. Bracket shapes and annotations raise
-  the y-axis range so labels stay visible.
+  significant brackets, a smaller margin, or simple-effect by groups. Bracket
+  shapes and annotations raise the y-axis range so labels stay visible.
 - Result includes `response_title`, `factors`, `margin_source`, plotted
   `categories`, `brackets`, `notes`, and the echoed `params`.
 

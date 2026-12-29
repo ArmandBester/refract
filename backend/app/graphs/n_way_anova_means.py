@@ -21,7 +21,6 @@ from app.graphs.n_way_anova_means_models import (
 from app.graphs.significance import render_significance_brackets
 from app.stats.n_way_anova_comparisons_models import (
     NWayAnovaComparison,
-    NWayAnovaComparisonRequest,
     NWayAnovaComparisonsResult,
 )
 from app.stats.n_way_anova_means_models import NWayAnovaAdjustedMean, NWayAnovaMeansResult
@@ -154,11 +153,7 @@ def compute_n_way_anova_means_graph(
     if params.show_comparison_brackets:
         if comparisons is None:
             raise GraphInputError("Comparison brackets require the comparison analysis result.")
-        expected_request = NWayAnovaComparisonRequest(
-            margin=[position for position in plotted_margin if position not in params.bracket_by],
-            by=list(params.bracket_by),
-        )
-        if comparisons.params.requests != [expected_request]:
+        if comparisons.params.requests != [params.comparison_request()]:
             raise GraphInputError(
                 "Comparison brackets must use the plotted margin and the selected by factors."
             )

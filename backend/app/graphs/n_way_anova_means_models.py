@@ -5,6 +5,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field, model_validator
 
 from app.graphs.models import FigurePayload, GraphExportParams, GraphStyle, SignificanceBracket
+from app.stats.n_way_anova_comparisons_models import NWayAnovaComparisonRequest
 from app.stats.n_way_anova_means_models import (
     NWayAnovaMeansFactor,
     NWayAnovaMeansParams,
@@ -64,6 +65,14 @@ class NWayAnovaMeansGraphParams(BaseModel):
             if len(self.bracket_by) >= len(plotted):
                 raise ValueError("bracket_by must leave at least one margin factor to compare.")
         return self
+
+    def comparison_request(self) -> NWayAnovaComparisonRequest:
+        """Return the single comparisons request that backs the brackets."""
+        plotted_margin = self.analysis.margins[0]
+        return NWayAnovaComparisonRequest(
+            margin=[position for position in plotted_margin if position not in self.bracket_by],
+            by=list(self.bracket_by),
+        )
 
 
 class NWayAnovaMeansGraphExportRequest(BaseModel):
