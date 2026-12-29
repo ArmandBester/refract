@@ -153,8 +153,12 @@ Covered cases:
 
 ## Graph
 
-Optional comparison brackets on the N-way adjusted-means graph reuse this analysis for
-the plotted margin with `by = []` and Holm-adjusted p-values. See
+Optional comparison brackets on the N-way adjusted-means graph reuse this analysis
+with Holm-adjusted p-values. With graph `bracket_by = []`, the request is the plotted
+margin with `by = []`. With non-empty `bracket_by`, the request margin is the plotted
+margin without the `bracket_by` factors and `by` is `bracket_by`, so the brackets are
+simple effects within each by-group level combination. The graph maps each
+comparison to plotted categories by combining margin and by level indices. See
 `docs/graphs/n-way-anova-means.md`.
 
 ## Known differences and limits

@@ -19,14 +19,17 @@ import {
 } from "./graphDefaults";
 import GraphExportControls from "./GraphExportControls";
 import GraphStyleControls from "./GraphStyleControls";
+import NAwayAnovaMeansBracketControls from "./NAwayAnovaMeansBracketControls";
 import PlotlyChart from "./PlotlyChart";
 import {
   DEFAULT_N_WAY_ANOVA_MEANS_GRAPH_PARAMS,
+  bracketByPositions,
   columnTitle,
   draftFromParams,
   marginKeyForOption,
   marginLabel,
   marginOptions,
+  retainBracketByColumns,
   retainMarginKey,
   type GraphDraft,
 } from "./nWayAnovaMeansGraphDraft";
@@ -119,6 +122,7 @@ function NAwayAnovaMeansGraphPanelContent({
     selectedMarginKey,
     confidenceDraft,
     showBracketsDraft,
+    bracketByColumns,
     onlySignificantDraft,
     alphaDraft,
     styleDraft,
@@ -144,6 +148,7 @@ function NAwayAnovaMeansGraphPanelContent({
       ...current,
       factorIndices: next,
       selectedMarginKey: retainMarginKey(current.selectedMarginKey, next),
+      bracketByColumns: current.bracketByColumns.filter((index) => next.includes(index)),
     }));
   };
 
@@ -173,6 +178,9 @@ function NAwayAnovaMeansGraphPanelContent({
         responseIndex: value,
         factorIndices: nextFactors,
         selectedMarginKey: retainMarginKey(current.selectedMarginKey, nextFactors),
+        bracketByColumns: current.bracketByColumns.filter((index) =>
+          nextFactors.includes(index),
+        ),
       };
     });
   };
@@ -210,6 +218,11 @@ function NAwayAnovaMeansGraphPanelContent({
       setFormError(parsedStyle.error);
       return;
     }
+    const bracketBy = bracketByPositions(bracketByColumns, marginOption, factorIndices);
+    if (bracketBy.length === marginOption.length) {
+      setFormError("Leave at least one margin factor unchecked to compare within by groups.");
+      return;
+    }
     const nextParams: NWayAnovaMeansGraphParams = {
       analysis: {
         response_column: Number(responseIndex),
@@ -219,6 +232,7 @@ function NAwayAnovaMeansGraphPanelContent({
         weights: "proportional",
       },
       show_comparison_brackets: showBracketsDraft,
+      bracket_by: bracketBy,
       only_significant_brackets: onlySignificantDraft,
       alpha,
       style: parsedStyle.style,
@@ -313,7 +327,19 @@ function NAwayAnovaMeansGraphPanelContent({
               id="n-way-anova-means-graph-margin"
               value={marginSelectValue}
               disabled={options.length === 0}
-              onChange={(event) => updateDraft({ selectedMarginKey: event.target.value })}
+              onChange={(event) => {
+                const key = event.target.value;
+                const nextOption = options.find(
+                  (option) => marginKeyForOption(option, factorIndices) === key,
+                );
+                updateDraft({
+                  selectedMarginKey: key,
+                  bracketByColumns:
+                    nextOption === undefined
+                      ? []
+                      : retainBracketByColumns(bracketByColumns, nextOption, factorIndices),
+                });
+              }}
             >
               {options.length === 0 && <option value="">Choose two factors first</option>}
               {options.map((option) => {
@@ -382,59 +408,16 @@ function NAwayAnovaMeansGraphPanelContent({
           </fieldset>
         )}
 
-        <fieldset className="logistic-reference-levels">
-          <legend>Comparison brackets</legend>
-          <div className="table-form-row descriptive-controls">
-            <div>
-              <label htmlFor="n-way-anova-means-graph-brackets" className="inline-check">
-                <input
-                  id="n-way-anova-means-graph-brackets"
-                  type="checkbox"
-                  checked={showBracketsDraft}
-                  onChange={(event) =>
-                    updateDraft({ showBracketsDraft: event.target.checked })
-                  }
-                />{" "}
-                Show comparison brackets
-              </label>
-            </div>
-            <div>
-              <label
-                htmlFor="n-way-anova-means-graph-only-significant"
-                className="inline-check"
-              >
-                <input
-                  id="n-way-anova-means-graph-only-significant"
-                  type="checkbox"
-                  checked={onlySignificantDraft}
-                  disabled={!showBracketsDraft}
-                  onChange={(event) =>
-                    updateDraft({ onlySignificantDraft: event.target.checked })
-                  }
-                />{" "}
-                Only significant comparisons
-              </label>
-            </div>
-            <div>
-              <label htmlFor="n-way-anova-means-graph-alpha">Alpha</label>
-              <input
-                id="n-way-anova-means-graph-alpha"
-                type="number"
-                min="0.0001"
-                max="0.9999"
-                step="any"
-                value={alphaDraft}
-                disabled={!showBracketsDraft}
-                onChange={(event) => updateDraft({ alphaDraft: event.target.value })}
-              />
-            </div>
-          </div>
-          <p className="muted">
-            Brackets come from all-pairs Holm-adjusted comparisons of the plotted
-            margin. Labels are stars at the chosen alpha, or ns when all comparisons
-            are shown.
-          </p>
-        </fieldset>
+        <NAwayAnovaMeansBracketControls
+          showBrackets={showBracketsDraft}
+          onlySignificant={onlySignificantDraft}
+          alphaDraft={alphaDraft}
+          marginOption={marginOption}
+          factorIndices={factorIndices}
+          bracketByColumns={bracketByColumns}
+          columns={columns}
+          onDraftChange={updateDraft}
+        />
 
         <GraphStyleControls
           idPrefix="n-way-anova-means-graph"
@@ -479,7 +462,7 @@ function NAwayAnovaMeansGraphPanelContent({
             {Number((data.params.analysis.confidence_level * 100).toPrecision(6))}%;
             weights {data.params.analysis.weights}; comparison brackets{" "}
             {data.params.show_comparison_brackets
-              ? `on (${data.params.only_significant_brackets ? "significant only" : "all comparisons"}, Holm-adjusted, alpha ${data.params.alpha})`
+              ? `on (${data.params.only_significant_brackets ? "significant only" : "all comparisons"}, Holm-adjusted, alpha ${data.params.alpha}${data.params.bracket_by.length > 0 ? `, within ${data.params.bracket_by.map((position) => data.factors[position]?.column ?? position).join(" x ")}` : ""})`
               : "off"}
             ; brackets drawn: {data.brackets.length}.
           </p>

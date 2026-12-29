@@ -15,6 +15,7 @@ export const DEFAULT_N_WAY_ANOVA_MEANS_GRAPH_PARAMS: NWayAnovaMeansGraphParams =
     weights: "proportional",
   },
   show_comparison_brackets: false,
+  bracket_by: [],
   only_significant_brackets: true,
   alpha: 0.05,
   style: DEFAULT_N_WAY_ANOVA_MEANS_STYLE,
@@ -71,9 +72,27 @@ export interface GraphDraft {
   selectedMarginKey: string;
   confidenceDraft: string;
   showBracketsDraft: boolean;
+  bracketByColumns: number[];
   onlySignificantDraft: boolean;
   alphaDraft: string;
   styleDraft: GraphStyleDraft;
+}
+
+export function bracketByPositions(
+  bracketByColumns: number[],
+  margin: number[],
+  factorIndices: number[],
+): number[] {
+  return margin.filter((position) => bracketByColumns.includes(factorIndices[position]));
+}
+
+export function retainBracketByColumns(
+  bracketByColumns: number[],
+  option: number[],
+  factorIndices: number[],
+): number[] {
+  const allowed = option.map((position) => factorIndices[position]);
+  return bracketByColumns.filter((columnIndex) => allowed.includes(columnIndex));
 }
 
 export function draftFromParams(params: NWayAnovaMeansGraphParams | null): GraphDraft {
@@ -84,21 +103,22 @@ export function draftFromParams(params: NWayAnovaMeansGraphParams | null): Graph
       selectedMarginKey: "",
       confidenceDraft: "95",
       showBracketsDraft: false,
+      bracketByColumns: [],
       onlySignificantDraft: true,
       alphaDraft: "0.05",
       styleDraft: styleToDraft(DEFAULT_N_WAY_ANOVA_MEANS_STYLE),
     };
   }
   const factorIndices = [...params.analysis.factor_columns];
+  const margin = params.analysis.margins[0];
   return {
     responseIndex: String(params.analysis.response_column),
     factorIndices,
     selectedMarginKey:
-      factorIndices.length > 0
-        ? marginKeyForOption(params.analysis.margins[0], factorIndices)
-        : "",
+      factorIndices.length > 0 ? marginKeyForOption(margin, factorIndices) : "",
     confidenceDraft: confidencePercentDraft(params.analysis.confidence_level),
     showBracketsDraft: params.show_comparison_brackets,
+    bracketByColumns: params.bracket_by.map((position) => factorIndices[position]),
     onlySignificantDraft: params.only_significant_brackets,
     alphaDraft: String(params.alpha),
     styleDraft: styleToDraft(params.style),

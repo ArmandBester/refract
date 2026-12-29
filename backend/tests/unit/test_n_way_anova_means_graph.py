@@ -75,11 +75,16 @@ def _means(
     return compute_n_way_anova_means(_make_input(rows), params)
 
 
-def _comparisons(rows: list[list[str | None]] | None, margin: list[int]):
+def _comparisons(
+    rows: list[list[str | None]] | None,
+    margin: list[int],
+    *,
+    by: list[int] | None = None,
+):
     params = NWayAnovaComparisonsParams(
         response_column=0,
         factor_columns=[1, 2, 3],
-        requests=[NWayAnovaComparisonRequest(margin=margin, by=[])],
+        requests=[NWayAnovaComparisonRequest(margin=margin, by=by if by is not None else [])],
         confidence_level=0.95,
         weights="proportional",
         adjustment="holm",
@@ -194,6 +199,80 @@ def test_adjusted_mean_graph_bracket_indices_follow_mean_order_for_interactions(
         ]
         assert len(matches) == 1
         assert matches[0].label == expected_label
+
+
+def test_adjusted_mean_graph_draws_simple_effect_brackets_within_by_groups() -> None:
+    rows: list[list[str | None]] = []
+    for a in ("a1", "a2"):
+        for b in ("b1", "b2"):
+            for c in ("c1", "c2"):
+                for rep in range(4):
+                    a_effect = 0.2 if b == "b1" else 8.0
+                    value = (
+                        10.0
+                        + (a_effect if a == "a2" else 0.0)
+                        + (2.0 if b == "b2" else 0.0)
+                        + (1.0 if c == "c2" else 0.0)
+                        + (rep - 1.5) * 0.25
+                    )
+                    rows.append([f"{value:.12g}", a, b, c])
+    analysis = _means(rows, margin=[0, 1])
+    comparisons = _comparisons(rows, [0], by=[1])
+    result = compute_n_way_anova_means_graph(
+        analysis,
+        NWayAnovaMeansGraphParams(
+            analysis=analysis.params,
+            show_comparison_brackets=True,
+            bracket_by=[1],
+            only_significant_brackets=False,
+        ),
+        comparisons=comparisons,
+    )
+    assert result.categories == ["a1 / b1", "a1 / b2", "a2 / b1", "a2 / b2"]
+    pairs = {(bracket.group_a_index, bracket.group_b_index) for bracket in result.brackets}
+    assert pairs == {(0, 2), (1, 3)}
+    for comparison in comparisons.comparisons:
+        assert comparison.p_value_adjusted is not None
+        by_b1 = comparison.by_levels == ["b1"]
+        first = 0 if by_b1 else 1
+        bracket = next(
+            item
+            for item in result.brackets
+            if (item.group_a_index, item.group_b_index) == (first, first + 2)
+        )
+        assert bracket.p_value == pytest.approx(comparison.p_value_adjusted)
+        assert bracket.label == stars_for_p_value(comparison.p_value_adjusted, 0.05)
+
+    filtered = compute_n_way_anova_means_graph(
+        analysis,
+        NWayAnovaMeansGraphParams(
+            analysis=analysis.params,
+            show_comparison_brackets=True,
+            bracket_by=[1],
+            only_significant_brackets=True,
+        ),
+        comparisons=comparisons,
+    )
+    assert [(bracket.group_a_index, bracket.group_b_index) for bracket in filtered.brackets] == [
+        (1, 3)
+    ]
+
+
+def test_adjusted_mean_graph_rejects_brackets_from_other_comparison_request() -> None:
+    rows = _balanced_rows()
+    analysis = _means(rows, margin=[0, 1])
+    comparisons = _comparisons(rows, [0, 1])
+    with pytest.raises(GraphInputError, match="plotted margin and the selected by factors"):
+        compute_n_way_anova_means_graph(
+            analysis,
+            NWayAnovaMeansGraphParams(
+                analysis=analysis.params,
+                show_comparison_brackets=True,
+                bracket_by=[1],
+                only_significant_brackets=False,
+            ),
+            comparisons=comparisons,
+        )
 
 
 def test_adjusted_mean_graph_skips_non_estimable_means_and_unavailable_comparisons() -> None:
@@ -327,3 +406,24 @@ def test_adjusted_mean_graph_params_and_table_kind_validation() -> None:
         NWayAnovaMeansGraphParams(alpha=0.0)
     with pytest.raises(ValidationError):
         NWayAnovaMeansGraphParams(alpha=1.0)
+
+    def interaction_params(**overrides: object) -> NWayAnovaMeansGraphParams:
+        params = NWayAnovaMeansParams(
+            response_column=0,
+            factor_columns=[1, 2, 3],
+            margins=[[0, 1]],
+            confidence_level=0.95,
+            weights="proportional",
+        )
+        return NWayAnovaMeansGraphParams(analysis=params, **overrides)  # type: ignore[arg-type]
+
+    valid = interaction_params(bracket_by=[1])
+    assert valid.bracket_by == [1]
+    with pytest.raises(ValidationError, match="must be in analysis.margins"):
+        interaction_params(bracket_by=[2])
+    with pytest.raises(ValidationError, match="increasing order without repeats"):
+        interaction_params(bracket_by=[1, 0])
+    with pytest.raises(ValidationError, match="increasing order without repeats"):
+        interaction_params(bracket_by=[1, 1])
+    with pytest.raises(ValidationError, match="leave at least one margin factor"):
+        interaction_params(bracket_by=[0, 1])

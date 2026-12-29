@@ -41,6 +41,7 @@ class NWayAnovaMeansGraphParams(BaseModel):
 
     analysis: NWayAnovaMeansParams = Field(default_factory=_default_analysis)
     show_comparison_brackets: bool = False
+    bracket_by: list[int] = Field(default_factory=list)
     only_significant_brackets: bool = True
     alpha: float = Field(default=0.05, gt=0.0, lt=1.0)
     style: NWayAnovaMeansGraphStyle = Field(default_factory=NWayAnovaMeansGraphStyle)
@@ -49,6 +50,19 @@ class NWayAnovaMeansGraphParams(BaseModel):
     def _validate_margin(self) -> NWayAnovaMeansGraphParams:
         if len(self.analysis.margins) != 1:
             raise ValueError("Adjusted-mean graphs require exactly one margin in analysis.margins.")
+        if self.bracket_by:
+            plotted = self.analysis.margins[0]
+            if any(position not in plotted for position in self.bracket_by):
+                raise ValueError("bracket_by factors must be in analysis.margins[0].")
+            if any(
+                self.bracket_by[index] >= self.bracket_by[index + 1]
+                for index in range(len(self.bracket_by) - 1)
+            ):
+                raise ValueError(
+                    "bracket_by factor indices must be in increasing order without repeats."
+                )
+            if len(self.bracket_by) >= len(plotted):
+                raise ValueError("bracket_by must leave at least one margin factor to compare.")
         return self
 
 

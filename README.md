@@ -22,7 +22,7 @@ plots), saved analyses with pinned result cards, and async analysis jobs with SS
 progress, plus backend-built Plotly graphs for Column
 (dot, bar with error bars, box-and-whisker, violin, QQ, frequency histogram), XY
 (scatter, line, nonlinear), Grouped (bar), and Volcano tables with a style inspector,
-N-way ANOVA adjusted-mean graphs with optional comparison brackets on Multiple
+N-way ANOVA adjusted-mean graphs with optional all-pairs or simple-effect comparison brackets on Multiple
 variables tables, per-table persisted graph settings, and PNG/SVG/PDF export with
 saved defaults.
 Further analyses and polish arrive next — see `docs/playbook/roadmap.md` and

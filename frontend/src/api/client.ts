@@ -4531,6 +4531,7 @@ export function computeNWayAnovaComparisons(
 export interface NWayAnovaMeansGraphParams {
   analysis: NWayAnovaMeansParams;
   show_comparison_brackets: boolean;
+  bracket_by: number[];
   only_significant_brackets: boolean;
   alpha: number;
   style: GraphStyle;

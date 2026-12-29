@@ -57,6 +57,7 @@ def _params(
     *,
     margin: list[int] | None = None,
     show_brackets: bool = False,
+    bracket_by: list[int] | None = None,
     only_significant: bool = True,
     alpha: float = 0.05,
     title: str = "",
@@ -70,6 +71,7 @@ def _params(
             "weights": "proportional",
         },
         "show_comparison_brackets": show_brackets,
+        "bracket_by": [] if bracket_by is None else bracket_by,
         "only_significant_brackets": only_significant,
         "alpha": alpha,
         "style": {
@@ -137,6 +139,25 @@ def test_n_way_anova_means_graph_endpoint_brackets_and_validation(app_factory) -
             "a2 / b2",
         ]
 
+        simple_effects = client.post(
+            f"/api/tables/{table_id}/graphs/n-way-anova-means",
+            json=_params(
+                margin=[0, 1],
+                show_brackets=True,
+                bracket_by=[1],
+                only_significant=False,
+            ),
+        )
+        assert simple_effects.status_code == 200, simple_effects.text
+        simple_data = simple_effects.json()
+        assert simple_data["params"]["bracket_by"] == [1]
+        assert simple_data["categories"] == ["a1 / b1", "a1 / b2", "a2 / b1", "a2 / b2"]
+        assert {
+            (bracket["group_a_index"], bracket["group_b_index"])
+            for bracket in simple_data["brackets"]
+        } == {(0, 2), (1, 3)}
+        assert len(simple_data["figure"]["layout"]["annotations"]) == 2
+
         default_response = client.post(f"/api/tables/{table_id}/graphs/n-way-anova-means")
         assert default_response.status_code == 200, default_response.text
         assert default_response.json()["params"]["analysis"]["factor_columns"] == [1, 2]
@@ -157,6 +178,22 @@ def test_n_way_anova_means_graph_endpoint_brackets_and_validation(app_factory) -
                 "style": {"color": "red"},
             },
             {"analysis": {"response_column": 0, "factor_columns": [1, 1], "margins": [[0]]}},
+            {
+                "analysis": {"response_column": 0, "factor_columns": [1, 2], "margins": [[0, 1]]},
+                "bracket_by": [0, 1],
+            },
+            {
+                "analysis": {"response_column": 0, "factor_columns": [1, 2], "margins": [[0, 1]]},
+                "bracket_by": [2],
+            },
+            {
+                "analysis": {"response_column": 0, "factor_columns": [1, 2], "margins": [[0, 1]]},
+                "bracket_by": [1, 0],
+            },
+            {
+                "analysis": {"response_column": 0, "factor_columns": [1, 2], "margins": [[0, 1]]},
+                "bracket_by": [1, 1],
+            },
         ):
             invalid = client.post(
                 f"/api/tables/{table_id}/graphs/n-way-anova-means",
@@ -203,6 +240,7 @@ def test_n_way_anova_means_graph_settings_export_and_scoping(app_factory, monkey
         default_params = defaults.json()["params"]
         assert defaults.json()["saved"] is False
         assert default_params["analysis"]["margins"] == [[0]]
+        assert default_params["bracket_by"] == []
         assert (
             "shapes"
             not in client.post(
@@ -211,7 +249,13 @@ def test_n_way_anova_means_graph_settings_export_and_scoping(app_factory, monkey
             ).json()["figure"]["layout"]
         )
 
-        custom = _params(show_brackets=True, only_significant=False, title="Saved means")
+        custom = _params(
+            margin=[0, 1],
+            show_brackets=True,
+            bracket_by=[1],
+            only_significant=False,
+            title="Saved means",
+        )
         saved = client.put(
             f"/api/tables/{table_id}/graphs/n-way-anova-means/settings",
             json=custom,

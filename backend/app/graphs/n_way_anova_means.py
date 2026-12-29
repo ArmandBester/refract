@@ -19,7 +19,11 @@ from app.graphs.n_way_anova_means_models import (
     NWayAnovaMeansGraphResult,
 )
 from app.graphs.significance import render_significance_brackets
-from app.stats.n_way_anova_comparisons_models import NWayAnovaComparisonsResult
+from app.stats.n_way_anova_comparisons_models import (
+    NWayAnovaComparison,
+    NWayAnovaComparisonRequest,
+    NWayAnovaComparisonsResult,
+)
 from app.stats.n_way_anova_means_models import NWayAnovaAdjustedMean, NWayAnovaMeansResult
 
 __all__ = ["compute_n_way_anova_means_graph"]
@@ -41,8 +45,22 @@ def _point_values(mean: NWayAnovaAdjustedMean) -> tuple[float, float, float] | N
     return estimate, lower, upper
 
 
+def _combined_position(
+    comparison: NWayAnovaComparison,
+    level_indices: list[int],
+    plotted_margin: list[int],
+    positions: dict[tuple[int, ...], int],
+) -> int | None:
+    levels = dict(zip(comparison.margin, level_indices, strict=True))
+    levels.update(zip(comparison.by, comparison.by_level_indices, strict=True))
+    if any(position not in levels for position in plotted_margin):
+        return None
+    return positions.get(tuple(levels[position] for position in plotted_margin))
+
+
 def _bracket_list(
     comparisons: NWayAnovaComparisonsResult,
+    plotted_margin: list[int],
     positions: dict[tuple[int, ...], int],
     params: NWayAnovaMeansGraphParams,
     notes: list[str],
@@ -64,8 +82,12 @@ def _bracket_list(
         if params.only_significant_brackets and p_value >= params.alpha:
             continue
         met_alpha = True
-        first = positions.get(tuple(comparison.margin_level_indices_a))
-        second = positions.get(tuple(comparison.margin_level_indices_b))
+        first = _combined_position(
+            comparison, comparison.margin_level_indices_a, plotted_margin, positions
+        )
+        second = _combined_position(
+            comparison, comparison.margin_level_indices_b, plotted_margin, positions
+        )
         if first is None or second is None:
             skipped += 1
             continue
@@ -80,7 +102,7 @@ def _bracket_list(
     if len(brackets) > MAX_BRACKETS:
         raise GraphInputError(
             f"Comparison brackets produce more than {MAX_BRACKETS} brackets. "
-            "Select only significant brackets or a smaller margin."
+            "Select only significant brackets, a smaller margin, or simple-effect by groups."
         )
     if unavailable:
         notes.append(
@@ -127,11 +149,20 @@ def compute_n_way_anova_means_graph(
         positions[tuple(mean.level_indices)] = index
         categories.append(" / ".join(mean.levels))
 
+    plotted_margin = list(params.analysis.margins[0])
     brackets: list[SignificanceBracket] = []
     if params.show_comparison_brackets:
         if comparisons is None:
             raise GraphInputError("Comparison brackets require the comparison analysis result.")
-        brackets = _bracket_list(comparisons, positions, params, notes)
+        expected_request = NWayAnovaComparisonRequest(
+            margin=[position for position in plotted_margin if position not in params.bracket_by],
+            by=list(params.bracket_by),
+        )
+        if comparisons.params.requests != [expected_request]:
+            raise GraphInputError(
+                "Comparison brackets must use the plotted margin and the selected by factors."
+            )
+        brackets = _bracket_list(comparisons, plotted_margin, positions, params, notes)
 
     figure = go.Figure()
     bracket_render = None

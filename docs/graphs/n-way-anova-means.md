@@ -13,6 +13,7 @@ the validated N-way ANOVA comparisons analysis.
 | --- | --- | --- | --- |
 | `analysis` | response column 0, factor columns 1 and 2, margin `[[0]]`, 95% confidence, proportional weights | `NWayAnovaMeansParams` with exactly one margin | Adjusted-means options; `margins` must contain exactly one margin |
 | `show_comparison_brackets` | `false` | boolean | Add pairwise comparison brackets for the plotted margin |
+| `bracket_by` | `[]` | non-empty proper subset of the plotted margin's factor positions, in increasing order | Compare levels of the remaining margin factors within each level combination of these by-group factors (simple effects). Empty means all pairs across the margin |
 | `only_significant_brackets` | `true` | boolean | Draw only comparisons with p below `alpha`; when false, draw all and label non-significant pairs `ns` |
 | `alpha` | `0.05` | 0 < x < 1 | Significance level for bracket stars and filtering |
 | `style` | `NWayAnovaMeansGraphStyle` defaults | | Shared graph style plus category and mean axis titles, point shape, and point size |
@@ -33,11 +34,20 @@ Every option is echoed in the result.
 - Non-estimable adjusted means are not plotted and add a note. If no means are
   plottable, the figure has no trace and adds a note.
 - When `show_comparison_brackets` is true, the service runs a single comparison
-  request for the plotted margin with `by = []` and `adjustment = "holm"`. Brackets
-  use Holm-adjusted p-values and labels from `stars_for_p_value` at `alpha`.
+  request with `adjustment = "holm"`. With `bracket_by = []`, the request margin is
+  the plotted margin and `by = []`. With non-empty `bracket_by`, the request margin
+  is the plotted margin without the `bracket_by` positions, and `by` is
+  `bracket_by`; this returns simple-effect comparisons within each by-group level
+  combination, with Holm adjustment within each by group. Compare the resulting
+  p-values with the comparisons analysis for the same request. Brackets use
+  Holm-adjusted p-values and labels from `stars_for_p_value` at `alpha`.
   Only significant comparisons are drawn when `only_significant_brackets` is true.
-  Comparison indices are mapped by margin level indices, not by list position, so
-  interaction margins and emmeans ordering stay aligned.
+  Comparison indices are combined from margin and by level indices in plotted
+  margin order, not by list position, so interaction margins, simple effects, and
+  emmeans ordering stay aligned.
+- A graph with `bracket_by` must plot a margin that contains the by-group factors
+  and at least one compared factor. Brackets from a comparison request that does
+  not match the plotted margin and `bracket_by` return HTTP 422 (`GraphInputError`).
 - Unavailable comparisons, comparisons without a finite Holm-adjusted p-value, and
   comparisons involving unplotted means are skipped with notes. The graph does not
   fall back to raw p-values. More than 100 brackets returns HTTP 422; select only
@@ -76,10 +86,13 @@ variables tables have no other graph family. Export defaults use the shared
   than 3 columns, the graph panel starts blank and reset keeps it blank.
 - One margin per graph. Use separate graph settings to plot another main effect or
   interaction.
-- Brackets compare all unordered pairs of level combinations of the plotted margin.
-  Simple-effect brackets within a by group are not supported by this graph.
+- Brackets compare all unordered pairs of level combinations of the plotted margin,
+  or simple effects within by-group factors that are part of the plotted margin.
+  By groups cannot include factors outside the plotted margin, and at least one
+  plotted margin factor must remain to compare.
 - Bracket p-values and stars use Holm-adjusted p-values from the comparisons
   slice. Raw p-values are not offered as a graph option.
 - Comparisons with unavailable adjusted means are skipped; they do not fail the
   graph request.
-- At most 100 comparison brackets can be drawn in one graph.
+- At most 100 comparison brackets can be drawn in one graph. For simple effects,
+  reduce the margin or use only significant brackets if the limit is reached.
