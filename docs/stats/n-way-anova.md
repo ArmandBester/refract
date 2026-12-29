@@ -115,3 +115,8 @@ Covered cases:
 - Ordinary between-subjects ANOVA only. Repeated-measures and mixed models are
   separate analyses.
 - Each factor must have at least two levels. At least one complete row is required.
+- The full design matrix has one column per combination of factor levels,
+  including the intercept (the product of the selected factor level counts). If
+  that count is over 10,000, the analysis returns HTTP 422 with a clear input
+  error before the design matrix is built. Select fewer factors or reduce the
+  number of factor levels.

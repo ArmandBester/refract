@@ -16,7 +16,9 @@ from app.stats.column_data import cell_at, classify_cell, power_of_two_scale
 from app.stats.common import bartlett_homogeneity, shapiro_wilk
 from app.stats.n_way_anova_checks import build_checks
 from app.stats.n_way_anova_design import (
+    MAX_DESIGN_COLUMNS,
     build_design,
+    design_column_count,
     sequential_sums_of_squares,
     term_factor_indices,
 )
@@ -117,6 +119,13 @@ def compute_n_way_anova(data: NWayAnovaInput, params: NWayAnovaParams) -> NWayAn
     for title, levels in zip(factor_titles, level_lists, strict=True):
         if len(levels) < 2:
             raise NWayAnovaInputError(f"Factor '{title}' must have at least two levels.")
+    design_columns = design_column_count([len(levels) for levels in level_lists])
+    if design_columns > MAX_DESIGN_COLUMNS:
+        raise NWayAnovaInputError(
+            f"The selected factors create {design_columns} design columns, over the limit "
+            f"of {MAX_DESIGN_COLUMNS}. Select fewer factors or reduce the number of "
+            "factor levels."
+        )
 
     level_maps = [
         {level: position for position, level in enumerate(levels)} for levels in level_lists

@@ -13,6 +13,7 @@ from app.stats.n_way_anova import (
     NWayAnovaParams,
     compute_n_way_anova,
 )
+from app.stats.n_way_anova_design import MAX_DESIGN_COLUMNS
 
 COLUMNS = [
     NWayAnovaColumn(title="Y", role="value"),
@@ -252,6 +253,26 @@ def test_large_values_stay_finite_and_json_safe() -> None:
         if effect.p_value is not None:
             assert 0.0 <= effect.p_value <= 1.0
     json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_rejects_too_many_design_columns_with_clear_error() -> None:
+    level_count = math.isqrt(MAX_DESIGN_COLUMNS) + 1
+    rows = [[str(index + 1), f"a{index}", f"b{index}"] for index in range(level_count)]
+    columns = [
+        NWayAnovaColumn(title="Y", role="value"),
+        NWayAnovaColumn(title="A", role="value"),
+        NWayAnovaColumn(title="B", role="value"),
+    ]
+    expected_columns = level_count * level_count
+    assert expected_columns > MAX_DESIGN_COLUMNS
+    with pytest.raises(
+        NWayAnovaInputError,
+        match=(f"{expected_columns} design columns, over the limit of {MAX_DESIGN_COLUMNS}"),
+    ):
+        compute_n_way_anova(
+            _make_input(rows, columns),
+            _params(factor_columns=[1, 2]),
+        )
 
 
 def test_rejects_invalid_inputs() -> None:
