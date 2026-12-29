@@ -177,6 +177,22 @@ def test_bubble_graph_size_legend_reference_values() -> None:
     assert len(legend["marker"]["size"]) == 3
 
 
+def test_bubble_graph_size_legend_with_numeric_color() -> None:
+    data = _input()
+    result = compute_bubble_graph(
+        data,
+        BubbleGraphParams(x_column=0, y_column=1, size_column=2, color_column=3),
+    )
+    trace = result.figure.data[0]
+    assert trace["marker"]["showscale"] is True
+    assert "x" not in trace["marker"]["colorbar"]
+    legend = result.figure.data[1]
+    assert legend["xaxis"] == "x2"
+    assert result.figure.layout["xaxis"]["domain"] == [0.18, 1.0]
+    assert result.figure.layout["xaxis2"]["domain"] == [0.0, 0.16]
+    assert result.figure.layout["yaxis2"]["domain"] == [0.62, 0.95]
+
+
 def test_bubble_graph_hover_details_numeric() -> None:
     data = _input()
     result = compute_bubble_graph(

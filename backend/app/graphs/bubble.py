@@ -268,7 +268,7 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         if colorbar_title is not None:
             marker["colorscale"] = "Viridis"
             marker["showscale"] = True
-            marker["colorbar"] = {"title": {"text": colorbar_title}, "x": 1.25}
+            marker["colorbar"] = {"title": {"text": colorbar_title}}
         trace_args = {
             "x": xs,
             "y": ys,
