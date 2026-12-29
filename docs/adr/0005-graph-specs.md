@@ -75,10 +75,11 @@ and Grouped table graphs.
     means analysis and optional Holm comparison brackets from the validated
     comparisons analysis for the plotted margin.
   - `BubbleGraphParams` for Multiple variables tables (`x_column`, `y_column`,
-    optional `size_column`, optional `color_column`, and nested `BubbleGraphStyle`
-    with `X`/`Y` axis-title defaults). The graph plots one marker trace with position
-    from X/Y, size scaled by square root, and color from a continuous or categorical
-    color column.
+    optional `size_column`, optional `color_column`, `show_size_legend`, and nested
+    `BubbleGraphStyle` with `X`/`Y` axis-title defaults). The graph plots one marker
+    trace with position from X/Y, size scaled by square root, and color from a
+    continuous or categorical color column. When a size column is selected, an
+    optional inset size legend shows reference bubbles for the plotted size range.
   - `ContingencyGraphParams` for Contingency tables (`graph_type` in `grouped`,
     `stacked`, `percent`; `percent_base` in `row`, `column`; `show_labels`;
     `show_expected_residuals`; and

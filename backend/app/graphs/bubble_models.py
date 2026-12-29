@@ -21,6 +21,7 @@ class BubbleGraphParams(BaseModel):
     y_column: int = Field(default=1, ge=0)
     size_column: int | None = Field(default=None, ge=0)
     color_column: int | None = Field(default=None, ge=0)
+    show_size_legend: bool = True
     style: BubbleGraphStyle = Field(default_factory=BubbleGraphStyle)
 
     @model_validator(mode="after")

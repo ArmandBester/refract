@@ -4699,6 +4699,7 @@ export interface BubbleGraphParams {
   y_column: number;
   size_column: number | null;
   color_column: number | null;
+  show_size_legend: boolean;
   style: BubbleGraphStyle;
 }
 

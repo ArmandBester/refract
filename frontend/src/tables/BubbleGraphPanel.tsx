@@ -27,6 +27,7 @@ const DEFAULT_PARAMS: BubbleGraphParams = {
   y_column: 1,
   size_column: null,
   color_column: null,
+  show_size_legend: true,
   style: DEFAULT_BUBBLE_STYLE,
 };
 
@@ -109,6 +110,9 @@ function BubbleGraphPanelContent({
       ? ""
       : String(initialParams.color_column),
   );
+  const [showSizeLegend, setShowSizeLegend] = useState<boolean>(
+    initialParams?.show_size_legend ?? true,
+  );
   const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
     styleToDraft(initialParams?.style ?? DEFAULT_BUBBLE_STYLE),
   );
@@ -177,6 +181,7 @@ function BubbleGraphPanelContent({
       y_column: y,
       size_column: size,
       color_column: color,
+      show_size_legend: showSizeLegend,
       style: parsedStyle.style,
     };
     setFormError(null);
@@ -215,6 +220,7 @@ function BubbleGraphPanelContent({
               ? ""
               : String(defaults.color_column),
           );
+          setShowSizeLegend(defaults.show_size_legend);
           setStyleDraft(styleToDraft(defaults.style));
         }
         setApplied(defaults);
@@ -242,8 +248,9 @@ function BubbleGraphPanelContent({
           <p className="muted">
             Built on the server from selected table columns. X and Y set position,
             an optional column sets bubble size, and an optional column sets color.
-            Hover shows X, Y, and any selected size and color values. Rows with
-            missing or non-numeric X or Y are skipped.
+            Hover shows X, Y, and any selected size and color values. When a size
+            column is selected, a size legend shows reference bubble values.
+            Rows with missing or non-numeric X or Y are skipped.
           </p>
         </div>
         {resultQuery.isFetching && <span className="muted">Updating graph…</span>}
@@ -295,6 +302,17 @@ function BubbleGraphPanelContent({
               {columns.map((_column, index) => columnOption(index))}
             </select>
           </div>
+          <div>
+            <label htmlFor="bubble-size-legend" className="inline-check">
+              <input
+                id="bubble-size-legend"
+                type="checkbox"
+                checked={showSizeLegend}
+                onChange={(event) => setShowSizeLegend(event.target.checked)}
+              />{" "}
+              Show size legend
+            </label>
+          </div>
         </div>
 
         <GraphStyleControls
@@ -328,7 +346,11 @@ function BubbleGraphPanelContent({
       {data && (
         <div className="graph-results">
           <p className="muted">
-            Options used: X {data.x_column_title}; Y {data.y_column_title}.
+            Options used: X {data.x_column_title}; Y {data.y_column_title}
+            {data.params.size_column !== null && data.params.show_size_legend
+              ? "; size legend on"
+              : ""}
+            .
           </p>
           {data.figure.data.length > 0 && (
             <>

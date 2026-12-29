@@ -53,7 +53,7 @@ def test_bubble_graph_draws_markers() -> None:
     assert result.params == params
     assert result.x_column_title == "X"
     assert result.y_column_title == "Y"
-    assert len(result.figure.data) == 1
+    assert len(result.figure.data) == 2
     trace = result.figure.data[0]
     assert trace["mode"] == "markers"
     assert trace["x"] == [1.0, 2.0, 3.0, 4.0]
@@ -63,6 +63,15 @@ def test_bubble_graph_draws_markers() -> None:
     assert result.figure.layout["title"]["text"] == "&lt;Bubble&gt;"
     assert result.figure.layout["xaxis"]["title"]["text"] == "X axis"
     assert result.figure.layout["yaxis"]["title"]["text"] == "Y axis"
+    legend = result.figure.data[1]
+    assert legend["mode"] == "markers+text"
+    assert legend["xaxis"] == "x2"
+    assert legend["yaxis"] == "y2"
+    assert legend["text"] == ["3", "9", "12"]
+    assert legend["marker"]["size"] == pytest.approx([23.0, 35.4449, 40.0], abs=1e-3)
+    assert result.figure.layout["xaxis2"]["visible"] is False
+    assert result.figure.layout["yaxis2"]["visible"] is False
+    assert result.figure.layout["annotations"][0]["text"] == "Size"
     json.dumps(result.model_dump(), allow_nan=False)
 
 
@@ -75,7 +84,7 @@ def test_bubble_graph_skips_missing_and_reports_notes() -> None:
     ]
     data = _input(rows=rows)
     result = compute_bubble_graph(data, BubbleGraphParams(x_column=0, y_column=1, size_column=2))
-    assert len(result.figure.data) == 1
+    assert len(result.figure.data) == 2
     assert len(result.figure.data[0]["x"]) == 1
     assert any("missing" in note.lower() for note in result.notes)
     assert any("non-numeric" in note.lower() for note in result.notes)
@@ -140,6 +149,32 @@ def test_bubble_graph_no_size_column() -> None:
     assert len(result.figure.data[0]["x"]) == 4
     assert len(result.figure.data[0]["marker"]["size"]) == 4
     assert "customdata" not in result.figure.data[0]
+    assert len(result.figure.data) == 1
+    assert "xaxis2" not in result.figure.layout
+
+
+def test_bubble_graph_size_legend_can_be_hidden() -> None:
+    data = _input()
+    result = compute_bubble_graph(
+        data,
+        BubbleGraphParams(x_column=0, y_column=1, size_column=2, show_size_legend=False),
+    )
+    assert len(result.figure.data) == 1
+    assert "xaxis2" not in result.figure.layout
+
+
+def test_bubble_graph_size_legend_reference_values() -> None:
+    rows = [
+        ["1", "2", "0", "4"],
+        ["2", "4", "5", "5"],
+        ["3", "6", "5", "6"],
+        ["4", "8", "10", "7"],
+    ]
+    data = _input(rows=rows)
+    result = compute_bubble_graph(data, BubbleGraphParams(x_column=0, y_column=1, size_column=2))
+    legend = result.figure.data[1]
+    assert legend["text"] == ["0", "5", "10"]
+    assert len(legend["marker"]["size"]) == 3
 
 
 def test_bubble_graph_hover_details_numeric() -> None:

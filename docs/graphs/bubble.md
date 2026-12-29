@@ -25,6 +25,7 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `y_column` | `1` | column index in range, distinct from `x_column` | Column used for the y position |
 | `size_column` | `null` | column index in range, distinct, or `null` | Column used for bubble size |
 | `color_column` | `null` | column index in range, distinct, or `null` | Column used for bubble color |
+| `show_size_legend` | `true` | boolean | Show reference bubbles for the size column when a size column is selected |
 | `style` | see below | `BubbleGraphStyle` | Explicit display style |
 
 `BubbleGraphStyle` uses the shared `GraphStyle` fields:
@@ -50,17 +51,28 @@ it also shows that column's value (the category for categorical colors). Negativ
 size values cause the row to be skipped. Rows with missing or non-numeric X or Y
 are skipped and reported in `result.notes`.
 
+When `show_size_legend` is true and a size column is selected, the figure shows
+a size legend in the top-right corner. It uses reference bubbles for the minimum,
+median, and maximum plotted size values (fewer when values repeat), with the
+value below each bubble. The reference bubbles use the same square-root size
+scale and point shape as the data bubbles, and their diameter matches the data
+bubbles that have the same size value. The legend uses `style.color` and does not
+show hover text. The legend has no effect when no size column is selected.
+
 ## Frontend
 
 The frontend `BubbleGraphPanel.tsx` sends explicit params through TanStack Query on
 each save revision and form submit and renders the figure with `PlotlyChart.tsx`.
-Core/style settings persist per table on **Update graph** (ADR 0007).
+It offers x and y column pickers, optional size and color column pickers, a
+**Show size legend** checkbox, and the shared style controls. Core/style settings
+persist per table on **Update graph** (ADR 0007).
 
 ## Validation
 
 - **Unit tests:** `backend/tests/unit/test_bubble_graphs.py` covers column selection,
-  size and color handling, categorical legend entries, point shape, hover details,
-  skipped rows, style application, and validation errors.
+  size and color handling, categorical legend entries, size legend reference
+  bubbles, point shape, hover details, skipped rows, style application, and
+  validation errors.
 - **API tests:** `backend/tests/api/test_bubble_graphs.py` covers defaults and explicit
   param echo, recomputation after cell edits, 422 validation, non-Multiple-variables
   table rejection, 404 for missing tables, and multi-user owner scoping.
@@ -71,6 +83,8 @@ Core/style settings persist per table on **Update graph** (ADR 0007).
 
 - Bubble plots are only available on Multiple variables tables.
 - Size scaling uses a square-root scale between 4 and 50 pixels.
+- The size legend shows up to three reference values (minimum, median, maximum).
+  It uses a hidden inset axis in the top-right corner of the plot.
 - Core/style settings persist per table on **Update graph** (ADR 0007).
 - PNG/SVG/PDF export and per-table saved export defaults are available via the export
   controls and `/graphs/bubble/export`; see `docs/graphs/export.md`.

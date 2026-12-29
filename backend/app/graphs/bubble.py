@@ -12,9 +12,26 @@ from app.graphs.bubble_models import (
     BubbleGraphParams,
     BubbleGraphResult,
 )
-from app.graphs.common import continuous_layout, escape_text, serialize_figure
+from app.graphs.common import continuous_layout, escape_text, format_number, serialize_figure
 from app.graphs.models import GraphInputError
 from app.stats.column_data import cell_at, classify_cell
+
+_BUBBLE_MIN_SIZE = 4.0
+_BUBBLE_MAX_SIZE = 50.0
+_BUBBLE_BASE_SIZE = 6.0
+_BUBBLE_SIZE_RANGE = 34.0
+
+
+def _marker_size(value: float, max_size: float) -> float:
+    scaled = _BUBBLE_BASE_SIZE + _BUBBLE_SIZE_RANGE * math.sqrt(value / max_size)
+    return max(_BUBBLE_MIN_SIZE, min(_BUBBLE_MAX_SIZE, scaled))
+
+
+def _size_legend_values(sizes: list[float]) -> list[float]:
+    unique_sizes = sorted(set(sizes))
+    if len(unique_sizes) <= 3:
+        return unique_sizes
+    return [unique_sizes[0], unique_sizes[len(unique_sizes) // 2], unique_sizes[-1]]
 
 
 def _title(spec: Any, index: int) -> str:
@@ -161,11 +178,12 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
 
     if params.size_column is None:
         marker_sizes = [float(style.point_size) for _ in xs]
+        size_max = 1.0
     else:
-        max_size = max(sizes) if sizes else 1.0
-        if max_size <= 0:
-            max_size = 1.0
-        marker_sizes = [max(4.0, min(50.0, 6.0 + 34.0 * math.sqrt(s / max_size))) for s in sizes]
+        size_max = max(sizes) if sizes else 1.0
+        if size_max <= 0:
+            size_max = 1.0
+        marker_sizes = [_marker_size(size, size_max) for size in sizes]
 
     # Build color
     categorical_colors: dict[str, str] | None = None
@@ -263,7 +281,67 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         if hover_details:
             trace_args["customdata"] = customdata_values
         figure.add_trace(go.Scatter(**trace_args))
+
     layout = continuous_layout(style, showlegend=categorical_colors is not None)
+    if params.size_column is not None and params.show_size_legend:
+        reference_values = _size_legend_values(sizes)
+        reference_sizes = [_marker_size(value, size_max) for value in reference_values]
+        gap = max(14.0, style.font_size)
+        cursor = 0.0
+        centers: list[float] = []
+        for reference_size in reference_sizes:
+            centers.append(cursor + reference_size / 2.0)
+            cursor += reference_size + gap
+        legend_size_title = _title(data.columns[params.size_column], params.size_column)
+        figure.add_trace(
+            go.Scatter(
+                x=centers,
+                y=[0.0] * len(centers),
+                xaxis="x2",
+                yaxis="y2",
+                mode="markers+text",
+                text=[format_number(value) for value in reference_values],
+                textposition="bottom center",
+                textfont={"size": style.font_size},
+                marker={
+                    "size": reference_sizes,
+                    "sizemode": "diameter",
+                    "opacity": 0.5,
+                    "symbol": style.point_shape,
+                    "color": style.color,
+                    "line": {"width": 0.5, "color": "#ffffff"},
+                },
+                showlegend=False,
+                hoverinfo="skip",
+                cliponaxis=False,
+            )
+        )
+        layout["xaxis2"] = {
+            "domain": [0.64, 0.99],
+            "range": [0.0, cursor - gap],
+            "visible": False,
+            "fixedrange": True,
+            "anchor": "y2",
+        }
+        layout["yaxis2"] = {
+            "domain": [0.68, 0.90],
+            "range": [-1.0, 1.0],
+            "visible": False,
+            "fixedrange": True,
+            "anchor": "x2",
+        }
+        layout.setdefault("annotations", []).append(
+            {
+                "text": escape_text(legend_size_title),
+                "xref": "x2 domain",
+                "yref": "y2 domain",
+                "x": 0.5,
+                "y": 1.15,
+                "yanchor": "bottom",
+                "showarrow": False,
+                "font": {"size": style.font_size},
+            }
+        )
     payload = serialize_figure(figure, layout)
     return BubbleGraphResult(
         table_id=data.table_id,
