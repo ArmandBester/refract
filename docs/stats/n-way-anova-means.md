@@ -124,7 +124,8 @@ Covered cases:
   marginal means reported by the N-way ANOVA result.
 - Confidence intervals are plain, not simultaneous, and are not adjusted for
   multiple comparisons. Pairwise and simple-effect comparisons with explicit
-  multiple-comparison adjustment are a separate later slice.
+  multiple-comparison adjustment are in `n-way-anova-comparisons`; see
+  `docs/stats/n-way-anova-comparisons.md`.
 - Empty cells and non-estimable means return unavailable rows with notes; they
   do not fail the request.
 - Ordinary between-subjects ANOVA only. Repeated-measures and mixed models are

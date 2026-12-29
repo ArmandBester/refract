@@ -4442,6 +4442,92 @@ export function computeNWayAnovaMeans(
   return runAnalysisJob<NWayAnovaMeansResult>(tableId, "n-way-anova-means", params);
 }
 
+export type NWayAnovaComparisonAdjustment = "holm";
+export type NWayAnovaComparisonsWeight = "proportional";
+
+export interface NWayAnovaComparisonRequest {
+  margin: number[];
+  by: number[];
+}
+
+export interface NWayAnovaComparisonsParams {
+  response_column: number;
+  factor_columns: number[];
+  requests: NWayAnovaComparisonRequest[];
+  confidence_level: number;
+  weights: NWayAnovaComparisonsWeight;
+  adjustment: NWayAnovaComparisonAdjustment;
+}
+
+export interface NWayAnovaComparisonsFactor {
+  column_index: number;
+  column: string;
+  levels: string[];
+}
+
+export interface NWayAnovaComparison {
+  comparison_index: number;
+  request_index: number;
+  source: string;
+  by_source: string | null;
+  margin: number[];
+  by: number[];
+  margin_level_indices_a: number[];
+  margin_level_indices_b: number[];
+  margin_levels_a: string[];
+  margin_levels_b: string[];
+  by_level_indices: number[];
+  by_levels: string[];
+  available: boolean;
+  estimate: number | null;
+  standard_error: number | null;
+  df: number | null;
+  t_statistic: number | null;
+  p_value: number | null;
+  p_value_adjusted: number | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  note: string | null;
+}
+
+export interface NWayAnovaAdjustmentSummary {
+  method: NWayAnovaComparisonAdjustment;
+  total_comparisons: number;
+  available_comparisons: number;
+  unavailable_comparisons: number;
+  family_count: number;
+  max_family_size: number;
+}
+
+export interface NWayAnovaComparisonsResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: NWayAnovaComparisonsParams;
+  response_column: number;
+  response_title: string;
+  factors: NWayAnovaComparisonsFactor[];
+  n_rows_used: number;
+  n_rows_excluded: number;
+  residual_df: number;
+  residual_ms: number | null;
+  comparisons: NWayAnovaComparison[];
+  adjustment: NWayAnovaAdjustmentSummary;
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeNWayAnovaComparisons(
+  tableId: number | string,
+  params: NWayAnovaComparisonsParams,
+): Promise<NWayAnovaComparisonsResult> {
+  return runAnalysisJob<NWayAnovaComparisonsResult>(
+    tableId,
+    "n-way-anova-comparisons",
+    params,
+  );
+}
+
 export type NonlinearCiMethod = "wald" | "profile";
 
 export type NonlinearRobustMethod = "none" | "rout";

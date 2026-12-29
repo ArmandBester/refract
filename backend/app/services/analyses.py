@@ -145,6 +145,11 @@ from app.stats.multiple_t import (
 )
 from app.stats.multiple_t_models import MultipleTColumn
 from app.stats.n_way_anova import compute_n_way_anova
+from app.stats.n_way_anova_comparisons import (
+    NWayAnovaComparisonsResult,
+    compute_n_way_anova_comparisons,
+)
+from app.stats.n_way_anova_comparisons_models import NWayAnovaComparisonsParams
 from app.stats.n_way_anova_means import (
     NWayAnovaMeansResult,
     compute_n_way_anova_means,
@@ -978,6 +983,13 @@ def n_way_anova_means_table(table: DataTable, params: NWayAnovaMeansParams) -> N
     return compute_n_way_anova_means(table_to_n_way_anova_input(table), params)
 
 
+def n_way_anova_comparisons_table(
+    table: DataTable, params: NWayAnovaComparisonsParams
+) -> NWayAnovaComparisonsResult:
+    """Run pairwise and simple-effect comparisons after N-way ANOVA."""
+    return compute_n_way_anova_comparisons(table_to_n_way_anova_input(table), params)
+
+
 def table_to_repeated_measures_anova_input(
     table: DataTable,
 ) -> RepeatedMeasuresAnovaInput:
@@ -1459,6 +1471,7 @@ __all__ = [
     "nemenyi_table",
     "n_way_anova_table",
     "n_way_anova_means_table",
+    "n_way_anova_comparisons_table",
     "table_to_n_way_anova_input",
     "repeated_measures_anova_table",
     "repeated_measures_simple_effects_table",

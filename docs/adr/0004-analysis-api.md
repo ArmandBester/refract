@@ -1,7 +1,7 @@
 # ADR 0004: On-demand analysis endpoint convention
 
 - **Status:** Accepted
-- **Date:** 2026-12-20 (updated 2026-12-29 for Phase 5 N-way ANOVA adjusted means; earlier update 2026-12-29 for Phase 5 N-way ANOVA; updated 2026-12-27 for Phase 4 ROC curves and Bland-Altman plots and Phase 5 Multiple variables tables with logistic regression and PCA; earlier update 2026-12-23 for Phase 2 one-way ANOVA, Tukey HSD, Games-Howell, Tamhane T2, Dunnett, Kruskal-Wallis, Dunn post-hoc, Friedman, Nemenyi, two-way ANOVA, one-way repeated-measures ANOVA, repeated-measures two-way ANOVA, repeated-measures simple effects, and repeated-measures post-hoc pairwise tests)
+- **Date:** 2026-12-20 (updated 2026-12-29 for Phase 5 N-way ANOVA comparisons; earlier update 2026-12-29 for Phase 5 N-way ANOVA adjusted means; earlier update 2026-12-29 for Phase 5 N-way ANOVA; updated 2026-12-27 for Phase 4 ROC curves and Bland-Altman plots and Phase 5 Multiple variables tables with logistic regression and PCA; earlier update 2026-12-23 for Phase 2 one-way ANOVA, Tukey HSD, Games-Howell, Tamhane T2, Dunnett, Kruskal-Wallis, Dunn post-hoc, Friedman, Nemenyi, two-way ANOVA, one-way repeated-measures ANOVA, repeated-measures two-way ANOVA, repeated-measures simple effects, and repeated-measures post-hoc pairwise tests)
 
 ## Context
 
@@ -36,8 +36,8 @@ to request computed results without moving any statistical logic into TypeScript
   `repeated-measures-mixed-model`, `deming-regression`,
   `compare-slopes-intercepts`, `nonlinear-regression`,
   `nonlinear-model-comparison`, `survival`, `cox`, `parts-of-whole`, `roc`,
-  `bland-altman`, `logistic-regression`, `pca`, `n-way-anova`, and
-  `n-way-anova-means`. Each endpoint
+  `bland-altman`, `logistic-regression`, `pca`, `n-way-anova`,
+  `n-way-anova-means`, and `n-way-anova-comparisons`. Each endpoint
   loads the owner-scoped
   table through its project, converts it to the analysis input snapshot, and calls the
   pure compute function. Missing or unowned tables return 404; analysis input errors
@@ -95,7 +95,11 @@ to request computed results without moving any statistical logic into TypeScript
   squared, residual and total rows, residual normality, and homogeneity. N-way ANOVA
   adjusted means echo factors, margins, rows used/excluded, residual df and residual
   mean square, and one adjusted-mean row per margin level combination with estimate,
-  standard error, df, plain confidence limits, availability, and a note.
+  standard error, df, plain confidence limits, availability, and a note. N-way ANOVA
+  comparisons echo factors, comparison requests, rows used/excluded, residual df and
+  residual mean square, adjustment summary, and one row per pairwise or simple-effect
+  comparison with difference, standard error, df, t, raw and Holm adjusted p-values,
+  plain confidence limits, availability, and a note.
 - **Persistence:** analysis endpoints still compute on demand and do not persist results.
   Slice 57 adds explicit saved analysis snapshots through `/api/tables/{table_id}/saved-analyses`
   and `/api/saved-analyses/{id}` using a table content fingerprint and the same pure compute
@@ -116,9 +120,10 @@ to request computed results without moving any statistical logic into TypeScript
   Bland-Altman graph and analysis panels when the table has exactly one X and one
   Y column. Multiple variables tables render a logistic regression panel where the
   user chooses the outcome, predictors, and reference levels, an N-way ANOVA panel
-  where the user chooses the response, 2 to 5 ordered factors, and alpha, and a PCA
-  panel where the user chooses columns, reported components, and parallel-analysis
-  options. Each panel calls its
+  where the user chooses the response, 2 to 5 ordered factors, and alpha, adjusted
+  means and comparisons panels where the user chooses the response, factors, margins,
+  and comparison requests, and a PCA panel where the user chooses columns, reported
+  components, and parallel-analysis options. Each panel calls its
   endpoint through TanStack Query after
   each successful save revision and when the user submits explicit analysis options.
   The frontend only renders returned values; it never computes statistics.
@@ -139,7 +144,10 @@ to request computed results without moving any statistical logic into TypeScript
   categorical columns. N-way ANOVA runs on `multiple_variables` tables with 2 to 5
   ordered factor columns, all interactions, Type I sequential sums of squares, and
   partial eta squared. N-way ANOVA adjusted means use proportional weights and plain
-  confidence intervals, and report non-estimable means as unavailable rows. PCA runs
+  confidence intervals, and report non-estimable means as unavailable rows. N-way
+  ANOVA comparisons report pairwise and simple-effect comparisons with Holm adjustment
+  within each by group, plain confidence intervals, and unavailable rows for
+  non-estimable contrasts. PCA runs
   on `multiple_variables` tables with correlation PCA,
   reports Kaiser and Horn parallel-analysis retention side by side, and uses the raw
   score plus unit-loading distance biplot.

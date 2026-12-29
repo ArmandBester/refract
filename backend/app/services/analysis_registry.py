@@ -27,6 +27,7 @@ from app.stats.kruskal_wallis import KruskalWallisParams
 from app.stats.logistic_regression_models import LogisticRegressionParams
 from app.stats.multiple_linear_regression_models import MultipleLinearRegressionParams
 from app.stats.multiple_t import MultipleTParams
+from app.stats.n_way_anova_comparisons_models import NWayAnovaComparisonsParams
 from app.stats.n_way_anova_means_models import NWayAnovaMeansParams
 from app.stats.n_way_anova_models import NWayAnovaParams
 from app.stats.nemenyi import NemenyiParams
@@ -164,6 +165,12 @@ ANALYSIS_SPECS: dict[str, AnalysisSpec] = {
         "N-way ANOVA adjusted means",
         NWayAnovaMeansParams,
         analysis_service.n_way_anova_means_table,
+    ),
+    "n-way-anova-comparisons": AnalysisSpec(
+        "n-way-anova-comparisons",
+        "N-way ANOVA comparisons",
+        NWayAnovaComparisonsParams,
+        analysis_service.n_way_anova_comparisons_table,
     ),
     "repeated-measures-anova": AnalysisSpec(
         "repeated-measures-anova",

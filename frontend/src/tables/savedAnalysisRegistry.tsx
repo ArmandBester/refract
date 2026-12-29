@@ -18,6 +18,7 @@ import type {
   KruskalWallisResult,
   MultipleLinearRegressionResult,
   MultipleTResult,
+  NWayAnovaComparisonsResult,
   NWayAnovaMeansResult,
   NWayAnovaResult,
   NemenyiResult,
@@ -61,6 +62,7 @@ import HolmSidakResultView from "./HolmSidakResultView";
 import KruskalWallisResultView from "./KruskalWallisResultView";
 import MultipleLinearRegressionResultView from "./MultipleLinearRegressionResultView";
 import MultipleTTestResultView from "./MultipleTTestResultView";
+import NAwayAnovaComparisonsResultView from "./NAwayAnovaComparisonsResultView";
 import NAwayAnovaMeansResultView from "./NAwayAnovaMeansResultView";
 import NAwayAnovaResultView from "./NAwayAnovaResultView";
 import NemenyiResultView from "./NemenyiResultView";
@@ -124,6 +126,9 @@ const VIEWS: Record<string, (result: unknown) => ReactNode> = {
   "n-way-anova": (result) => <NAwayAnovaResultView result={result as NWayAnovaResult} />,
   "n-way-anova-means": (result) => (
     <NAwayAnovaMeansResultView result={result as NWayAnovaMeansResult} />
+  ),
+  "n-way-anova-comparisons": (result) => (
+    <NAwayAnovaComparisonsResultView result={result as NWayAnovaComparisonsResult} />
   ),
   "repeated-measures-anova": (result) => (
     <RepeatedMeasuresAnovaResultView result={result as RepeatedMeasuresAnovaResult} />

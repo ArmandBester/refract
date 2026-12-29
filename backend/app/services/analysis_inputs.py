@@ -99,7 +99,7 @@ def analysis_input_fingerprint(
             indices = list(selected)
             columns = [columns[index] for index in indices]
             rows = [[row[index] if index < len(row) else None for index in indices] for row in rows]
-    if analysis_key in {"n-way-anova", "n-way-anova-means"}:
+    if analysis_key in {"n-way-anova", "n-way-anova-means", "n-way-anova-comparisons"}:
         response = params.get("response_column")
         factors = params.get("factor_columns")
         if (

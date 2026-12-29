@@ -22,6 +22,7 @@ EXPECTED_KEYS = {
     "two-way-anova",
     "n-way-anova",
     "n-way-anova-means",
+    "n-way-anova-comparisons",
     "repeated-measures-anova",
     "repeated-measures-two-way-anova",
     "repeated-measures-simple-effects",
@@ -162,7 +163,7 @@ def test_input_fingerprint_ignores_unselected_columns_for_n_way_anova() -> None:
         rows=[["1", "a", "b", "5"], ["2", "a", "b", "6"]],
     )
     params = {"response_column": 0, "factor_columns": [1, 2], "margins": [[0], [0, 1]]}
-    for analysis_key in ("n-way-anova", "n-way-anova-means"):
+    for analysis_key in ("n-way-anova", "n-way-anova-means", "n-way-anova-comparisons"):
         original = input_fingerprint(table, analysis_key, params)
 
         table.rows[0][3] = "500"

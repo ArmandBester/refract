@@ -172,6 +172,9 @@ jobs and receive progress and results over Server-Sent Events. Defaults are
 - [docs/stats/n-way-anova-means.md](docs/stats/n-way-anova-means.md) — model-adjusted
   means after N-way ANOVA with proportional weights, plain confidence intervals, and
   R `emmeans` validation.
+- [docs/stats/n-way-anova-comparisons.md](docs/stats/n-way-anova-comparisons.md) —
+  pairwise and simple-effect comparisons after N-way ANOVA with Holm adjustment within
+  each by group, plain confidence intervals, and R `emmeans` validation.
 - [docs/stats/repeated-measures-anova.md](docs/stats/repeated-measures-anova.md) —
   one-way repeated-measures ANOVA for Grouped tables, Mauchly, Greenhouse-Geisser,
   and Huynh-Feldt sphericity diagnostics, formulas, and R validation.

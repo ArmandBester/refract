@@ -98,8 +98,9 @@ Covered cases:
   `factor_columns`; the frontend exposes the order with move controls.
 - Type II and Type III sums of squares are not available in this slice.
 - Partial eta squared is reported for each effect. Model-adjusted means with
-  confidence intervals are in the separate `n-way-anova-means` analysis. Post-hoc
-  comparisons are not included.
+  confidence intervals are in the separate `n-way-anova-means` analysis. Pairwise
+  and simple-effect comparisons with Holm adjustment are in the separate
+  `n-way-anova-comparisons` analysis.
 
 ### Missing data and empty cells
 
@@ -115,7 +116,8 @@ Covered cases:
 ### Other limits
 
 - Model-adjusted means are computed by `n-way-anova-means`. See
-  `docs/stats/n-way-anova-means.md`.
+  `docs/stats/n-way-anova-means.md`. Pairwise and simple-effect comparisons are
+  computed by `n-way-anova-comparisons`. See `docs/stats/n-way-anova-comparisons.md`.
 - Ordinary between-subjects ANOVA only. Repeated-measures and mixed models are
   separate analyses.
 - Each factor must have at least two levels. At least one complete row is required.
