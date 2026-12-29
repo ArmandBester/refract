@@ -2774,3 +2774,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Stale shared-loader exemptions guard. Extended `scripts/check_golden_shared_loaders.py` so each `EXEMPTIONS` entry must match a detected direct read, and stale entries fail the guard. Added a focused guard test. Unit tests and both guards passed.
 
 - Slice: Missing or empty golden test set guard. Extended both golden guards to fail early with a clear message when the golden directory is missing or has no `test_*.py` files. Added focused tests for both guards. Unit tests and both guards passed.
+
+- Slice: Full golden regeneration change check. Updated `scripts/check_golden.sh` to fail when any golden fixture file changes after regeneration, not only `expected.json`. This catches generated files such as `parallel_normals.json`. Shell syntax check, path check, and both guards passed.
