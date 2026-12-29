@@ -4700,6 +4700,8 @@ export type BubbleColorPalette =
   | "magma"
   | "cividis"
   | "blues";
+export type BubbleLabelSource = "none" | "column" | "row" | "case";
+export type BubbleLabelPosition = "above" | "right" | "below" | "left";
 
 export interface BubbleGraphParams {
   x_column: number;
@@ -4711,6 +4713,9 @@ export interface BubbleGraphParams {
   color_min: number | null;
   color_max: number | null;
   colorbar_title: string;
+  label_source: BubbleLabelSource;
+  label_column: number | null;
+  label_position: BubbleLabelPosition;
   style: BubbleGraphStyle;
 }
 

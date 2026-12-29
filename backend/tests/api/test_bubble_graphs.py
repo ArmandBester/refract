@@ -58,6 +58,9 @@ def test_bubble_graph_defaults(app_factory) -> None:
         assert result["params"]["color_min"] is None
         assert result["params"]["color_max"] is None
         assert result["params"]["colorbar_title"] == ""
+        assert result["params"]["label_source"] == "none"
+        assert result["params"]["label_column"] is None
+        assert result["params"]["label_position"] == "above"
         assert len(result["figure"]["data"]) == 1
         assert result["figure"]["data"][0]["mode"] == "markers"
         assert result["notes"] == []
@@ -126,6 +129,9 @@ def test_bubble_graph_settings_export_and_roundtrip(app_factory, monkeypatch) ->
             "color_min": 0,
             "color_max": 100,
             "colorbar_title": "Signal",
+            "label_source": "row",
+            "label_column": None,
+            "label_position": "left",
             "style": {
                 "color": "#aa3300",
                 "background_color": "#fafafa",

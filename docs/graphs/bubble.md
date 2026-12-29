@@ -30,6 +30,9 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `color_min` | `null` | finite number; set with `color_max` | Minimum value of a fixed color scale; leave both `null` for automatic |
 | `color_max` | `null` | finite number above `color_min`; set with `color_min` | Maximum value of a fixed color scale; leave both `null` for automatic |
 | `colorbar_title` | `""` | max 200 characters | Colorbar title; empty uses the color column name |
+| `label_source` | `"none"` | `none`, `column`, `row`, `case` | Point label source: none, a table column, row number, or `Case N` |
+| `label_column` | `null` | column index, distinct, required when `label_source = "column"` | Column used for point labels |
+| `label_position` | `"above"` | `above`, `right`, `below`, `left` | Placement of point labels around each bubble |
 | `style` | see below | `BubbleGraphStyle` | Explicit display style |
 
 `BubbleGraphStyle` uses the shared `GraphStyle` fields:
@@ -59,6 +62,12 @@ value (the category for categorical colors). Negative size values cause the row 
 be skipped. Rows with missing or non-numeric X or Y are skipped and reported in
 `result.notes`.
 
+When `label_source` is `column`, each plotted bubble gets that row's label column
+text; blank or missing labels are left off the plot and reported in `result.notes`.
+`row` shows the 1-based source row number, and `case` shows `Case N`. The
+`label_position` choice moves all labels above, right of, below, or left of their
+bubble. `label_column` must be `null` unless `label_source` is `column`.
+
 When `show_size_legend` is true and a size column is selected, the figure shows
 a size legend in the top-right corner. It uses reference bubbles for the minimum,
 median, and maximum plotted size values (fewer when values repeat), with the
@@ -75,15 +84,17 @@ The frontend `BubbleGraphPanel.tsx` sends explicit params through TanStack Query
 each save revision and form submit and renders the figure with `PlotlyChart.tsx`.
 It offers x and y column pickers, optional size and color column pickers, a
 **Show size legend** checkbox, color palette, optional color minimum and maximum,
-a colorbar title field, and the shared style controls. Core/style
+a colorbar title field, point label source, label column and placement controls,
+and the shared style controls. Core/style
 settings persist per table on **Update graph** (ADR 0007).
 
 ## Validation
 
 - **Unit tests:** `backend/tests/unit/test_bubble_graphs.py` covers column selection,
-  size and color handling, color palette, fixed range, colorbar title,
-  categorical legend entries, size legend reference bubbles, point shape, hover
-  details, skipped rows, style application, and validation errors.
+  size and color handling, color palette, fixed range, colorbar title, point
+  labels from a column, row numbers, and case labels, categorical legend entries,
+  size legend reference bubbles, point shape, hover details, skipped rows, style
+  application, and validation errors.
 - **API tests:** `backend/tests/api/test_bubble_graphs.py` covers defaults and explicit
   param echo, recomputation after cell edits, 422 validation, non-Multiple-variables
   table rejection, 404 for missing tables, and multi-user owner scoping.

@@ -10,6 +10,8 @@ import {
   saveBubbleGraphSettings,
   type BubbleColorPalette,
   type BubbleGraphParams,
+  type BubbleLabelPosition,
+  type BubbleLabelSource,
   type ColumnSpec,
 } from "../api/client";
 import {
@@ -33,6 +35,9 @@ const DEFAULT_PARAMS: BubbleGraphParams = {
   color_min: null,
   color_max: null,
   colorbar_title: "",
+  label_source: "none",
+  label_column: null,
+  label_position: "above",
   style: DEFAULT_BUBBLE_STYLE,
 };
 
@@ -143,6 +148,17 @@ function BubbleGraphPanelContent({
   const [colorbarTitle, setColorbarTitle] = useState<string>(
     initialParams?.colorbar_title ?? "",
   );
+  const [labelSource, setLabelSource] = useState<BubbleLabelSource>(
+    initialParams?.label_source ?? "none",
+  );
+  const [labelColumn, setLabelColumn] = useState<string>(
+    initialParams?.label_column === null || initialParams?.label_column === undefined
+      ? ""
+      : String(initialParams.label_column),
+  );
+  const [labelPosition, setLabelPosition] = useState<BubbleLabelPosition>(
+    initialParams?.label_position ?? "above",
+  );
   const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
     styleToDraft(initialParams?.style ?? DEFAULT_BUBBLE_STYLE),
   );
@@ -201,6 +217,28 @@ function BubbleGraphPanelContent({
       }
       color = parsed;
     }
+    let labelColumnIndex: number | null = null;
+    if (labelSource === "column") {
+      if (labelColumn === "") {
+        setFormError("Choose a label column.");
+        return;
+      }
+      const parsedLabel = Number(labelColumn);
+      if (!Number.isInteger(parsedLabel) || parsedLabel < 0 || parsedLabel >= columns.length) {
+        setFormError("Choose a valid label column.");
+        return;
+      }
+      if (
+        parsedLabel === x ||
+        parsedLabel === y ||
+        parsedLabel === size ||
+        parsedLabel === color
+      ) {
+        setFormError("Label column must differ from the other columns.");
+        return;
+      }
+      labelColumnIndex = parsedLabel;
+    }
     let min: number | null = null;
     let max: number | null = null;
     const hasMin = colorMin.trim() !== "";
@@ -238,6 +276,9 @@ function BubbleGraphPanelContent({
       color_min: min,
       color_max: max,
       colorbar_title: colorbarTitle,
+      label_source: labelSource,
+      label_column: labelColumnIndex,
+      label_position: labelPosition,
       style: parsedStyle.style,
     };
     setFormError(null);
@@ -285,6 +326,13 @@ function BubbleGraphPanelContent({
             defaults.color_max === null ? "" : String(defaults.color_max),
           );
           setColorbarTitle(defaults.colorbar_title);
+          setLabelSource(defaults.label_source);
+          setLabelColumn(
+            defaults.label_column === null
+              ? ""
+              : String(defaults.label_column),
+          );
+          setLabelPosition(defaults.label_position);
           setStyleDraft(styleToDraft(defaults.style));
         }
         setApplied(defaults);
@@ -313,7 +361,8 @@ function BubbleGraphPanelContent({
             Built on the server from selected table columns. X and Y set position,
             an optional column sets bubble size, and an optional column sets color.
             Hover shows X, Y, and any selected size and color values. When a size
-            column is selected, a size legend shows reference bubble values.
+            column is selected, a size legend shows reference bubble values. Point
+            labels can come from a text column, the row number, or a case label.
             Rows with missing or non-numeric X or Y are skipped.
           </p>
         </div>
@@ -428,6 +477,52 @@ function BubbleGraphPanelContent({
               placeholder="Use column name"
               onChange={(event) => setColorbarTitle(event.target.value)}
             />
+          </div>
+        </div>
+
+        <div className="table-form-row descriptive-controls">
+          <div>
+            <label htmlFor="bubble-label-source">Point labels</label>
+            <select
+              id="bubble-label-source"
+              value={labelSource}
+              onChange={(event) =>
+                setLabelSource(event.target.value as BubbleLabelSource)
+              }
+            >
+              <option value="none">None</option>
+              <option value="column">Text column</option>
+              <option value="row">Row number</option>
+              <option value="case">Case label</option>
+            </select>
+          </div>
+          {labelSource === "column" && (
+            <div>
+              <label htmlFor="bubble-label-column">Label column</label>
+              <select
+                id="bubble-label-column"
+                value={labelColumn}
+                onChange={(event) => setLabelColumn(event.target.value)}
+              >
+                <option value="">Choose column…</option>
+                {columns.map((_column, index) => columnOption(index))}
+              </select>
+            </div>
+          )}
+          <div>
+            <label htmlFor="bubble-label-position">Label placement</label>
+            <select
+              id="bubble-label-position"
+              value={labelPosition}
+              onChange={(event) =>
+                setLabelPosition(event.target.value as BubbleLabelPosition)
+              }
+            >
+              <option value="above">Above</option>
+              <option value="right">Right</option>
+              <option value="below">Below</option>
+              <option value="left">Left</option>
+            </select>
           </div>
         </div>
 

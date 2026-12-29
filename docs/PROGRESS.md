@@ -2806,3 +2806,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Bubble plot color scale controls. Added explicit color palette, automatic or fixed color range, and colorbar title parameters with validation, backend tests, frontend controls, and docs. Ruff, formatting, mypy, bubble tests, and frontend lint/build passed.
 
 - Review: Simplified bubble color range. Removed the separate range mode; both bounds set means fixed, both null means automatic. Updated frontend, tests, and docs.
+
+- Slice: Bubble plot point labels. Added explicit label_source, label_column, and label_position parameters with validation, backend tests, frontend controls, and docs. Labels can use a text column, row number, or case label and sit above, right, below, or left of bubbles.

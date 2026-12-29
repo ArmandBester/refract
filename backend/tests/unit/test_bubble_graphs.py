@@ -168,6 +168,17 @@ def test_bubble_graph_validation() -> None:
         BubbleGraphParams(color_palette="rainbow")
     with pytest.raises(ValidationError):
         BubbleGraphParams(colorbar_title="x" * 201)
+    with pytest.raises(ValidationError, match="require label_column"):
+        BubbleGraphParams(label_source="column")
+    with pytest.raises(ValidationError, match="only used when"):
+        BubbleGraphParams(label_column=2)
+    with pytest.raises(ValidationError, match="must be distinct"):
+        BubbleGraphParams(label_source="column", label_column=0)
+    with pytest.raises(GraphInputError, match="Label column index 99 is out of range"):
+        compute_bubble_graph(
+            _input(),
+            BubbleGraphParams(label_source="column", label_column=99),
+        )
 
 
 def test_bubble_graph_empty_result() -> None:
@@ -226,6 +237,88 @@ def test_bubble_graph_size_legend_with_numeric_color() -> None:
     assert result.figure.layout["xaxis"]["domain"] == [0.18, 1.0]
     assert result.figure.layout["xaxis2"]["domain"] == [0.0, 0.16]
     assert result.figure.layout["yaxis2"]["domain"] == [0.62, 0.95]
+
+
+def test_bubble_graph_labels_from_column() -> None:
+    columns = [
+        GraphColumnSpec(title="X", role="value", group=None),
+        GraphColumnSpec(title="Y", role="value", group=None),
+        GraphColumnSpec(title="Size", role="value", group=None),
+        GraphColumnSpec(title="Color", role="value", group=None),
+        GraphColumnSpec(title="Label", role="value", group=None),
+    ]
+    rows = [
+        ["1", "2", "3", "4", "<A>"],
+        ["2", "4", "6", "5", ""],
+        ["3", "6", "9", "6", "C"],
+    ]
+    data = _input(rows=rows, columns=columns)
+    result = compute_bubble_graph(
+        data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            size_column=2,
+            color_column=3,
+            label_source="column",
+            label_column=4,
+            label_position="right",
+        ),
+    )
+    trace = result.figure.data[0]
+    assert trace["mode"] == "markers+text"
+    assert trace["text"] == ["&lt;A&gt;", "", "C"]
+    assert trace["textposition"] == "middle right"
+    assert trace["textfont"] == {"size": 14.0}
+    assert trace["cliponaxis"] is False
+    assert any("1 bubble(s) have no label" in note for note in result.notes)
+
+
+def test_bubble_graph_labels_follow_categorical_color_traces() -> None:
+    columns = [
+        GraphColumnSpec(title="X", role="value", group=None),
+        GraphColumnSpec(title="Y", role="value", group=None),
+        GraphColumnSpec(title="Color", role="value", group=None),
+        GraphColumnSpec(title="Label", role="value", group=None),
+    ]
+    rows = [
+        ["1", "2", "red", "A"],
+        ["2", "4", "blue", "B"],
+        ["3", "6", "red", "C"],
+    ]
+    data = _input(rows=rows, columns=columns)
+    result = compute_bubble_graph(
+        data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            color_column=2,
+            label_source="column",
+            label_column=3,
+        ),
+    )
+    traces = {trace["name"]: trace for trace in result.figure.data}
+    assert traces["red"]["mode"] == "markers+text"
+    assert traces["red"]["text"] == ["A", "C"]
+    assert traces["blue"]["text"] == ["B"]
+    assert traces["red"]["textposition"] == "top center"
+
+
+def test_bubble_graph_row_and_case_labels_keep_source_row_numbers() -> None:
+    rows = [
+        ["1", "2", "3", "4"],
+        [None, "4", "6", "5"],
+        ["3", "6", "9", "6"],
+    ]
+    data = _input(rows=rows)
+    row_result = compute_bubble_graph(
+        data, BubbleGraphParams(x_column=0, y_column=1, label_source="row")
+    )
+    assert row_result.figure.data[0]["text"] == ["1", "3"]
+    case_result = compute_bubble_graph(
+        data, BubbleGraphParams(x_column=0, y_column=1, label_source="case")
+    )
+    assert case_result.figure.data[0]["text"] == ["Case 1", "Case 3"]
 
 
 def test_bubble_graph_hover_details_numeric() -> None:

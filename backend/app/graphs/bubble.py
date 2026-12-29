@@ -28,6 +28,12 @@ _COLORSCALES = {
     "cividis": "Cividis",
     "blues": "Blues",
 }
+_TEXT_POSITIONS = {
+    "above": "top center",
+    "right": "middle right",
+    "below": "bottom center",
+    "left": "middle left",
+}
 
 
 def _marker_size(value: float, max_size: float) -> float:
@@ -73,6 +79,10 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         params.color_column < 0 or params.color_column >= n_cols
     ):
         raise GraphInputError(f"Color column index {params.color_column} is out of range.")
+    if params.label_column is not None and (
+        params.label_column < 0 or params.label_column >= n_cols
+    ):
+        raise GraphInputError(f"Label column index {params.label_column} is out of range.")
 
     x_index = params.x_column
     y_index = params.y_column
@@ -86,6 +96,9 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
     colors_categorical: list[str] = []
     color_is_numeric = False
     color_categories: list[str] = []
+    labels_enabled = params.label_source != "none"
+    labels: list[str] = []
+    missing_labels = 0
     missing = 0
     non_numeric = 0
     invalid_size = 0
@@ -104,7 +117,7 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                 numeric_count += 1
         color_is_numeric = sample_count > 0 and numeric_count == sample_count
 
-    for row in data.rows:
+    for row_number, row in enumerate(data.rows, start=1):
         x_kind, x_value = _parse_value(cell_at(row, x_index))
         y_kind, y_value = _parse_value(cell_at(row, y_index))
         if x_value is None or y_value is None:
@@ -144,6 +157,19 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
             else:
                 color_value_categorical = str(raw_color).strip()
 
+        if labels_enabled:
+            if params.label_source == "column":
+                assert params.label_column is not None
+                raw_label = cell_at(row, params.label_column)
+                label_text = "" if raw_label is None else str(raw_label).strip()
+                if not label_text:
+                    missing_labels += 1
+                labels.append(escape_text(label_text))
+            elif params.label_source == "row":
+                labels.append(str(row_number))
+            else:
+                labels.append(f"Case {row_number}")
+
         xs.append(x_value)
         ys.append(y_value)
         sizes.append(size_value)
@@ -163,6 +189,8 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         )
     if invalid_size:
         notes.append(f"{invalid_size} row(s) were skipped because of negative size values.")
+    if missing_labels:
+        notes.append(f"{missing_labels} bubble(s) have no label.")
 
     style = params.style
     figure = go.Figure()
@@ -256,6 +284,16 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
             customdata_values[point_index].append(detail_value)
     hovertemplate = "<br>".join(hover_lines) + "<extra></extra>"
 
+    label_options: dict[str, Any] = {}
+    if labels_enabled:
+        label_options = {
+            "mode": "markers+text",
+            "text": labels,
+            "textposition": _TEXT_POSITIONS[params.label_position],
+            "textfont": {"size": style.font_size},
+            "cliponaxis": False,
+        }
+
     if categorical_colors is not None:
         for category, color in categorical_colors.items():
             indices = [i for i, value in enumerate(colors_categorical) if value == category]
@@ -273,6 +311,12 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
             }
             if hover_details:
                 trace_args["customdata"] = [customdata_values[i] for i in indices]
+            if labels_enabled:
+                trace_args["mode"] = label_options["mode"]
+                trace_args["text"] = [labels[i] for i in indices]
+                trace_args["textposition"] = label_options["textposition"]
+                trace_args["textfont"] = label_options["textfont"]
+                trace_args["cliponaxis"] = False
             figure.add_trace(go.Scatter(**trace_args))
     else:
         marker = {**base_marker, "size": marker_sizes, "color": marker_color}
@@ -294,6 +338,7 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         }
         if hover_details:
             trace_args["customdata"] = customdata_values
+        trace_args.update(label_options)
         figure.add_trace(go.Scatter(**trace_args))
 
     layout = continuous_layout(style, showlegend=categorical_colors is not None)

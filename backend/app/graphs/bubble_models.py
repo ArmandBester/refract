@@ -29,6 +29,9 @@ class BubbleGraphParams(BaseModel):
     color_min: float | None = None
     color_max: float | None = None
     colorbar_title: str = Field(default="", max_length=200)
+    label_source: Literal["none", "column", "row", "case"] = "none"
+    label_column: int | None = Field(default=None, ge=0)
+    label_position: Literal["above", "right", "below", "left"] = "above"
     style: BubbleGraphStyle = Field(default_factory=BubbleGraphStyle)
 
     @model_validator(mode="after")
@@ -38,8 +41,19 @@ class BubbleGraphParams(BaseModel):
             indices.append(self.size_column)
         if self.color_column is not None:
             indices.append(self.color_column)
+        if self.label_column is not None:
+            indices.append(self.label_column)
         if len(set(indices)) != len(indices):
             raise ValueError("Bubble plot columns must be distinct.")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_label_column(self) -> BubbleGraphParams:
+        if self.label_source == "column":
+            if self.label_column is None:
+                raise ValueError("Column labels require label_column.")
+        elif self.label_column is not None:
+            raise ValueError("label_column is only used when label_source is 'column'.")
         return self
 
     @model_validator(mode="after")
