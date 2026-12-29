@@ -32,7 +32,7 @@ _TEXT_POSITIONS = {
     "left": "middle left",
 }
 _TEXT_POSITION_ORDER = ("above", "right", "below", "left")
-_TOP_SIZE_LEGEND_COLOR_LEGEND_SHIFT = 0.15
+_CATEGORY_LEGEND_CLEARANCE = 0.15
 
 
 def _marker_size(
@@ -530,9 +530,11 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                 "fixedrange": True,
                 "anchor": "x2",
             }
-        y_bottom = 0.62 if corner.startswith("top_") else 0.05
-        if categorical_colors is not None and corner.startswith("top_"):
-            y_bottom -= _TOP_SIZE_LEGEND_COLOR_LEGEND_SHIFT
+        y_bottom = 0.05
+        if corner.startswith("top_"):
+            y_bottom = 0.62
+            if categorical_colors is not None:
+                y_bottom -= _CATEGORY_LEGEND_CLEARANCE
         layout["yaxis2"] = {
             "domain": [y_bottom, y_bottom + 0.33],
             "range": [-1.0, 1.0],
