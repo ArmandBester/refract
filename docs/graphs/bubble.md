@@ -84,9 +84,9 @@ persist per table on **Update graph** (ADR 0007).
 - Bubble plots are only available on Multiple variables tables.
 - Size scaling uses a square-root scale between 4 and 50 pixels.
 - The size legend shows up to three reference values (minimum, median, maximum).
-  It is a second legend in the top-right corner of the plot, with one entry per
-  reference value. Each entry uses the same marker size, shape, and color as the
-  data bubbles.
+  It uses a hidden inset axis in the right margin of the plot, with reference
+  bubbles sized on the same square-root scale as the data bubbles. The main plot
+  is narrowed to leave room for it.
 - Core/style settings persist per table on **Update graph** (ADR 0007).
 - PNG/SVG/PDF export and per-table saved export defaults are available via the export
   controls and `/graphs/bubble/export`; see `docs/graphs/export.md`.
