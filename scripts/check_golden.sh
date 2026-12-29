@@ -22,7 +22,7 @@ for generator in "${generators[@]}"; do
   Rscript "$generator"
 done
 
-golden_changes="$(git status --porcelain -- ':(glob)backend/tests/golden/**')"
+golden_changes="$(git status --porcelain -- backend/tests/golden)"
 if [[ -n "$golden_changes" ]]; then
   echo "Golden fixture files changed:" >&2
   echo "$golden_changes" >&2
