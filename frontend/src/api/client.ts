@@ -4711,6 +4711,9 @@ export interface BubbleGraphParams {
   show_size_legend: boolean;
   bubble_min_size: number;
   bubble_max_size: number;
+  bubble_opacity: number;
+  bubble_outline_color: string;
+  bubble_outline_width: number;
   size_range_min: number | null;
   size_range_max: number | null;
   color_palette: BubbleColorPalette;

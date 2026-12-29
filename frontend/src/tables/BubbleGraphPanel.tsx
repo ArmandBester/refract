@@ -17,6 +17,7 @@ import {
 import {
   DEFAULT_BUBBLE_STYLE,
   errorMessage,
+  isValidHexColor,
   parseGraphStyleDraft,
   styleToDraft,
   type GraphStyleDraft,
@@ -33,6 +34,9 @@ const DEFAULT_PARAMS: BubbleGraphParams = {
   show_size_legend: true,
   bubble_min_size: 4,
   bubble_max_size: 50,
+  bubble_opacity: 0.7,
+  bubble_outline_color: "#ffffff",
+  bubble_outline_width: 0.5,
   size_range_min: null,
   size_range_max: null,
   color_palette: "viridis",
@@ -141,6 +145,15 @@ function BubbleGraphPanelContent({
   );
   const [bubbleMaxSize, setBubbleMaxSize] = useState<string>(
     String(initialParams?.bubble_max_size ?? 50),
+  );
+  const [bubbleOpacity, setBubbleOpacity] = useState<string>(
+    String(initialParams?.bubble_opacity ?? 0.7),
+  );
+  const [bubbleOutlineColor, setBubbleOutlineColor] = useState<string>(
+    initialParams?.bubble_outline_color ?? "#ffffff",
+  );
+  const [bubbleOutlineWidth, setBubbleOutlineWidth] = useState<string>(
+    String(initialParams?.bubble_outline_width ?? 0.5),
   );
   const [sizeRangeMin, setSizeRangeMin] = useState<string>(
     initialParams?.size_range_min === null || initialParams?.size_range_min === undefined
@@ -261,6 +274,30 @@ function BubbleGraphPanelContent({
       setFormError("Minimum bubble size must be less than maximum.");
       return;
     }
+    const parsedOpacity = Number(bubbleOpacity);
+    if (
+      bubbleOpacity.trim() === "" ||
+      !Number.isFinite(parsedOpacity) ||
+      parsedOpacity < 0 ||
+      parsedOpacity > 1
+    ) {
+      setFormError("Enter a bubble opacity from 0 to 1.");
+      return;
+    }
+    if (!isValidHexColor(bubbleOutlineColor)) {
+      setFormError("Enter a six-digit hex outline color.");
+      return;
+    }
+    const parsedOutlineWidth = Number(bubbleOutlineWidth);
+    if (
+      bubbleOutlineWidth.trim() === "" ||
+      !Number.isFinite(parsedOutlineWidth) ||
+      parsedOutlineWidth < 0 ||
+      parsedOutlineWidth > 10
+    ) {
+      setFormError("Enter an outline width from 0 to 10.");
+      return;
+    }
     let sizeMin: number | null = null;
     let sizeMax: number | null = null;
     const hasSizeMin = sizeRangeMin.trim() !== "";
@@ -344,6 +381,9 @@ function BubbleGraphPanelContent({
       show_size_legend: showSizeLegend,
       bubble_min_size: parsedBubbleMin,
       bubble_max_size: parsedBubbleMax,
+      bubble_opacity: parsedOpacity,
+      bubble_outline_color: bubbleOutlineColor,
+      bubble_outline_width: parsedOutlineWidth,
       size_range_min: sizeMin,
       size_range_max: sizeMax,
       color_palette: colorPalette,
@@ -394,6 +434,9 @@ function BubbleGraphPanelContent({
           setShowSizeLegend(defaults.show_size_legend);
           setBubbleMinSize(String(defaults.bubble_min_size));
           setBubbleMaxSize(String(defaults.bubble_max_size));
+          setBubbleOpacity(String(defaults.bubble_opacity));
+          setBubbleOutlineColor(defaults.bubble_outline_color);
+          setBubbleOutlineWidth(String(defaults.bubble_outline_width));
           setSizeRangeMin(
             defaults.size_range_min === null ? "" : String(defaults.size_range_min),
           );
@@ -445,7 +488,8 @@ function BubbleGraphPanelContent({
             Hover shows X, Y, and any selected size and color values. When a size
             column is selected, a size legend shows reference bubble values. Size
             controls set the bubble diameter range and the data range used to scale
-            it. Rows with zero size are skipped. Point labels can come from a text
+            it. Opacity and outline controls help separate overlapping bubbles. Rows
+            with zero size are skipped. Point labels can come from a text
             column, the row number, or a case label. Rows with missing or
             non-numeric X or Y are skipped.
           </p>
@@ -559,6 +603,60 @@ function BubbleGraphPanelContent({
               value={sizeRangeMax}
               placeholder="Automatic"
               onChange={(event) => setSizeRangeMax(event.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="table-form-row descriptive-controls">
+          <div>
+            <label htmlFor="bubble-opacity">Bubble opacity</label>
+            <input
+              id="bubble-opacity"
+              type="number"
+              min="0"
+              max="1"
+              step="any"
+              value={bubbleOpacity}
+              onChange={(event) => setBubbleOpacity(event.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor="bubble-outline-color">Outline color</label>
+            <div className="color-input-row">
+              <input
+                id="bubble-outline-color"
+                type="color"
+                value={
+                  isValidHexColor(bubbleOutlineColor)
+                    ? bubbleOutlineColor
+                    : "#000000"
+                }
+                onChange={(event) =>
+                  setBubbleOutlineColor(event.target.value)
+                }
+              />
+              <input
+                type="text"
+                aria-label="Outline color hex value"
+                value={bubbleOutlineColor}
+                maxLength={7}
+                spellCheck={false}
+                onChange={(event) =>
+                  setBubbleOutlineColor(event.target.value)
+                }
+              />
+            </div>
+          </div>
+          <div>
+            <label htmlFor="bubble-outline-width">Outline width (px)</label>
+            <input
+              id="bubble-outline-width"
+              type="number"
+              min="0"
+              max="10"
+              step="any"
+              value={bubbleOutlineWidth}
+              onChange={(event) => setBubbleOutlineWidth(event.target.value)}
             />
           </div>
         </div>

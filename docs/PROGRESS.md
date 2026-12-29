@@ -2814,3 +2814,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Bubble plot size controls. Added explicit bubble_min_size, bubble_max_size, size_range_min, and size_range_max with validation, zero-size row skipping with notes, updated sizing math, frontend controls, backend tests, and docs.
 
 - Review: Simplified bubble size scale by removing unreachable zero/range guards and documenting that size controls apply only with a size column.
+
+- Slice: Bubble plot opacity and outline controls. Added explicit bubble_opacity, bubble_outline_color, and bubble_outline_width parameters for data and size legend bubbles, frontend controls and validation, backend tests, and docs.

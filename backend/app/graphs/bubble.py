@@ -279,9 +279,12 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
 
     base_marker: dict[str, Any] = {
         "sizemode": "diameter",
-        "opacity": 0.7,
+        "opacity": params.bubble_opacity,
         "symbol": style.point_shape,
-        "line": {"width": 0.5, "color": "#ffffff"},
+        "line": {
+            "width": params.bubble_outline_width,
+            "color": params.bubble_outline_color,
+        },
     }
     hover_details: list[tuple[str, list[Any], bool]] = []
     if params.size_column is not None:
@@ -396,10 +399,13 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                 marker={
                     "size": reference_sizes,
                     "sizemode": "diameter",
-                    "opacity": 0.5,
+                    "opacity": params.bubble_opacity,
                     "symbol": style.point_shape,
                     "color": style.color,
-                    "line": {"width": 0.5, "color": "#ffffff"},
+                    "line": {
+                        "width": params.bubble_outline_width,
+                        "color": params.bubble_outline_color,
+                    },
                 },
                 showlegend=False,
                 hoverinfo="skip",

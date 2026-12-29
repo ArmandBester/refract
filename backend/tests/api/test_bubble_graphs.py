@@ -56,6 +56,9 @@ def test_bubble_graph_defaults(app_factory) -> None:
         assert result["params"]["show_size_legend"] is True
         assert result["params"]["bubble_min_size"] == 4.0
         assert result["params"]["bubble_max_size"] == 50.0
+        assert result["params"]["bubble_opacity"] == 0.7
+        assert result["params"]["bubble_outline_color"] == "#ffffff"
+        assert result["params"]["bubble_outline_width"] == 0.5
         assert result["params"]["size_range_min"] is None
         assert result["params"]["size_range_max"] is None
         assert result["params"]["color_palette"] == "viridis"
@@ -131,6 +134,9 @@ def test_bubble_graph_settings_export_and_roundtrip(app_factory, monkeypatch) ->
             "show_size_legend": False,
             "bubble_min_size": 10,
             "bubble_max_size": 40,
+            "bubble_opacity": 0.4,
+            "bubble_outline_color": "#223344",
+            "bubble_outline_width": 1.5,
             "size_range_min": 0,
             "size_range_max": 12,
             "color_palette": "cividis",

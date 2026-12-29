@@ -59,6 +59,8 @@ def test_bubble_graph_draws_markers() -> None:
     assert trace["x"] == [1.0, 2.0, 3.0, 4.0]
     assert trace["y"] == [2.0, 4.0, 6.0, 8.0]
     assert trace["marker"]["symbol"] == "diamond"
+    assert trace["marker"]["opacity"] == 0.7
+    assert trace["marker"]["line"] == {"width": 0.5, "color": "#ffffff"}
     assert trace["marker"]["size"] == pytest.approx([27.0, 36.5269, 43.8372, 50.0], abs=1e-3)
     assert result.figure.layout["title"]["text"] == "&lt;Bubble&gt;"
     assert result.figure.layout["xaxis"]["title"]["text"] == "X axis"
@@ -69,6 +71,8 @@ def test_bubble_graph_draws_markers() -> None:
     assert legend["yaxis"] == "y2"
     assert legend["text"] == ["3", "9", "12"]
     assert legend["marker"]["size"] == pytest.approx([27.0, 43.8372, 50.0], abs=1e-3)
+    assert legend["marker"]["opacity"] == 0.7
+    assert legend["marker"]["line"] == {"width": 0.5, "color": "#ffffff"}
     assert result.figure.layout["xaxis2"]["visible"] is False
     assert result.figure.layout["yaxis2"]["visible"] is False
     assert result.figure.layout["annotations"][0]["text"] == "Size"
@@ -171,6 +175,12 @@ def test_bubble_graph_validation() -> None:
     with pytest.raises(ValidationError, match="Minimum bubble size must be less"):
         BubbleGraphParams(bubble_min_size=20, bubble_max_size=20)
     with pytest.raises(ValidationError):
+        BubbleGraphParams(bubble_opacity=1.1)
+    with pytest.raises(ValidationError):
+        BubbleGraphParams(bubble_outline_color="white")
+    with pytest.raises(ValidationError):
+        BubbleGraphParams(bubble_outline_width=10.5)
+    with pytest.raises(ValidationError):
         BubbleGraphParams(bubble_min_size=-1)
     with pytest.raises(ValidationError):
         BubbleGraphParams(bubble_max_size=201)
@@ -248,6 +258,27 @@ def test_bubble_graph_skips_zero_size_with_note() -> None:
     assert trace["x"] == [2.0, 4.0]
     assert trace["marker"]["size"] == pytest.approx([36.5269, 50.0], abs=1e-3)
     assert any("2 row(s) were skipped because of zero size values" in note for note in result.notes)
+
+
+def test_bubble_graph_bubble_opacity_and_outline() -> None:
+    data = _input()
+    result = compute_bubble_graph(
+        data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            size_column=2,
+            bubble_opacity=0.35,
+            bubble_outline_color="#112233",
+            bubble_outline_width=2.5,
+        ),
+    )
+    trace = result.figure.data[0]
+    legend = result.figure.data[1]
+    assert trace["marker"]["opacity"] == 0.35
+    assert trace["marker"]["line"] == {"width": 2.5, "color": "#112233"}
+    assert legend["marker"]["opacity"] == 0.35
+    assert legend["marker"]["line"] == {"width": 2.5, "color": "#112233"}
 
 
 def test_bubble_graph_custom_size_scale() -> None:

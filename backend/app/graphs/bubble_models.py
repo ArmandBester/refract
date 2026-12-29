@@ -7,7 +7,13 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from app.graphs.models import FigurePayload, GraphColumnSpec, GraphExportParams, GraphStyle
+from app.graphs.models import (
+    FigurePayload,
+    GraphColumnSpec,
+    GraphExportParams,
+    GraphStyle,
+    HexColor,
+)
 
 
 class BubbleGraphStyle(GraphStyle):
@@ -27,6 +33,9 @@ class BubbleGraphParams(BaseModel):
     show_size_legend: bool = True
     bubble_min_size: float = Field(default=4.0, ge=0.0, le=200.0)
     bubble_max_size: float = Field(default=50.0, ge=0.0, le=200.0)
+    bubble_opacity: float = Field(default=0.7, ge=0.0, le=1.0)
+    bubble_outline_color: str = Field(default="#ffffff", pattern=HexColor)
+    bubble_outline_width: float = Field(default=0.5, ge=0.0, le=10.0)
     size_range_min: float | None = None
     size_range_max: float | None = None
     color_palette: Literal["viridis", "plasma", "inferno", "magma", "cividis", "blues"] = "viridis"

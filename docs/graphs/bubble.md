@@ -28,6 +28,9 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `show_size_legend` | `true` | boolean | Show reference bubbles for the size column when a size column is selected |
 | `bubble_min_size` | `4.0` | `0 <= x <= 200`, below `bubble_max_size` | Minimum bubble diameter in pixels for positive size values |
 | `bubble_max_size` | `50.0` | `0 <= x <= 200`, above `bubble_min_size` | Maximum bubble diameter in pixels |
+| `bubble_opacity` | `0.7` | `0 <= x <= 1` | Fill opacity of bubbles and size legend reference bubbles |
+| `bubble_outline_color` | `"#ffffff"` | six-digit hex color `#rrggbb` | Bubble outline color |
+| `bubble_outline_width` | `0.5` | `0 <= x <= 10` | Bubble outline width in pixels |
 | `size_range_min` | `null` | finite number >= 0; set with `size_range_max` | Minimum data size value on the scale; leave both `null` for automatic |
 | `size_range_max` | `null` | finite number above `size_range_min`; set with `size_range_min` | Maximum data size value on the scale; leave both `null` for automatic |
 | `color_palette` | `"viridis"` | `viridis`, `plasma`, `inferno`, `magma`, `cividis`, `blues` | Colorscale for a numeric color column |
@@ -72,7 +75,9 @@ Bubble diameters use a square-root size scale. Positive size values map between
 and `size_range_max` when both are set; when both are `null`, it uses zero to the
 largest plotted size value. Values outside a fixed range are clamped to the nearest
 bubble size limit. The same scale applies to the size legend reference bubbles.
-The size controls have no effect when no size column is selected.
+The size controls have no effect when no size column is selected. `bubble_opacity`,
+`bubble_outline_color`, and `bubble_outline_width` apply to data bubbles and size
+legend reference bubbles.
 
 When `label_source` is `column`, each plotted bubble gets that row's label column
 text; blank or missing labels are left off the plot and reported in `result.notes`.
@@ -95,16 +100,17 @@ corner so it does not overlap the colorbar on the right.
 The frontend `BubbleGraphPanel.tsx` sends explicit params through TanStack Query on
 each save revision and form submit and renders the figure with `PlotlyChart.tsx`.
 It offers x and y column pickers, optional size and color column pickers, a
-**Show size legend** checkbox, bubble minimum and maximum size, optional size range
-minimum and maximum, color palette, optional color minimum and maximum, a colorbar
-title field, point label source, label column and placement controls, and the shared
-style controls. Core/style
+**Show size legend** checkbox, bubble minimum and maximum size, bubble opacity,
+outline color and width, optional size range minimum and maximum, color palette,
+optional color minimum and maximum, a colorbar title field, point label source,
+label column and placement controls, and the shared style controls. Core/style
 settings persist per table on **Update graph** (ADR 0007).
 
 ## Validation
 
 - **Unit tests:** `backend/tests/unit/test_bubble_graphs.py` covers column selection,
-  size controls, zero-size skipping, size and color handling, color palette, fixed
+  size controls, bubble opacity and outline controls, zero-size skipping, size and
+  color handling, color palette, fixed
   range, colorbar title, point labels from a column, row numbers, and case labels,
   categorical legend entries, size legend reference bubbles, point shape, hover
   details, skipped rows, style application, and validation errors.
