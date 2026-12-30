@@ -91,12 +91,10 @@ def test_bubble_trend_matches_r_golden() -> None:
     )
     assert trend.confidence_level == float(expected["confidence_level"])
 
-    # Confidence band is stored as the first figure trace (fill="toself").
-    band_trace = None
-    for trace in result.figure.data:
-        if trace.get("fill") == "toself":
-            band_trace = trace
-            break
+    # The confidence band is the figure trace filled "toself".
+    band_trace = next(
+        (trace for trace in result.figure.data if trace.get("fill") == "toself"), None
+    )
     assert band_trace is not None, "confidence band trace missing"
     expected_band = expected["band"]
     assert_close_sequence(
