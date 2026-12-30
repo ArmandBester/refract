@@ -1,0 +1,14 @@
+{
+  "confidence_level": 0.94999999999999996,
+  "slope": 1.3593548387096777,
+  "intercept": 0.94903225806451419,
+  "r_squared": 0.99174537574836907,
+  "p_value": 2.5622693883165989e-05,
+  "slope_stderr": 0.062008525478759555,
+  "intercept_stderr": 0.26124656144892522,
+  "slope_ci_lower": 1.187191571663643,
+  "slope_ci_upper": 1.5315181057557123,
+  "intercept_ci_lower": 0.22369552127989101,
+  "intercept_ci_upper": 1.6743689948491374,
+  "point_count": 6
+}

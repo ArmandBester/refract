@@ -1,0 +1,47 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from app.graphs.bubble import compute_bubble_graph
+from app.graphs.bubble_models import BubbleGraphInput, BubbleGraphParams
+from app.graphs.models import GraphColumnSpec
+from tests.golden.golden_checks import assert_close, load_expected, load_table
+
+GOLDEN_DIR = Path(__file__).parent / "bubble_trend"
+
+
+def test_bubble_trend_matches_r_golden() -> None:
+    titles, rows = load_table(GOLDEN_DIR)
+    expected = load_expected(GOLDEN_DIR)
+    columns = [GraphColumnSpec(title=title, role="value", group=None) for title in titles]
+    data = BubbleGraphInput(
+        table_id=1,
+        table_name="Bubble trend golden",
+        kind="multiple_variables",
+        columns=columns,
+        rows=rows,
+    )
+    result = compute_bubble_graph(
+        data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            trend_line="linear",
+            trend_line_confidence_level=float(expected["confidence_level"]),
+        ),
+    )
+    assert len(result.trend_line_results) == 1
+    trend = result.trend_line_results[0]
+    assert trend.label == "all"
+    assert trend.point_count == int(expected["point_count"])
+    assert_close(trend.slope, float(expected["slope"]), label="slope", rtol=1e-9, atol=1e-12)
+    assert_close(trend.intercept, float(expected["intercept"]), label="intercept", rtol=1e-9, atol=1e-12)
+    assert_close(trend.r_squared, float(expected["r_squared"]), label="r_squared", rtol=1e-9, atol=1e-12)
+    assert_close(trend.p_value, float(expected["p_value"]), label="p_value", rtol=1e-9, atol=1e-12)
+    assert_close(trend.slope_stderr, float(expected["slope_stderr"]), label="slope_stderr", rtol=1e-9, atol=1e-12)
+    assert_close(trend.intercept_stderr, float(expected["intercept_stderr"]), label="intercept_stderr", rtol=1e-9, atol=1e-12)
+    assert_close(trend.slope_ci_lower, float(expected["slope_ci_lower"]), label="slope_ci_lower", rtol=1e-9, atol=1e-12)
+    assert_close(trend.slope_ci_upper, float(expected["slope_ci_upper"]), label="slope_ci_upper", rtol=1e-9, atol=1e-12)
+    assert_close(trend.intercept_ci_lower, float(expected["intercept_ci_lower"]), label="intercept_ci_lower", rtol=1e-9, atol=1e-12)
+    assert_close(trend.intercept_ci_upper, float(expected["intercept_ci_upper"]), label="intercept_ci_upper", rtol=1e-9, atol=1e-12)
+    assert trend.confidence_level == float(expected["confidence_level"])
