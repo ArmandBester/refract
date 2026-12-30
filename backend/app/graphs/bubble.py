@@ -295,6 +295,8 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                 invalid_x_error += 1
                 continue
             x_error_value = e_value
+            if x_is_log and x_value - x_error_value <= 0:
+                clipped_x_error += 1
         y_error_value = 0.0
         if params.y_error_column is not None:
             e_kind, e_value = _parse_value(cell_at(row, params.y_error_column))
@@ -308,10 +310,8 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                 invalid_y_error += 1
                 continue
             y_error_value = e_value
-        if x_is_log and params.x_error_column is not None and x_value - x_error_value <= 0:
-            clipped_x_error += 1
-        if y_is_log and params.y_error_column is not None and y_value - y_error_value <= 0:
-            clipped_y_error += 1
+            if y_is_log and y_value - y_error_value <= 0:
+                clipped_y_error += 1
 
         if labels_enabled:
             if params.label_source == "column":
