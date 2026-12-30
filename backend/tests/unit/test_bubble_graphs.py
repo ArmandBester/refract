@@ -227,6 +227,36 @@ def test_bubble_graph_color_scale_options() -> None:
     assert marker["colorbar"]["title"]["text"] == "&lt;Signal&gt;"
 
 
+def test_bubble_graph_color_midpoint_sets_cmid() -> None:
+    data = _input()
+    params = BubbleGraphParams(
+        x_column=0,
+        y_column=1,
+        color_column=3,
+        color_palette="rdbu",
+        color_min=-2.0,
+        color_max=10.0,
+        color_midpoint=4.0,
+    )
+    result = compute_bubble_graph(data, params)
+    marker = result.figure.data[0]["marker"]
+    assert marker["cmid"] == 4.0
+    assert marker["colorscale"][0][1] != marker["colorscale"][-1][1]
+
+
+def test_bubble_graph_color_midpoint_ignored_for_non_numeric_color() -> None:
+    data = _input()
+    params = BubbleGraphParams(
+        x_column=0,
+        y_column=1,
+        color_column=3,
+        color_column_type="categorical",
+        color_midpoint=4.0,
+    )
+    result = compute_bubble_graph(data, params)
+    assert any("Color midpoint applies only" in note for note in result.notes)
+
+
 def test_bubble_graph_validation() -> None:
     with pytest.raises(GraphInputError, match="Multiple variables"):
         compute_bubble_graph(_input(kind="column"), BubbleGraphParams())
@@ -240,6 +270,10 @@ def test_bubble_graph_validation() -> None:
         BubbleGraphParams(color_min=5, color_max=5)
     with pytest.raises(ValidationError):
         BubbleGraphParams(color_palette="rainbow")
+    with pytest.raises(ValidationError, match="Color midpoint must be a finite number"):
+        BubbleGraphParams(color_midpoint=float("inf"))
+    with pytest.raises(ValidationError, match="Color midpoint must be between"):
+        BubbleGraphParams(color_min=0, color_max=10, color_midpoint=10)
     with pytest.raises(ValidationError):
         BubbleGraphParams(color_column_type="text")
     with pytest.raises(ValidationError):

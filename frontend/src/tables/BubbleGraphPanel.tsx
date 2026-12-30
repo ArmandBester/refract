@@ -64,6 +64,7 @@ const DEFAULT_PARAMS: BubbleGraphParams = {
   category_colors: {},
   color_min: null,
   color_max: null,
+  color_midpoint: null,
   colorbar_title: "",
   label_source: "none",
   label_column: null,
@@ -80,6 +81,10 @@ const COLOR_PALETTES: { value: BubbleColorPalette; label: string }[] = [
   { value: "magma", label: "Magma" },
   { value: "cividis", label: "Cividis" },
   { value: "blues", label: "Blues" },
+  { value: "rdbu", label: "Red-blue" },
+  { value: "rdylgn", label: "Red-yellow-green" },
+  { value: "spectral", label: "Spectral" },
+  { value: "bluered", label: "Blue-red" },
 ];
 
 const SETTINGS_FALLBACK = "Saved bubble plot settings could not be loaded; using defaults.";
@@ -386,6 +391,11 @@ function BubbleGraphPanelContent({
       ? ""
       : String(initialParams.color_max),
   );
+  const [colorMidpoint, setColorMidpoint] = useState<string>(
+    initialParams?.color_midpoint === null || initialParams?.color_midpoint === undefined
+      ? ""
+      : String(initialParams.color_midpoint),
+  );
   const [colorbarTitle, setColorbarTitle] = useState<string>(
     initialParams?.colorbar_title ?? "",
   );
@@ -687,6 +697,20 @@ function BubbleGraphPanelContent({
       min = parsedMin;
       max = parsedMax;
     }
+    let midpoint: number | null = null;
+    const hasMidpoint = colorMidpoint.trim() !== "";
+    if (hasMidpoint) {
+      const parsedMidpoint = Number(colorMidpoint);
+      if (!Number.isFinite(parsedMidpoint)) {
+        setFormError("Enter a finite color midpoint.");
+        return;
+      }
+      if (min !== null && max !== null && !(min < parsedMidpoint && parsedMidpoint < max)) {
+        setFormError("Color midpoint must be between the color range values.");
+        return;
+      }
+      midpoint = parsedMidpoint;
+    }
     const parsedXReference = parseReferenceLines(
       xReferenceLines,
       "X",
@@ -774,6 +798,7 @@ function BubbleGraphPanelContent({
       category_colors: parsedCategoryColors.values,
       color_min: min,
       color_max: max,
+      color_midpoint: midpoint,
       colorbar_title: colorbarTitle,
       label_source: labelSource,
       label_column: labelColumnIndex,
@@ -886,6 +911,9 @@ function BubbleGraphPanelContent({
           );
           setColorMax(
             defaults.color_max === null ? "" : String(defaults.color_max),
+          );
+          setColorMidpoint(
+            defaults.color_midpoint === null ? "" : String(defaults.color_midpoint),
           );
           setColorbarTitle(defaults.colorbar_title);
           setLabelSource(defaults.label_source);
@@ -1344,6 +1372,17 @@ function BubbleGraphPanelContent({
               value={colorMax}
               placeholder="Automatic"
               onChange={(event) => setColorMax(event.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor="bubble-color-midpoint">Color midpoint (optional)</label>
+            <input
+              id="bubble-color-midpoint"
+              type="number"
+              step="any"
+              value={colorMidpoint}
+              placeholder="Automatic"
+              onChange={(event) => setColorMidpoint(event.target.value)}
             />
           </div>
           <div>

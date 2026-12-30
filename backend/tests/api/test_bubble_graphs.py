@@ -174,6 +174,7 @@ def test_bubble_graph_settings_export_and_roundtrip(app_factory, monkeypatch) ->
             "category_colors": {"blue": "#112233"},
             "color_min": 0,
             "color_max": 100,
+            "color_midpoint": None,
             "colorbar_title": "Signal",
             "label_source": "row",
             "label_column": None,

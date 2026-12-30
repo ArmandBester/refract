@@ -4699,7 +4699,11 @@ export type BubbleColorPalette =
   | "inferno"
   | "magma"
   | "cividis"
-  | "blues";
+  | "blues"
+  | "rdbu"
+  | "rdylgn"
+  | "spectral"
+  | "bluered";
 export type BubbleAxisScale = "linear" | "log";
 export type BubbleColorColumnType = "auto" | "numeric" | "categorical";
 export type BubbleLabelSource = "none" | "column" | "row" | "case";
@@ -4746,6 +4750,7 @@ export interface BubbleGraphParams {
   category_colors: Record<string, string>;
   color_min: number | null;
   color_max: number | null;
+  color_midpoint: number | null;
   colorbar_title: string;
   label_source: BubbleLabelSource;
   label_column: number | null;

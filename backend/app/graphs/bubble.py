@@ -33,6 +33,10 @@ _COLORSCALES = {
     "magma": "Magma",
     "cividis": "Cividis",
     "blues": "Blues",
+    "rdbu": "RdBu",
+    "rdylgn": "RdYlGn",
+    "spectral": "Spectral",
+    "bluered": "Bluered",
 }
 
 
@@ -314,6 +318,9 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         params, data, colors_numeric, colors_categorical, color_is_numeric, style
     )
 
+    if params.color_midpoint is not None and (params.color_column is None or not color_is_numeric):
+        notes.append("Color midpoint applies only to a numeric color column.")
+
     trend_annotations = add_bubble_trend_lines(
         figure,
         params,
@@ -423,6 +430,8 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
             if params.color_min is not None and params.color_max is not None:
                 marker["cmin"] = params.color_min
                 marker["cmax"] = params.color_max
+            if params.color_midpoint is not None:
+                marker["cmid"] = params.color_midpoint
         trace_args = {
             "x": xs,
             "y": ys,

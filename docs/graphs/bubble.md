@@ -49,7 +49,8 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `bubble_outline_width` | `0.5` | `0 <= x <= 10` | Bubble outline width in pixels |
 | `size_range_min` | `null` | finite number >= 0; set with `size_range_max` | Minimum data size value on the scale; leave both `null` for automatic |
 | `size_range_max` | `null` | finite number above `size_range_min`; set with `size_range_min` | Maximum data size value on the scale; leave both `null` for automatic |
-| `color_palette` | `"viridis"` | `viridis`, `plasma`, `inferno`, `magma`, `cividis`, `blues` | Colorscale for a numeric color column |
+| `color_palette` | `"viridis"` | `viridis`, `plasma`, `inferno`, `magma`, `cividis`, `blues`, `rdbu`, `rdylgn`, `spectral`, `bluered` | Colorscale for a numeric color column |
+| `color_midpoint` | `null` | finite number between `color_min` and `color_max` when both are set | Center value for a diverging color scale; applies only to numeric color columns |
 | `category_order` | `[]` | non-blank, unique category names | Category order for text color columns; unlisted categories follow data order |
 | `category_colors` | `{}` | category names mapped to six-digit hex colors | Custom colors for text color categories |
 | `color_min` | `null` | finite number; set with `color_max` | Minimum value of a fixed color scale; leave both `null` for automatic |
@@ -92,7 +93,10 @@ ignored. The palette, fixed color range, and colorbar title apply only to numeri
 colors; category order and colors apply only to text color columns. Set
 both `color_min` and `color_max` for a fixed range, or leave both `null` for an
 automatic range. Setting only one bound is invalid. A blank colorbar title uses the
-color column name. The selected point shape applies to all bubbles. Hover
+color column name. `color_midpoint` centers a diverging colorscale at that value;
+it requires a numeric color column and must lie between the fixed color bounds when
+they are set. A midpoint with a categorical or missing color column is reported in
+`result.notes`. The selected point shape applies to all bubbles. Hover
 text always shows X and Y; when a size column is selected it also shows that
 column's value, and when a color column is selected it also shows that column's
 value (the category for categorical colors). Negative size values cause the row to be skipped. Zero size values are also skipped and reported in `result.notes`. Negative error values cause the row to be skipped. Missing or non-numeric error values are counted with the other missing or non-numeric values. On a log axis, error bars that reach zero or below are reported in `result.notes` because Plotly clips them. Asymmetric bars use separate lower and upper columns; set both or neither, and do not mix them with the symmetric column on the same axis.

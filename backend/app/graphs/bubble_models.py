@@ -58,7 +58,19 @@ class BubbleGraphParams(BaseModel):
     bubble_outline_width: float = Field(default=0.5, ge=0.0, le=10.0)
     size_range_min: float | None = None
     size_range_max: float | None = None
-    color_palette: Literal["viridis", "plasma", "inferno", "magma", "cividis", "blues"] = "viridis"
+    color_palette: Literal[
+        "viridis",
+        "plasma",
+        "inferno",
+        "magma",
+        "cividis",
+        "blues",
+        "rdbu",
+        "rdylgn",
+        "spectral",
+        "bluered",
+    ] = "viridis"
+    color_midpoint: float | None = None
     category_order: list[str] = Field(default_factory=list)
     category_colors: dict[str, CategoryColor] = Field(default_factory=dict)
     color_min: float | None = None
@@ -189,6 +201,17 @@ class BubbleGraphParams(BaseModel):
             raise ValueError("Color range values must be finite numbers.")
         if self.color_min >= self.color_max:
             raise ValueError("Color range minimum must be less than maximum.")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_color_midpoint(self) -> BubbleGraphParams:
+        if self.color_midpoint is None:
+            return self
+        if not math.isfinite(self.color_midpoint):
+            raise ValueError("Color midpoint must be a finite number.")
+        if self.color_min is not None and self.color_max is not None:
+            if not (self.color_min < self.color_midpoint < self.color_max):
+                raise ValueError("Color midpoint must be between color_min and color_max.")
         return self
 
 
