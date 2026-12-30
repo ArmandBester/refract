@@ -191,7 +191,6 @@ def add_bubble_trend_lines(
     style: Any,
     categorical_colors: dict[str, str] | None,
     notes: list[str],
-    confidence_level: float = 0.95,
 ) -> tuple[list[dict[str, Any]], list[BubbleTrendLineResult]]:
     """Add global or per-category trend lines and return their annotations."""
     annotations: list[dict[str, Any]] = []
@@ -203,7 +202,7 @@ def add_bubble_trend_lines(
             x_log=x_log,
             y_log=y_log,
             font_size=style.font_size,
-            confidence_level=confidence_level,
+            confidence_level=params.trend_line_confidence_level,
         )
         notes.extend(trend_notes)
         if trend_trace is not None:
@@ -226,7 +225,7 @@ def add_bubble_trend_lines(
                     x_log=x_log,
                     y_log=y_log,
                     font_size=style.font_size,
-                    confidence_level=confidence_level,
+                    confidence_level=params.trend_line_confidence_level,
                 )
                 for trend_note in trend_notes:
                     notes.append(f"{category}: {trend_note}")

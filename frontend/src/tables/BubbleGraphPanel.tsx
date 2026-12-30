@@ -1589,6 +1589,52 @@ function BubbleGraphPanelContent({
               ))}
             </ul>
           )}
+          {data.trend_line_results.length > 0 && (
+            <div className="bubble-trend-results">
+              <h3>Fitted trend lines</h3>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Label</th>
+                    <th>Slope</th>
+                    <th>Intercept</th>
+                    <th>R²</th>
+                    <th>p-value</th>
+                    <th>n</th>
+                    <th>Slope CI</th>
+                    <th>Intercept CI</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.trend_line_results.map((trend, index) => (
+                    <tr key={index}>
+                      <td>{trend.label}</td>
+                      <td>{trend.slope.toFixed(4)}</td>
+                      <td>{trend.intercept.toFixed(4)}</td>
+                      <td>
+                        {trend.r_squared === null ? "—" : trend.r_squared.toFixed(4)}
+                      </td>
+                      <td>
+                        {trend.p_value === null ? "—" : trend.p_value.toFixed(4)}
+                      </td>
+                      <td>{trend.point_count}</td>
+                      <td>
+                        {trend.slope_ci_lower === null || trend.slope_ci_upper === null
+                          ? "—"
+                          : `${trend.slope_ci_lower.toFixed(4)}, ${trend.slope_ci_upper.toFixed(4)}`}
+                      </td>
+                      <td>
+                        {trend.intercept_ci_lower === null ||
+                        trend.intercept_ci_upper === null
+                          ? "—"
+                          : `${trend.intercept_ci_lower.toFixed(4)}, ${trend.intercept_ci_upper.toFixed(4)}`}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
     </section>
