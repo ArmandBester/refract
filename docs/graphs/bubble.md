@@ -61,6 +61,7 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `label_position` | `"above"` | `above`, `right`, `below`, `left` | Placement of point labels around each bubble |
 | `label_overlap_mode` | `"show"` | `show`, `stagger`, `hide` | Label overlap handling: show all, stagger around bubbles, or hide labels |
 | `trend_line` | `"none"` | `none`, `linear`, `linear_by_category` | Optional ordinary least squares trend line(s) with equation and R² |
+| `trend_line_confidence_level` | `0.95` | `0 < x < 1` | Confidence level for trend line standard errors and confidence intervals |
 | `style` | see below | `BubbleGraphStyle` | Explicit display style |
 
 `BubbleGraphStyle` uses the shared `GraphStyle` fields:

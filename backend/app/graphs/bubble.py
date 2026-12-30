@@ -332,6 +332,7 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         style,
         categorical_colors,
         notes,
+        confidence_level=params.trend_line_confidence_level,
     )
 
     base_marker: dict[str, Any] = {

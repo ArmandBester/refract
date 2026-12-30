@@ -2864,3 +2864,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Bubble trend line results. Added `trend_line_results` to `BubbleGraphResult` with label, slope, intercept, R², and point count for global and per-category trend lines, plus tests and docs. Ruff, mypy, and bubble tests passed.
 
 - Slice: Bubble trend line statistics. Added standard error, p-value, and 95% confidence intervals for slope and intercept to `BubbleTrendLineResult`, computed with `scipy.stats.linregress` and `scipy.stats.t`, with golden tests against scipy and updated docs and frontend types. Ruff, mypy, bubble unit/API tests passed.
+
+- Slice: Bubble trend line confidence level. Made `trend_line_confidence_level` a validated `BubbleGraphParams` field (default 0.95), threaded it through trend fitting and results, added a frontend control, tests, and docs. Ruff, mypy, bubble unit/API tests, and frontend lint/build passed.

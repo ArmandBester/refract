@@ -81,6 +81,7 @@ class BubbleGraphParams(BaseModel):
     label_position: Literal["above", "right", "below", "left"] = "above"
     label_overlap_mode: Literal["show", "stagger", "hide"] = "show"
     trend_line: Literal["none", "linear", "linear_by_category"] = "none"
+    trend_line_confidence_level: float = Field(default=0.95, gt=0.0, lt=1.0)
     style: BubbleGraphStyle = Field(default_factory=BubbleGraphStyle)
 
     @model_validator(mode="after")

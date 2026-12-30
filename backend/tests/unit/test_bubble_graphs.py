@@ -276,6 +276,12 @@ def test_bubble_graph_validation() -> None:
     with pytest.raises(ValidationError, match="Color midpoint must be between"):
         BubbleGraphParams(color_min=0, color_max=10, color_midpoint=10)
     with pytest.raises(ValidationError):
+        BubbleGraphParams(trend_line_confidence_level=0.0)
+    with pytest.raises(ValidationError):
+        BubbleGraphParams(trend_line_confidence_level=1.0)
+    with pytest.raises(ValidationError):
+        BubbleGraphParams(trend_line_confidence_level=float("nan"))
+    with pytest.raises(ValidationError):
         BubbleGraphParams(color_column_type="text")
     with pytest.raises(ValidationError):
         BubbleGraphParams(colorbar_title="x" * 201)
@@ -1160,3 +1166,24 @@ def test_bubble_graph_trend_line_result_constant_y_statistics() -> None:
     assert trend.intercept_ci_upper is None
     assert trend.point_count == 3
     json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_bubble_graph_trend_line_confidence_level() -> None:
+    xs = [1.0, 2.0, 2.5, 4.0, 5.5, 7.0]
+    ys = [2.1, 3.9, 4.2, 6.8, 8.1, 10.5]
+    rows = [[str(x), str(y)] for x, y in zip(xs, ys, strict=True)]
+    result = compute_bubble_graph(
+        _input(rows=rows),
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            trend_line="linear",
+            trend_line_confidence_level=0.99,
+        ),
+    )
+    fit = linregress(xs, ys)
+    trend = result.trend_line_results[0]
+    assert trend.confidence_level == 0.99
+    t_critical = stats.t.ppf(0.995, len(xs) - 2)
+    assert trend.slope_ci_lower == pytest.approx(fit.slope - t_critical * fit.stderr)
+    assert trend.slope_ci_upper == pytest.approx(fit.slope + t_critical * fit.stderr)

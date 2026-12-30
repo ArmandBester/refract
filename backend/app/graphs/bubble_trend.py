@@ -28,7 +28,6 @@ _TREND_LINE_POINTS = 100
 _NO_FIT_NOTE = "Trend line needs at least two plotted points with different X values."
 _NO_VALUE_NOTE = "Trend line could not be computed for these values."
 _NO_LINE_NOTE = "Trend line could not be drawn for these values."
-_CONFIDENCE_LEVEL = 0.95
 
 
 @dataclass(frozen=True)
@@ -79,6 +78,7 @@ def linear_trend_line(
     x_log: bool,
     y_log: bool,
     font_size: float,
+    confidence_level: float = 0.95,
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None, list[str], TrendFit | None]:
     """Fit an ordinary least squares line and return its trace, annotation, notes, and fit stats."""
     count = len(xs)
@@ -111,7 +111,7 @@ def linear_trend_line(
     degrees_of_freedom = count - 2
     if degrees_of_freedom >= 1:
         t_critical = _optional_finite(
-            stats.t.ppf((1.0 + _CONFIDENCE_LEVEL) / 2.0, degrees_of_freedom)
+            stats.t.ppf((1.0 + confidence_level) / 2.0, degrees_of_freedom)
         )
         if t_critical is not None:
             if slope_stderr is not None:
@@ -135,7 +135,7 @@ def linear_trend_line(
         intercept_ci_lower=intercept_ci_lower,
         intercept_ci_upper=intercept_ci_upper,
         point_count=count,
-        confidence_level=_CONFIDENCE_LEVEL,
+        confidence_level=confidence_level,
     )
 
     sign = "+" if intercept >= 0 else "-"
@@ -191,13 +191,19 @@ def add_bubble_trend_lines(
     style: Any,
     categorical_colors: dict[str, str] | None,
     notes: list[str],
+    confidence_level: float = 0.95,
 ) -> tuple[list[dict[str, Any]], list[BubbleTrendLineResult]]:
     """Add global or per-category trend lines and return their annotations."""
     annotations: list[dict[str, Any]] = []
     results: list[BubbleTrendLineResult] = []
     if params.trend_line == "linear":
         trend_trace, annotation, trend_notes, fit = linear_trend_line(
-            xs, ys, x_log=x_log, y_log=y_log, font_size=style.font_size
+            xs,
+            ys,
+            x_log=x_log,
+            y_log=y_log,
+            font_size=style.font_size,
+            confidence_level=confidence_level,
         )
         notes.extend(trend_notes)
         if trend_trace is not None:
@@ -220,6 +226,7 @@ def add_bubble_trend_lines(
                     x_log=x_log,
                     y_log=y_log,
                     font_size=style.font_size,
+                    confidence_level=confidence_level,
                 )
                 for trend_note in trend_notes:
                     notes.append(f"{category}: {trend_note}")

@@ -71,6 +71,7 @@ const DEFAULT_PARAMS: BubbleGraphParams = {
   label_position: "above",
   label_overlap_mode: "show",
   trend_line: "none",
+  trend_line_confidence_level: 0.95,
   style: DEFAULT_BUBBLE_STYLE,
 };
 
@@ -416,6 +417,12 @@ function BubbleGraphPanelContent({
   const [trendLine, setTrendLine] = useState<
     "none" | "linear" | "linear_by_category"
   >(initialParams?.trend_line ?? "none");
+  const [trendLineConfidenceLevel, setTrendLineConfidenceLevel] = useState<string>(
+    initialParams?.trend_line_confidence_level === null ||
+    initialParams?.trend_line_confidence_level === undefined
+      ? "0.95"
+      : String(initialParams.trend_line_confidence_level),
+  );
   const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
     styleToDraft(initialParams?.style ?? DEFAULT_BUBBLE_STYLE),
   );
@@ -764,6 +771,16 @@ function BubbleGraphPanelContent({
       setFormError(parsedStyle.error);
       return;
     }
+    const parsedTrendConfidence = Number(trendLineConfidenceLevel);
+    if (
+      trendLineConfidenceLevel.trim() === "" ||
+      !Number.isFinite(parsedTrendConfidence) ||
+      parsedTrendConfidence <= 0 ||
+      parsedTrendConfidence >= 1
+    ) {
+      setFormError("Enter a trend line confidence level between 0 and 1.");
+      return;
+    }
     const nextParams: BubbleGraphParams = {
       x_column: x,
       y_column: y,
@@ -805,6 +822,7 @@ function BubbleGraphPanelContent({
       label_position: labelPosition,
       label_overlap_mode: labelOverlapMode,
       trend_line: trendLine,
+      trend_line_confidence_level: parsedTrendConfidence,
       style: parsedStyle.style,
     };
     setFormError(null);
@@ -925,6 +943,12 @@ function BubbleGraphPanelContent({
           setLabelPosition(defaults.label_position);
           setLabelOverlapMode(defaults.label_overlap_mode);
           setTrendLine(defaults.trend_line ?? "none");
+          setTrendLineConfidenceLevel(
+            defaults.trend_line_confidence_level === null ||
+            defaults.trend_line_confidence_level === undefined
+              ? "0.95"
+              : String(defaults.trend_line_confidence_level),
+          );
           setStyleDraft(styleToDraft(defaults.style));
         }
         setApplied(defaults);
@@ -1497,6 +1521,18 @@ function BubbleGraphPanelContent({
               <option value="linear">Linear (all points)</option>
               <option value="linear_by_category">Linear by category</option>
             </select>
+          </div>
+          <div>
+            <label htmlFor="bubble-trend-confidence">Trend confidence level</label>
+            <input
+              id="bubble-trend-confidence"
+              type="number"
+              min="0"
+              max="1"
+              step="any"
+              value={trendLineConfidenceLevel}
+              onChange={(event) => setTrendLineConfidenceLevel(event.target.value)}
+            />
           </div>
         </div>
 
