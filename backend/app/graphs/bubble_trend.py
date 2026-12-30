@@ -12,6 +12,16 @@ from scipy import stats
 from app.graphs.bubble_models import BubbleTrendLineResult
 from app.graphs.common import format_number
 
+
+def _optional_finite(value: Any) -> float | None:
+    """Return a finite float, or None when the value is missing or non-finite."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
 _TREND_LINE_COLOR = "#333333"
 _TREND_LINE_WIDTH = 2.0
 _TREND_LINE_POINTS = 100
@@ -85,29 +95,14 @@ def linear_trend_line(
     if not math.isfinite(slope) or not math.isfinite(intercept):
         return None, None, [_NO_VALUE_NOTE], None
 
-    rvalue = regression.rvalue
+    rvalue = _optional_finite(regression.rvalue)
     r2: float | None = None
-    if isinstance(rvalue, (int, float)) and math.isfinite(rvalue):
-        r2 = max(0.0, min(1.0, float(rvalue) ** 2))
+    if rvalue is not None:
+        r2 = max(0.0, min(1.0, rvalue * rvalue))
 
-    p_value_raw = regression.pvalue
-    p_value = (
-        float(p_value_raw)
-        if isinstance(p_value_raw, (int, float)) and math.isfinite(p_value_raw)
-        else None
-    )
-    slope_stderr_raw = regression.stderr
-    slope_stderr = (
-        float(slope_stderr_raw)
-        if isinstance(slope_stderr_raw, (int, float)) and math.isfinite(slope_stderr_raw)
-        else None
-    )
-    intercept_stderr_raw = regression.intercept_stderr
-    intercept_stderr = (
-        float(intercept_stderr_raw)
-        if isinstance(intercept_stderr_raw, (int, float)) and math.isfinite(intercept_stderr_raw)
-        else None
-    )
+    p_value = _optional_finite(regression.pvalue)
+    slope_stderr = _optional_finite(regression.stderr)
+    intercept_stderr = _optional_finite(regression.intercept_stderr)
 
     slope_ci_lower: float | None = None
     slope_ci_upper: float | None = None
@@ -115,11 +110,10 @@ def linear_trend_line(
     intercept_ci_upper: float | None = None
     degrees_of_freedom = count - 2
     if degrees_of_freedom >= 1:
-        try:
-            t_critical = float(stats.t.ppf((1.0 + _CONFIDENCE_LEVEL) / 2.0, degrees_of_freedom))
-        except (ValueError, OverflowError):
-            t_critical = float("nan")
-        if math.isfinite(t_critical):
+        t_critical = _optional_finite(
+            stats.t.ppf((1.0 + _CONFIDENCE_LEVEL) / 2.0, degrees_of_freedom)
+        )
+        if t_critical is not None:
             if slope_stderr is not None:
                 margin = t_critical * slope_stderr
                 slope_ci_lower = slope - margin

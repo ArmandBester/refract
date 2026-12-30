@@ -224,3 +224,33 @@ def test_bubble_graph_settings_export_and_roundtrip(app_factory, monkeypatch) ->
         cleared = client.delete(f"/api/tables/{table_id}/graphs/bubble/settings")
         assert cleared.status_code == 200
         assert cleared.json()["saved"] is False
+
+
+def test_bubble_graph_trend_line_statistics_api(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id)
+        table_id = table["id"]
+        response = client.post(
+            f"/api/tables/{table_id}/graphs/bubble",
+            json={"trend_line": "linear"},
+        )
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert len(result["trend_line_results"]) == 1
+        trend = result["trend_line_results"][0]
+        assert trend["label"] == "all"
+        assert isinstance(trend["slope"], (int, float))
+        assert isinstance(trend["intercept"], (int, float))
+        assert isinstance(trend["point_count"], int)
+        assert trend["point_count"] == 3
+        assert trend["confidence_level"] == 0.95
+        assert trend["p_value"] is not None
+        assert trend["slope_stderr"] is not None
+        assert trend["intercept_stderr"] is not None
+        assert trend["slope_ci_lower"] is not None
+        assert trend["slope_ci_upper"] is not None
+        assert trend["intercept_ci_lower"] is not None
+        assert trend["intercept_ci_upper"] is not None
+        assert trend["slope_ci_lower"] <= trend["slope_ci_upper"]
+        assert trend["intercept_ci_lower"] <= trend["intercept_ci_upper"]
