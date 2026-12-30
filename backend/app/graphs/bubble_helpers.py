@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from app.graphs.bubble_models import BubbleGraphInput, BubbleGraphParams
+from app.graphs.bubble_models import BubbleGraphInput, BubbleGraphParams, BubbleGraphStyle
 from app.graphs.common import escape_text
 from app.graphs.models import GraphInputError
 from app.stats.column_data import classify_cell
@@ -123,7 +123,7 @@ def build_bubble_color(
     colors_numeric: list[float],
     colors_categorical: list[str],
     color_is_numeric: bool,
-    style: Any,
+    style: BubbleGraphStyle,
 ) -> tuple[Any, dict[str, str] | None, str | None]:
     """Build marker color, categorical colors, and colorbar title."""
     if params.color_column is None:

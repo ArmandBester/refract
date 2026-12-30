@@ -12,12 +12,12 @@ from app.graphs.bubble_helpers import (
     _size_legend_values,
     _title,
 )
-from app.graphs.bubble_models import BubbleGraphParams, BubbleGraphStyle
+from app.graphs.bubble_models import BubbleGraphInput, BubbleGraphParams, BubbleGraphStyle
 from app.graphs.common import escape_text, format_number
 
 
 def add_size_legend(
-    figure: Any,
+    figure: go.Figure,
     layout: dict[str, Any],
     params: BubbleGraphParams,
     style: BubbleGraphStyle,
@@ -27,7 +27,7 @@ def add_size_legend(
     base_marker: dict[str, Any],
     categorical_colors: dict[str, str] | None,
     notes: list[str],
-    data: Any,
+    data: BubbleGraphInput,
 ) -> None:
     """Add the inset size legend and update the layout."""
     reference_values = _size_legend_values(sizes)
