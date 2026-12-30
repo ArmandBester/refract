@@ -37,17 +37,24 @@ def export_bubble_graph(
     current_user: CurrentUser,
     db: DbDep,
     payload: BubbleGraphExportRequest | None = Body(default=None),
+    figure: str | None = None,
 ) -> Response:
     table = get_owned_table(current_user, db, table_id)
     resolved = payload if payload is not None else BubbleGraphExportRequest()
+    if figure is not None and "influence" in figure.lower().replace("-", "_"):
+        export_figure = "influence_plot"
+    else:
+        export_figure = resolved.figure
     with graph_errors():
         rendered = graph_service.export_bubble_graph_table(
-            table, resolved.graph, resolved.export
+            table, resolved.graph, resolved.export, figure=export_figure
         )
     return export_response(rendered)
 
 
 @router.post("/api/tables/{table_id}/graphs/bubble/influence/export")
+@router.post("/api/tables/{table_id}/graphs/bubble/influence-plot/export")
+@router.post("/api/tables/{table_id}/graphs/bubble/influence_plot/export")
 def export_bubble_influence_graph(
     table_id: int,
     current_user: CurrentUser,

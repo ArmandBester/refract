@@ -57,6 +57,8 @@ params:
 - `POST /api/tables/{table_id}/graphs/grouped/export`
 - `POST /api/tables/{table_id}/graphs/volcano/export`
 - `POST /api/tables/{table_id}/graphs/contingency/export`
+- `POST /api/tables/{table_id}/graphs/bubble/export`
+- `POST /api/tables/{table_id}/graphs/bubble/influence/export`
 - `POST /api/tables/{table_id}/graphs/n-way-anova-means/export`
 
 Request body (all members optional; defaults are resolved and echoed):
@@ -97,7 +99,7 @@ first.
 
 ### Filenames
 
-The filename stem is `<sanitized table name>-<column|xy|grouped|volcano|contingency|n-way-anova-means>`, with the selected
+The filename stem is `<sanitized table name>-<column|xy|grouped|volcano|contingency|bubble|bubble-trend-influence|n-way-anova-means>`, with the selected
 extension. Sanitization NFKD-normalizes to ASCII, replaces non-`[A-Za-z0-9._-]` runs
 with `-`, trims leading/trailing `-._`, limits the stem to 80 characters, and falls
 back to `graph` if nothing remains (for example `Dose/response: trial #2` becomes

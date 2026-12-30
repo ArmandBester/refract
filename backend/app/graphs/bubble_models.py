@@ -220,6 +220,7 @@ class BubbleGraphParams(BaseModel):
 class BubbleGraphExportRequest(BaseModel):
     graph: BubbleGraphParams = Field(default_factory=BubbleGraphParams)
     export: GraphExportParams = Field(default_factory=GraphExportParams)
+    figure: Literal["bubble", "influence_plot"] = "bubble"
 
 
 class BubbleGraphSettingsResult(BaseModel):
