@@ -321,7 +321,7 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
     if params.color_midpoint is not None and (params.color_column is None or not color_is_numeric):
         notes.append("Color midpoint applies only to a numeric color column.")
 
-    trend_annotations = add_bubble_trend_lines(
+    trend_annotations, trend_line_results = add_bubble_trend_lines(
         figure,
         params,
         xs,
@@ -499,4 +499,5 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         y_column_title=y_title,
         figure=payload,
         notes=notes,
+        trend_line_results=trend_line_results,
     )

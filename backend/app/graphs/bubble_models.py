@@ -234,6 +234,16 @@ class BubbleGraphInput(BaseModel):
     rows: list[list[str | None]]
 
 
+class BubbleTrendLineResult(BaseModel):
+    """Fitted trend line statistics for a bubble plot."""
+
+    label: str
+    slope: float
+    intercept: float
+    r_squared: float | None = None
+    point_count: int
+
+
 class BubbleGraphResult(BaseModel):
     table_id: int
     table_name: str
@@ -245,3 +255,4 @@ class BubbleGraphResult(BaseModel):
     y_column_title: str
     figure: FigurePayload
     notes: list[str] = Field(default_factory=list)
+    trend_line_results: list[BubbleTrendLineResult] = Field(default_factory=list)

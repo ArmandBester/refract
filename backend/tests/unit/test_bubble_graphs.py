@@ -844,6 +844,49 @@ def test_bubble_graph_trend_line_constant_y_omits_r_squared() -> None:
     assert all(value == 5.0 for value in result.figure.data[0]["y"])
 
 
+def test_bubble_graph_trend_line_result_global() -> None:
+    xs = [1.0, 2.0, 2.5, 4.0, 5.5, 7.0]
+    ys = [2.1, 3.9, 4.2, 6.8, 8.1, 10.5]
+    rows = [[str(x), str(y)] for x, y in zip(xs, ys, strict=True)]
+    result = compute_bubble_graph(
+        _input(rows=rows), BubbleGraphParams(x_column=0, y_column=1, trend_line="linear")
+    )
+    fit = linregress(xs, ys)
+    assert len(result.trend_line_results) == 1
+    trend = result.trend_line_results[0]
+    assert trend.label == "all"
+    assert trend.slope == pytest.approx(fit.slope)
+    assert trend.intercept == pytest.approx(fit.intercept)
+    assert trend.r_squared == pytest.approx(fit.rvalue ** 2)
+    assert trend.point_count == len(xs)
+
+
+def test_bubble_graph_trend_line_result_per_category() -> None:
+    rows = [
+        ["1", "2", "3", "red"],
+        ["2", "4", "6", "red"],
+        ["3", "6", "9", "blue"],
+        ["4", "8", "12", "blue"],
+    ]
+    result = compute_bubble_graph(
+        _input(rows=rows),
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            color_column=3,
+            color_column_type="categorical",
+            trend_line="linear_by_category",
+        ),
+    )
+    assert [trend.label for trend in result.trend_line_results] == ["red", "blue"]
+
+
+def test_bubble_graph_trend_line_result_empty_when_off() -> None:
+    data = _input()
+    result = compute_bubble_graph(data, BubbleGraphParams(x_column=0, y_column=1))
+    assert result.trend_line_results == []
+
+
 def test_bubble_graph_trend_line_needs_varying_x() -> None:
     no_line = compute_bubble_graph(
         _input(rows=[["2", "1"], ["2", "3"]]),

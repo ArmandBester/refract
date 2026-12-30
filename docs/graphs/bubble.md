@@ -146,6 +146,10 @@ color. Each fit uses only the plotted bubbles in that category. Per-category
 notes are prefixed with the category name. This choice requires a categorical
 color column; otherwise the plot adds a note and draws no trend line.
 
+`result.trend_line_results` contains one entry for each fitted trend line. Each
+entry has `label` (`"all"` for a global line, or the category name), `slope`,
+`intercept`, `r_squared` (null when Y does not vary), and `point_count`.
+
 When `show_size_legend` is true and a size column is selected, the figure shows
 a size legend in the corner set by `size_legend_position`. `auto` puts it in the
 top-right corner, or in the top-left corner when the color column uses a
