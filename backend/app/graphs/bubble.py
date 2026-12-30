@@ -226,12 +226,12 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
     sizes: list[float] = []
     colors_numeric: list[float] = []
     colors_categorical: list[str] = []
-    x_errors: list[float] = []
     x_error_lowers: list[float] = []
     x_error_uppers: list[float] = []
-    y_errors: list[float] = []
+    x_error_symmetric = False
     y_error_lowers: list[float] = []
     y_error_uppers: list[float] = []
+    y_error_symmetric = False
     color_is_numeric = False
     color_categories: list[str] = []
     labels_enabled = params.label_source != "none" and params.label_overlap_mode != "hide"
@@ -310,11 +310,11 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
             else:
                 color_value_categorical = str(raw_color).strip()
 
-        x_error_value = 0.0
         x_error_lower_value = 0.0
         x_error_upper_value = 0.0
         if params.x_error_column is not None or params.x_error_lower_column is not None:
             if params.x_error_column is not None:
+                x_error_symmetric = True
                 e_kind, e_value = _parse_value(cell_at(row, params.x_error_column))
                 if e_value is None:
                     if e_kind == "non_numeric":
@@ -325,7 +325,6 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                 if e_value < 0:
                     invalid_x_error += 1
                     continue
-                x_error_value = e_value
                 x_error_lower_value = e_value
                 x_error_upper_value = e_value
                 if x_is_log and x_value - e_value <= 0:
@@ -348,11 +347,11 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                 x_error_upper_value = upper_value
                 if x_is_log and x_value - lower_value <= 0:
                     clipped_x_error += 1
-        y_error_value = 0.0
         y_error_lower_value = 0.0
         y_error_upper_value = 0.0
         if params.y_error_column is not None or params.y_error_lower_column is not None:
             if params.y_error_column is not None:
+                y_error_symmetric = True
                 e_kind, e_value = _parse_value(cell_at(row, params.y_error_column))
                 if e_value is None:
                     if e_kind == "non_numeric":
@@ -363,7 +362,6 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                 if e_value < 0:
                     invalid_y_error += 1
                     continue
-                y_error_value = e_value
                 y_error_lower_value = e_value
                 y_error_upper_value = e_value
                 if y_is_log and y_value - e_value <= 0:
@@ -403,13 +401,9 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         ys.append(y_value)
         sizes.append(size_value)
         if params.x_error_column is not None or params.x_error_lower_column is not None:
-            if params.x_error_column is not None:
-                x_errors.append(x_error_value)
             x_error_lowers.append(x_error_lower_value)
             x_error_uppers.append(x_error_upper_value)
         if params.y_error_column is not None or params.y_error_lower_column is not None:
-            if params.y_error_column is not None:
-                y_errors.append(y_error_value)
             y_error_lowers.append(y_error_lower_value)
             y_error_uppers.append(y_error_upper_value)
         if color_value_numeric is not None:
@@ -612,38 +606,28 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                 "name": category,
                 "hovertemplate": hovertemplate,
             }
-            if params.x_error_column is not None:
-                trace_args["error_x"] = {
+            if params.x_error_column is not None or params.x_error_lower_column is not None:
+                error_x: dict[str, Any] = {
                     "type": "data",
-                    "array": [x_errors[i] for i in indices],
-                    "visible": True,
-                    "color": color,
-                }
-            elif params.x_error_lower_column is not None:
-                trace_args["error_x"] = {
-                    "type": "data",
-                    "symmetric": False,
                     "array": [x_error_uppers[i] for i in indices],
-                    "arrayminus": [x_error_lowers[i] for i in indices],
                     "visible": True,
                     "color": color,
                 }
-            if params.y_error_column is not None:
-                trace_args["error_y"] = {
+                if not x_error_symmetric:
+                    error_x["symmetric"] = False
+                    error_x["arrayminus"] = [x_error_lowers[i] for i in indices]
+                trace_args["error_x"] = error_x
+            if params.y_error_column is not None or params.y_error_lower_column is not None:
+                error_y: dict[str, Any] = {
                     "type": "data",
-                    "array": [y_errors[i] for i in indices],
-                    "visible": True,
-                    "color": color,
-                }
-            elif params.y_error_lower_column is not None:
-                trace_args["error_y"] = {
-                    "type": "data",
-                    "symmetric": False,
                     "array": [y_error_uppers[i] for i in indices],
-                    "arrayminus": [y_error_lowers[i] for i in indices],
                     "visible": True,
                     "color": color,
                 }
+                if not y_error_symmetric:
+                    error_y["symmetric"] = False
+                    error_y["arrayminus"] = [y_error_lowers[i] for i in indices]
+                trace_args["error_y"] = error_y
             if hover_details:
                 trace_args["customdata"] = [customdata_values[i] for i in indices]
             if labels_enabled:
@@ -673,38 +657,28 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
             "showlegend": False,
             "hovertemplate": hovertemplate,
         }
-        if params.x_error_column is not None:
-            trace_args["error_x"] = {
+        if params.x_error_column is not None or params.x_error_lower_column is not None:
+            error_x = {
                 "type": "data",
-                "array": x_errors,
-                "visible": True,
-                "color": style.color,
-            }
-        elif params.x_error_lower_column is not None:
-            trace_args["error_x"] = {
-                "type": "data",
-                "symmetric": False,
                 "array": x_error_uppers,
-                "arrayminus": x_error_lowers,
                 "visible": True,
                 "color": style.color,
             }
-        if params.y_error_column is not None:
-            trace_args["error_y"] = {
+            if not x_error_symmetric:
+                error_x["symmetric"] = False
+                error_x["arrayminus"] = x_error_lowers
+            trace_args["error_x"] = error_x
+        if params.y_error_column is not None or params.y_error_lower_column is not None:
+            error_y = {
                 "type": "data",
-                "array": y_errors,
-                "visible": True,
-                "color": style.color,
-            }
-        elif params.y_error_lower_column is not None:
-            trace_args["error_y"] = {
-                "type": "data",
-                "symmetric": False,
                 "array": y_error_uppers,
-                "arrayminus": y_error_lowers,
                 "visible": True,
                 "color": style.color,
             }
+            if not y_error_symmetric:
+                error_y["symmetric"] = False
+                error_y["arrayminus"] = y_error_lowers
+            trace_args["error_y"] = error_y
         if hover_details:
             trace_args["customdata"] = customdata_values
         if labels_enabled:
