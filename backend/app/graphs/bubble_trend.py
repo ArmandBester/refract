@@ -8,7 +8,11 @@ from typing import Any
 import plotly.graph_objects as go
 from scipy import stats
 
-from app.graphs.bubble_models import BubbleTrendLineResult
+from app.graphs.bubble_models import (
+    BubbleTrendInfluenceDiagnostics,
+    BubbleTrendInfluencePoint,
+    BubbleTrendLineResult,
+)
 from app.graphs.common import format_number, rgba
 
 
@@ -154,6 +158,99 @@ def linear_trend_line(
             intercept_ci_lower = intercept - margin
             intercept_ci_upper = intercept + margin
 
+    residual_values = [y - (slope * x + intercept) for x, y in zip(xs, ys, strict=True)]
+
+    # Outlier and influence diagnostics.
+    leverage_weights = weights_list if weights_list is not None else [1.0] * count
+    zero_residual_variance = residual_standard_error is None or residual_standard_error <= 0
+    unit_leverage = False
+    influence_points: list[BubbleTrendInfluencePoint] = []
+    standardized_flagged: list[int] = []
+    cooks_flagged: list[int] = []
+    cooks_threshold_value: float | None = None
+    if degrees_of_freedom >= 1:
+        cooks_threshold_value = _optional_finite(stats.f.ppf(0.5, 2, degrees_of_freedom))
+    for index, (x_value, residual_value) in enumerate(
+        zip(xs, residual_values, strict=True), start=1
+    ):
+        w_i = leverage_weights[index - 1]
+        h_value = 0.0
+        if band_sxx != 0:
+            h_value = w_i * (1.0 / band_weight_sum + (x_value - band_mean_x) ** 2 / band_sxx)
+        standardized = None
+        cooks = None
+        if degrees_of_freedom >= 1 and not zero_residual_variance and h_value < 1.0:
+            assert residual_standard_error is not None
+            standardized = residual_value / (
+                residual_standard_error * math.sqrt((1.0 - h_value) / w_i)
+            )
+            cooks = standardized * standardized * h_value / (2.0 * (1.0 - h_value))
+        elif h_value >= 1.0:
+            unit_leverage = True
+        standardized_is_flagged = standardized is not None and abs(standardized) > 2.0
+        cooks_is_flagged = (
+            cooks is not None
+            and cooks_threshold_value is not None
+            and cooks > cooks_threshold_value
+        )
+        if standardized_is_flagged:
+            standardized_flagged.append(index)
+        if cooks_is_flagged:
+            cooks_flagged.append(index)
+        influence_points.append(
+            BubbleTrendInfluencePoint(
+                standardized_residual=standardized,
+                leverage=h_value,
+                cooks_distance=cooks,
+                standardized_residual_flagged=standardized_is_flagged,
+                cooks_distance_flagged=cooks_is_flagged,
+            )
+        )
+    influence_available = degrees_of_freedom >= 1
+    note_parts: list[str] = []
+    if degrees_of_freedom < 1:
+        note_parts.append(
+            "Residual standard error is undefined; influence diagnostics are not available."
+        )
+    elif zero_residual_variance:
+        note_parts.append(
+            "Residual standard error is zero; "
+            "standardized residuals and Cook's distance are undefined."
+        )
+    elif unit_leverage:
+        note_parts.append(
+            "A point has leverage 1; its standardized residual and Cook's distance are undefined."
+        )
+    if degrees_of_freedom >= 1:
+        threshold_text = (
+            f"{cooks_threshold_value:.4g}" if cooks_threshold_value is not None else "undefined"
+        )
+        note_parts.append(
+            "Pairs are flagged when |standardized residual| > 2 or Cook's distance > "
+            + threshold_text
+            + " (Cook's threshold = F(0.5; 2, n - 2) from R influence.measures)."
+        )
+        flagged_parts: list[str] = []
+        if standardized_flagged:
+            flagged_parts.append(
+                "standardized residual: " + ", ".join(str(index) for index in standardized_flagged)
+            )
+        if cooks_flagged:
+            flagged_parts.append(
+                "Cook's distance: " + ", ".join(str(index) for index in cooks_flagged)
+            )
+        if flagged_parts:
+            note_parts.append("Flagged pairs: " + "; ".join(flagged_parts) + ".")
+        else:
+            note_parts.append("No pairs are flagged.")
+    influence_diagnostics = BubbleTrendInfluenceDiagnostics(
+        available=influence_available,
+        points=influence_points if degrees_of_freedom >= 1 else [],
+        standardized_residual_threshold=2.0 if degrees_of_freedom >= 1 else None,
+        cooks_distance_threshold=cooks_threshold_value,
+        note=" ".join(note_parts) if note_parts else None,
+    )
+
     result = BubbleTrendLineResult(
         label=label,
         slope=slope,
@@ -170,6 +267,7 @@ def linear_trend_line(
         residual_sum_of_squares=residual_sum_of_squares,
         residual_standard_error=residual_standard_error,
         residual_degrees_of_freedom=degrees_of_freedom,
+        influence=influence_diagnostics,
         confidence_level=confidence_level,
     )
 

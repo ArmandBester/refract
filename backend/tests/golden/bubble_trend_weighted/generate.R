@@ -108,6 +108,23 @@ if (length(p_band_xs) == length(points_x)) {
   prediction_band_y <- c(p_upper, rev(p_lower))
 }
 
+# Outlier and influence diagnostics for the weighted fit.
+cooks_threshold <- qf(0.5, 2, residual_degrees_of_freedom)
+std_flags <- abs(rstandard(fit)) > 2
+cook_flags <- unname(influence.measures(fit)$is.inf[, "cook.d"])
+influence_json <- sprintf(
+  '{\n    "available": true,\n    "standardized_residual_threshold": 2,\n    "cooks_distance_threshold": %.17g,\n    "points": [%s]\n  }',
+  cooks_threshold,
+  paste(
+    sprintf(
+      '{\"standardized_residual\": %.17g, \"leverage\": %.17g, \"cooks_distance\": %.17g, \"standardized_residual_flagged\": %s, \"cooks_distance_flagged\": %s}',
+      rstandard(fit), hatvalues(fit), cooks.distance(fit),
+      tolower(as.character(std_flags)), tolower(as.character(cook_flags))
+    ),
+    collapse = ", "
+  )
+)
+
 json_num <- function(v) sprintf("%.17g", v)
 json_array <- function(v) paste0("[", paste(vapply(v, json_num, ""), collapse = ","), "]")
 
@@ -128,6 +145,7 @@ body <- paste0(
   '  "residual_sum_of_squares": ', json_num(residual_sum_of_squares), ',\n',
   '  "residual_standard_error": ', json_num(residual_standard_error), ',\n',
   '  "residual_degrees_of_freedom": ', residual_degrees_of_freedom, ',\n',
+  '  "influence": ', influence_json, ',\n',
   '  "confidence_band": {\n',
   '    "x": ', json_array(confidence_band_x), ',\n',
   '    "y": ', json_array(confidence_band_y), '\n',

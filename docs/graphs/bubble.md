@@ -154,7 +154,7 @@ entry has `label` (`"all"` for a global line, or the category name), `slope`,
 standard error is undefined), `slope_stderr` and `intercept_stderr` (standard
 errors of the slope and intercept), `slope_ci_lower`, `slope_ci_upper`,
 `intercept_ci_lower`, and `intercept_ci_upper` (95% confidence interval bounds),
-`point_count`, `residual_sum_of_squares`, `residual_standard_error`, `residual_degrees_of_freedom`, and `confidence_level` (0.95).
+`point_count`, `residual_sum_of_squares`, `residual_standard_error`, `residual_degrees_of_freedom`, `influence` (outlier and influence diagnostics: `available`, `points` with `standardized_residual`, `leverage`, `cooks_distance`, `standardized_residual_flagged`, and `cooks_distance_flagged`, plus thresholds and a `note`), and `confidence_level` (0.95).
 
 When `show_size_legend` is true and a size column is selected, the figure shows
 a size legend in the corner set by `size_legend_position`. `auto` puts it in the

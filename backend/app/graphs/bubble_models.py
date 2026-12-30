@@ -236,6 +236,26 @@ class BubbleGraphInput(BaseModel):
     rows: list[list[str | None]]
 
 
+class BubbleTrendInfluencePoint(BaseModel):
+    """One point's outlier and influence diagnostics for a bubble trend line."""
+
+    standardized_residual: float | None = None
+    leverage: float
+    cooks_distance: float | None = None
+    standardized_residual_flagged: bool = False
+    cooks_distance_flagged: bool = False
+
+
+class BubbleTrendInfluenceDiagnostics(BaseModel):
+    """Outlier and influence diagnostics for a bubble trend line."""
+
+    available: bool
+    points: list[BubbleTrendInfluencePoint] = Field(default_factory=list)
+    standardized_residual_threshold: float | None = None
+    cooks_distance_threshold: float | None = None
+    note: str | None = None
+
+
 class BubbleTrendLineResult(BaseModel):
     """Fitted trend line statistics for a bubble plot."""
 
@@ -254,6 +274,7 @@ class BubbleTrendLineResult(BaseModel):
     residual_sum_of_squares: float | None = None
     residual_standard_error: float | None = None
     residual_degrees_of_freedom: int | None = None
+    influence: BubbleTrendInfluenceDiagnostics
     confidence_level: float = 0.95
 
 

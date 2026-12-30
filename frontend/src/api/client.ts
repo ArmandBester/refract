@@ -4762,6 +4762,22 @@ export interface BubbleGraphParams {
   style: BubbleGraphStyle;
 }
 
+export interface BubbleTrendInfluencePoint {
+  standardized_residual: number | null;
+  leverage: number;
+  cooks_distance: number | null;
+  standardized_residual_flagged: boolean;
+  cooks_distance_flagged: boolean;
+}
+
+export interface BubbleTrendInfluenceDiagnostics {
+  available: boolean;
+  points: BubbleTrendInfluencePoint[];
+  standardized_residual_threshold: number | null;
+  cooks_distance_threshold: number | null;
+  note: string | null;
+}
+
 export interface BubbleTrendLineResult {
   label: string;
   slope: number;
@@ -4778,6 +4794,7 @@ export interface BubbleTrendLineResult {
   residual_sum_of_squares: number | null;
   residual_standard_error: number | null;
   residual_degrees_of_freedom: number | null;
+  influence: BubbleTrendInfluenceDiagnostics;
   confidence_level: number;
 }
 

@@ -106,6 +106,48 @@ def test_bubble_trend_matches_r_golden() -> None:
     )
     assert trend.residual_degrees_of_freedom == int(expected["residual_degrees_of_freedom"])
 
+    expected_influence = expected["influence"]
+    assert trend.influence.available == bool(expected_influence["available"])
+    assert trend.influence.standardized_residual_threshold == expected_influence["standardized_residual_threshold"]
+    assert_close(
+        trend.influence.cooks_distance_threshold,
+        float(expected_influence["cooks_distance_threshold"]),
+        label="influence.cooks_distance_threshold",
+        rtol=1e-9,
+        atol=1e-12,
+    )
+    assert len(trend.influence.points) == len(expected_influence["points"])
+    for actual_point, expected_point in zip(
+        trend.influence.points, expected_influence["points"], strict=True
+    ):
+        assert_close(
+            actual_point.standardized_residual,
+            float(expected_point["standardized_residual"]),
+            label="influence.standardized_residual",
+            rtol=1e-9,
+            atol=1e-12,
+        )
+        assert_close(
+            actual_point.leverage,
+            float(expected_point["leverage"]),
+            label="influence.leverage",
+            rtol=1e-9,
+            atol=1e-12,
+        )
+        assert_close(
+            actual_point.cooks_distance,
+            float(expected_point["cooks_distance"]),
+            label="influence.cooks_distance",
+            rtol=1e-9,
+            atol=1e-12,
+        )
+        assert actual_point.standardized_residual_flagged == bool(
+            expected_point["standardized_residual_flagged"]
+        )
+        assert actual_point.cooks_distance_flagged == bool(
+            expected_point["cooks_distance_flagged"]
+        )
+
     # The confidence band is the figure trace named "{level}% confidence band".
     confidence_band_trace = next(
         (
