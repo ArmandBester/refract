@@ -26,7 +26,11 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `size_column` | `null` | column index in range, distinct, or `null` | Column used for bubble size |
 | `color_column` | `null` | column index in range, distinct, or `null` | Column used for bubble color |
 | `x_error_column` | `null` | column index in range, distinct, or `null` | Column used for symmetric X error bars |
+| `x_error_lower_column` | `null` | column index in range, distinct, or `null` | Lower half of asymmetric X error bars; use with `x_error_upper_column` |
+| `x_error_upper_column` | `null` | column index in range, distinct, or `null` | Upper half of asymmetric X error bars; use with `x_error_lower_column` |
 | `y_error_column` | `null` | column index in range, distinct, or `null` | Column used for symmetric Y error bars |
+| `y_error_lower_column` | `null` | column index in range, distinct, or `null` | Lower half of asymmetric Y error bars; use with `y_error_upper_column` |
+| `y_error_upper_column` | `null` | column index in range, distinct, or `null` | Upper half of asymmetric Y error bars; use with `y_error_lower_column` |
 | `color_column_type` | `"auto"` | `auto`, `numeric`, `categorical` | How the color column is read: detect from the data, numeric scale, or text categories |
 | `show_size_legend` | `true` | boolean | Show reference bubbles for the size column when a size column is selected |
 | `size_legend_position` | `"auto"` | `auto`, `top_left`, `top_right`, `bottom_left`, `bottom_right` | Corner for the size legend; `auto` puts it top-left with a colorbar and top-right otherwise |
@@ -91,7 +95,7 @@ automatic range. Setting only one bound is invalid. A blank colorbar title uses 
 color column name. The selected point shape applies to all bubbles. Hover
 text always shows X and Y; when a size column is selected it also shows that
 column's value, and when a color column is selected it also shows that column's
-value (the category for categorical colors). Negative size values cause the row to be skipped. Zero size values are also skipped and reported in `result.notes`. Negative error values cause the row to be skipped. Missing or non-numeric error values are counted with the other missing or non-numeric values. On a log axis, error bars that reach zero or below are reported in `result.notes` because Plotly clips them.
+value (the category for categorical colors). Negative size values cause the row to be skipped. Zero size values are also skipped and reported in `result.notes`. Negative error values cause the row to be skipped. Missing or non-numeric error values are counted with the other missing or non-numeric values. On a log axis, error bars that reach zero or below are reported in `result.notes` because Plotly clips them. Asymmetric bars use separate lower and upper columns; set both or neither, and do not mix them with the symmetric column on the same axis.
 they do not draw a minimum-size bubble. Rows with missing or non-numeric X or Y
 are skipped and reported in `result.notes`.
 
@@ -157,7 +161,7 @@ reference bubbles do not overlap the color legend strip above the plot.
 
 The frontend `BubbleGraphPanel.tsx` sends explicit params through TanStack Query on
 each save revision and form submit and renders the figure with `PlotlyChart.tsx`.
-It offers x and y column pickers, optional size, color, and X and Y error column pickers, a
+It offers x and y column pickers, optional size, color, symmetric X and Y error column pickers, asymmetric X and Y error lower and upper column pickers, a
 **Show size legend** checkbox, x and y axis scale selectors and reference line
 fields, bubble minimum and maximum size, bubble opacity, outline color and width,
 optional size range minimum and maximum, color palette, comma-separated category

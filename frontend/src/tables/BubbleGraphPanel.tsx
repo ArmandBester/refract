@@ -36,7 +36,11 @@ const DEFAULT_PARAMS: BubbleGraphParams = {
   size_column: null,
   color_column: null,
   x_error_column: null,
+  x_error_lower_column: null,
+  x_error_upper_column: null,
   y_error_column: null,
+  y_error_lower_column: null,
+  y_error_upper_column: null,
   color_column_type: "auto",
   show_size_legend: true,
   size_legend_position: "auto",
@@ -277,6 +281,30 @@ function BubbleGraphPanelContent({
     initialParams?.y_error_column === null || initialParams?.y_error_column === undefined
       ? ""
       : String(initialParams.y_error_column),
+  );
+  const [xErrorLowerColumn, setXErrorLowerColumn] = useState<string>(
+    initialParams?.x_error_lower_column === null ||
+    initialParams?.x_error_lower_column === undefined
+      ? ""
+      : String(initialParams.x_error_lower_column),
+  );
+  const [xErrorUpperColumn, setXErrorUpperColumn] = useState<string>(
+    initialParams?.x_error_upper_column === null ||
+    initialParams?.x_error_upper_column === undefined
+      ? ""
+      : String(initialParams.x_error_upper_column),
+  );
+  const [yErrorLowerColumn, setYErrorLowerColumn] = useState<string>(
+    initialParams?.y_error_lower_column === null ||
+    initialParams?.y_error_lower_column === undefined
+      ? ""
+      : String(initialParams.y_error_lower_column),
+  );
+  const [yErrorUpperColumn, setYErrorUpperColumn] = useState<string>(
+    initialParams?.y_error_upper_column === null ||
+    initialParams?.y_error_upper_column === undefined
+      ? ""
+      : String(initialParams.y_error_upper_column),
   );
   const [colorColumnType, setColorColumnType] = useState<BubbleColorColumnType>(
     initialParams?.color_column_type ?? "auto",
@@ -558,6 +586,68 @@ function BubbleGraphPanelContent({
       }
       yError = parsedYError;
     }
+    const parseOptionalErrorColumn = (
+      value: string,
+      label: string,
+    ): number | null => {
+      if (value === "") {
+        return null;
+      }
+      const parsed = Number(value);
+      if (
+        !Number.isInteger(parsed) ||
+        parsed < 0 ||
+        parsed >= columns.length
+      ) {
+        setFormError(`Choose a valid ${label}.`);
+        return null;
+      }
+      return parsed;
+    };
+    const xErrorLower = parseOptionalErrorColumn(
+      xErrorLowerColumn,
+      "X error lower column",
+    );
+    if (xErrorColumn !== "" && xErrorLowerColumn !== "") {
+      setFormError("Choose either symmetric or asymmetric X error columns, not both.");
+      return;
+    }
+    if (xErrorLowerColumn !== "" && xErrorUpperColumn === "") {
+      setFormError("Set both X error lower and upper columns.");
+      return;
+    }
+    if (xErrorUpperColumn !== "" && xErrorLowerColumn === "") {
+      setFormError("Set both X error lower and upper columns.");
+      return;
+    }
+    const xErrorUpper = parseOptionalErrorColumn(
+      xErrorUpperColumn,
+      "X error upper column",
+    );
+    const yErrorLower = parseOptionalErrorColumn(
+      yErrorLowerColumn,
+      "Y error lower column",
+    );
+    if (yErrorColumn !== "" && yErrorLowerColumn !== "") {
+      setFormError("Choose either symmetric or asymmetric Y error columns, not both.");
+      return;
+    }
+    if (yErrorLowerColumn !== "" && yErrorUpperColumn === "") {
+      setFormError("Set both Y error lower and upper columns.");
+      return;
+    }
+    if (yErrorUpperColumn !== "" && yErrorLowerColumn === "") {
+      setFormError("Set both Y error lower and upper columns.");
+      return;
+    }
+    const yErrorUpper = parseOptionalErrorColumn(
+      yErrorUpperColumn,
+      "Y error upper column",
+    );
+    if (xErrorLowerColumn !== "" && xErrorLower === null) return;
+    if (xErrorUpperColumn !== "" && xErrorUpper === null) return;
+    if (yErrorLowerColumn !== "" && yErrorLower === null) return;
+    if (yErrorUpperColumn !== "" && yErrorUpper === null) return;
     const selectedColumns = [
       x,
       y,
@@ -565,7 +655,11 @@ function BubbleGraphPanelContent({
       color,
       labelColumnIndex,
       xError,
+      xErrorLower,
+      xErrorUpper,
       yError,
+      yErrorLower,
+      yErrorUpper,
     ].filter((value): value is number => value !== null);
     if (new Set(selectedColumns).size !== selectedColumns.length) {
       setFormError("Bubble plot columns must be distinct.");
@@ -652,7 +746,11 @@ function BubbleGraphPanelContent({
       size_column: size,
       color_column: color,
       x_error_column: xError,
+      x_error_lower_column: xErrorLower,
+      x_error_upper_column: xErrorUpper,
       y_error_column: yError,
+      y_error_lower_column: yErrorLower,
+      y_error_upper_column: yErrorUpper,
       color_column_type: colorColumnType,
       show_size_legend: showSizeLegend,
       size_legend_position: sizeLegendPosition,
@@ -725,10 +823,34 @@ function BubbleGraphPanelContent({
               ? ""
               : String(defaults.x_error_column),
           );
+          setXErrorLowerColumn(
+            defaults.x_error_lower_column === null ||
+            defaults.x_error_lower_column === undefined
+              ? ""
+              : String(defaults.x_error_lower_column),
+          );
+          setXErrorUpperColumn(
+            defaults.x_error_upper_column === null ||
+            defaults.x_error_upper_column === undefined
+              ? ""
+              : String(defaults.x_error_upper_column),
+          );
           setYErrorColumn(
             defaults.y_error_column === null || defaults.y_error_column === undefined
               ? ""
               : String(defaults.y_error_column),
+          );
+          setYErrorLowerColumn(
+            defaults.y_error_lower_column === null ||
+            defaults.y_error_lower_column === undefined
+              ? ""
+              : String(defaults.y_error_lower_column),
+          );
+          setYErrorUpperColumn(
+            defaults.y_error_upper_column === null ||
+            defaults.y_error_upper_column === undefined
+              ? ""
+              : String(defaults.y_error_upper_column),
           );
           setColorColumnType(defaults.color_column_type);
           setShowSizeLegend(defaults.show_size_legend);
@@ -1012,6 +1134,53 @@ function BubbleGraphPanelContent({
               id="bubble-y-error-column"
               value={yErrorColumn}
               onChange={(event) => setYErrorColumn(event.target.value)}
+            >
+              <option value="">None</option>
+              {columns.map((_column, index) => columnOption(index))}
+            </select>
+          </div>
+        </div>
+
+        <div className="table-form-row descriptive-controls">
+          <div>
+            <label htmlFor="bubble-x-error-lower-column">X error lower (optional)</label>
+            <select
+              id="bubble-x-error-lower-column"
+              value={xErrorLowerColumn}
+              onChange={(event) => setXErrorLowerColumn(event.target.value)}
+            >
+              <option value="">None</option>
+              {columns.map((_column, index) => columnOption(index))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="bubble-x-error-upper-column">X error upper (optional)</label>
+            <select
+              id="bubble-x-error-upper-column"
+              value={xErrorUpperColumn}
+              onChange={(event) => setXErrorUpperColumn(event.target.value)}
+            >
+              <option value="">None</option>
+              {columns.map((_column, index) => columnOption(index))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="bubble-y-error-lower-column">Y error lower (optional)</label>
+            <select
+              id="bubble-y-error-lower-column"
+              value={yErrorLowerColumn}
+              onChange={(event) => setYErrorLowerColumn(event.target.value)}
+            >
+              <option value="">None</option>
+              {columns.map((_column, index) => columnOption(index))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="bubble-y-error-upper-column">Y error upper (optional)</label>
+            <select
+              id="bubble-y-error-upper-column"
+              value={yErrorUpperColumn}
+              onChange={(event) => setYErrorUpperColumn(event.target.value)}
             >
               <option value="">None</option>
               {columns.map((_column, index) => columnOption(index))}

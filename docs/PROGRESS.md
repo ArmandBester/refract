@@ -2856,3 +2856,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Bubble error bars on log axes. Added detection and notes for X and Y error bars whose lower bound reaches zero or below on a log axis, instead of leaving Plotly clipping silent. Added a unit test and a docs note. Ruff, mypy, and bubble tests passed.
 
 - Slice: Bubble per-category trend lines. Added `linear_by_category` to `trend_line`, fitting one ordinary least squares line per categorical color category with category-colored traces and annotations, prefixed per-category notes, a note when no categorical color column is selected, frontend selector, unit tests, and docs. Ruff, mypy, bubble tests, and frontend lint/build passed.
+
+- Slice: Bubble asymmetric error bars. Added `x_error_lower_column`, `x_error_upper_column`, `y_error_lower_column`, and `y_error_upper_column` with validation, mode checks, asymmetric Plotly `error_x`/`error_y` bars on single and categorical traces, row skipping and clipped-bar notes, unit and API tests, frontend pickers, and docs. Ruff, mypy, bubble tests, API tests, and frontend lint/build passed.

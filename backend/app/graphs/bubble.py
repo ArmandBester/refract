@@ -187,10 +187,34 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         params.x_error_column < 0 or params.x_error_column >= n_cols
     ):
         raise GraphInputError(f"X error column index {params.x_error_column} is out of range.")
+    if params.x_error_lower_column is not None and (
+        params.x_error_lower_column < 0 or params.x_error_lower_column >= n_cols
+    ):
+        raise GraphInputError(
+            f"X error lower column index {params.x_error_lower_column} is out of range."
+        )
+    if params.x_error_upper_column is not None and (
+        params.x_error_upper_column < 0 or params.x_error_upper_column >= n_cols
+    ):
+        raise GraphInputError(
+            f"X error upper column index {params.x_error_upper_column} is out of range."
+        )
     if params.y_error_column is not None and (
         params.y_error_column < 0 or params.y_error_column >= n_cols
     ):
         raise GraphInputError(f"Y error column index {params.y_error_column} is out of range.")
+    if params.y_error_lower_column is not None and (
+        params.y_error_lower_column < 0 or params.y_error_lower_column >= n_cols
+    ):
+        raise GraphInputError(
+            f"Y error lower column index {params.y_error_lower_column} is out of range."
+        )
+    if params.y_error_upper_column is not None and (
+        params.y_error_upper_column < 0 or params.y_error_upper_column >= n_cols
+    ):
+        raise GraphInputError(
+            f"Y error upper column index {params.y_error_upper_column} is out of range."
+        )
 
     x_index = params.x_column
     y_index = params.y_column
@@ -203,7 +227,11 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
     colors_numeric: list[float] = []
     colors_categorical: list[str] = []
     x_errors: list[float] = []
+    x_error_lowers: list[float] = []
+    x_error_uppers: list[float] = []
     y_errors: list[float] = []
+    y_error_lowers: list[float] = []
+    y_error_uppers: list[float] = []
     color_is_numeric = False
     color_categories: list[str] = []
     labels_enabled = params.label_source != "none" and params.label_overlap_mode != "hide"
@@ -283,35 +311,81 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                 color_value_categorical = str(raw_color).strip()
 
         x_error_value = 0.0
-        if params.x_error_column is not None:
-            e_kind, e_value = _parse_value(cell_at(row, params.x_error_column))
-            if e_value is None:
-                if e_kind == "non_numeric":
-                    non_numeric += 1
-                else:
-                    missing += 1
-                continue
-            if e_value < 0:
-                invalid_x_error += 1
-                continue
-            x_error_value = e_value
-            if x_is_log and x_value - x_error_value <= 0:
-                clipped_x_error += 1
+        x_error_lower_value = 0.0
+        x_error_upper_value = 0.0
+        if params.x_error_column is not None or params.x_error_lower_column is not None:
+            if params.x_error_column is not None:
+                e_kind, e_value = _parse_value(cell_at(row, params.x_error_column))
+                if e_value is None:
+                    if e_kind == "non_numeric":
+                        non_numeric += 1
+                    else:
+                        missing += 1
+                    continue
+                if e_value < 0:
+                    invalid_x_error += 1
+                    continue
+                x_error_value = e_value
+                x_error_lower_value = e_value
+                x_error_upper_value = e_value
+                if x_is_log and x_value - e_value <= 0:
+                    clipped_x_error += 1
+            else:
+                assert params.x_error_lower_column is not None
+                assert params.x_error_upper_column is not None
+                lower_kind, lower_value = _parse_value(cell_at(row, params.x_error_lower_column))
+                upper_kind, upper_value = _parse_value(cell_at(row, params.x_error_upper_column))
+                if lower_value is None or upper_value is None:
+                    if lower_kind == "non_numeric" or upper_kind == "non_numeric":
+                        non_numeric += 1
+                    else:
+                        missing += 1
+                    continue
+                if lower_value < 0 or upper_value < 0:
+                    invalid_x_error += 1
+                    continue
+                x_error_lower_value = lower_value
+                x_error_upper_value = upper_value
+                if x_is_log and x_value - lower_value <= 0:
+                    clipped_x_error += 1
         y_error_value = 0.0
-        if params.y_error_column is not None:
-            e_kind, e_value = _parse_value(cell_at(row, params.y_error_column))
-            if e_value is None:
-                if e_kind == "non_numeric":
-                    non_numeric += 1
-                else:
-                    missing += 1
-                continue
-            if e_value < 0:
-                invalid_y_error += 1
-                continue
-            y_error_value = e_value
-            if y_is_log and y_value - y_error_value <= 0:
-                clipped_y_error += 1
+        y_error_lower_value = 0.0
+        y_error_upper_value = 0.0
+        if params.y_error_column is not None or params.y_error_lower_column is not None:
+            if params.y_error_column is not None:
+                e_kind, e_value = _parse_value(cell_at(row, params.y_error_column))
+                if e_value is None:
+                    if e_kind == "non_numeric":
+                        non_numeric += 1
+                    else:
+                        missing += 1
+                    continue
+                if e_value < 0:
+                    invalid_y_error += 1
+                    continue
+                y_error_value = e_value
+                y_error_lower_value = e_value
+                y_error_upper_value = e_value
+                if y_is_log and y_value - e_value <= 0:
+                    clipped_y_error += 1
+            else:
+                assert params.y_error_lower_column is not None
+                assert params.y_error_upper_column is not None
+                lower_kind, lower_value = _parse_value(cell_at(row, params.y_error_lower_column))
+                upper_kind, upper_value = _parse_value(cell_at(row, params.y_error_upper_column))
+                if lower_value is None or upper_value is None:
+                    if lower_kind == "non_numeric" or upper_kind == "non_numeric":
+                        non_numeric += 1
+                    else:
+                        missing += 1
+                    continue
+                if lower_value < 0 or upper_value < 0:
+                    invalid_y_error += 1
+                    continue
+                y_error_lower_value = lower_value
+                y_error_upper_value = upper_value
+                if y_is_log and y_value - lower_value <= 0:
+                    clipped_y_error += 1
 
         if labels_enabled:
             if params.label_source == "column":
@@ -328,10 +402,16 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         xs.append(x_value)
         ys.append(y_value)
         sizes.append(size_value)
-        if params.x_error_column is not None:
-            x_errors.append(x_error_value)
-        if params.y_error_column is not None:
-            y_errors.append(y_error_value)
+        if params.x_error_column is not None or params.x_error_lower_column is not None:
+            if params.x_error_column is not None:
+                x_errors.append(x_error_value)
+            x_error_lowers.append(x_error_lower_value)
+            x_error_uppers.append(x_error_upper_value)
+        if params.y_error_column is not None or params.y_error_lower_column is not None:
+            if params.y_error_column is not None:
+                y_errors.append(y_error_value)
+            y_error_lowers.append(y_error_lower_value)
+            y_error_uppers.append(y_error_upper_value)
         if color_value_numeric is not None:
             colors_numeric.append(color_value_numeric)
         if color_value_categorical is not None:
@@ -539,10 +619,28 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                     "visible": True,
                     "color": color,
                 }
+            elif params.x_error_lower_column is not None:
+                trace_args["error_x"] = {
+                    "type": "data",
+                    "symmetric": False,
+                    "array": [x_error_uppers[i] for i in indices],
+                    "arrayminus": [x_error_lowers[i] for i in indices],
+                    "visible": True,
+                    "color": color,
+                }
             if params.y_error_column is not None:
                 trace_args["error_y"] = {
                     "type": "data",
                     "array": [y_errors[i] for i in indices],
+                    "visible": True,
+                    "color": color,
+                }
+            elif params.y_error_lower_column is not None:
+                trace_args["error_y"] = {
+                    "type": "data",
+                    "symmetric": False,
+                    "array": [y_error_uppers[i] for i in indices],
+                    "arrayminus": [y_error_lowers[i] for i in indices],
                     "visible": True,
                     "color": color,
                 }
@@ -582,10 +680,28 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                 "visible": True,
                 "color": style.color,
             }
+        elif params.x_error_lower_column is not None:
+            trace_args["error_x"] = {
+                "type": "data",
+                "symmetric": False,
+                "array": x_error_uppers,
+                "arrayminus": x_error_lowers,
+                "visible": True,
+                "color": style.color,
+            }
         if params.y_error_column is not None:
             trace_args["error_y"] = {
                 "type": "data",
                 "array": y_errors,
+                "visible": True,
+                "color": style.color,
+            }
+        elif params.y_error_lower_column is not None:
+            trace_args["error_y"] = {
+                "type": "data",
+                "symmetric": False,
+                "array": y_error_uppers,
+                "arrayminus": y_error_lowers,
                 "visible": True,
                 "color": style.color,
             }

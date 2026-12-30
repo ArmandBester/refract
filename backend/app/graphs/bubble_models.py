@@ -33,7 +33,11 @@ class BubbleGraphParams(BaseModel):
     size_column: int | None = Field(default=None, ge=0)
     color_column: int | None = Field(default=None, ge=0)
     x_error_column: int | None = Field(default=None, ge=0)
+    x_error_lower_column: int | None = Field(default=None, ge=0)
+    x_error_upper_column: int | None = Field(default=None, ge=0)
     y_error_column: int | None = Field(default=None, ge=0)
+    y_error_lower_column: int | None = Field(default=None, ge=0)
+    y_error_upper_column: int | None = Field(default=None, ge=0)
     color_column_type: Literal["auto", "numeric", "categorical"] = "auto"
     show_size_legend: bool = True
     size_legend_position: Literal[
@@ -78,10 +82,34 @@ class BubbleGraphParams(BaseModel):
             indices.append(self.label_column)
         if self.x_error_column is not None:
             indices.append(self.x_error_column)
+        if self.x_error_lower_column is not None:
+            indices.append(self.x_error_lower_column)
+        if self.x_error_upper_column is not None:
+            indices.append(self.x_error_upper_column)
         if self.y_error_column is not None:
             indices.append(self.y_error_column)
+        if self.y_error_lower_column is not None:
+            indices.append(self.y_error_lower_column)
+        if self.y_error_upper_column is not None:
+            indices.append(self.y_error_upper_column)
         if len(set(indices)) != len(indices):
             raise ValueError("Bubble plot columns must be distinct.")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_error_modes(self) -> BubbleGraphParams:
+        if self.x_error_column is not None and (
+            self.x_error_lower_column is not None or self.x_error_upper_column is not None
+        ):
+            raise ValueError("Choose either symmetric or asymmetric X error columns, not both.")
+        if (self.x_error_lower_column is None) != (self.x_error_upper_column is None):
+            raise ValueError("Set both X error lower and upper columns, or leave both empty.")
+        if self.y_error_column is not None and (
+            self.y_error_lower_column is not None or self.y_error_upper_column is not None
+        ):
+            raise ValueError("Choose either symmetric or asymmetric Y error columns, not both.")
+        if (self.y_error_lower_column is None) != (self.y_error_upper_column is None):
+            raise ValueError("Set both Y error lower and upper columns, or leave both empty.")
         return self
 
     @model_validator(mode="after")

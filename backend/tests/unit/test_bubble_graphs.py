@@ -929,6 +929,30 @@ def test_bubble_graph_trend_line_by_category_reports_small_category() -> None:
     assert len(trend_lines) == 1
 
 
+def test_bubble_graph_asymmetric_error_bars() -> None:
+    columns = [
+        GraphColumnSpec(title="X", role="value", group=None),
+        GraphColumnSpec(title="Y", role="value", group=None),
+        GraphColumnSpec(title="X lower", role="value", group=None),
+        GraphColumnSpec(title="X upper", role="value", group=None),
+    ]
+    rows = [["1", "2", "0.5", "1.5"], ["2", "4", "1", "2"]]
+    data = _input(rows=rows, columns=columns)
+    result = compute_bubble_graph(
+        data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            x_error_lower_column=2,
+            x_error_upper_column=3,
+        ),
+    )
+    trace = result.figure.data[0]
+    assert trace["error_x"]["symmetric"] is False
+    assert trace["error_x"]["array"] == [1.5, 2.0]
+    assert trace["error_x"]["arrayminus"] == [0.5, 1.0]
+
+
 def test_bubble_graph_error_bars() -> None:
     result = compute_bubble_graph(
         _input(),
