@@ -892,6 +892,29 @@ def test_bubble_graph_error_column_validation() -> None:
         )
 
 
+def test_bubble_graph_log_error_bar_reaches_zero() -> None:
+    columns = [
+        GraphColumnSpec(title="X", role="value", group=None),
+        GraphColumnSpec(title="Y", role="value", group=None),
+        GraphColumnSpec(title="X error", role="value", group=None),
+    ]
+    rows = [["2", "5", "3"], ["4", "6", "1"]]
+    data = _input(rows=rows, columns=columns)
+    result = compute_bubble_graph(
+        data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            x_error_column=2,
+            x_axis_scale="log",
+        ),
+    )
+    trace = result.figure.data[0]
+    assert trace["error_x"]["array"] == [3.0, 1.0]
+    assert any("reach zero or below" in note for note in result.notes)
+    assert any("log X axis" in note for note in result.notes)
+
+
 def test_bubble_graph_categorical_error_bars_use_category_color() -> None:
     columns = [
         GraphColumnSpec(title="X", role="value", group=None),

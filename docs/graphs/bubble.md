@@ -91,7 +91,7 @@ automatic range. Setting only one bound is invalid. A blank colorbar title uses 
 color column name. The selected point shape applies to all bubbles. Hover
 text always shows X and Y; when a size column is selected it also shows that
 column's value, and when a color column is selected it also shows that column's
-value (the category for categorical colors). Negative size values cause the row to be skipped. Zero size values are also skipped and reported in `result.notes`. Negative error values cause the row to be skipped. Missing or non-numeric error values are counted with the other missing or non-numeric values.
+value (the category for categorical colors). Negative size values cause the row to be skipped. Zero size values are also skipped and reported in `result.notes`. Negative error values cause the row to be skipped. Missing or non-numeric error values are counted with the other missing or non-numeric values. On a log axis, error bars that reach zero or below are reported in `result.notes` because Plotly clips them.
 they do not draw a minimum-size bubble. Rows with missing or non-numeric X or Y
 are skipped and reported in `result.notes`.
 

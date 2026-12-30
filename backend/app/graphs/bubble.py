@@ -215,6 +215,8 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
     zero_size = 0
     invalid_x_error = 0
     invalid_y_error = 0
+    clipped_x_error = 0
+    clipped_y_error = 0
     nonpositive_log = 0
     x_is_log = params.x_axis_scale == "log"
     y_is_log = params.y_axis_scale == "log"
@@ -306,6 +308,10 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                 invalid_y_error += 1
                 continue
             y_error_value = e_value
+        if x_is_log and params.x_error_column is not None and x_value - x_error_value <= 0:
+            clipped_x_error += 1
+        if y_is_log and params.y_error_column is not None and y_value - y_error_value <= 0:
+            clipped_y_error += 1
 
         if labels_enabled:
             if params.label_source == "column":
@@ -353,6 +359,16 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
     for axis, count in (("X", invalid_x_error), ("Y", invalid_y_error)):
         if count:
             notes.append(f"{count} row(s) were skipped because of negative {axis} error values.")
+    if clipped_x_error:
+        notes.append(
+            f"{clipped_x_error} row(s) have X error bars on the log X axis "
+            "that reach zero or below and are clipped."
+        )
+    if clipped_y_error:
+        notes.append(
+            f"{clipped_y_error} row(s) have Y error bars on the log Y axis "
+            "that reach zero or below and are clipped."
+        )
 
     style = params.style
     figure = go.Figure()
