@@ -290,3 +290,4 @@ class BubbleGraphResult(BaseModel):
     figure: FigurePayload
     notes: list[str] = Field(default_factory=list)
     trend_line_results: list[BubbleTrendLineResult] = Field(default_factory=list)
+    influence_plot: FigurePayload | None = None

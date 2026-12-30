@@ -327,7 +327,7 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
             notes.append("Weighted trend line requires a size column; using an unweighted fit.")
         else:
             trend_weights = sizes
-    trend_annotations, trend_line_results = add_bubble_trend_lines(
+    trend_annotations, trend_line_results, influence_plot = add_bubble_trend_lines(
         figure,
         params,
         xs,
@@ -507,4 +507,5 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         figure=payload,
         notes=notes,
         trend_line_results=trend_line_results,
+        influence_plot=influence_plot,
     )

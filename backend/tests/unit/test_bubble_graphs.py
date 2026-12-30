@@ -878,6 +878,67 @@ def test_bubble_graph_trend_line_result_global() -> None:
     assert trend.point_count == len(xs)
 
 
+def test_bubble_graph_trend_influence_plot_none_when_off() -> None:
+    result = compute_bubble_graph(_input(), BubbleGraphParams(x_column=0, y_column=1))
+    assert result.influence_plot is None
+
+
+def test_bubble_graph_trend_influence_plot_matches_global_trend() -> None:
+    xs = [1.0, 2.0, 2.5, 4.0, 5.5, 7.0]
+    ys = [2.1, 3.9, 4.2, 6.8, 8.1, 10.5]
+    rows = [[str(x), str(y)] for x, y in zip(xs, ys, strict=True)]
+    result = compute_bubble_graph(
+        _input(rows=rows), BubbleGraphParams(x_column=0, y_column=1, trend_line="linear")
+    )
+    assert result.influence_plot is not None
+    plot = result.influence_plot
+    assert len(plot.data) == 2
+    trend = result.trend_line_results[0]
+    std_trace = plot.data[0]
+    cook_trace = plot.data[1]
+    assert std_trace["name"] == "all"
+    assert cook_trace["name"] == "all"
+    assert len(std_trace["x"]) == trend.point_count
+    assert len(cook_trace["x"]) == trend.point_count
+    assert std_trace["x"] == pytest.approx(xs)
+    assert std_trace["y"] == pytest.approx(
+        [point.standardized_residual for point in trend.influence.points]
+    )
+    assert cook_trace["y"] == pytest.approx(
+        [point.cooks_distance for point in trend.influence.points]
+    )
+    assert "shapes" in plot.layout
+    assert len(plot.layout["shapes"]) >= 4
+
+
+def test_bubble_graph_trend_influence_plot_per_category() -> None:
+    rows = [
+        ["1", "2.1", "a"],
+        ["2", "3.9", "a"],
+        ["3", "6.2", "a"],
+        ["4", "7.8", "b"],
+        ["5", "10.1", "b"],
+        ["6", "12.3", "b"],
+    ]
+    result = compute_bubble_graph(
+        _input(rows=rows),
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            color_column=2,
+            color_column_type="categorical",
+            trend_line="linear_by_category",
+        ),
+    )
+    assert result.influence_plot is not None
+    plot = result.influence_plot
+    assert len(plot.data) == 4
+    names = [trace["name"] for trace in plot.data]
+    assert names.count("a") == 2
+    assert names.count("b") == 2
+    assert all(len(trace["x"]) == 3 for trace in plot.data)
+
+
 def test_bubble_graph_trend_line_result_per_category() -> None:
     rows = [
         ["1", "2", "3", "red"],

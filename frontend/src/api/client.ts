@@ -4810,6 +4810,7 @@ export interface BubbleGraphResult {
   figure: FigurePayload;
   notes: string[];
   trend_line_results: BubbleTrendLineResult[];
+  influence_plot: FigurePayload | null;
 }
 
 export interface BubbleGraphSettingsResult {

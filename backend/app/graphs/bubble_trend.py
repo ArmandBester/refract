@@ -6,6 +6,7 @@ import math
 from typing import Any
 
 import plotly.graph_objects as go
+from plotly.subplots import make_subplots
 from scipy import stats
 
 from app.graphs.bubble_models import (
@@ -13,7 +14,8 @@ from app.graphs.bubble_models import (
     BubbleTrendInfluencePoint,
     BubbleTrendLineResult,
 )
-from app.graphs.common import format_number, rgba
+from app.graphs.common import format_number, rgba, serialize_figure, style_layout
+from app.graphs.models import FigurePayload, GraphStyle
 
 
 def _optional_finite(value: Any) -> float | None:
@@ -361,10 +363,11 @@ def add_bubble_trend_lines(
     categorical_colors: dict[str, str] | None,
     notes: list[str],
     weights: list[float] | None = None,
-) -> tuple[list[dict[str, Any]], list[BubbleTrendLineResult]]:
+) -> tuple[list[dict[str, Any]], list[BubbleTrendLineResult], FigurePayload | None]:
     """Add global or per-category trend lines and return their annotations."""
     annotations: list[dict[str, Any]] = []
     results: list[BubbleTrendLineResult] = []
+    plot_trends: list[tuple[str, list[float], BubbleTrendInfluenceDiagnostics, str]] = []
     if params.trend_line == "linear":
         (
             trend_trace,
@@ -394,6 +397,7 @@ def add_bubble_trend_lines(
             annotations.append(annotation)
         if result is not None:
             results.append(result)
+            plot_trends.append((result.label, xs, result.influence, _TREND_LINE_COLOR))
     elif params.trend_line == "linear_by_category":
         if categorical_colors is None:
             notes.append("Per-category trend lines require a categorical color column.")
@@ -436,4 +440,118 @@ def add_bubble_trend_lines(
                     annotations.append(annotation)
                 if result is not None:
                     results.append(result)
-    return annotations, results
+                    plot_trends.append((result.label, category_xs, result.influence, color))
+    influence_plot = _build_bubble_trend_influence_plot(plot_trends)
+    return annotations, results, influence_plot
+
+
+def _build_bubble_trend_influence_plot(
+    plot_trends: list[tuple[str, list[float], BubbleTrendInfluenceDiagnostics, str]],
+) -> FigurePayload | None:
+    """Build a two-row influence diagnostic plot for fitted bubble trend lines."""
+    available = [
+        trend
+        for trend in plot_trends
+        if trend[2].available
+        and any(
+            point.standardized_residual is not None or point.cooks_distance is not None
+            for point in trend[2].points
+        )
+    ]
+    if not available:
+        return None
+    all_xs = [x for trend in available for x in trend[1]]
+    if not all_xs:
+        return None
+
+    figure = make_subplots(
+        rows=2,
+        cols=1,
+        shared_xaxes=True,
+        vertical_spacing=0.12,
+        subplot_titles=("Standardized residual", "Cook's distance"),
+    )
+    legend_names: set[str] = set()
+    for label, trend_xs, influence, color in available:
+        std_xs = [
+            x
+            for x, point in zip(trend_xs, influence.points, strict=True)
+            if point.standardized_residual is not None
+        ]
+        std_ys = [
+            point.standardized_residual
+            for point in influence.points
+            if point.standardized_residual is not None
+        ]
+        if std_xs:
+            figure.add_trace(
+                go.Scatter(
+                    x=std_xs,
+                    y=std_ys,
+                    mode="markers",
+                    name=label,
+                    marker={"color": color, "size": 6},
+                    showlegend=label not in legend_names,
+                    hovertemplate=(
+                        f"{label}<br>X: %{{x}}<br>Standardized residual: %{{y}}<extra></extra>"
+                    ),
+                ),
+                row=1,
+                col=1,
+            )
+            legend_names.add(label)
+        cook_xs = [
+            x
+            for x, point in zip(trend_xs, influence.points, strict=True)
+            if point.cooks_distance is not None
+        ]
+        cook_ys = [
+            point.cooks_distance for point in influence.points if point.cooks_distance is not None
+        ]
+        if cook_xs:
+            figure.add_trace(
+                go.Scatter(
+                    x=cook_xs,
+                    y=cook_ys,
+                    mode="markers",
+                    name=label,
+                    marker={"color": color, "size": 6},
+                    showlegend=False,
+                    hovertemplate=(
+                        f"{label}<br>X: %{{x}}<br>Cook's distance: %{{y}}<extra></extra>"
+                    ),
+                ),
+                row=2,
+                col=1,
+            )
+
+    figure.add_hline(y=2.0, row=1, col=1, line_dash="dash", line_color="#b23a48", line_width=1.0)
+    figure.add_hline(y=-2.0, row=1, col=1, line_dash="dash", line_color="#b23a48", line_width=1.0)
+    figure.add_hline(y=0.0, row=1, col=1, line_dash="dash", line_color="#6b7280", line_width=1.0)
+
+    seen_thresholds: set[float] = set()
+    for _label, _trend_xs, influence, color in available:
+        threshold = influence.cooks_distance_threshold
+        if threshold is not None and threshold not in seen_thresholds:
+            seen_thresholds.add(threshold)
+            figure.add_hline(
+                y=threshold,
+                row=2,
+                col=1,
+                line_dash="dash",
+                line_color=color,
+                line_width=1.0,
+            )
+
+    figure.update_xaxes(title_text="X")
+    figure.update_yaxes(title_text="Standardized residual", row=1, col=1)
+    figure.update_yaxes(title_text="Cook's distance", row=2, col=1)
+
+    layout = style_layout(
+        GraphStyle(),
+        showlegend=len(available) > 1,
+        margin={"l": 70, "r": 30, "t": 60, "b": 60},
+    )
+    layout["title"] = {"text": "Influence diagnostics", "x": 0.5}
+    layout["height"] = 520
+    return serialize_figure(figure, layout)

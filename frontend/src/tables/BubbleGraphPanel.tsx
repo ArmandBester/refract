@@ -26,6 +26,8 @@ import {
   styleToDraft,
   type GraphStyleDraft,
 } from "./graphDefaults";
+import AnalysisFigureExportControls from "./AnalysisFigureExportControls";
+import AnalysisTableExportButton from "./AnalysisTableExportButton";
 import GraphExportControls from "./GraphExportControls";
 import GraphStyleControls from "./GraphStyleControls";
 import PlotlyChart from "./PlotlyChart";
@@ -1650,6 +1652,90 @@ function BubbleGraphPanelContent({
                   ))}
                 </tbody>
               </table>
+              {data.trend_line_results.map((trend, trendIndex) => (
+                <div key={trendIndex} className="bubble-trend-influence">
+                  <h4>{trend.label}: outlier and influence diagnostics</h4>
+                  {trend.influence.available ? (
+                    <>
+                      <dl className="stat-grid">
+                        <dt>Standardized residual threshold</dt>
+                        <dd>{trend.influence.standardized_residual_threshold ?? "—"}</dd>
+                        <dt>Cook's distance threshold</dt>
+                        <dd>{trend.influence.cooks_distance_threshold?.toFixed(4) ?? "—"}</dd>
+                      </dl>
+                      <div className="table-scroll">
+                        <table className="data-table">
+                          <thead>
+                            <tr>
+                              <th>Pair</th>
+                              <th>Standardized residual</th>
+                              <th>Leverage</th>
+                              <th>Cook's distance</th>
+                              <th>Flag</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {trend.influence.points.map((point, pointIndex) => (
+                              <tr key={pointIndex}>
+                                <td>{pointIndex + 1}</td>
+                                <td>{point.standardized_residual?.toFixed(4) ?? "—"}</td>
+                                <td>{point.leverage.toFixed(4)}</td>
+                                <td>{point.cooks_distance?.toFixed(4) ?? "—"}</td>
+                                <td>
+                                  {point.standardized_residual_flagged ||
+                                  point.cooks_distance_flagged
+                                    ? "Check"
+                                    : ""}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <AnalysisTableExportButton
+                        filenameStem={`${data.table_name}-${trend.label}-influence`}
+                        columns={[
+                          "Pair",
+                          "Standardized residual",
+                          "Leverage",
+                          "Cook's distance",
+                          "Flag",
+                        ]}
+                        rows={trend.influence.points.map((point, pointIndex) => [
+                          pointIndex + 1,
+                          point.standardized_residual,
+                          point.leverage,
+                          point.cooks_distance,
+                          point.standardized_residual_flagged ||
+                          point.cooks_distance_flagged
+                            ? "Check"
+                            : "",
+                        ])}
+                      />
+                      {trend.influence.note && (
+                        <p className="muted">{trend.influence.note}</p>
+                      )}
+                    </>
+                  ) : (
+                    <p className="muted">
+                      Not available{trend.influence.note ? `: ${trend.influence.note}` : "."}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          {data.influence_plot && (
+            <div>
+              <h3>Influence plots</h3>
+              <p className="muted">
+                Standardized residuals and Cook's distance against X for each fitted trend line.
+              </p>
+              <PlotlyChart figure={data.influence_plot} />
+              <AnalysisFigureExportControls
+                figure={data.influence_plot}
+                filenameStem={`${data.table_name}-bubble-trend-influence`}
+              />
             </div>
           )}
         </div>

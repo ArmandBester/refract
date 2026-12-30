@@ -267,3 +267,44 @@ def test_bubble_graph_trend_line_statistics_api(app_factory) -> None:
         )
         assert trend["slope_ci_lower"] <= trend["slope_ci_upper"]
         assert trend["intercept_ci_lower"] <= trend["intercept_ci_upper"]
+
+
+def test_bubble_graph_trend_influence_plot_null_when_off(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id)
+        response = client.post(f"/api/tables/{table['id']}/graphs/bubble")
+        assert response.status_code == 200, response.text
+        assert response.json()["influence_plot"] is None
+
+
+def test_bubble_graph_trend_influence_plot_present_when_on(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id)
+        table_id = table["id"]
+        client.patch(
+            f"/api/tables/{table_id}",
+            json={
+                "rows": [
+                    ["1", "2.1", "3"],
+                    ["2", "3.9", "6"],
+                    ["3", "6.2", "9"],
+                    ["4", "7.8", "12"],
+                    ["5", "10.1", "15"],
+                    ["6", "12.3", "18"],
+                ]
+            },
+        )
+        response = client.post(
+            f"/api/tables/{table_id}/graphs/bubble",
+            json={"trend_line": "linear"},
+        )
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert result["influence_plot"] is not None
+        plot = result["influence_plot"]
+        assert isinstance(plot["data"], list)
+        assert len(plot["data"]) == 2
+        assert all(trace["mode"] == "markers" for trace in plot["data"])
+        assert all(len(trace["x"]) == 6 for trace in plot["data"])
