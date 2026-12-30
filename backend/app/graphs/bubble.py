@@ -472,7 +472,6 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
                 if trend_trace is not None:
                     trend_trace.setdefault("line", {})["color"] = color
                     trend_trace["name"] = f"{category} trend line"
-                    trend_trace["showlegend"] = False
                     figure.add_trace(go.Scatter(**trend_trace))
                 if annotation is not None:
                     annotation.setdefault("font", {})["color"] = color
