@@ -72,11 +72,35 @@ for (value in points_x) {
   band_xs <- c(band_xs, value)
 }
 
-band_x <- c()
-band_y <- c()
+confidence_band_x <- c()
+confidence_band_y <- c()
 if (length(band_xs) == length(points_x)) {
-  band_x <- c(band_xs, rev(band_xs))
-  band_y <- c(upper, rev(lower))
+  confidence_band_x <- c(band_xs, rev(band_xs))
+  confidence_band_y <- c(upper, rev(lower))
+}
+
+# Prediction band for new observations (mirrors Python).
+p_upper <- c()
+p_lower <- c()
+p_band_xs <- c()
+for (value in points_x) {
+  fitted <- slope * value + intercept
+  se_pred <- sqrt(mse * (1.0 + 1.0 / n + (value - mean_x) ^ 2 / var_x))
+  if (!is.finite(se_pred)) {
+    p_band_xs <- c()
+    break
+  }
+  margin <- t_critical * se_pred
+  p_upper <- c(p_upper, fitted + margin)
+  p_lower <- c(p_lower, fitted - margin)
+  p_band_xs <- c(p_band_xs, value)
+}
+
+prediction_band_x <- c()
+prediction_band_y <- c()
+if (length(p_band_xs) == length(points_x)) {
+  prediction_band_x <- c(p_band_xs, rev(p_band_xs))
+  prediction_band_y <- c(p_upper, rev(p_lower))
 }
 
 json_num <- function(v) sprintf("%.17g", v)
@@ -99,9 +123,13 @@ body <- paste0(
   '  "residual_sum_of_squares": ', json_num(residual_sum_of_squares), ',\n',
   '  "residual_standard_error": ', json_num(residual_standard_error), ',\n',
   '  "residual_degrees_of_freedom": ', residual_degrees_of_freedom, ',\n',
-  '  "band": {\n',
-  '    "x": ', json_array(band_x), ',\n',
-  '    "y": ', json_array(band_y), '\n',
+  '  "confidence_band": {\n',
+  '    "x": ', json_array(confidence_band_x), ',\n',
+  '    "y": ', json_array(confidence_band_y), '\n',
+  '  },\n',
+  '  "prediction_band": {\n',
+  '    "x": ', json_array(prediction_band_x), ',\n',
+  '    "y": ', json_array(prediction_band_y), '\n',
   '  }\n',
   '}\n'
 )

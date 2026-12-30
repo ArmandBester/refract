@@ -106,15 +106,54 @@ def test_bubble_trend_matches_r_golden() -> None:
     )
     assert trend.residual_degrees_of_freedom == int(expected["residual_degrees_of_freedom"])
 
-    # The confidence band is the figure trace filled "toself".
-    band_trace = next(
-        (trace for trace in result.figure.data if trace.get("fill") == "toself"), None
+    # The confidence band is the figure trace named "{level}% confidence band".
+    confidence_band_trace = next(
+        (
+            trace
+            for trace in result.figure.data
+            if trace.get("name", "").endswith("confidence band")
+        ),
+        None,
     )
-    assert band_trace is not None, "confidence band trace missing"
-    expected_band = expected["band"]
+    assert confidence_band_trace is not None, "confidence band trace missing"
+    expected_band = expected["confidence_band"]
     assert_close_sequence(
-        band_trace["x"], expected_band["x"], label="band_x", rtol=1e-9, atol=1e-12
+        confidence_band_trace["x"],
+        expected_band["x"],
+        label="confidence_band_x",
+        rtol=1e-9,
+        atol=1e-12,
     )
     assert_close_sequence(
-        band_trace["y"], expected_band["y"], label="band_y", rtol=1e-9, atol=1e-12
+        confidence_band_trace["y"],
+        expected_band["y"],
+        label="confidence_band_y",
+        rtol=1e-9,
+        atol=1e-12,
+    )
+
+    # The prediction band is the figure trace named "{level}% prediction band".
+    prediction_band_trace = next(
+        (
+            trace
+            for trace in result.figure.data
+            if trace.get("name", "").endswith("prediction band")
+        ),
+        None,
+    )
+    assert prediction_band_trace is not None, "prediction band trace missing"
+    expected_prediction_band = expected["prediction_band"]
+    assert_close_sequence(
+        prediction_band_trace["x"],
+        expected_prediction_band["x"],
+        label="prediction_band_x",
+        rtol=1e-9,
+        atol=1e-12,
+    )
+    assert_close_sequence(
+        prediction_band_trace["y"],
+        expected_prediction_band["y"],
+        label="prediction_band_y",
+        rtol=1e-9,
+        atol=1e-12,
     )

@@ -134,7 +134,7 @@ clearing the label source or column. `label_column` must be `null` unless
 When `trend_line` is `linear`, the plot shows an ordinary least squares line
 through the plotted bubbles and a text block at the top left with the equation and
 R². The line is a solid dark gray line drawn behind the bubbles. A shaded band
-shows the confidence interval for the mean response at the chosen confidence level.
+shows the confidence interval for the mean response at the chosen confidence level, and a wider shaded band shows the prediction interval for new observations.
 The fit uses the plotted X and Y values. On log axes the line is sampled across the plotted X range
 and stops where fitted values are zero or below on a log Y axis. When Y does not
 vary, the plot shows the equation without R² and a note explains why. With fewer

@@ -51,21 +51,22 @@ def linear_trend_line(
     list[str],
     BubbleTrendLineResult | None,
     dict[str, Any] | None,
+    dict[str, Any] | None,
 ]:
-    """Fit an OLS line; return trace, annotation, notes, fit stats, and confidence band."""
+    """Fit an OLS line; return trace, annotation, notes, fit stats, bands."""
     count = len(xs)
     if count < 2:
-        return None, None, [_NO_FIT_NOTE], None, None
+        return None, None, [_NO_FIT_NOTE], None, None, None
     mean_x = sum(xs) / count
     var_x = sum((x - mean_x) ** 2 for x in xs)
     if var_x == 0:
-        return None, None, [_NO_FIT_NOTE], None, None
+        return None, None, [_NO_FIT_NOTE], None, None, None
 
     regression = stats.linregress(xs, ys)
     slope = float(regression.slope)
     intercept = float(regression.intercept)
     if not math.isfinite(slope) or not math.isfinite(intercept):
-        return None, None, [_NO_VALUE_NOTE], None, None
+        return None, None, [_NO_VALUE_NOTE], None, None, None
 
     rvalue = _optional_finite(regression.rvalue)
     r2 = None if rvalue is None else max(0.0, min(1.0, rvalue * rvalue))
@@ -135,7 +136,7 @@ def linear_trend_line(
         if math.isfinite(fitted) and (not y_log or fitted > 0):
             points.append((value, fitted))
     if len(points) < 2:
-        return None, None, [*notes, _NO_LINE_NOTE], result, None
+        return None, None, [*notes, _NO_LINE_NOTE], result, None, None
     if y_log and len(points) < len(grid):
         notes.append(
             "The trend line stops where fitted values are zero or below on the log Y axis."
@@ -160,9 +161,12 @@ def linear_trend_line(
         "font": {"size": max(font_size - 2.0, 6.0), "color": _TREND_LINE_COLOR},
     }
     # Confidence band for the mean response.
-    band_trace: dict[str, Any] | None = None
+    confidence_band_trace: dict[str, Any] | None = None
+    prediction_band_trace: dict[str, Any] | None = None
     if count >= 3 and t_critical is not None:
         mse = residual_sum_of_squares / degrees_of_freedom
+        pct = int(round(confidence_level * 100))
+        # Confidence (mean response) band.
         upper: list[float] = []
         lower: list[float] = []
         band_xs: list[float] = []
@@ -176,17 +180,43 @@ def linear_trend_line(
             lower.append(fitted - margin)
             band_xs.append(value)
         if len(band_xs) == len(points):
-            band_trace = {
+            confidence_band_trace = {
                 "x": band_xs + list(reversed(band_xs)),
                 "y": upper + list(reversed(lower)),
                 "fill": "toself",
                 "fillcolor": rgba(_TREND_LINE_COLOR, 0.12),
                 "line": {"color": "rgba(0, 0, 0, 0)", "width": 0},
                 "mode": "lines",
+                "name": f"{pct}% confidence band",
                 "showlegend": False,
                 "hoverinfo": "skip",
             }
-    return trace, annotation, notes, result, band_trace
+        # Prediction (new observation) band.
+        upper = []
+        lower = []
+        band_xs = []
+        for value, fitted in points:
+            se_pred = math.sqrt(mse * (1.0 + 1.0 / count + (value - mean_x) ** 2 / var_x))
+            if not math.isfinite(se_pred):
+                band_xs = []
+                break
+            margin = t_critical * se_pred
+            upper.append(fitted + margin)
+            lower.append(fitted - margin)
+            band_xs.append(value)
+        if len(band_xs) == len(points):
+            prediction_band_trace = {
+                "x": band_xs + list(reversed(band_xs)),
+                "y": upper + list(reversed(lower)),
+                "fill": "toself",
+                "fillcolor": rgba(_TREND_LINE_COLOR, 0.06),
+                "line": {"color": "rgba(0, 0, 0, 0)", "width": 0},
+                "mode": "lines",
+                "name": f"{pct}% prediction band",
+                "showlegend": False,
+                "hoverinfo": "skip",
+            }
+    return trace, annotation, notes, result, confidence_band_trace, prediction_band_trace
 
 
 def add_bubble_trend_lines(
@@ -205,7 +235,14 @@ def add_bubble_trend_lines(
     annotations: list[dict[str, Any]] = []
     results: list[BubbleTrendLineResult] = []
     if params.trend_line == "linear":
-        trend_trace, annotation, trend_notes, result, band_trace = linear_trend_line(
+        (
+            trend_trace,
+            annotation,
+            trend_notes,
+            result,
+            confidence_band_trace,
+            prediction_band_trace,
+        ) = linear_trend_line(
             xs,
             ys,
             x_log=x_log,
@@ -215,8 +252,10 @@ def add_bubble_trend_lines(
             label="all",
         )
         notes.extend(trend_notes)
-        if band_trace is not None:
-            figure.add_trace(go.Scatter(**band_trace))
+        if prediction_band_trace is not None:
+            figure.add_trace(go.Scatter(**prediction_band_trace))
+        if confidence_band_trace is not None:
+            figure.add_trace(go.Scatter(**confidence_band_trace))
         if trend_trace is not None:
             figure.add_trace(go.Scatter(**trend_trace))
         if annotation is not None:
@@ -231,7 +270,14 @@ def add_bubble_trend_lines(
                 indices = [i for i, value in enumerate(colors_categorical) if value == category]
                 category_xs = [xs[i] for i in indices]
                 category_ys = [ys[i] for i in indices]
-                trend_trace, annotation, trend_notes, result, band_trace = linear_trend_line(
+                (
+                    trend_trace,
+                    annotation,
+                    trend_notes,
+                    result,
+                    confidence_band_trace,
+                    prediction_band_trace,
+                ) = linear_trend_line(
                     category_xs,
                     category_ys,
                     x_log=x_log,
@@ -242,8 +288,10 @@ def add_bubble_trend_lines(
                 )
                 for trend_note in trend_notes:
                     notes.append(f"{category}: {trend_note}")
-                if band_trace is not None:
-                    figure.add_trace(go.Scatter(**band_trace))
+                if prediction_band_trace is not None:
+                    figure.add_trace(go.Scatter(**prediction_band_trace))
+                if confidence_band_trace is not None:
+                    figure.add_trace(go.Scatter(**confidence_band_trace))
                 if trend_trace is not None:
                     trend_trace["line"]["color"] = color
                     trend_trace["name"] = f"{category} trend line"
