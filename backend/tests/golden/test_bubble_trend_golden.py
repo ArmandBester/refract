@@ -148,6 +148,25 @@ def test_bubble_trend_matches_r_golden() -> None:
             expected_point["cooks_distance_flagged"]
         )
 
+    xs = [float(row[0]) for row in rows]
+    influence_plot = result.influence_plot
+    assert influence_plot is not None
+    assert len(influence_plot.data) == 2
+    assert influence_plot.data[0]["mode"] == "markers"
+    assert influence_plot.data[1]["mode"] == "markers"
+    std_xs = [x for x, point in zip(xs, trend.influence.points, strict=True) if point.standardized_residual is not None]
+    std_ys = [point.standardized_residual for point in trend.influence.points if point.standardized_residual is not None]
+    cook_xs = [x for x, point in zip(xs, trend.influence.points, strict=True) if point.cooks_distance is not None]
+    cook_ys = [point.cooks_distance for point in trend.influence.points if point.cooks_distance is not None]
+    assert_close_sequence(influence_plot.data[0]["x"], std_xs, label="influence_plot_std_x", rtol=0, atol=0)
+    assert_close_sequence(influence_plot.data[0]["y"], std_ys, label="influence_plot_std_y", rtol=1e-9, atol=1e-12)
+    assert_close_sequence(influence_plot.data[1]["x"], cook_xs, label="influence_plot_cook_x", rtol=0, atol=0)
+    assert_close_sequence(influence_plot.data[1]["y"], cook_ys, label="influence_plot_cook_y", rtol=1e-9, atol=1e-12)
+    assert "shapes" in influence_plot.layout
+    assert len(influence_plot.layout["shapes"]) == 4
+    cook_threshold_shapes = [shape for shape in influence_plot.layout["shapes"] if shape.get("y0") == trend.influence.cooks_distance_threshold]
+    assert len(cook_threshold_shapes) == 1
+
     # The confidence band is the figure trace named "{level}% confidence band".
     confidence_band_trace = next(
         (
