@@ -4,6 +4,7 @@ import json
 
 import pytest
 from pydantic import ValidationError
+from scipy import stats
 from scipy.stats import linregress
 
 from app.graphs.bubble import compute_bubble_graph
@@ -1116,3 +1117,46 @@ def test_bubble_graph_categorical_error_bars_use_category_color() -> None:
     assert traces["red"]["error_y"]["color"] == "#2f6f9f"
     assert traces["blue"]["error_x"]["color"] == "#c0504d"
     assert traces["blue"]["error_y"]["color"] == "#c0504d"
+
+
+def test_bubble_graph_trend_line_result_statistics() -> None:
+    xs = [1.0, 2.0, 2.5, 4.0, 5.5, 7.0]
+    ys = [2.1, 3.9, 4.2, 6.8, 8.1, 10.5]
+    rows = [[str(x), str(y)] for x, y in zip(xs, ys, strict=True)]
+    result = compute_bubble_graph(
+        _input(rows=rows), BubbleGraphParams(x_column=0, y_column=1, trend_line="linear")
+    )
+    fit = linregress(xs, ys)
+    trend = result.trend_line_results[0]
+    assert trend.slope == pytest.approx(fit.slope)
+    assert trend.intercept == pytest.approx(fit.intercept)
+    assert trend.r_squared == pytest.approx(fit.rvalue ** 2)
+    assert trend.p_value == pytest.approx(fit.pvalue)
+    assert trend.slope_stderr == pytest.approx(fit.stderr)
+    assert trend.intercept_stderr == pytest.approx(fit.intercept_stderr)
+    assert trend.confidence_level == 0.95
+    t_critical = stats.t.ppf(0.975, len(xs) - 2)
+    assert trend.slope_ci_lower == pytest.approx(fit.slope - t_critical * fit.stderr)
+    assert trend.slope_ci_upper == pytest.approx(fit.slope + t_critical * fit.stderr)
+    assert trend.intercept_ci_lower == pytest.approx(fit.intercept - t_critical * fit.intercept_stderr)
+    assert trend.intercept_ci_upper == pytest.approx(fit.intercept + t_critical * fit.intercept_stderr)
+    assert trend.point_count == len(xs)
+    json.dumps(result.model_dump(), allow_nan=False)
+
+
+def test_bubble_graph_trend_line_result_constant_y_statistics() -> None:
+    data = _input(rows=[["1", "5"], ["2", "5"], ["3", "5"]])
+    result = compute_bubble_graph(
+        data, BubbleGraphParams(x_column=0, y_column=1, trend_line="linear")
+    )
+    trend = result.trend_line_results[0]
+    assert trend.r_squared is None
+    assert trend.p_value is None
+    assert trend.slope_stderr is None
+    assert trend.intercept_stderr is None
+    assert trend.slope_ci_lower is None
+    assert trend.slope_ci_upper is None
+    assert trend.intercept_ci_lower is None
+    assert trend.intercept_ci_upper is None
+    assert trend.point_count == 3
+    json.dumps(result.model_dump(), allow_nan=False)

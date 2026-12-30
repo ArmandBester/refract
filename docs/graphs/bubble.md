@@ -148,7 +148,11 @@ color column; otherwise the plot adds a note and draws no trend line.
 
 `result.trend_line_results` contains one entry for each fitted trend line. Each
 entry has `label` (`"all"` for a global line, or the category name), `slope`,
-`intercept`, `r_squared` (null when Y does not vary), and `point_count`.
+`intercept`, `r_squared` (null when Y does not vary), `p_value` (null when the
+standard error is undefined), `slope_stderr` and `intercept_stderr` (standard
+errors of the slope and intercept), `slope_ci_lower`, `slope_ci_upper`,
+`intercept_ci_lower`, and `intercept_ci_upper` (95% confidence interval bounds),
+`point_count`, and `confidence_level` (0.95).
 
 When `show_size_legend` is true and a size column is selected, the figure shows
 a size legend in the corner set by `size_legend_position`. `auto` puts it in the

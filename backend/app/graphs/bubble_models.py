@@ -241,7 +241,15 @@ class BubbleTrendLineResult(BaseModel):
     slope: float
     intercept: float
     r_squared: float | None = None
+    p_value: float | None = None
+    slope_stderr: float | None = None
+    intercept_stderr: float | None = None
+    slope_ci_lower: float | None = None
+    slope_ci_upper: float | None = None
+    intercept_ci_lower: float | None = None
+    intercept_ci_upper: float | None = None
     point_count: int
+    confidence_level: float = 0.95
 
 
 class BubbleGraphResult(BaseModel):

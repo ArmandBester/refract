@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from typing import Any
 
 import plotly.graph_objects as go
+from scipy import stats
 
 from app.graphs.bubble_models import BubbleTrendLineResult
 from app.graphs.common import format_number
@@ -16,16 +18,40 @@ _TREND_LINE_POINTS = 100
 _NO_FIT_NOTE = "Trend line needs at least two plotted points with different X values."
 _NO_VALUE_NOTE = "Trend line could not be computed for these values."
 _NO_LINE_NOTE = "Trend line could not be drawn for these values."
+_CONFIDENCE_LEVEL = 0.95
 
 
-def _trend_result(label: str, fit: tuple[float, float, float | None, int]) -> BubbleTrendLineResult:
-    slope, intercept, r_squared, point_count = fit
+@dataclass(frozen=True)
+class TrendFit:
+    slope: float
+    intercept: float
+    r_squared: float | None
+    p_value: float | None
+    slope_stderr: float | None
+    intercept_stderr: float | None
+    slope_ci_lower: float | None
+    slope_ci_upper: float | None
+    intercept_ci_lower: float | None
+    intercept_ci_upper: float | None
+    point_count: int
+    confidence_level: float
+
+
+def _trend_result(label: str, fit: TrendFit) -> BubbleTrendLineResult:
     return BubbleTrendLineResult(
         label=label,
-        slope=slope,
-        intercept=intercept,
-        r_squared=r_squared,
-        point_count=point_count,
+        slope=fit.slope,
+        intercept=fit.intercept,
+        r_squared=fit.r_squared,
+        p_value=fit.p_value,
+        slope_stderr=fit.slope_stderr,
+        intercept_stderr=fit.intercept_stderr,
+        slope_ci_lower=fit.slope_ci_lower,
+        slope_ci_upper=fit.slope_ci_upper,
+        intercept_ci_lower=fit.intercept_ci_lower,
+        intercept_ci_upper=fit.intercept_ci_upper,
+        point_count=fit.point_count,
+        confidence_level=fit.confidence_level,
     )
 
 
@@ -43,33 +69,80 @@ def linear_trend_line(
     x_log: bool,
     y_log: bool,
     font_size: float,
-) -> tuple[
-    dict[str, Any] | None,
-    dict[str, Any] | None,
-    list[str],
-    tuple[float, float, float | None, int] | None,
-]:
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None, list[str], TrendFit | None]:
     """Fit an ordinary least squares line and return its trace, annotation, notes, and fit stats."""
     count = len(xs)
     if count < 2:
         return None, None, [_NO_FIT_NOTE], None
     mean_x = sum(xs) / count
-    mean_y = sum(ys) / count
     var_x = sum((x - mean_x) ** 2 for x in xs)
     if var_x == 0:
         return None, None, [_NO_FIT_NOTE], None
-    slope = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys, strict=True)) / var_x
-    intercept = mean_y - slope * mean_x
+
+    regression = stats.linregress(xs, ys)
+    slope = float(regression.slope)
+    intercept = float(regression.intercept)
     if not math.isfinite(slope) or not math.isfinite(intercept):
         return None, None, [_NO_VALUE_NOTE], None
 
-    ss_tot = sum((y - mean_y) ** 2 for y in ys)
-    ss_res = sum((y - (slope * x + intercept)) ** 2 for x, y in zip(xs, ys, strict=True))
+    rvalue = regression.rvalue
     r2: float | None = None
-    if ss_tot > 0:
-        r2 = max(0.0, min(1.0, 1.0 - ss_res / ss_tot))
+    if isinstance(rvalue, (int, float)) and math.isfinite(rvalue):
+        r2 = max(0.0, min(1.0, float(rvalue) ** 2))
 
-    fit = (slope, intercept, r2, count)
+    p_value_raw = regression.pvalue
+    p_value = (
+        float(p_value_raw)
+        if isinstance(p_value_raw, (int, float)) and math.isfinite(p_value_raw)
+        else None
+    )
+    slope_stderr_raw = regression.stderr
+    slope_stderr = (
+        float(slope_stderr_raw)
+        if isinstance(slope_stderr_raw, (int, float)) and math.isfinite(slope_stderr_raw)
+        else None
+    )
+    intercept_stderr_raw = regression.intercept_stderr
+    intercept_stderr = (
+        float(intercept_stderr_raw)
+        if isinstance(intercept_stderr_raw, (int, float)) and math.isfinite(intercept_stderr_raw)
+        else None
+    )
+
+    slope_ci_lower: float | None = None
+    slope_ci_upper: float | None = None
+    intercept_ci_lower: float | None = None
+    intercept_ci_upper: float | None = None
+    degrees_of_freedom = count - 2
+    if degrees_of_freedom >= 1:
+        try:
+            t_critical = float(stats.t.ppf((1.0 + _CONFIDENCE_LEVEL) / 2.0, degrees_of_freedom))
+        except (ValueError, OverflowError):
+            t_critical = float("nan")
+        if math.isfinite(t_critical):
+            if slope_stderr is not None:
+                margin = t_critical * slope_stderr
+                slope_ci_lower = slope - margin
+                slope_ci_upper = slope + margin
+            if intercept_stderr is not None:
+                margin = t_critical * intercept_stderr
+                intercept_ci_lower = intercept - margin
+                intercept_ci_upper = intercept + margin
+
+    fit = TrendFit(
+        slope=slope,
+        intercept=intercept,
+        r_squared=r2,
+        p_value=p_value,
+        slope_stderr=slope_stderr,
+        intercept_stderr=intercept_stderr,
+        slope_ci_lower=slope_ci_lower,
+        slope_ci_upper=slope_ci_upper,
+        intercept_ci_lower=intercept_ci_lower,
+        intercept_ci_upper=intercept_ci_upper,
+        point_count=count,
+        confidence_level=_CONFIDENCE_LEVEL,
+    )
 
     sign = "+" if intercept >= 0 else "-"
     text = f"y = {format_number(slope)}x {sign} {format_number(abs(intercept))}"

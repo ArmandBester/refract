@@ -4760,6 +4760,22 @@ export interface BubbleGraphParams {
   style: BubbleGraphStyle;
 }
 
+export interface BubbleTrendLineResult {
+  label: string;
+  slope: number;
+  intercept: number;
+  r_squared: number | null;
+  p_value: number | null;
+  slope_stderr: number | null;
+  intercept_stderr: number | null;
+  slope_ci_lower: number | null;
+  slope_ci_upper: number | null;
+  intercept_ci_lower: number | null;
+  intercept_ci_upper: number | null;
+  point_count: number;
+  confidence_level: number;
+}
+
 export interface BubbleGraphResult {
   table_id: number;
   table_name: string;
@@ -4771,6 +4787,7 @@ export interface BubbleGraphResult {
   y_column_title: string;
   figure: FigurePayload;
   notes: string[];
+  trend_line_results: BubbleTrendLineResult[];
 }
 
 export interface BubbleGraphSettingsResult {
