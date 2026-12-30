@@ -4844,6 +4844,21 @@ export function exportBubbleGraph(
   );
 }
 
+export function exportBubbleInfluenceGraph(
+  tableId: number | string,
+  graph: BubbleGraphParams,
+  exportParams: GraphExportParams,
+): Promise<GraphExportFile> {
+  return apiFetchFile(
+    `/api/tables/${tableId}/graphs/bubble/influence/export`,
+    {
+      method: "POST",
+      body: JSON.stringify({ graph, export: exportParams }),
+    },
+    `graph.${exportParams.format}`,
+  );
+}
+
 export function getBubbleGraphSettings(
   tableId: number | string,
 ): Promise<BubbleGraphSettingsResult> {

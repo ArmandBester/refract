@@ -6,6 +6,7 @@ import {
   clearBubbleGraphSettings,
   computeBubbleGraph,
   exportBubbleGraph,
+  exportBubbleInfluenceGraph,
   getBubbleGraphSettings,
   saveBubbleGraphSettings,
   type BubbleAxisScale,
@@ -26,7 +27,6 @@ import {
   styleToDraft,
   type GraphStyleDraft,
 } from "./graphDefaults";
-import AnalysisFigureExportControls from "./AnalysisFigureExportControls";
 import AnalysisTableExportButton from "./AnalysisTableExportButton";
 import GraphExportControls from "./GraphExportControls";
 import GraphStyleControls from "./GraphStyleControls";
@@ -1732,9 +1732,11 @@ function BubbleGraphPanelContent({
                 Standardized residuals and Cook's distance against X for each fitted trend line.
               </p>
               <PlotlyChart figure={data.influence_plot} />
-              <AnalysisFigureExportControls
-                figure={data.influence_plot}
-                filenameStem={`${data.table_name}-bubble-trend-influence`}
+              <GraphExportControls
+                tableId={tableId}
+                onExport={(params) =>
+                  exportBubbleInfluenceGraph(tableId, data.params, params)
+                }
               />
             </div>
           )}
