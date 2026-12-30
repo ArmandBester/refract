@@ -62,65 +62,43 @@ def linear_trend_line(
     count = len(xs)
     if count < 2:
         return None, None, [_NO_FIT_NOTE], None, None, None
-    mean_x = sum(xs) / count
-    var_x = sum((x - mean_x) ** 2 for x in xs)
-    if var_x == 0:
-        return None, None, [_NO_FIT_NOTE], None, None, None
-
-    weights_list: list[float] | None = weights
-    if weights_list is not None and len(weights_list) != count:
-        return None, None, [_NO_VALUE_NOTE], None, None, None
-
-    if weights_list is None:
-        regression = stats.linregress(xs, ys)
-        slope = float(regression.slope)
-        intercept = float(regression.intercept)
-        if not math.isfinite(slope) or not math.isfinite(intercept):
-            return None, None, [_NO_VALUE_NOTE], None, None, None
-        rvalue = _optional_finite(regression.rvalue)
-        r2 = None if rvalue is None else max(0.0, min(1.0, rvalue * rvalue))
-        p_value = _optional_finite(regression.pvalue)
-        slope_stderr = _optional_finite(regression.stderr)
-        intercept_stderr = _optional_finite(regression.intercept_stderr)
-        degrees_of_freedom = count - 2
-        residual_sum_of_squares = sum(
-            (y - (slope * x + intercept)) ** 2 for x, y in zip(xs, ys, strict=True)
-        )
-        band_mean_x = sum(xs) / count
-        band_sxx = sum((x - band_mean_x) ** 2 for x in xs)
-        band_weight_sum = float(count)
+    if weights is None:
+        weights_list = [1.0] * count
     else:
+        weights_list = weights
+        if len(weights_list) != count:
+            return None, None, [_NO_VALUE_NOTE], None, None, None
         weight_sum = sum(weights_list)
         if weight_sum <= 0 or not math.isfinite(weight_sum):
             return None, None, [_NO_VALUE_NOTE], None, None, None
-        mean_x = sum(w * x for w, x in zip(weights_list, xs, strict=True)) / weight_sum
-        mean_y = sum(w * y for w, y in zip(weights_list, ys, strict=True)) / weight_sum
-        sxx = sum(w * (x - mean_x) ** 2 for w, x in zip(weights_list, xs, strict=True))
-        sxy = sum(
-            w * (x - mean_x) * (y - mean_y) for w, x, y in zip(weights_list, xs, ys, strict=True)
-        )
-        if sxx == 0:
-            return None, None, [_NO_FIT_NOTE], None, None, None
-        slope = sxy / sxx
-        intercept = mean_y - slope * mean_x
-        if not math.isfinite(slope) or not math.isfinite(intercept):
-            return None, None, [_NO_VALUE_NOTE], None, None, None
-        residuals = [y - (slope * x + intercept) for x, y in zip(xs, ys, strict=True)]
-        residual_sum_of_squares = sum(
-            w * residual * residual for w, residual in zip(weights_list, residuals, strict=True)
-        )
-        tss = sum(w * (y - mean_y) ** 2 for w, y in zip(weights_list, ys, strict=True))
-        r2 = None if tss == 0 else 1.0 - residual_sum_of_squares / tss
-        band_mean_x = mean_x
-        band_sxx = sxx
-        band_weight_sum = weight_sum
-        if r2 is not None:
-            r2 = max(0.0, min(1.0, r2))
-        degrees_of_freedom = count - 2
-        # placeholders set below
-        slope_stderr = None
-        intercept_stderr = None
-        p_value = None
+
+    weight_sum = sum(weights_list)
+    mean_x = sum(w * x for w, x in zip(weights_list, xs, strict=True)) / weight_sum
+    mean_y = sum(w * y for w, y in zip(weights_list, ys, strict=True)) / weight_sum
+    sxx = sum(w * (x - mean_x) ** 2 for w, x in zip(weights_list, xs, strict=True))
+    sxy = sum(w * (x - mean_x) * (y - mean_y) for w, x, y in zip(weights_list, xs, ys, strict=True))
+    if sxx == 0:
+        return None, None, [_NO_FIT_NOTE], None, None, None
+    slope = sxy / sxx
+    intercept = mean_y - slope * mean_x
+    if not math.isfinite(slope) or not math.isfinite(intercept):
+        return None, None, [_NO_VALUE_NOTE], None, None, None
+    residuals = [y - (slope * x + intercept) for x, y in zip(xs, ys, strict=True)]
+    residual_sum_of_squares = sum(
+        w * residual * residual for w, residual in zip(weights_list, residuals, strict=True)
+    )
+    tss = sum(w * (y - mean_y) ** 2 for w, y in zip(weights_list, ys, strict=True))
+    r2 = None if tss == 0 else 1.0 - residual_sum_of_squares / tss
+    band_mean_x = mean_x
+    band_sxx = sxx
+    band_weight_sum = weight_sum
+    if r2 is not None:
+        r2 = max(0.0, min(1.0, r2))
+    degrees_of_freedom = count - 2
+    # Weighted standard errors are filled in below for all fits.
+    slope_stderr = None
+    intercept_stderr = None
+    p_value = None
 
     slope_ci_lower: float | None = None
     slope_ci_upper: float | None = None
@@ -135,8 +113,8 @@ def linear_trend_line(
         t_critical = _optional_finite(
             stats.t.ppf((1.0 + confidence_level) / 2.0, degrees_of_freedom)
         )
-    if weights_list is not None and residual_standard_error is not None:
-        # weighted standard errors
+    if residual_standard_error is not None and tss != 0:
+        # standard errors (weighted or unweighted with unit weights)
         sxx_value = sxx
         weight_sum_value = weight_sum
         mean_x_value = mean_x
@@ -161,7 +139,7 @@ def linear_trend_line(
     residual_values = [y - (slope * x + intercept) for x, y in zip(xs, ys, strict=True)]
 
     # Outlier and influence diagnostics.
-    leverage_weights = weights_list if weights_list is not None else [1.0] * count
+    leverage_weights = weights_list
     zero_residual_variance = residual_standard_error is None or residual_standard_error <= 0
     unit_leverage = False
     influence_points: list[BubbleTrendInfluencePoint] = []
@@ -169,14 +147,12 @@ def linear_trend_line(
     cooks_flagged: list[int] = []
     cooks_threshold_value: float | None = None
     if degrees_of_freedom >= 1:
-        cooks_threshold_value = _optional_finite(stats.f.ppf(0.5, 2, degrees_of_freedom))
+        cooks_threshold_value = float(stats.f.ppf(0.5, 2, degrees_of_freedom))
     for index, (x_value, residual_value) in enumerate(
         zip(xs, residual_values, strict=True), start=1
     ):
         w_i = leverage_weights[index - 1]
-        h_value = 0.0
-        if band_sxx != 0:
-            h_value = w_i * (1.0 / band_weight_sum + (x_value - band_mean_x) ** 2 / band_sxx)
+        h_value = w_i * (1.0 / band_weight_sum + (x_value - band_mean_x) ** 2 / band_sxx)
         standardized = None
         cooks = None
         if degrees_of_freedom >= 1 and not zero_residual_variance and h_value < 1.0:
