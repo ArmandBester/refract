@@ -5,7 +5,12 @@ from pathlib import Path
 from app.graphs.bubble import compute_bubble_graph
 from app.graphs.bubble_models import BubbleGraphInput, BubbleGraphParams
 from app.graphs.models import GraphColumnSpec
-from tests.golden.golden_checks import assert_close, load_expected, load_table
+from tests.golden.golden_checks import (
+    assert_close,
+    assert_close_sequence,
+    load_expected,
+    load_table,
+)
 
 GOLDEN_DIR = Path(__file__).parent / "bubble_trend"
 
@@ -35,13 +40,68 @@ def test_bubble_trend_matches_r_golden() -> None:
     assert trend.label == "all"
     assert trend.point_count == int(expected["point_count"])
     assert_close(trend.slope, float(expected["slope"]), label="slope", rtol=1e-9, atol=1e-12)
-    assert_close(trend.intercept, float(expected["intercept"]), label="intercept", rtol=1e-9, atol=1e-12)
-    assert_close(trend.r_squared, float(expected["r_squared"]), label="r_squared", rtol=1e-9, atol=1e-12)
+    assert_close(
+        trend.intercept, float(expected["intercept"]), label="intercept", rtol=1e-9, atol=1e-12
+    )
+    assert_close(
+        trend.r_squared, float(expected["r_squared"]), label="r_squared", rtol=1e-9, atol=1e-12
+    )
     assert_close(trend.p_value, float(expected["p_value"]), label="p_value", rtol=1e-9, atol=1e-12)
-    assert_close(trend.slope_stderr, float(expected["slope_stderr"]), label="slope_stderr", rtol=1e-9, atol=1e-12)
-    assert_close(trend.intercept_stderr, float(expected["intercept_stderr"]), label="intercept_stderr", rtol=1e-9, atol=1e-12)
-    assert_close(trend.slope_ci_lower, float(expected["slope_ci_lower"]), label="slope_ci_lower", rtol=1e-9, atol=1e-12)
-    assert_close(trend.slope_ci_upper, float(expected["slope_ci_upper"]), label="slope_ci_upper", rtol=1e-9, atol=1e-12)
-    assert_close(trend.intercept_ci_lower, float(expected["intercept_ci_lower"]), label="intercept_ci_lower", rtol=1e-9, atol=1e-12)
-    assert_close(trend.intercept_ci_upper, float(expected["intercept_ci_upper"]), label="intercept_ci_upper", rtol=1e-9, atol=1e-12)
+    assert_close(
+        trend.slope_stderr,
+        float(expected["slope_stderr"]),
+        label="slope_stderr",
+        rtol=1e-9,
+        atol=1e-12,
+    )
+    assert_close(
+        trend.intercept_stderr,
+        float(expected["intercept_stderr"]),
+        label="intercept_stderr",
+        rtol=1e-9,
+        atol=1e-12,
+    )
+    assert_close(
+        trend.slope_ci_lower,
+        float(expected["slope_ci_lower"]),
+        label="slope_ci_lower",
+        rtol=1e-9,
+        atol=1e-12,
+    )
+    assert_close(
+        trend.slope_ci_upper,
+        float(expected["slope_ci_upper"]),
+        label="slope_ci_upper",
+        rtol=1e-9,
+        atol=1e-12,
+    )
+    assert_close(
+        trend.intercept_ci_lower,
+        float(expected["intercept_ci_lower"]),
+        label="intercept_ci_lower",
+        rtol=1e-9,
+        atol=1e-12,
+    )
+    assert_close(
+        trend.intercept_ci_upper,
+        float(expected["intercept_ci_upper"]),
+        label="intercept_ci_upper",
+        rtol=1e-9,
+        atol=1e-12,
+    )
     assert trend.confidence_level == float(expected["confidence_level"])
+
+    # Confidence band is stored as the first figure trace (fill="toself").
+    band_trace = None
+    for trace in result.figure.data:
+        if trace.get("fill") == "toself":
+            band_trace = trace
+            break
+    assert band_trace is not None, "confidence band trace missing"
+    expected_band = expected["band"]
+    assert_close_sequence(
+        band_trace["x"], expected_band["x"], label="band_x", rtol=1e-9, atol=1e-12
+    )
+    assert_close_sequence(
+        band_trace["y"], expected_band["y"], label="band_y", rtol=1e-9, atol=1e-12
+    )

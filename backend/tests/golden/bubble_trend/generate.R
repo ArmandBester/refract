@@ -27,12 +27,72 @@ intercept_ci <- ci["(Intercept)", ]
 
 confidence_level <- 0.95
 
-expected <- sprintf(
-  '{\n  "confidence_level": %.17g,\n  "slope": %.17g,\n  "intercept": %.17g,\n  "r_squared": %.17g,\n  "p_value": %.17g,\n  "slope_stderr": %.17g,\n  "intercept_stderr": %.17g,\n  "slope_ci_lower": %.17g,\n  "slope_ci_upper": %.17g,\n  "intercept_ci_lower": %.17g,\n  "intercept_ci_upper": %.17g,\n  "point_count": %d\n}',
-  confidence_level, slope, intercept, r2, slope_p, slope_se, intercept_se,
-  as.numeric(slope_ci[1]), as.numeric(slope_ci[2]),
-  as.numeric(intercept_ci[1]), as.numeric(intercept_ci[2]), n
+# Confidence band for the mean response (mirrors Python).
+steps <- 99L
+x_min <- min(x)
+x_max <- max(x)
+grid <- x_min + (x_max - x_min) * (0:steps) / steps
+mean_x <- mean(x)
+var_x <- sum((x - mean_x) ^ 2)
+degrees_of_freedom <- n - 2L
+sse <- sum((y - (slope * x + intercept)) ^ 2)
+mse <- sse / degrees_of_freedom
+t_critical <- qt((1.0 + confidence_level) / 2.0, degrees_of_freedom)
+
+points_x <- c()
+for (value in grid) {
+  fitted <- slope * value + intercept
+  if (is.finite(fitted)) {
+    points_x <- c(points_x, value)
+  }
+}
+
+upper <- c()
+lower <- c()
+band_xs <- c()
+for (value in points_x) {
+  fitted <- slope * value + intercept
+  se_mean <- sqrt(mse * (1.0 / n + (value - mean_x) ^ 2 / var_x))
+  if (!is.finite(se_mean)) {
+    band_xs <- c()
+    break
+  }
+  margin <- t_critical * se_mean
+  upper <- c(upper, fitted + margin)
+  lower <- c(lower, fitted - margin)
+  band_xs <- c(band_xs, value)
+}
+
+band_x <- c()
+band_y <- c()
+if (length(band_xs) == length(points_x)) {
+  band_x <- c(band_xs, rev(band_xs))
+  band_y <- c(upper, rev(lower))
+}
+
+json_num <- function(v) sprintf("%.17g", v)
+json_array <- function(v) paste0("[", paste(vapply(v, json_num, ""), collapse = ","), "]")
+
+body <- paste0(
+  '{\n',
+  '  "confidence_level": ', json_num(confidence_level), ',\n',
+  '  "slope": ', json_num(slope), ',\n',
+  '  "intercept": ', json_num(intercept), ',\n',
+  '  "r_squared": ', json_num(r2), ',\n',
+  '  "p_value": ', json_num(slope_p), ',\n',
+  '  "slope_stderr": ', json_num(slope_se), ',\n',
+  '  "intercept_stderr": ', json_num(intercept_se), ',\n',
+  '  "slope_ci_lower": ', json_num(as.numeric(slope_ci[1])), ',\n',
+  '  "slope_ci_upper": ', json_num(as.numeric(slope_ci[2])), ',\n',
+  '  "intercept_ci_lower": ', json_num(as.numeric(intercept_ci[1])), ',\n',
+  '  "intercept_ci_upper": ', json_num(as.numeric(intercept_ci[2])), ',\n',
+  '  "point_count": ', n, ',\n',
+  '  "band": {\n',
+  '    "x": ', json_array(band_x), ',\n',
+  '    "y": ', json_array(band_y), '\n',
+  '  }\n',
+  '}\n'
 )
 
-writeLines(expected, out_path)
+writeLines(body, out_path)
 cat("wrote", out_path, "\n")
