@@ -184,6 +184,7 @@ def test_bubble_graph_settings_export_and_roundtrip(app_factory, monkeypatch) ->
             "label_overlap_mode": "stagger",
             "trend_line": "linear",
             "trend_line_confidence_level": 0.99,
+            "trend_line_weighted_by_size": False,
             "x_error_column": None,
             "x_error_lower_column": None,
             "x_error_upper_column": None,

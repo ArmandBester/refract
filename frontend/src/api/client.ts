@@ -4758,6 +4758,7 @@ export interface BubbleGraphParams {
   label_overlap_mode: BubbleLabelOverlapMode;
   trend_line: "none" | "linear" | "linear_by_category";
   trend_line_confidence_level: number;
+  trend_line_weighted_by_size: boolean;
   style: BubbleGraphStyle;
 }
 

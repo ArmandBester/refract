@@ -72,6 +72,7 @@ const DEFAULT_PARAMS: BubbleGraphParams = {
   label_overlap_mode: "show",
   trend_line: "none",
   trend_line_confidence_level: 0.95,
+  trend_line_weighted_by_size: false,
   style: DEFAULT_BUBBLE_STYLE,
 };
 
@@ -417,6 +418,9 @@ function BubbleGraphPanelContent({
   const [trendLine, setTrendLine] = useState<
     "none" | "linear" | "linear_by_category"
   >(initialParams?.trend_line ?? "none");
+  const [trendLineWeightedBySize, setTrendLineWeightedBySize] = useState<boolean>(
+    initialParams?.trend_line_weighted_by_size ?? false,
+  );
   const [trendLineConfidenceLevel, setTrendLineConfidenceLevel] = useState<string>(
     initialParams?.trend_line_confidence_level === null ||
     initialParams?.trend_line_confidence_level === undefined
@@ -823,6 +827,7 @@ function BubbleGraphPanelContent({
       label_overlap_mode: labelOverlapMode,
       trend_line: trendLine,
       trend_line_confidence_level: parsedTrendConfidence,
+      trend_line_weighted_by_size: trendLineWeightedBySize,
       style: parsedStyle.style,
     };
     setFormError(null);
@@ -943,6 +948,7 @@ function BubbleGraphPanelContent({
           setLabelPosition(defaults.label_position);
           setLabelOverlapMode(defaults.label_overlap_mode);
           setTrendLine(defaults.trend_line ?? "none");
+          setTrendLineWeightedBySize(defaults.trend_line_weighted_by_size ?? false);
           setTrendLineConfidenceLevel(
             defaults.trend_line_confidence_level === null ||
             defaults.trend_line_confidence_level === undefined
@@ -1533,6 +1539,17 @@ function BubbleGraphPanelContent({
               value={trendLineConfidenceLevel}
               onChange={(event) => setTrendLineConfidenceLevel(event.target.value)}
             />
+          </div>
+          <div>
+            <label htmlFor="bubble-trend-weighted">
+              <input
+                id="bubble-trend-weighted"
+                type="checkbox"
+                checked={trendLineWeightedBySize}
+                onChange={(event) => setTrendLineWeightedBySize(event.target.checked)}
+              />
+              Weight trend line by bubble size
+            </label>
           </div>
         </div>
 

@@ -321,6 +321,12 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
     if params.color_midpoint is not None and (params.color_column is None or not color_is_numeric):
         notes.append("Color midpoint applies only to a numeric color column.")
 
+    trend_weights = None
+    if params.trend_line_weighted_by_size:
+        if params.size_column is None:
+            notes.append("Weighted trend line requires a size column; using an unweighted fit.")
+        else:
+            trend_weights = sizes
     trend_annotations, trend_line_results = add_bubble_trend_lines(
         figure,
         params,
@@ -332,6 +338,7 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         style,
         categorical_colors,
         notes,
+        weights=trend_weights,
     )
 
     base_marker: dict[str, Any] = {

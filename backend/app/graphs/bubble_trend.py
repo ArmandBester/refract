@@ -45,6 +45,7 @@ def linear_trend_line(
     font_size: float,
     confidence_level: float = 0.95,
     label: str = "all",
+    weights: list[float] | None = None,
 ) -> tuple[
     dict[str, Any] | None,
     dict[str, Any] | None,
@@ -62,27 +63,65 @@ def linear_trend_line(
     if var_x == 0:
         return None, None, [_NO_FIT_NOTE], None, None, None
 
-    regression = stats.linregress(xs, ys)
-    slope = float(regression.slope)
-    intercept = float(regression.intercept)
-    if not math.isfinite(slope) or not math.isfinite(intercept):
+    weights_list: list[float] | None = weights
+    if weights_list is not None and len(weights_list) != count:
         return None, None, [_NO_VALUE_NOTE], None, None, None
 
-    rvalue = _optional_finite(regression.rvalue)
-    r2 = None if rvalue is None else max(0.0, min(1.0, rvalue * rvalue))
-
-    p_value = _optional_finite(regression.pvalue)
-    slope_stderr = _optional_finite(regression.stderr)
-    intercept_stderr = _optional_finite(regression.intercept_stderr)
+    if weights_list is None:
+        regression = stats.linregress(xs, ys)
+        slope = float(regression.slope)
+        intercept = float(regression.intercept)
+        if not math.isfinite(slope) or not math.isfinite(intercept):
+            return None, None, [_NO_VALUE_NOTE], None, None, None
+        rvalue = _optional_finite(regression.rvalue)
+        r2 = None if rvalue is None else max(0.0, min(1.0, rvalue * rvalue))
+        p_value = _optional_finite(regression.pvalue)
+        slope_stderr = _optional_finite(regression.stderr)
+        intercept_stderr = _optional_finite(regression.intercept_stderr)
+        degrees_of_freedom = count - 2
+        residual_sum_of_squares = sum(
+            (y - (slope * x + intercept)) ** 2 for x, y in zip(xs, ys, strict=True)
+        )
+        band_mean_x = sum(xs) / count
+        band_sxx = sum((x - band_mean_x) ** 2 for x in xs)
+        band_weight_sum = float(count)
+    else:
+        weight_sum = sum(weights_list)
+        if weight_sum <= 0 or not math.isfinite(weight_sum):
+            return None, None, [_NO_VALUE_NOTE], None, None, None
+        mean_x = sum(w * x for w, x in zip(weights_list, xs, strict=True)) / weight_sum
+        mean_y = sum(w * y for w, y in zip(weights_list, ys, strict=True)) / weight_sum
+        sxx = sum(w * (x - mean_x) ** 2 for w, x in zip(weights_list, xs, strict=True))
+        sxy = sum(
+            w * (x - mean_x) * (y - mean_y) for w, x, y in zip(weights_list, xs, ys, strict=True)
+        )
+        if sxx == 0:
+            return None, None, [_NO_FIT_NOTE], None, None, None
+        slope = sxy / sxx
+        intercept = mean_y - slope * mean_x
+        if not math.isfinite(slope) or not math.isfinite(intercept):
+            return None, None, [_NO_VALUE_NOTE], None, None, None
+        residuals = [y - (slope * x + intercept) for x, y in zip(xs, ys, strict=True)]
+        residual_sum_of_squares = sum(
+            w * residual * residual for w, residual in zip(weights_list, residuals, strict=True)
+        )
+        tss = sum(w * (y - mean_y) ** 2 for w, y in zip(weights_list, ys, strict=True))
+        r2 = None if tss == 0 else 1.0 - residual_sum_of_squares / tss
+        band_mean_x = mean_x
+        band_sxx = sxx
+        band_weight_sum = weight_sum
+        if r2 is not None:
+            r2 = max(0.0, min(1.0, r2))
+        degrees_of_freedom = count - 2
+        # placeholders set below
+        slope_stderr = None
+        intercept_stderr = None
+        p_value = None
 
     slope_ci_lower: float | None = None
     slope_ci_upper: float | None = None
     intercept_ci_lower: float | None = None
     intercept_ci_upper: float | None = None
-    degrees_of_freedom = count - 2
-    residual_sum_of_squares = sum(
-        (y - (slope * x + intercept)) ** 2 for x, y in zip(xs, ys, strict=True)
-    )
     residual_standard_error: float | None = None
     t_critical: float | None = None
     if degrees_of_freedom >= 1:
@@ -92,6 +131,19 @@ def linear_trend_line(
         t_critical = _optional_finite(
             stats.t.ppf((1.0 + confidence_level) / 2.0, degrees_of_freedom)
         )
+    if weights_list is not None and residual_standard_error is not None:
+        # weighted standard errors
+        sxx_value = sxx
+        weight_sum_value = weight_sum
+        mean_x_value = mean_x
+        slope_stderr = _optional_finite(residual_standard_error / math.sqrt(sxx_value))
+        intercept_stderr = _optional_finite(
+            residual_standard_error
+            * math.sqrt(1.0 / weight_sum_value + mean_x_value * mean_x_value / sxx_value)
+        )
+        if slope_stderr is not None and t_critical is not None:
+            t_value = slope / slope_stderr if slope_stderr != 0 else float("inf")
+            p_value = _optional_finite(2.0 * stats.t.sf(abs(t_value), degrees_of_freedom))
     if t_critical is not None:
         if slope_stderr is not None:
             margin = t_critical * slope_stderr
@@ -171,7 +223,9 @@ def linear_trend_line(
         lower: list[float] = []
         band_xs: list[float] = []
         for value, fitted in points:
-            se_mean = math.sqrt(mse * (1.0 / count + (value - mean_x) ** 2 / var_x))
+            se_mean = math.sqrt(
+                mse * (1.0 / band_weight_sum + (value - band_mean_x) ** 2 / band_sxx)
+            )
             if not math.isfinite(se_mean):
                 band_xs = []
                 break
@@ -196,7 +250,9 @@ def linear_trend_line(
         lower = []
         band_xs = []
         for value, fitted in points:
-            se_pred = math.sqrt(mse * (1.0 + 1.0 / count + (value - mean_x) ** 2 / var_x))
+            se_pred = math.sqrt(
+                mse * (1.0 + 1.0 / band_weight_sum + (value - band_mean_x) ** 2 / band_sxx)
+            )
             if not math.isfinite(se_pred):
                 band_xs = []
                 break
@@ -230,6 +286,7 @@ def add_bubble_trend_lines(
     style: Any,
     categorical_colors: dict[str, str] | None,
     notes: list[str],
+    weights: list[float] | None = None,
 ) -> tuple[list[dict[str, Any]], list[BubbleTrendLineResult]]:
     """Add global or per-category trend lines and return their annotations."""
     annotations: list[dict[str, Any]] = []
@@ -250,6 +307,7 @@ def add_bubble_trend_lines(
             font_size=style.font_size,
             confidence_level=params.trend_line_confidence_level,
             label="all",
+            weights=weights,
         )
         notes.extend(trend_notes)
         if prediction_band_trace is not None:
@@ -270,6 +328,7 @@ def add_bubble_trend_lines(
                 indices = [i for i, value in enumerate(colors_categorical) if value == category]
                 category_xs = [xs[i] for i in indices]
                 category_ys = [ys[i] for i in indices]
+                category_weights = None if weights is None else [weights[i] for i in indices]
                 (
                     trend_trace,
                     annotation,
@@ -285,6 +344,7 @@ def add_bubble_trend_lines(
                     font_size=style.font_size,
                     confidence_level=params.trend_line_confidence_level,
                     label=category,
+                    weights=category_weights,
                 )
                 for trend_note in trend_notes:
                     notes.append(f"{category}: {trend_note}")
