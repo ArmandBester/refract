@@ -162,6 +162,18 @@ def test_bubble_trend_matches_r_golden() -> None:
     assert_close_sequence(influence_plot.data[0]["y"], std_ys, label="influence_plot_std_y", rtol=1e-9, atol=1e-12)
     assert_close_sequence(influence_plot.data[1]["x"], cook_xs, label="influence_plot_cook_x", rtol=0, atol=0)
     assert_close_sequence(influence_plot.data[1]["y"], cook_ys, label="influence_plot_cook_y", rtol=1e-9, atol=1e-12)
+    std_colors = influence_plot.data[0]["marker"]["color"]
+    cook_colors = influence_plot.data[1]["marker"]["color"]
+    assert std_colors == [
+        "#b23a48" if point.standardized_residual_flagged else "#333333"
+        for point in trend.influence.points
+        if point.standardized_residual is not None
+    ]
+    assert cook_colors == [
+        "#b23a48" if point.cooks_distance_flagged else "#333333"
+        for point in trend.influence.points
+        if point.cooks_distance is not None
+    ]
     assert "shapes" in influence_plot.layout
     assert len(influence_plot.layout["shapes"]) == 4
     cook_threshold_shapes = [shape for shape in influence_plot.layout["shapes"] if shape.get("y0") == trend.influence.cooks_distance_threshold]

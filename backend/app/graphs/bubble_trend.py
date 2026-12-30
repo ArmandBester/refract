@@ -30,6 +30,7 @@ def _optional_finite(value: Any) -> float | None:
 _TREND_LINE_COLOR = "#333333"
 _TREND_LINE_WIDTH = 2.0
 _TREND_LINE_POINTS = 100
+_FLAGGED_INFLUENCE_COLOR = "#b23a48"
 _NO_FIT_NOTE = "Trend line needs at least two plotted points with different X values."
 _NO_VALUE_NOTE = "Trend line could not be computed for these values."
 _NO_LINE_NOTE = "Trend line could not be drawn for these values."
@@ -473,24 +474,25 @@ def _build_bubble_trend_influence_plot(
     )
     legend_names: set[str] = set()
     for label, trend_xs, influence, color in available:
-        std_xs = [
-            x
+        std_points = [
+            (x, point)
             for x, point in zip(trend_xs, influence.points, strict=True)
             if point.standardized_residual is not None
         ]
-        std_ys = [
-            point.standardized_residual
-            for point in influence.points
-            if point.standardized_residual is not None
-        ]
-        if std_xs:
+        if std_points:
+            std_xs = [x for x, _ in std_points]
+            std_ys = [point.standardized_residual for _, point in std_points]
+            std_colors = [
+                _FLAGGED_INFLUENCE_COLOR if point.standardized_residual_flagged else color
+                for _, point in std_points
+            ]
             figure.add_trace(
                 go.Scatter(
                     x=std_xs,
                     y=std_ys,
                     mode="markers",
                     name=label,
-                    marker={"color": color, "size": 6},
+                    marker={"color": std_colors, "size": 6},
                     showlegend=label not in legend_names,
                     hovertemplate=(
                         f"{label}<br>X: %{{x}}<br>Standardized residual: %{{y}}<extra></extra>"
@@ -500,22 +502,25 @@ def _build_bubble_trend_influence_plot(
                 col=1,
             )
             legend_names.add(label)
-        cook_xs = [
-            x
+        cook_points = [
+            (x, point)
             for x, point in zip(trend_xs, influence.points, strict=True)
             if point.cooks_distance is not None
         ]
-        cook_ys = [
-            point.cooks_distance for point in influence.points if point.cooks_distance is not None
-        ]
-        if cook_xs:
+        if cook_points:
+            cook_xs = [x for x, _ in cook_points]
+            cook_ys = [point.cooks_distance for _, point in cook_points]
+            cook_colors = [
+                _FLAGGED_INFLUENCE_COLOR if point.cooks_distance_flagged else color
+                for _, point in cook_points
+            ]
             figure.add_trace(
                 go.Scatter(
                     x=cook_xs,
                     y=cook_ys,
                     mode="markers",
                     name=label,
-                    marker={"color": color, "size": 6},
+                    marker={"color": cook_colors, "size": 6},
                     showlegend=False,
                     hovertemplate=(
                         f"{label}<br>X: %{{x}}<br>Cook's distance: %{{y}}<extra></extra>"

@@ -158,8 +158,10 @@ errors of the slope and intercept), `slope_ci_lower`, `slope_ci_upper`,
 
 When trend lines are fitted and at least one point has finite influence diagnostics,
 `result.influence_plot` contains a two-row figure with standardized residuals and
-Cook's distance against X (with threshold lines). It is null otherwise. Influence
-diagnostics are not appended to `result.notes`; the per-trend note stays in
+Cook's distance against X (with threshold lines). Flagged points use the red
+influence color `#b23a48` in the plot that flags them; other points use the trend
+color. It is null otherwise. Influence diagnostics are not appended to
+`result.notes`; the per-trend note stays in
 `result.trend_line_results[].influence.note`.
 
 When `show_size_legend` is true and a size column is selected, the figure shows
