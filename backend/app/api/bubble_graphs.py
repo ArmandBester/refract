@@ -64,8 +64,8 @@ def export_bubble_influence_graph(
     table = get_owned_table(current_user, db, table_id)
     resolved = payload if payload is not None else BubbleGraphExportRequest()
     with graph_errors():
-        rendered = graph_service.export_bubble_influence_graph_table(
-            table, resolved.graph, resolved.export
+        rendered = graph_service.export_bubble_graph_table(
+            table, resolved.graph, resolved.export, figure="influence_plot"
         )
     return export_response(rendered)
 

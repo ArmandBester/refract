@@ -82,14 +82,6 @@ def export_bubble_graph_table(
     )
 
 
-def export_bubble_influence_graph_table(
-    table: DataTable, params: BubbleGraphParams, export_params: GraphExportParams
-) -> RenderedGraphExport:
-    return export_bubble_graph_table(
-        table, params, export_params, figure="influence_plot"
-    )
-
-
 def get_bubble_graph_settings(table: DataTable) -> BubbleGraphSettingsResult:
     _require_bubble_table(table)
     saved = stored_graph_settings(table, BubbleGraphParams)
