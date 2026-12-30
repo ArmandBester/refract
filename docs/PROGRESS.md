@@ -2848,3 +2848,9 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Bubble plot linear trend line. Added explicit trend_line none/linear with an ordinary least squares line behind bubbles, an equation and R² annotation, notes for missing fits and constant Y, log-axis sampling, unit and API tests, a frontend checkbox, and docs.
 
 - Review: Simplified bubble trend line code. Replaced the append loop and skipped counter with a filtered point list, simplified equation sign formatting, removed the unused trace name, generalized the no-line note, added an overflow-fit test, and aligned docs. Tests and docs match.
+
+- Slice: Bubble plot X and Y error bar columns. Added nullable, distinct `x_error_column` and `y_error_column` parameters with range validation, symmetric Plotly `error_x`/`error_y` bars on single and categorical traces, row skipping for negative, missing, or non-numeric error values with notes, unit and API tests, frontend pickers and distinct-column checks, and docs. Ruff, formatting, mypy, bubble tests, and frontend lint/build passed.
+
+- Review: Fixed categorical bubble error bars to use each category color instead of the default style color, and added a unit test. Ruff, mypy, and bubble tests passed.
+
+- Slice: Bubble error bars on log axes. Added detection and notes for X and Y error bars whose lower bound reaches zero or below on a log axis, instead of leaving Plotly clipping silent. Added a unit test and a docs note. Ruff, mypy, and bubble tests passed.
