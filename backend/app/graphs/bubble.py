@@ -2,21 +2,29 @@
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
 import plotly.graph_objects as go
 
+from app.graphs.bubble_axes import _apply_axis_controls
+from app.graphs.bubble_helpers import (
+    _label_positions,
+    _label_trace_options,
+    _marker_size,
+    _parse_value,
+    _title,
+    build_bubble_color,
+    validate_bubble_inputs,
+)
 from app.graphs.bubble_models import (
     BubbleGraphInput,
     BubbleGraphParams,
     BubbleGraphResult,
-    BubbleGraphStyle,
 )
+from app.graphs.bubble_size_legend import add_size_legend
 from app.graphs.bubble_trend import linear_trend_line
-from app.graphs.common import continuous_layout, escape_text, format_number, serialize_figure
-from app.graphs.models import GraphInputError
-from app.stats.column_data import cell_at, classify_cell
+from app.graphs.common import continuous_layout, escape_text, serialize_figure
+from app.stats.column_data import cell_at
 
 _COLORSCALES = {
     "viridis": "Viridis",
@@ -26,195 +34,12 @@ _COLORSCALES = {
     "cividis": "Cividis",
     "blues": "Blues",
 }
-_TEXT_POSITIONS = {
-    "above": "top center",
-    "right": "middle right",
-    "below": "bottom center",
-    "left": "middle left",
-}
-_TEXT_POSITION_ORDER = ("above", "right", "below", "left")
-_CATEGORY_LEGEND_CLEARANCE = 0.15
-
-
-def _marker_size(
-    value: float,
-    range_min: float,
-    range_max: float,
-    min_size: float,
-    max_size: float,
-) -> float:
-    low_root = math.sqrt(range_min)
-    high_root = math.sqrt(range_max)
-    normalized = (math.sqrt(value) - low_root) / (high_root - low_root)
-    normalized = max(0.0, min(1.0, normalized))
-    return min_size + (max_size - min_size) * normalized
-
-
-def _size_legend_values(sizes: list[float]) -> list[float]:
-    unique_sizes = sorted(set(sizes))
-    if len(unique_sizes) <= 3:
-        return unique_sizes
-    return [unique_sizes[0], unique_sizes[len(unique_sizes) // 2], unique_sizes[-1]]
-
-
-def _title(spec: Any, index: int) -> str:
-    title = getattr(spec, "title", "")
-    return title if str(title).strip() else f"Column {index + 1}"
-
-
-def _parse_value(raw: Any) -> tuple[str, float | None]:
-    kind, value = classify_cell(raw)
-    if kind == "value" and value is not None and math.isfinite(value):
-        return kind, value
-    return kind, None
-
-
-def _label_positions(params: BubbleGraphParams, count: int) -> list[str]:
-    order = _TEXT_POSITION_ORDER
-    start = order.index(params.label_position)
-    step = 1 if params.label_overlap_mode == "stagger" else 0
-    return [_TEXT_POSITIONS[order[(start + step * index) % len(order)]] for index in range(count)]
-
-
-def _label_trace_options(
-    labels: list[str], positions: list[str], font_size: float
-) -> dict[str, Any]:
-    textposition: str | list[str] = positions[0] if len(set(positions)) == 1 else positions
-    return {
-        "mode": "markers+text",
-        "text": labels,
-        "textposition": textposition,
-        "textfont": {"size": font_size},
-        "cliponaxis": False,
-    }
-
-
-def _apply_axis_controls(
-    layout: dict[str, Any], params: BubbleGraphParams, style: BubbleGraphStyle
-) -> None:
-    for axis, scale, low, high in (
-        ("xaxis", params.x_axis_scale, params.x_axis_min, params.x_axis_max),
-        ("yaxis", params.y_axis_scale, params.y_axis_min, params.y_axis_max),
-    ):
-        layout[axis]["type"] = scale
-        if low is not None and high is not None:
-            layout[axis]["range"] = [low, high]
-    shapes: list[dict[str, Any]] = []
-    annotations: list[dict[str, Any]] = []
-    line_style = {"color": "#777777", "width": 1.0, "dash": "dash"}
-    label_font = {"size": max(style.font_size - 2.0, 6.0), "color": "#555555"}
-    for value in params.x_reference_lines:
-        shapes.append(
-            {
-                "type": "line",
-                "xref": "x",
-                "yref": "paper",
-                "x0": value,
-                "x1": value,
-                "y0": 0.0,
-                "y1": 1.0,
-                "line": line_style,
-            }
-        )
-        annotations.append(
-            {
-                "text": format_number(value),
-                "xref": "x",
-                "yref": "paper",
-                "x": value,
-                "y": 0.98,
-                "xanchor": "center",
-                "yanchor": "top",
-                "showarrow": False,
-                "font": label_font,
-            }
-        )
-    for value in params.y_reference_lines:
-        shapes.append(
-            {
-                "type": "line",
-                "xref": "paper",
-                "yref": "y",
-                "x0": 0.0,
-                "x1": 1.0,
-                "y0": value,
-                "y1": value,
-                "line": line_style,
-            }
-        )
-        annotations.append(
-            {
-                "text": format_number(value),
-                "xref": "paper",
-                "yref": "y",
-                "x": 0.98,
-                "y": value,
-                "xanchor": "right",
-                "yanchor": "middle",
-                "showarrow": False,
-                "font": label_font,
-            }
-        )
-    if shapes:
-        layout.setdefault("shapes", []).extend(shapes)
-        layout.setdefault("annotations", []).extend(annotations)
 
 
 def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> BubbleGraphResult:
     """Build a bubble plot from selected columns of a Multiple variables table."""
-    if data.kind != "multiple_variables":
-        raise GraphInputError("Bubble plots are supported for Multiple variables tables.")
-    if not data.columns:
-        raise GraphInputError("The table has no columns.")
-    n_cols = len(data.columns)
-    for index, name in (
-        (params.x_column, "X"),
-        (params.y_column, "Y"),
-    ):
-        if index < 0 or index >= n_cols:
-            raise GraphInputError(f"{name} column index {index} is out of range.")
-    if params.size_column is not None and (params.size_column < 0 or params.size_column >= n_cols):
-        raise GraphInputError(f"Size column index {params.size_column} is out of range.")
-    if params.color_column is not None and (
-        params.color_column < 0 or params.color_column >= n_cols
-    ):
-        raise GraphInputError(f"Color column index {params.color_column} is out of range.")
-    if params.label_column is not None and (
-        params.label_column < 0 or params.label_column >= n_cols
-    ):
-        raise GraphInputError(f"Label column index {params.label_column} is out of range.")
-    if params.x_error_column is not None and (
-        params.x_error_column < 0 or params.x_error_column >= n_cols
-    ):
-        raise GraphInputError(f"X error column index {params.x_error_column} is out of range.")
-    if params.x_error_lower_column is not None and (
-        params.x_error_lower_column < 0 or params.x_error_lower_column >= n_cols
-    ):
-        raise GraphInputError(
-            f"X error lower column index {params.x_error_lower_column} is out of range."
-        )
-    if params.x_error_upper_column is not None and (
-        params.x_error_upper_column < 0 or params.x_error_upper_column >= n_cols
-    ):
-        raise GraphInputError(
-            f"X error upper column index {params.x_error_upper_column} is out of range."
-        )
-    if params.y_error_column is not None and (
-        params.y_error_column < 0 or params.y_error_column >= n_cols
-    ):
-        raise GraphInputError(f"Y error column index {params.y_error_column} is out of range.")
-    if params.y_error_lower_column is not None and (
-        params.y_error_lower_column < 0 or params.y_error_lower_column >= n_cols
-    ):
-        raise GraphInputError(
-            f"Y error lower column index {params.y_error_lower_column} is out of range."
-        )
-    if params.y_error_upper_column is not None and (
-        params.y_error_upper_column < 0 or params.y_error_upper_column >= n_cols
-    ):
-        raise GraphInputError(
-            f"Y error upper column index {params.y_error_upper_column} is out of range."
-        )
+    validate_bubble_inputs(data, params)
+    len(data.columns)
 
     x_index = params.x_column
     y_index = params.y_column
@@ -485,36 +310,9 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
         ]
 
     # Build color
-    categorical_colors: dict[str, str] | None = None
-    colorbar_title: str | None = None
-    marker_color: Any
-    if params.color_column is None:
-        marker_color = style.color
-    elif color_is_numeric:
-        marker_color = colors_numeric
-        title_text = params.colorbar_title.strip() or _title(
-            data.columns[params.color_column], params.color_column
-        )
-        colorbar_title = escape_text(title_text)
-    else:
-        palette = [
-            "#2f6f9f",
-            "#c0504d",
-            "#7f9db9",
-            "#e07b39",
-            "#6a9f58",
-            "#9b6bb3",
-            "#b8a038",
-            "#4c8c8c",
-        ]
-        ordered_categories: list[str] = []
-        for category in [*params.category_order, *color_categories]:
-            if category in color_categories and category not in ordered_categories:
-                ordered_categories.append(category)
-        categorical_colors = {
-            category: params.category_colors.get(category, palette[i % len(palette)])
-            for i, category in enumerate(ordered_categories)
-        }
+    marker_color, categorical_colors, colorbar_title = build_bubble_color(
+        params, data, colors_numeric, colors_categorical, color_is_numeric, style
+    )
 
     trend_annotations: list[dict[str, Any]] = []
     if params.trend_line == "linear":
@@ -690,94 +488,18 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
     for annotation in trend_annotations:
         layout.setdefault("annotations", []).append(annotation)
     if params.size_column is not None and params.show_size_legend:
-        reference_values = _size_legend_values(sizes)
-        reference_sizes = [
-            _marker_size(
-                value,
-                size_range_min,
-                size_range_max,
-                params.bubble_min_size,
-                params.bubble_max_size,
-            )
-            for value in reference_values
-        ]
-        legend_size_title = _title(data.columns[params.size_column], params.size_column)
-        gap = max(14.0, style.font_size)
-        cursor = 0.0
-        centers: list[float] = []
-        for reference_size in reference_sizes:
-            centers.append(cursor + reference_size / 2.0)
-            cursor += reference_size + gap
-        figure.add_trace(
-            go.Scatter(
-                x=centers,
-                y=[0.0] * len(centers),
-                xaxis="x2",
-                yaxis="y2",
-                mode="markers+text",
-                text=[format_number(value) for value in reference_values],
-                textposition="bottom center",
-                textfont={"size": style.font_size},
-                marker={
-                    "size": reference_sizes,
-                    **base_marker,
-                    "color": style.color,
-                },
-                showlegend=False,
-                hoverinfo="skip",
-                cliponaxis=False,
-            )
-        )
-        has_colorbar = categorical_colors is None and params.color_column is not None
-        corner: str = params.size_legend_position
-        if corner == "auto":
-            corner = "top_left" if has_colorbar else "top_right"
-        elif has_colorbar and corner.endswith("_right"):
-            corner = corner.removesuffix("_right") + "_left"
-            notes.append(
-                "Size legend moved to the left margin because the colorbar uses the right margin."
-            )
-        if corner.endswith("_left"):
-            layout.setdefault("xaxis", {})["domain"] = [0.18, 1.0]
-            layout["xaxis2"] = {
-                "domain": [0.0, 0.16],
-                "range": [0.0, max(cursor - gap, 1.0)],
-                "visible": False,
-                "fixedrange": True,
-                "anchor": "y2",
-            }
-        else:
-            layout.setdefault("xaxis", {})["domain"] = [0.0, 0.82]
-            layout["xaxis2"] = {
-                "domain": [0.84, 1.0],
-                "range": [0.0, max(cursor - gap, 1.0)],
-                "visible": False,
-                "fixedrange": True,
-                "anchor": "x2",
-            }
-        y_bottom = 0.05
-        if corner.startswith("top_"):
-            y_bottom = 0.62
-            if categorical_colors is not None:
-                y_bottom -= _CATEGORY_LEGEND_CLEARANCE
-        layout["yaxis2"] = {
-            "domain": [y_bottom, y_bottom + 0.33],
-            "range": [-1.0, 1.0],
-            "visible": False,
-            "fixedrange": True,
-            "anchor": "x2",
-        }
-        layout.setdefault("annotations", []).append(
-            {
-                "text": escape_text(legend_size_title),
-                "xref": "x2 domain",
-                "yref": "y2 domain",
-                "x": 0.5,
-                "y": 1.15,
-                "yanchor": "bottom",
-                "showarrow": False,
-                "font": {"size": style.font_size},
-            }
+        add_size_legend(
+            figure,
+            layout,
+            params,
+            style,
+            sizes,
+            size_range_min,
+            size_range_max,
+            base_marker,
+            categorical_colors,
+            notes,
+            data,
         )
     payload = serialize_figure(figure, layout)
     return BubbleGraphResult(
