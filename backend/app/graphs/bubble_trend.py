@@ -79,6 +79,14 @@ def linear_trend_line(
     intercept_ci_lower: float | None = None
     intercept_ci_upper: float | None = None
     degrees_of_freedom = count - 2
+    residual_sum_of_squares = sum(
+        (y - (slope * x + intercept)) ** 2 for x, y in zip(xs, ys, strict=True)
+    )
+    residual_standard_error: float | None = None
+    if degrees_of_freedom >= 1:
+        mse_for_rse = residual_sum_of_squares / degrees_of_freedom
+        if math.isfinite(mse_for_rse) and mse_for_rse >= 0:
+            residual_standard_error = math.sqrt(mse_for_rse)
     t_critical: float | None = None
     if degrees_of_freedom >= 1:
         t_critical = _optional_finite(
@@ -107,6 +115,9 @@ def linear_trend_line(
         intercept_ci_lower=intercept_ci_lower,
         intercept_ci_upper=intercept_ci_upper,
         point_count=count,
+        residual_sum_of_squares=residual_sum_of_squares,
+        residual_standard_error=residual_standard_error,
+        residual_degrees_of_freedom=degrees_of_freedom if degrees_of_freedom >= 1 else None,
         confidence_level=confidence_level,
     )
 
@@ -152,7 +163,7 @@ def linear_trend_line(
     # Confidence band for the mean response.
     band_trace: dict[str, Any] | None = None
     if count >= 3:
-        sse = sum((y - (slope * x + intercept)) ** 2 for x, y in zip(xs, ys, strict=True))
+        sse = residual_sum_of_squares
         mse = sse / degrees_of_freedom
         if math.isfinite(mse) and t_critical is not None:
             upper: list[float] = []

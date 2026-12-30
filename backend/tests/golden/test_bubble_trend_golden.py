@@ -90,6 +90,21 @@ def test_bubble_trend_matches_r_golden() -> None:
         atol=1e-12,
     )
     assert trend.confidence_level == float(expected["confidence_level"])
+    assert_close(
+        trend.residual_sum_of_squares,
+        float(expected["residual_sum_of_squares"]),
+        label="residual_sum_of_squares",
+        rtol=1e-9,
+        atol=1e-12,
+    )
+    assert_close(
+        trend.residual_standard_error,
+        float(expected["residual_standard_error"]),
+        label="residual_standard_error",
+        rtol=1e-9,
+        atol=1e-12,
+    )
+    assert trend.residual_degrees_of_freedom == int(expected["residual_degrees_of_freedom"])
 
     # The confidence band is the figure trace filled "toself".
     band_trace = next(

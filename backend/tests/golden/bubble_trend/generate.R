@@ -27,6 +27,15 @@ intercept_ci <- ci["(Intercept)", ]
 
 confidence_level <- 0.95
 
+# Residual diagnostics for the fit.
+residual_sum_of_squares <- sum((y - (slope * x + intercept)) ^ 2)
+residual_degrees_of_freedom <- n - 2L
+if (residual_degrees_of_freedom >= 1L) {
+  residual_standard_error <- sqrt(residual_sum_of_squares / residual_degrees_of_freedom)
+} else {
+  residual_standard_error <- NA
+}
+
 # Confidence band for the mean response (mirrors Python).
 steps <- 99L
 x_min <- min(x)
@@ -87,6 +96,9 @@ body <- paste0(
   '  "intercept_ci_lower": ', json_num(as.numeric(intercept_ci[1])), ',\n',
   '  "intercept_ci_upper": ', json_num(as.numeric(intercept_ci[2])), ',\n',
   '  "point_count": ', n, ',\n',
+  '  "residual_sum_of_squares": ', json_num(residual_sum_of_squares), ',\n',
+  '  "residual_standard_error": ', json_num(residual_standard_error), ',\n',
+  '  "residual_degrees_of_freedom": ', residual_degrees_of_freedom, ',\n',
   '  "band": {\n',
   '    "x": ', json_array(band_x), ',\n',
   '    "y": ', json_array(band_y), '\n',

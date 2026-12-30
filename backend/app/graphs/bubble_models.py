@@ -250,6 +250,9 @@ class BubbleTrendLineResult(BaseModel):
     intercept_ci_lower: float | None = None
     intercept_ci_upper: float | None = None
     point_count: int
+    residual_sum_of_squares: float | None = None
+    residual_standard_error: float | None = None
+    residual_degrees_of_freedom: int | None = None
     confidence_level: float = 0.95
 
 

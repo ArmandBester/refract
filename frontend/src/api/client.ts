@@ -4774,6 +4774,9 @@ export interface BubbleTrendLineResult {
   intercept_ci_lower: number | null;
   intercept_ci_upper: number | null;
   point_count: number;
+  residual_sum_of_squares: number | null;
+  residual_standard_error: number | null;
+  residual_degrees_of_freedom: number | null;
   confidence_level: number;
 }
 
