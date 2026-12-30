@@ -9,7 +9,7 @@ import plotly.graph_objects as go
 from scipy import stats
 
 from app.graphs.bubble_models import BubbleTrendLineResult
-from app.graphs.common import format_number
+from app.graphs.common import format_number, rgba
 
 
 def _optional_finite(value: Any) -> float | None:
@@ -52,7 +52,7 @@ def linear_trend_line(
     BubbleTrendLineResult | None,
     dict[str, Any] | None,
 ]:
-    """Fit an ordinary least squares line and return its trace, annotation, notes, and fit stats."""
+    """Fit an OLS line; return trace, annotation, notes, fit stats, and confidence band."""
     count = len(xs)
     if count < 2:
         return None, None, [_NO_FIT_NOTE], None, None
@@ -79,19 +79,20 @@ def linear_trend_line(
     intercept_ci_lower: float | None = None
     intercept_ci_upper: float | None = None
     degrees_of_freedom = count - 2
+    t_critical: float | None = None
     if degrees_of_freedom >= 1:
         t_critical = _optional_finite(
             stats.t.ppf((1.0 + confidence_level) / 2.0, degrees_of_freedom)
         )
-        if t_critical is not None:
-            if slope_stderr is not None:
-                margin = t_critical * slope_stderr
-                slope_ci_lower = slope - margin
-                slope_ci_upper = slope + margin
-            if intercept_stderr is not None:
-                margin = t_critical * intercept_stderr
-                intercept_ci_lower = intercept - margin
-                intercept_ci_upper = intercept + margin
+    if t_critical is not None:
+        if slope_stderr is not None:
+            margin = t_critical * slope_stderr
+            slope_ci_lower = slope - margin
+            slope_ci_upper = slope + margin
+        if intercept_stderr is not None:
+            margin = t_critical * intercept_stderr
+            intercept_ci_lower = intercept - margin
+            intercept_ci_upper = intercept + margin
 
     result = BubbleTrendLineResult(
         label=label,
@@ -150,37 +151,34 @@ def linear_trend_line(
     }
     # Confidence band for the mean response.
     band_trace: dict[str, Any] | None = None
-    if count >= 3 and degrees_of_freedom >= 1:
+    if count >= 3:
         sse = sum((y - (slope * x + intercept)) ** 2 for x, y in zip(xs, ys, strict=True))
         mse = sse / degrees_of_freedom
-        if math.isfinite(mse) and mse >= 0:
-            t_critical = _optional_finite(
-                stats.t.ppf((1.0 + confidence_level) / 2.0, degrees_of_freedom)
-            )
-            if t_critical is not None and var_x > 0:
-                upper: list[float] = []
-                lower: list[float] = []
-                band_xs: list[float] = []
-                for value in (point[0] for point in points):
-                    fitted = slope * value + intercept
-                    se_mean = math.sqrt(mse * (1.0 / count + (value - mean_x) ** 2 / var_x))
-                    if not math.isfinite(se_mean):
-                        break
-                    margin = t_critical * se_mean
-                    upper.append(fitted + margin)
-                    lower.append(fitted - margin)
-                    band_xs.append(value)
-                if len(band_xs) == len(points) and len(band_xs) >= 2:
-                    band_trace = {
-                        "x": band_xs + list(reversed(band_xs)),
-                        "y": upper + list(reversed(lower)),
-                        "fill": "toself",
-                        "fillcolor": "rgba(51, 51, 51, 0.12)",
-                        "line": {"color": "rgba(0, 0, 0, 0)", "width": 0},
-                        "mode": "lines",
-                        "showlegend": False,
-                        "hoverinfo": "skip",
-                    }
+        if math.isfinite(mse) and t_critical is not None:
+            upper: list[float] = []
+            lower: list[float] = []
+            band_xs: list[float] = []
+            for value in (point[0] for point in points):
+                fitted = slope * value + intercept
+                se_mean = math.sqrt(mse * (1.0 / count + (value - mean_x) ** 2 / var_x))
+                if not math.isfinite(se_mean):
+                    band_xs = []
+                    break
+                margin = t_critical * se_mean
+                upper.append(fitted + margin)
+                lower.append(fitted - margin)
+                band_xs.append(value)
+            if len(band_xs) == len(points):
+                band_trace = {
+                    "x": band_xs + list(reversed(band_xs)),
+                    "y": upper + list(reversed(lower)),
+                    "fill": "toself",
+                    "fillcolor": rgba(_TREND_LINE_COLOR, 0.12),
+                    "line": {"color": "rgba(0, 0, 0, 0)", "width": 0},
+                    "mode": "lines",
+                    "showlegend": False,
+                    "hoverinfo": "skip",
+                }
     return trace, annotation, notes, result, band_trace
 
 
@@ -238,14 +236,13 @@ def add_bubble_trend_lines(
                 for trend_note in trend_notes:
                     notes.append(f"{category}: {trend_note}")
                 if band_trace is not None:
-                    band_trace.setdefault("fillcolor", "rgba(51, 51, 51, 0.12)")
                     figure.add_trace(go.Scatter(**band_trace))
                 if trend_trace is not None:
-                    trend_trace.setdefault("line", {})["color"] = color
+                    trend_trace["line"]["color"] = color
                     trend_trace["name"] = f"{category} trend line"
                     figure.add_trace(go.Scatter(**trend_trace))
                 if annotation is not None:
-                    annotation.setdefault("font", {})["color"] = color
+                    annotation["font"]["color"] = color
                     annotation["y"] = 0.98 - 0.06 * index
                     annotations.append(annotation)
                 if result is not None:
