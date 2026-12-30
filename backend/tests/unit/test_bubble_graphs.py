@@ -801,7 +801,9 @@ def test_bubble_graph_trend_line_draws_fit_and_annotation() -> None:
         data, BubbleGraphParams(x_column=0, y_column=1, trend_line="linear")
     )
     assert result.params.trend_line == "linear"
-    line = result.figure.data[0]
+    line = next(
+        trace for trace in result.figure.data if trace.get("mode") == "lines" and not trace.get("fill")
+    )
     assert line["mode"] == "lines"
     assert line["x"][0] == pytest.approx(1.0)
     assert line["x"][-1] == pytest.approx(3.0)
@@ -814,7 +816,10 @@ def test_bubble_graph_trend_line_draws_fit_and_annotation() -> None:
     assert annotation["xref"] == "paper"
     assert annotation["x"] == 0.02
     assert annotation["y"] == 0.98
-    assert result.figure.data[1]["mode"] == "markers"
+    bubble_trace = next(
+        trace for trace in result.figure.data if trace.get("mode") == "markers"
+    )
+    assert bubble_trace["mode"] == "markers"
 
 
 def test_bubble_graph_trend_line_matches_scipy() -> None:
@@ -827,7 +832,9 @@ def test_bubble_graph_trend_line_matches_scipy() -> None:
     fit = linregress(xs, ys)
     expected = f"y = {fit.slope:.6g}x + {fit.intercept:.6g}<br>R² = {fit.rvalue**2:.6g}"
     assert result.figure.layout["annotations"][0]["text"] == expected
-    line = result.figure.data[0]
+    line = next(
+        trace for trace in result.figure.data if trace.get("mode") == "lines" and not trace.get("fill")
+    )
     assert line["y"][0] == pytest.approx(fit.intercept + fit.slope * min(xs))
     assert line["y"][-1] == pytest.approx(fit.intercept + fit.slope * max(xs))
 
@@ -848,7 +855,10 @@ def test_bubble_graph_trend_line_constant_y_omits_r_squared() -> None:
     annotation = result.figure.layout["annotations"][0]
     assert annotation["text"] == "y = 0x + 5"
     assert any("R² is not defined" in note for note in result.notes)
-    assert all(value == 5.0 for value in result.figure.data[0]["y"])
+    _trend_line = next(
+        trace for trace in result.figure.data if trace.get("mode") == "lines" and not trace.get("fill")
+    )
+    assert all(value == 5.0 for value in _trend_line["y"])
 
 
 def test_bubble_graph_trend_line_result_global() -> None:
@@ -933,7 +943,9 @@ def test_bubble_graph_trend_line_on_log_axes() -> None:
             y_axis_scale="log",
         ),
     )
-    line = result.figure.data[0]
+    line = next(
+        trace for trace in result.figure.data if trace.get("mode") == "lines" and not trace.get("fill")
+    )
     assert line["mode"] == "lines"
     assert line["x"][0] == pytest.approx(1.0)
     assert line["x"][-1] == pytest.approx(100.0)
@@ -965,7 +977,11 @@ def test_bubble_graph_trend_line_by_category_draws_one_line_per_category() -> No
             trend_line="linear_by_category",
         ),
     )
-    trend_lines = [trace for trace in result.figure.data if trace.get("mode") == "lines"]
+    trend_lines = [
+        trace
+        for trace in result.figure.data
+        if trace.get("mode") == "lines" and not trace.get("fill")
+    ]
     assert len(trend_lines) == 2
     assert {trace["name"] for trace in trend_lines} == {
         "red trend line",
@@ -1009,7 +1025,11 @@ def test_bubble_graph_trend_line_by_category_reports_small_category() -> None:
         ),
     )
     assert any("red:" in note and "needs at least two" in note for note in result.notes)
-    trend_lines = [trace for trace in result.figure.data if trace.get("mode") == "lines"]
+    trend_lines = [
+        trace
+        for trace in result.figure.data
+        if trace.get("mode") == "lines" and not trace.get("fill")
+    ]
     assert len(trend_lines) == 1
 
 
