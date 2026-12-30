@@ -18,6 +18,17 @@ _NO_VALUE_NOTE = "Trend line could not be computed for these values."
 _NO_LINE_NOTE = "Trend line could not be drawn for these values."
 
 
+def _trend_result(label: str, fit: tuple[float, float, float | None, int]) -> BubbleTrendLineResult:
+    slope, intercept, r_squared, point_count = fit
+    return BubbleTrendLineResult(
+        label=label,
+        slope=slope,
+        intercept=intercept,
+        r_squared=r_squared,
+        point_count=point_count,
+    )
+
+
 def _grid(x_min: float, x_max: float, x_log: bool) -> list[float]:
     steps = _TREND_LINE_POINTS - 1
     if x_log:
@@ -32,8 +43,13 @@ def linear_trend_line(
     x_log: bool,
     y_log: bool,
     font_size: float,
-) -> tuple[dict[str, Any] | None, dict[str, Any] | None, list[str], dict[str, Any] | None]:
-    """Fit an ordinary least squares line and return its trace, annotation, and notes."""
+) -> tuple[
+    dict[str, Any] | None,
+    dict[str, Any] | None,
+    list[str],
+    tuple[float, float, float | None, int] | None,
+]:
+    """Fit an ordinary least squares line and return its trace, annotation, notes, and fit stats."""
     count = len(xs)
     if count < 2:
         return None, None, [_NO_FIT_NOTE], None
@@ -53,12 +69,7 @@ def linear_trend_line(
     if ss_tot > 0:
         r2 = max(0.0, min(1.0, 1.0 - ss_res / ss_tot))
 
-    result = {
-        "slope": slope,
-        "intercept": intercept,
-        "r_squared": r2,
-        "point_count": count,
-    }
+    fit = (slope, intercept, r2, count)
 
     sign = "+" if intercept >= 0 else "-"
     text = f"y = {format_number(slope)}x {sign} {format_number(abs(intercept))}"
@@ -75,7 +86,7 @@ def linear_trend_line(
         if math.isfinite(fitted) and (not y_log or fitted > 0):
             points.append((value, fitted))
     if len(points) < 2:
-        return None, None, [*notes, _NO_LINE_NOTE], result
+        return None, None, [*notes, _NO_LINE_NOTE], fit
     if y_log and len(points) < len(grid):
         notes.append(
             "The trend line stops where fitted values are zero or below on the log Y axis."
@@ -99,7 +110,7 @@ def linear_trend_line(
         "showarrow": False,
         "font": {"size": max(font_size - 2.0, 6.0), "color": _TREND_LINE_COLOR},
     }
-    return trace, annotation, notes, result
+    return trace, annotation, notes, fit
 
 
 def add_bubble_trend_lines(
@@ -118,7 +129,7 @@ def add_bubble_trend_lines(
     annotations: list[dict[str, Any]] = []
     results: list[BubbleTrendLineResult] = []
     if params.trend_line == "linear":
-        trend_trace, annotation, trend_notes, trend_result = linear_trend_line(
+        trend_trace, annotation, trend_notes, fit = linear_trend_line(
             xs, ys, x_log=x_log, y_log=y_log, font_size=style.font_size
         )
         notes.extend(trend_notes)
@@ -126,8 +137,8 @@ def add_bubble_trend_lines(
             figure.add_trace(go.Scatter(**trend_trace))
         if annotation is not None:
             annotations.append(annotation)
-        if trend_result is not None:
-            results.append(BubbleTrendLineResult(label="all", **trend_result))
+        if fit is not None:
+            results.append(_trend_result("all", fit))
     elif params.trend_line == "linear_by_category":
         if categorical_colors is None:
             notes.append("Per-category trend lines require a categorical color column.")
@@ -136,7 +147,7 @@ def add_bubble_trend_lines(
                 indices = [i for i, value in enumerate(colors_categorical) if value == category]
                 category_xs = [xs[i] for i in indices]
                 category_ys = [ys[i] for i in indices]
-                trend_trace, annotation, trend_notes, trend_result = linear_trend_line(
+                trend_trace, annotation, trend_notes, fit = linear_trend_line(
                     category_xs,
                     category_ys,
                     x_log=x_log,
@@ -153,6 +164,6 @@ def add_bubble_trend_lines(
                     annotation.setdefault("font", {})["color"] = color
                     annotation["y"] = 0.98 - 0.06 * index
                     annotations.append(annotation)
-                if trend_result is not None:
-                    results.append(BubbleTrendLineResult(label=category, **trend_result))
+                if fit is not None:
+                    results.append(_trend_result(category, fit))
     return annotations, results
