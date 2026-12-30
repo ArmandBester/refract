@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+
 import pytest
 
 from app.graphs.models import FigurePayload
@@ -234,7 +236,7 @@ def test_bubble_graph_trend_line_statistics_api(app_factory) -> None:
         table_id = table["id"]
         response = client.post(
             f"/api/tables/{table_id}/graphs/bubble",
-            json={"trend_line": "linear"},
+            json={"trend_line": "linear", "trend_line_confidence_level": 0.99},
         )
         assert response.status_code == 200, response.text
         result = response.json()
@@ -245,7 +247,6 @@ def test_bubble_graph_trend_line_statistics_api(app_factory) -> None:
         assert isinstance(trend["intercept"], (int, float))
         assert isinstance(trend["point_count"], int)
         assert trend["point_count"] == 3
-        assert trend["confidence_level"] == 0.95
         assert trend["p_value"] is not None
         assert trend["slope_stderr"] is not None
         assert trend["intercept_stderr"] is not None
@@ -253,5 +254,15 @@ def test_bubble_graph_trend_line_statistics_api(app_factory) -> None:
         assert trend["slope_ci_upper"] is not None
         assert trend["intercept_ci_lower"] is not None
         assert trend["intercept_ci_upper"] is not None
+        assert trend["confidence_level"] == 0.99
+        assert all(
+            isinstance(trend[key], (int, float)) and math.isfinite(trend[key])
+            for key in (
+                "slope_ci_lower",
+                "slope_ci_upper",
+                "intercept_ci_lower",
+                "intercept_ci_upper",
+            )
+        )
         assert trend["slope_ci_lower"] <= trend["slope_ci_upper"]
         assert trend["intercept_ci_lower"] <= trend["intercept_ci_upper"]

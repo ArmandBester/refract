@@ -1187,3 +1187,26 @@ def test_bubble_graph_trend_line_confidence_level() -> None:
     t_critical = stats.t.ppf(0.995, len(xs) - 2)
     assert trend.slope_ci_lower == pytest.approx(fit.slope - t_critical * fit.stderr)
     assert trend.slope_ci_upper == pytest.approx(fit.slope + t_critical * fit.stderr)
+
+
+def test_bubble_graph_trend_line_per_category_confidence_level() -> None:
+    rows = [
+        ["1", "2", "3", "red"],
+        ["2", "4", "6", "red"],
+        ["3", "6", "9", "blue"],
+        ["4", "8", "12", "blue"],
+    ]
+    result = compute_bubble_graph(
+        _input(rows=rows),
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            color_column=3,
+            color_column_type="categorical",
+            trend_line="linear_by_category",
+            trend_line_confidence_level=0.99,
+        ),
+    )
+    assert [trend.label for trend in result.trend_line_results] == ["red", "blue"]
+    for trend in result.trend_line_results:
+        assert trend.confidence_level == 0.99
