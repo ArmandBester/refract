@@ -83,12 +83,11 @@ def linear_trend_line(
         (y - (slope * x + intercept)) ** 2 for x, y in zip(xs, ys, strict=True)
     )
     residual_standard_error: float | None = None
-    if degrees_of_freedom >= 1:
-        mse_for_rse = residual_sum_of_squares / degrees_of_freedom
-        if math.isfinite(mse_for_rse) and mse_for_rse >= 0:
-            residual_standard_error = math.sqrt(mse_for_rse)
     t_critical: float | None = None
     if degrees_of_freedom >= 1:
+        residual_standard_error = _optional_finite(
+            math.sqrt(residual_sum_of_squares / degrees_of_freedom)
+        )
         t_critical = _optional_finite(
             stats.t.ppf((1.0 + confidence_level) / 2.0, degrees_of_freedom)
         )
@@ -117,7 +116,7 @@ def linear_trend_line(
         point_count=count,
         residual_sum_of_squares=residual_sum_of_squares,
         residual_standard_error=residual_standard_error,
-        residual_degrees_of_freedom=degrees_of_freedom if degrees_of_freedom >= 1 else None,
+        residual_degrees_of_freedom=degrees_of_freedom,
         confidence_level=confidence_level,
     )
 
@@ -162,34 +161,31 @@ def linear_trend_line(
     }
     # Confidence band for the mean response.
     band_trace: dict[str, Any] | None = None
-    if count >= 3:
-        sse = residual_sum_of_squares
-        mse = sse / degrees_of_freedom
-        if math.isfinite(mse) and t_critical is not None:
-            upper: list[float] = []
-            lower: list[float] = []
-            band_xs: list[float] = []
-            for value in (point[0] for point in points):
-                fitted = slope * value + intercept
-                se_mean = math.sqrt(mse * (1.0 / count + (value - mean_x) ** 2 / var_x))
-                if not math.isfinite(se_mean):
-                    band_xs = []
-                    break
-                margin = t_critical * se_mean
-                upper.append(fitted + margin)
-                lower.append(fitted - margin)
-                band_xs.append(value)
-            if len(band_xs) == len(points):
-                band_trace = {
-                    "x": band_xs + list(reversed(band_xs)),
-                    "y": upper + list(reversed(lower)),
-                    "fill": "toself",
-                    "fillcolor": rgba(_TREND_LINE_COLOR, 0.12),
-                    "line": {"color": "rgba(0, 0, 0, 0)", "width": 0},
-                    "mode": "lines",
-                    "showlegend": False,
-                    "hoverinfo": "skip",
-                }
+    if count >= 3 and t_critical is not None:
+        mse = residual_sum_of_squares / degrees_of_freedom
+        upper: list[float] = []
+        lower: list[float] = []
+        band_xs: list[float] = []
+        for value, fitted in points:
+            se_mean = math.sqrt(mse * (1.0 / count + (value - mean_x) ** 2 / var_x))
+            if not math.isfinite(se_mean):
+                band_xs = []
+                break
+            margin = t_critical * se_mean
+            upper.append(fitted + margin)
+            lower.append(fitted - margin)
+            band_xs.append(value)
+        if len(band_xs) == len(points):
+            band_trace = {
+                "x": band_xs + list(reversed(band_xs)),
+                "y": upper + list(reversed(lower)),
+                "fill": "toself",
+                "fillcolor": rgba(_TREND_LINE_COLOR, 0.12),
+                "line": {"color": "rgba(0, 0, 0, 0)", "width": 0},
+                "mode": "lines",
+                "showlegend": False,
+                "hoverinfo": "skip",
+            }
     return trace, annotation, notes, result, band_trace
 
 
