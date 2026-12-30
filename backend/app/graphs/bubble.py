@@ -410,15 +410,6 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
             for size in sizes
         ]
 
-    trend_annotation: dict[str, Any] | None = None
-    if params.trend_line == "linear":
-        trend_trace, trend_annotation, trend_notes = linear_trend_line(
-            xs, ys, x_log=x_is_log, y_log=y_is_log, font_size=style.font_size
-        )
-        notes.extend(trend_notes)
-        if trend_trace is not None:
-            figure.add_trace(go.Scatter(**trend_trace))
-
     # Build color
     categorical_colors: dict[str, str] | None = None
     colorbar_title: str | None = None
@@ -450,6 +441,43 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
             category: params.category_colors.get(category, palette[i % len(palette)])
             for i, category in enumerate(ordered_categories)
         }
+
+    trend_annotations: list[dict[str, Any]] = []
+    if params.trend_line == "linear":
+        trend_trace, annotation, trend_notes = linear_trend_line(
+            xs, ys, x_log=x_is_log, y_log=y_is_log, font_size=style.font_size
+        )
+        notes.extend(trend_notes)
+        if trend_trace is not None:
+            figure.add_trace(go.Scatter(**trend_trace))
+        if annotation is not None:
+            trend_annotations.append(annotation)
+    elif params.trend_line == "linear_by_category":
+        if categorical_colors is None:
+            notes.append("Per-category trend lines require a categorical color column.")
+        else:
+            for index, (category, color) in enumerate(categorical_colors.items()):
+                indices = [i for i, value in enumerate(colors_categorical) if value == category]
+                category_xs = [xs[i] for i in indices]
+                category_ys = [ys[i] for i in indices]
+                trend_trace, annotation, trend_notes = linear_trend_line(
+                    category_xs,
+                    category_ys,
+                    x_log=x_is_log,
+                    y_log=y_is_log,
+                    font_size=style.font_size,
+                )
+                for trend_note in trend_notes:
+                    notes.append(f"{category}: {trend_note}")
+                if trend_trace is not None:
+                    trend_trace.setdefault("line", {})["color"] = color
+                    trend_trace["name"] = f"{category} trend line"
+                    trend_trace["showlegend"] = False
+                    figure.add_trace(go.Scatter(**trend_trace))
+                if annotation is not None:
+                    annotation.setdefault("font", {})["color"] = color
+                    annotation["y"] = 0.98 - 0.06 * index
+                    trend_annotations.append(annotation)
 
     base_marker: dict[str, Any] = {
         "sizemode": "diameter",
@@ -570,8 +598,8 @@ def compute_bubble_graph(data: BubbleGraphInput, params: BubbleGraphParams) -> B
 
     layout = continuous_layout(style, showlegend=categorical_colors is not None)
     _apply_axis_controls(layout, params, style)
-    if trend_annotation is not None:
-        layout.setdefault("annotations", []).append(trend_annotation)
+    for annotation in trend_annotations:
+        layout.setdefault("annotations", []).append(annotation)
     if params.size_column is not None and params.show_size_legend:
         reference_values = _size_legend_values(sizes)
         reference_sizes = [

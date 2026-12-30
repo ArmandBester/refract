@@ -4747,7 +4747,7 @@ export interface BubbleGraphParams {
   label_column: number | null;
   label_position: BubbleLabelPosition;
   label_overlap_mode: BubbleLabelOverlapMode;
-  trend_line: "none" | "linear";
+  trend_line: "none" | "linear" | "linear_by_category";
   style: BubbleGraphStyle;
 }
 

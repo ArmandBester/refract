@@ -857,6 +857,78 @@ def test_bubble_graph_trend_line_on_log_axes() -> None:
     assert "R² =" in result.figure.layout["annotations"][0]["text"]
 
 
+def test_bubble_graph_trend_line_by_category_draws_one_line_per_category() -> None:
+    columns = [
+        GraphColumnSpec(title="X", role="value", group=None),
+        GraphColumnSpec(title="Y", role="value", group=None),
+        GraphColumnSpec(title="Color", role="value", group=None),
+    ]
+    rows = [
+        ["1", "1", "red"],
+        ["2", "2", "red"],
+        ["3", "2", "red"],
+        ["1", "3", "blue"],
+        ["2", "4", "blue"],
+        ["3", "4", "blue"],
+    ]
+    data = _input(rows=rows, columns=columns)
+    result = compute_bubble_graph(
+        data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            color_column=2,
+            trend_line="linear_by_category",
+        ),
+    )
+    trend_lines = [trace for trace in result.figure.data if trace.get("mode") == "lines"]
+    assert len(trend_lines) == 2
+    assert {trace["name"] for trace in trend_lines} == {
+        "red trend line",
+        "blue trend line",
+    }
+    assert result.figure.layout["annotations"] is not None
+    assert len(result.figure.layout["annotations"]) == 2
+
+
+def test_bubble_graph_trend_line_by_category_requires_categorical_color() -> None:
+    data = _input(rows=[["1", "1"], ["2", "2"]])
+    result = compute_bubble_graph(
+        data,
+        BubbleGraphParams(x_column=0, y_column=1, trend_line="linear_by_category"),
+    )
+    assert any(
+        "Per-category trend lines require a categorical color column" in note
+        for note in result.notes
+    )
+
+
+def test_bubble_graph_trend_line_by_category_reports_small_category() -> None:
+    columns = [
+        GraphColumnSpec(title="X", role="value", group=None),
+        GraphColumnSpec(title="Y", role="value", group=None),
+        GraphColumnSpec(title="Color", role="value", group=None),
+    ]
+    rows = [
+        ["1", "1", "red"],
+        ["1", "3", "blue"],
+        ["2", "4", "blue"],
+    ]
+    data = _input(rows=rows, columns=columns)
+    result = compute_bubble_graph(
+        data,
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            color_column=2,
+            trend_line="linear_by_category",
+        ),
+    )
+    assert any("red:" in note and "needs at least two" in note for note in result.notes)
+    trend_lines = [trace for trace in result.figure.data if trace.get("mode") == "lines"]
+    assert len(trend_lines) == 1
+
+
 def test_bubble_graph_error_bars() -> None:
     result = compute_bubble_graph(
         _input(),

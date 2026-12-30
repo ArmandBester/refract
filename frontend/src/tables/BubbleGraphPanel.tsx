@@ -375,9 +375,9 @@ function BubbleGraphPanelContent({
   const [labelOverlapMode, setLabelOverlapMode] = useState<BubbleLabelOverlapMode>(
     initialParams?.label_overlap_mode ?? "show",
   );
-  const [showTrendLine, setShowTrendLine] = useState<boolean>(
-    initialParams?.trend_line === "linear",
-  );
+  const [trendLine, setTrendLine] = useState<
+    "none" | "linear" | "linear_by_category"
+  >(initialParams?.trend_line ?? "none");
   const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
     styleToDraft(initialParams?.style ?? DEFAULT_BUBBLE_STYLE),
   );
@@ -681,7 +681,7 @@ function BubbleGraphPanelContent({
       label_column: labelColumnIndex,
       label_position: labelPosition,
       label_overlap_mode: labelOverlapMode,
-      trend_line: showTrendLine ? "linear" : "none",
+      trend_line: trendLine,
       style: parsedStyle.style,
     };
     setFormError(null);
@@ -774,7 +774,7 @@ function BubbleGraphPanelContent({
           );
           setLabelPosition(defaults.label_position);
           setLabelOverlapMode(defaults.label_overlap_mode);
-          setShowTrendLine(defaults.trend_line === "linear");
+          setTrendLine(defaults.trend_line ?? "none");
           setStyleDraft(styleToDraft(defaults.style));
         }
         setApplied(defaults);
@@ -1272,15 +1272,23 @@ function BubbleGraphPanelContent({
             </select>
           </div>
           <div>
-            <label htmlFor="bubble-trend-line" className="inline-check">
-              <input
-                id="bubble-trend-line"
-                type="checkbox"
-                checked={showTrendLine}
-                onChange={(event) => setShowTrendLine(event.target.checked)}
-              />{" "}
-              Show linear trend line
-            </label>
+            <label htmlFor="bubble-trend-line">Trend line</label>
+            <select
+              id="bubble-trend-line"
+              value={trendLine}
+              onChange={(event) =>
+                setTrendLine(
+                  event.target.value as
+                    | "none"
+                    | "linear"
+                    | "linear_by_category",
+                )
+              }
+            >
+              <option value="none">None</option>
+              <option value="linear">Linear (all points)</option>
+              <option value="linear_by_category">Linear by category</option>
+            </select>
           </div>
         </div>
 
