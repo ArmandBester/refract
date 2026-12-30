@@ -60,13 +60,33 @@ def bubble_graph_table(
 
 
 def export_bubble_graph_table(
-    table: DataTable, params: BubbleGraphParams, export_params: GraphExportParams
+    table: DataTable,
+    params: BubbleGraphParams,
+    export_params: GraphExportParams,
+    *,
+    figure: str = "bubble",
 ) -> RenderedGraphExport:
     result = bubble_graph_table(table, params)
+    if "influence" in figure.lower().replace("-", "_"):
+        if result.influence_plot is None:
+            raise GraphInputError("No influence plot is available for this bubble plot.")
+        return render_graph_export(
+            result.influence_plot,
+            export_params,
+            filename_stem=f"{table.name}-bubble-trend-influence",
+        )
     return render_graph_export(
         result.figure,
         export_params,
         filename_stem=f"{table.name}-bubble",
+    )
+
+
+def export_bubble_influence_graph_table(
+    table: DataTable, params: BubbleGraphParams, export_params: GraphExportParams
+) -> RenderedGraphExport:
+    return export_bubble_graph_table(
+        table, params, export_params, figure="influence_plot"
     )
 
 
