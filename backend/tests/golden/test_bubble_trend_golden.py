@@ -161,7 +161,7 @@ def test_bubble_trend_matches_r_golden() -> None:
     xs = [float(row[0]) for row in rows]
     influence_plot = result.influence_plot
     assert influence_plot is not None
-    assert len(influence_plot.data) == 3
+    assert len(influence_plot.data) == 4
     assert influence_plot.data[0]["mode"] == "markers"
     assert influence_plot.data[1]["mode"] == "markers"
     std_xs = [x for x, point in zip(xs, trend.influence.points, strict=True) if point.standardized_residual is not None]

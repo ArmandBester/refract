@@ -892,7 +892,7 @@ def test_bubble_graph_trend_influence_plot_matches_global_trend() -> None:
     )
     assert result.influence_plot is not None
     plot = result.influence_plot
-    assert len(plot.data) == 3
+    assert len(plot.data) == 4
     trend = result.trend_line_results[0]
     std_trace = plot.data[0]
     cook_trace = plot.data[1]
@@ -937,11 +937,11 @@ def test_bubble_graph_trend_influence_plot_per_category() -> None:
     )
     assert result.influence_plot is not None
     plot = result.influence_plot
-    assert len(plot.data) == 6
+    assert len(plot.data) == 7
     names = [trace["name"] for trace in plot.data]
     assert names.count("a") == 3
     assert names.count("b") == 3
-    assert all(len(trace["x"]) == 3 for trace in plot.data)
+    assert all(len(trace["x"]) == 3 for trace in plot.data if trace["name"] != "Flagged")
 
 
 def test_bubble_graph_trend_line_result_per_category() -> None:

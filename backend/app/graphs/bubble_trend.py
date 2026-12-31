@@ -509,17 +509,29 @@ def _build_bubble_trend_influence_plot(
                 _FLAGGED_INFLUENCE_COLOR if point.standardized_residual_flagged else color
                 for _, point in std_points
             ]
+            std_symbols = [
+                "x" if point.standardized_residual_flagged else "circle"
+                for _, point in std_points
+            ]
+            std_hover = [
+                (
+                    f"{label}<br>X: {x}<br>Standardized residual: {point.standardized_residual}<br>"
+                    f"Leverage: {point.leverage}<br>Cook's distance: {point.cooks_distance if point.cooks_distance is not None else '—'}<br>"
+                    f"Flagged: {'yes' if point.standardized_residual_flagged or point.cooks_distance_flagged or point.leverage_flagged else 'no'}"
+                    "<extra></extra>"
+                )
+                for x, point in std_points
+            ]
             figure.add_trace(
                 go.Scatter(
                     x=std_xs,
                     y=std_ys,
                     mode="markers",
                     name=label,
-                    marker={"color": std_colors, "size": 6},
+                    marker={"color": std_colors, "size": 6, "symbol": std_symbols},
                     showlegend=label not in legend_names,
-                    hovertemplate=(
-                        f"{label}<br>X: %{{x}}<br>Standardized residual: %{{y}}<extra></extra>"
-                    ),
+                    hovertext=std_hover,
+                    hoverinfo="text",
                 ),
                 row=1,
                 col=1,
@@ -537,17 +549,30 @@ def _build_bubble_trend_influence_plot(
                 _FLAGGED_INFLUENCE_COLOR if point.cooks_distance_flagged else color
                 for _, point in cook_points
             ]
+            cook_symbols = [
+                "x" if point.cooks_distance_flagged else "circle"
+                for _, point in cook_points
+            ]
+            cook_hover = [
+                (
+                    f"{label}<br>X: {x}<br>Cook's distance: {point.cooks_distance}<br>"
+                    f"Standardized residual: {point.standardized_residual if point.standardized_residual is not None else '—'}<br>"
+                    f"Leverage: {point.leverage}<br>"
+                    f"Flagged: {'yes' if point.standardized_residual_flagged or point.cooks_distance_flagged or point.leverage_flagged else 'no'}"
+                    "<extra></extra>"
+                )
+                for x, point in cook_points
+            ]
             figure.add_trace(
                 go.Scatter(
                     x=cook_xs,
                     y=cook_ys,
                     mode="markers",
                     name=label,
-                    marker={"color": cook_colors, "size": 6},
+                    marker={"color": cook_colors, "size": 6, "symbol": cook_symbols},
                     showlegend=False,
-                    hovertemplate=(
-                        f"{label}<br>X: %{{x}}<br>Cook's distance: %{{y}}<extra></extra>"
-                    ),
+                    hovertext=cook_hover,
+                    hoverinfo="text",
                 ),
                 row=2,
                 col=1,
@@ -571,21 +596,51 @@ def _build_bubble_trend_influence_plot(
                 )
                 for _, point in leverage_points
             ]
+            leverage_symbols = [
+                (
+                    "x"
+                    if leverage_threshold is not None and point.leverage > leverage_threshold
+                    else "circle"
+                )
+                for _, point in leverage_points
+            ]
+            leverage_hover = [
+                (
+                    f"{label}<br>X: {x}<br>Leverage: {point.leverage}<br>"
+                    f"Standardized residual: {point.standardized_residual if point.standardized_residual is not None else '—'}<br>"
+                    f"Cook's distance: {point.cooks_distance if point.cooks_distance is not None else '—'}<br>"
+                    f"Flagged: {'yes' if point.standardized_residual_flagged or point.cooks_distance_flagged or point.leverage_flagged else 'no'}"
+                    "<extra></extra>"
+                )
+                for x, point in leverage_points
+            ]
             figure.add_trace(
                 go.Scatter(
                     x=leverage_xs,
                     y=leverage_ys,
                     mode="markers",
                     name=label,
-                    marker={"color": leverage_colors, "size": 6},
+                    marker={"color": leverage_colors, "size": 6, "symbol": leverage_symbols},
                     showlegend=False,
-                    hovertemplate=(
-                        f"{label}<br>X: %{{x}}<br>Leverage: %{{y}}<extra></extra>"
-                    ),
+                    hovertext=leverage_hover,
+                    hoverinfo="text",
                 ),
                 row=3,
                 col=1,
             )
+
+    figure.add_trace(
+        go.Scatter(
+            x=[None],
+            y=[None],
+            mode="markers",
+            name="Flagged",
+            marker={"color": _FLAGGED_INFLUENCE_COLOR, "size": 6, "symbol": "x"},
+            showlegend=True,
+        ),
+        row=1,
+        col=1,
+    )
 
     std_threshold: float | None = None
     for _label, _trend_xs, influence, _color in available:

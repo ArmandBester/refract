@@ -82,7 +82,7 @@ def test_bubble_trend_weighted_per_category_matches_r_golden() -> None:
 
     influence_plot = result.influence_plot
     assert influence_plot is not None
-    assert len(influence_plot.data) == 3 * len(expected["trends"])
+    assert len(influence_plot.data) == 3 * len(expected["trends"]) + 1
     color = None
     for i, trend in enumerate(result.trend_line_results):
         color = _CATEGORY_COLORS[trend.label]
