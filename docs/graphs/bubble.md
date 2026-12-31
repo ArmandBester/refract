@@ -63,6 +63,7 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `trend_line` | `"none"` | `none`, `linear`, `linear_by_category` | Optional ordinary least squares trend line(s) with equation and R² |
 | `trend_line_confidence_level` | `0.95` | `0 < x < 1` | Confidence level for trend line standard errors and confidence intervals |
 | `trend_line_standardized_residual_threshold` | `2.0` | `x > 0` | Threshold for flagging standardized residuals in influence diagnostics |
+| `trend_line_refit_omitting_flagged` | `false` | boolean | When true, refit each trend line after omitting all flagged points and report the refit as an additional trend line |
 | `style` | see below | `BubbleGraphStyle` | Explicit display style |
 
 `BubbleGraphStyle` uses the shared `GraphStyle` fields:

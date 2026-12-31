@@ -1364,3 +1364,26 @@ def test_bubble_graph_trend_influence_plot_residual_threshold_lines() -> None:
     y_values = [shape.get("y0") for shape in plot.layout["shapes"]]
     assert 3.0 in y_values
     assert -3.0 in y_values
+
+
+def test_bubble_graph_trend_line_refit_omitting_flagged() -> None:
+    rows = [[str(x), str(y)] for x, y in zip(
+        [1.0, 2.0, 3.0, 4.0, 5.0], [2.0, 4.0, 6.0, 8.0, 30.0], strict=True
+    )]
+    result = compute_bubble_graph(
+        _input(rows=rows),
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            trend_line="linear",
+            trend_line_refit_omitting_flagged=True,
+        ),
+    )
+    labels = [trend.label for trend in result.trend_line_results]
+    assert any("flagged omitted" in label for label in labels)
+    assert any(
+        "Refit omitting flagged points" in note
+        for trend in result.trend_line_results
+        for note in [trend.influence.note or ""]
+    ) or any("Refit omitting flagged points" in n for n in result.notes)
+    assert result.influence_plot is not None

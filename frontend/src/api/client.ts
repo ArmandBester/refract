@@ -4767,6 +4767,7 @@ export interface BubbleGraphParams {
   trend_line_confidence_level: number;
   trend_line_standardized_residual_threshold: number;
   trend_line_weighted_by_size: boolean;
+  trend_line_refit_omitting_flagged: boolean;
   style: BubbleGraphStyle;
 }
 

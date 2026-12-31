@@ -83,6 +83,7 @@ class BubbleGraphParams(BaseModel):
     trend_line: Literal["none", "linear", "linear_by_category"] = "none"
     trend_line_confidence_level: float = Field(default=0.95, gt=0.0, lt=1.0)
     trend_line_standardized_residual_threshold: float = Field(default=2.0, gt=0.0)
+    trend_line_refit_omitting_flagged: bool = False
     trend_line_weighted_by_size: bool = False
     style: BubbleGraphStyle = Field(default_factory=BubbleGraphStyle)
 

@@ -76,6 +76,7 @@ const DEFAULT_PARAMS: BubbleGraphParams = {
   trend_line_confidence_level: 0.95,
   trend_line_standardized_residual_threshold: 2.0,
   trend_line_weighted_by_size: false,
+  trend_line_refit_omitting_flagged: false,
   style: DEFAULT_BUBBLE_STYLE,
 };
 
@@ -424,6 +425,8 @@ function BubbleGraphPanelContent({
   const [trendLineWeightedBySize, setTrendLineWeightedBySize] = useState<boolean>(
     initialParams?.trend_line_weighted_by_size ?? false,
   );
+  const [trendLineRefitOmittingFlagged, setTrendLineRefitOmittingFlagged] =
+    useState<boolean>(initialParams?.trend_line_refit_omitting_flagged ?? false);
   const [trendLineConfidenceLevel, setTrendLineConfidenceLevel] = useState<string>(
     initialParams?.trend_line_confidence_level === null ||
     initialParams?.trend_line_confidence_level === undefined
@@ -850,6 +853,7 @@ function BubbleGraphPanelContent({
       trend_line_standardized_residual_threshold:
         parsedTrendStandardizedResidualThreshold,
       trend_line_weighted_by_size: trendLineWeightedBySize,
+      trend_line_refit_omitting_flagged: trendLineRefitOmittingFlagged,
       style: parsedStyle.style,
     };
     setFormError(null);
@@ -971,6 +975,9 @@ function BubbleGraphPanelContent({
           setLabelOverlapMode(defaults.label_overlap_mode);
           setTrendLine(defaults.trend_line ?? "none");
           setTrendLineWeightedBySize(defaults.trend_line_weighted_by_size ?? false);
+          setTrendLineRefitOmittingFlagged(
+            defaults.trend_line_refit_omitting_flagged ?? false,
+          );
           setTrendLineConfidenceLevel(
             defaults.trend_line_confidence_level === null ||
             defaults.trend_line_confidence_level === undefined
@@ -1589,6 +1596,19 @@ function BubbleGraphPanelContent({
                 onChange={(event) => setTrendLineWeightedBySize(event.target.checked)}
               />
               Weight trend line by bubble size
+            </label>
+          </div>
+          <div>
+            <label htmlFor="bubble-trend-refit-omitted">
+              <input
+                id="bubble-trend-refit-omitted"
+                type="checkbox"
+                checked={trendLineRefitOmittingFlagged}
+                onChange={(event) =>
+                  setTrendLineRefitOmittingFlagged(event.target.checked)
+                }
+              />
+              Refit trend line omitting flagged points
             </label>
           </div>
         </div>
