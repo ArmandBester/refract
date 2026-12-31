@@ -1700,6 +1700,8 @@ function BubbleGraphPanelContent({
                         <dd>{trend.influence.standardized_residual_threshold ?? "—"}</dd>
                         <dt>Cook's distance threshold</dt>
                         <dd>{trend.influence.cooks_distance_threshold?.toFixed(4) ?? "—"}</dd>
+                        <dt>Leverage threshold</dt>
+                        <dd>{trend.influence.leverage_threshold?.toFixed(4) ?? "—"}</dd>
                       </dl>
                       <div className="table-scroll">
                         <table className="data-table">
@@ -1720,8 +1722,7 @@ function BubbleGraphPanelContent({
                                 <td>{point.leverage.toFixed(4)}</td>
                                 <td>{point.cooks_distance?.toFixed(4) ?? "—"}</td>
                                 <td>
-                                  {point.standardized_residual_flagged ||
-                                  point.cooks_distance_flagged
+                                  {point.standardized_residual_flagged || point.cooks_distance_flagged || point.leverage_flagged
                                     ? "Check"
                                     : ""}
                                 </td>
@@ -1744,8 +1745,7 @@ function BubbleGraphPanelContent({
                           point.standardized_residual,
                           point.leverage,
                           point.cooks_distance,
-                          point.standardized_residual_flagged ||
-                          point.cooks_distance_flagged
+                          point.standardized_residual_flagged || point.cooks_distance_flagged || point.leverage_flagged
                             ? "Check"
                             : "",
                         ])}
