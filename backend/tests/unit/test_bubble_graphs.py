@@ -1387,3 +1387,86 @@ def test_bubble_graph_trend_line_refit_omitting_flagged() -> None:
         for note in [trend.influence.note or ""]
     ) or any("Refit omitting flagged points" in n for n in result.notes)
     assert result.influence_plot is not None
+
+
+def test_bubble_graph_trend_line_refit_no_flagged_points_note() -> None:
+    rows = [["1", "2"], ["2", "4"], ["3", "6"], ["4", "8"], ["5", "10"]]
+    result = compute_bubble_graph(
+        _input(rows=rows),
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            trend_line="linear",
+            trend_line_refit_omitting_flagged=True,
+        ),
+    )
+    assert any("No points are flagged; refit omitted." in note for note in result.notes)
+
+
+def test_bubble_graph_trend_line_refit_unavailable_influence_note() -> None:
+    rows = [["1", "2"], ["2", "4"]]
+    result = compute_bubble_graph(
+        _input(rows=rows),
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            trend_line="linear",
+            trend_line_refit_omitting_flagged=True,
+        ),
+    )
+    assert any(
+        "Refit not possible: influence diagnostics are unavailable." in note
+        for note in result.notes
+    )
+
+
+def test_bubble_graph_trend_line_refit_unavailable_trend_note() -> None:
+    rows = [["1", "2"]]
+    result = compute_bubble_graph(
+        _input(rows=rows),
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            trend_line="linear",
+            trend_line_refit_omitting_flagged=True,
+        ),
+    )
+    assert any(
+        "Refit not possible: trend line is unavailable." in note
+        for note in result.notes
+    )
+
+
+def test_bubble_trend_refit_fewer_than_two_points_note() -> None:
+    from app.graphs.bubble_models import (
+        BubbleTrendInfluenceDiagnostics,
+        BubbleTrendInfluencePoint,
+    )
+    from app.graphs.bubble_trend import _attempt_refit
+
+    influence = BubbleTrendInfluenceDiagnostics(
+        available=True,
+        points=[
+            BubbleTrendInfluencePoint(leverage=0.2, leverage_flagged=True),
+            BubbleTrendInfluencePoint(leverage=0.2, leverage_flagged=True),
+            BubbleTrendInfluencePoint(leverage=0.2, leverage_flagged=False),
+        ],
+        standardized_residual_threshold=2.0,
+        cooks_distance_threshold=1.0,
+        leverage_threshold=0.5,
+    )
+    outcome = _attempt_refit(
+        [1.0, 2.0, 3.0],
+        [2.0, 4.0, 6.0],
+        None,
+        influence,
+        x_log=False,
+        y_log=False,
+        font_size=12.0,
+        confidence_level=0.95,
+        standardized_residual_threshold=2.0,
+        label="all (flagged omitted)",
+    )
+    assert any(
+        "fewer than two points remain" in note for note in outcome.notes
+    )
