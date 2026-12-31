@@ -1710,6 +1710,43 @@ function BubbleGraphPanelContent({
                   ))}
                 </tbody>
               </table>
+              {data.trend_line_refit_comparisons.length > 0 && (
+                <div className="bubble-trend-refit-comparison">
+                  <h4>Refit comparison (flagged points omitted)</h4>
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Label</th>
+                        <th>Omitted points</th>
+                        <th>Original slope</th>
+                        <th>Refit slope</th>
+                        <th>Original intercept</th>
+                        <th>Refit intercept</th>
+                        <th>Original R²</th>
+                        <th>Refit R²</th>
+                        <th>Original n</th>
+                        <th>Refit n</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.trend_line_refit_comparisons.map((comparison, index) => (
+                        <tr key={index}>
+                          <td>{comparison.label}</td>
+                          <td>{comparison.omitted_indices.join(", ") || "—"}</td>
+                          <td>{comparison.original_slope?.toFixed(4) ?? "—"}</td>
+                          <td>{comparison.refit_slope?.toFixed(4) ?? "—"}</td>
+                          <td>{comparison.original_intercept?.toFixed(4) ?? "—"}</td>
+                          <td>{comparison.refit_intercept?.toFixed(4) ?? "—"}</td>
+                          <td>{comparison.original_r_squared?.toFixed(4) ?? "—"}</td>
+                          <td>{comparison.refit_r_squared?.toFixed(4) ?? "—"}</td>
+                          <td>{comparison.original_point_count}</td>
+                          <td>{comparison.refit_point_count}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
               {data.trend_line_results.map((trend, trendIndex) => (
                 <div key={trendIndex} className="bubble-trend-influence">
                   <h4>{trend.label}: outlier and influence diagnostics</h4>

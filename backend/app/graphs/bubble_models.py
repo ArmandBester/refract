@@ -283,6 +283,21 @@ class BubbleTrendLineResult(BaseModel):
     confidence_level: float = 0.95
 
 
+class BubbleTrendRefitComparison(BaseModel):
+    """Side-by-side comparison of an original and refit trend line."""
+
+    label: str
+    omitted_indices: list[int] = Field(default_factory=list)
+    original_slope: float | None = None
+    original_intercept: float | None = None
+    original_r_squared: float | None = None
+    original_point_count: int = 0
+    refit_slope: float | None = None
+    refit_intercept: float | None = None
+    refit_r_squared: float | None = None
+    refit_point_count: int = 0
+
+
 class BubbleGraphResult(BaseModel):
     table_id: int
     table_name: str
@@ -295,4 +310,5 @@ class BubbleGraphResult(BaseModel):
     figure: FigurePayload
     notes: list[str] = Field(default_factory=list)
     trend_line_results: list[BubbleTrendLineResult] = Field(default_factory=list)
+    trend_line_refit_comparisons: list[BubbleTrendRefitComparison] = Field(default_factory=list)
     influence_plot: FigurePayload | None = None

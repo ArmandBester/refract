@@ -4809,6 +4809,19 @@ export interface BubbleTrendLineResult {
   confidence_level: number;
 }
 
+export interface BubbleTrendRefitComparison {
+  label: string;
+  omitted_indices: number[];
+  original_slope: number | null;
+  original_intercept: number | null;
+  original_r_squared: number | null;
+  original_point_count: number;
+  refit_slope: number | null;
+  refit_intercept: number | null;
+  refit_r_squared: number | null;
+  refit_point_count: number;
+}
+
 export interface BubbleGraphResult {
   table_id: number;
   table_name: string;
@@ -4821,6 +4834,7 @@ export interface BubbleGraphResult {
   figure: FigurePayload;
   notes: string[];
   trend_line_results: BubbleTrendLineResult[];
+  trend_line_refit_comparisons: BubbleTrendRefitComparison[];
   influence_plot: FigurePayload | null;
 }
 

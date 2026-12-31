@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import plotly.graph_objects as go
@@ -14,6 +14,7 @@ from app.graphs.bubble_models import (
     BubbleTrendInfluenceDiagnostics,
     BubbleTrendInfluencePoint,
     BubbleTrendLineResult,
+    BubbleTrendRefitComparison,
 )
 from app.graphs.common import format_number, rgba, serialize_figure, style_layout
 from app.graphs.models import FigurePayload, GraphStyle
@@ -390,10 +391,16 @@ def add_bubble_trend_lines(
     categorical_colors: dict[str, str] | None,
     notes: list[str],
     weights: list[float] | None = None,
-) -> tuple[list[dict[str, Any]], list[BubbleTrendLineResult], FigurePayload | None]:
+) -> tuple[
+    list[dict[str, Any]],
+    list[BubbleTrendLineResult],
+    FigurePayload | None,
+    list[BubbleTrendRefitComparison],
+]:
     """Add global or per-category trend lines and return their annotations."""
     annotations: list[dict[str, Any]] = []
     results: list[BubbleTrendLineResult] = []
+    comparisons: list[BubbleTrendRefitComparison] = []
     plot_trends: list[tuple[str, list[float], BubbleTrendInfluenceDiagnostics, str]] = []
     if params.trend_line == "linear":
         (
@@ -450,6 +457,20 @@ def add_bubble_trend_lines(
                     )
                     if outcome.result is not None:
                         results.append(outcome.result)
+                        comparisons.append(
+                            BubbleTrendRefitComparison(
+                                label=result.label,
+                                omitted_indices=list(outcome.omitted_indices),
+                                original_slope=result.slope,
+                                original_intercept=result.intercept,
+                                original_r_squared=result.r_squared,
+                                original_point_count=result.point_count,
+                                refit_slope=outcome.result.slope,
+                                refit_intercept=outcome.result.intercept,
+                                refit_r_squared=outcome.result.r_squared,
+                                refit_point_count=outcome.result.point_count,
+                            )
+                        )
                 else:
                     notes.append("Refit not possible: influence diagnostics are unavailable.")
         else:
@@ -525,6 +546,20 @@ def add_bubble_trend_lines(
                             )
                             if outcome.result is not None:
                                 results.append(outcome.result)
+                                comparisons.append(
+                                    BubbleTrendRefitComparison(
+                                        label=category,
+                                        omitted_indices=list(outcome.omitted_indices),
+                                        original_slope=result.slope,
+                                        original_intercept=result.intercept,
+                                        original_r_squared=result.r_squared,
+                                        original_point_count=result.point_count,
+                                        refit_slope=outcome.result.slope,
+                                        refit_intercept=outcome.result.intercept,
+                                        refit_r_squared=outcome.result.r_squared,
+                                        refit_point_count=outcome.result.point_count,
+                                    )
+                                )
                         else:
                             notes.append(
                                 f"{category}: refit not possible: influence diagnostics "
@@ -535,7 +570,7 @@ def add_bubble_trend_lines(
                         notes.append(f"{category}: refit not possible: trend line is unavailable.")
 
     influence_plot = _build_bubble_trend_influence_plot(plot_trends, x_log=x_log)
-    return annotations, results, influence_plot
+    return annotations, results, influence_plot, comparisons
 
 
 def _is_flagged(point: BubbleTrendInfluencePoint) -> bool:
@@ -562,6 +597,7 @@ class _RefitOutcome:
 
     result: BubbleTrendLineResult | None
     notes: list[str]
+    omitted_indices: list[int] = field(default_factory=list)
     trace: Any = None
     annotation: Any = None
     confidence_band: Any = None
@@ -610,13 +646,18 @@ def _attempt_refit(
     """Refit a trend line after omitting all flagged points."""
     omitted = _flagged_indices(influence)
     if not omitted:
-        return _RefitOutcome(None, ["No points are flagged; refit omitted."])
+        return _RefitOutcome(
+            None,
+            ["No points are flagged; refit omitted."],
+            omitted_indices=omitted,
+        )
     omitted_set = set(omitted)
     keep = [i for i in range(len(xs)) if (i + 1) not in omitted_set]
     if len(keep) < 2:
         return _RefitOutcome(
             None,
             ["Refit not possible: fewer than two points remain after omitting flagged points."],
+            omitted_indices=omitted,
         )
     refit_xs = [xs[i] for i in keep]
     refit_ys = [ys[i] for i in keep]
@@ -648,6 +689,7 @@ def _attempt_refit(
     return _RefitOutcome(
         result=result,
         notes=notes,
+        omitted_indices=omitted,
         trace=trace,
         annotation=annotation,
         confidence_band=confidence_band,
