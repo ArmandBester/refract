@@ -74,6 +74,7 @@ const DEFAULT_PARAMS: BubbleGraphParams = {
   label_overlap_mode: "show",
   trend_line: "none",
   trend_line_confidence_level: 0.95,
+  trend_line_standardized_residual_threshold: 2.0,
   trend_line_weighted_by_size: false,
   style: DEFAULT_BUBBLE_STYLE,
 };
@@ -429,6 +430,10 @@ function BubbleGraphPanelContent({
       ? "0.95"
       : String(initialParams.trend_line_confidence_level),
   );
+  const [trendLineStandardizedResidualThreshold, setTrendLineStandardizedResidualThreshold] =
+    useState<string>(
+      String(initialParams?.trend_line_standardized_residual_threshold ?? 2.0),
+    );
   const [styleDraft, setStyleDraft] = useState<GraphStyleDraft>(() =>
     styleToDraft(initialParams?.style ?? DEFAULT_BUBBLE_STYLE),
   );
@@ -787,6 +792,19 @@ function BubbleGraphPanelContent({
       setFormError("Enter a trend line confidence level between 0 and 1.");
       return;
     }
+    const parsedTrendStandardizedResidualThreshold = Number(
+      trendLineStandardizedResidualThreshold,
+    );
+    if (
+      trendLineStandardizedResidualThreshold.trim() === "" ||
+      !Number.isFinite(parsedTrendStandardizedResidualThreshold) ||
+      parsedTrendStandardizedResidualThreshold <= 0
+    ) {
+      setFormError(
+        "Enter a trend line standardized residual threshold greater than 0.",
+      );
+      return;
+    }
     const nextParams: BubbleGraphParams = {
       x_column: x,
       y_column: y,
@@ -829,6 +847,8 @@ function BubbleGraphPanelContent({
       label_overlap_mode: labelOverlapMode,
       trend_line: trendLine,
       trend_line_confidence_level: parsedTrendConfidence,
+      trend_line_standardized_residual_threshold:
+        parsedTrendStandardizedResidualThreshold,
       trend_line_weighted_by_size: trendLineWeightedBySize,
       style: parsedStyle.style,
     };
@@ -956,6 +976,9 @@ function BubbleGraphPanelContent({
             defaults.trend_line_confidence_level === undefined
               ? "0.95"
               : String(defaults.trend_line_confidence_level),
+          );
+          setTrendLineStandardizedResidualThreshold(
+            String(defaults.trend_line_standardized_residual_threshold ?? 2.0),
           );
           setStyleDraft(styleToDraft(defaults.style));
         }
@@ -1540,6 +1563,21 @@ function BubbleGraphPanelContent({
               step="any"
               value={trendLineConfidenceLevel}
               onChange={(event) => setTrendLineConfidenceLevel(event.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor="bubble-trend-standardized-residual-threshold">
+              Trend standardized residual threshold
+            </label>
+            <input
+              id="bubble-trend-standardized-residual-threshold"
+              type="number"
+              min="0"
+              step="any"
+              value={trendLineStandardizedResidualThreshold}
+              onChange={(event) =>
+                setTrendLineStandardizedResidualThreshold(event.target.value)
+              }
             />
           </div>
           <div>
