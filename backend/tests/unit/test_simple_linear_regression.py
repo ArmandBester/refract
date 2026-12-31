@@ -292,3 +292,28 @@ def test_p_values_bounded(values: list[float]) -> None:
             assert 0.0 <= p <= 1.0
     if r.regression.r_squared is not None:
         assert 0.0 <= r.regression.r_squared <= 1.0
+
+
+def test_simple_linear_regression_refit_omitting_flagged() -> None:
+    pairs = [(float(x), 2.0 * x + 1.0) for x in range(1, 11)] + [(5.0, 100.0)]
+    r = yr(pairs, refit_omitting_flagged=True)
+    assert r.refit_omitted_indices
+    assert r.refit_regression is not None
+    assert r.refit_regression.available
+    assert any("Refit omitting flagged points" in n for n in r.notes)
+
+
+def test_simple_linear_regression_refit_no_flagged_points_note() -> None:
+    pairs = [(float(x), 2.0 * x + 1.0) for x in range(1, 6)]
+    r = yr(pairs, refit_omitting_flagged=True)
+    assert r.refit_regression is None
+    assert any("No points are flagged; refit omitted." in n for n in r.notes)
+
+
+def test_simple_linear_regression_refit_unavailable_influence_note() -> None:
+    pairs = [(1.0, 2.0), (2.0, 4.0)]
+    r = yr(pairs, refit_omitting_flagged=True)
+    assert any(
+        "Refit not possible: influence diagnostics are unavailable." in n
+        for n in r.notes
+    )

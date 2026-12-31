@@ -391,3 +391,30 @@ def test_fit_returns_unavailable_for_zero_variance_predictor() -> None:
     fit = fit_multiple_linear(predictors, response, 0.95)
     assert fit.available is False
     assert fit.note is not None and "zero variance" in fit.note
+
+
+def test_multiple_linear_regression_refit_omitting_flagged() -> None:
+    rows = sample_rows() + [["5", "5", "100"]]
+    result = compute(rows, refit_omitting_flagged=True)
+    y = result.y_results[0]
+    assert y.refit_omitted_indices
+    assert y.refit_regression is not None
+    assert y.refit_regression.available
+    assert any("Refit omitting flagged points" in n for n in y.notes)
+
+
+def test_multiple_linear_regression_refit_no_flagged_points_note() -> None:
+    result = compute(sample_rows(), refit_omitting_flagged=True)
+    y = result.y_results[0]
+    assert y.refit_regression is None
+    assert any("No points are flagged; refit omitted." in n for n in y.notes)
+
+
+def test_multiple_linear_regression_refit_unavailable_influence_note() -> None:
+    rows = [["1", "2", "3"], ["2", "3", "5"]]
+    result = compute(rows, refit_omitting_flagged=True)
+    y = result.y_results[0]
+    assert any(
+        "Refit not possible: influence diagnostics are unavailable." in n
+        for n in y.notes
+    )
