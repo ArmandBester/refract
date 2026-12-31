@@ -128,6 +128,9 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
                 if not omitted_local:
                     break
                 omitted_original = [current_indices[index - 1] + 1 for index in omitted_local]
+                cumulative_omitted = sorted(
+                    set(cumulative_omitted + omitted_original)
+                )
                 omitted_set = set(omitted_local)
                 keep_local = [
                     index for index in range(len(current_xs)) if (index + 1) not in omitted_set
@@ -149,9 +152,6 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
                 except (ZeroDivisionError, ValueError):
                     candidate_fit = None
                 rounds += 1
-                cumulative_omitted = sorted(
-                    set(cumulative_omitted + omitted_original)
-                )
                 current_indices = [current_indices[index] for index in keep_local]
                 current_xs = [current_xs[index] for index in keep_local]
                 current_ys = [current_ys[index] for index in keep_local]
