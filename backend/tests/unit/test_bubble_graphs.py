@@ -1473,3 +1473,131 @@ def test_bubble_trend_refit_fewer_than_two_points_note() -> None:
     assert any(
         "fewer than two points remain" in note for note in outcome.notes
     )
+
+
+def test_bubble_trend_refit_iterative_multi_round(monkeypatch) -> None:
+    from app.graphs import bubble_trend
+    from app.graphs.bubble_models import (
+        BubbleTrendInfluenceDiagnostics,
+        BubbleTrendInfluencePoint,
+        BubbleTrendLineResult,
+    )
+
+    def make_result(flagged_local_index: int | None, n: int) -> BubbleTrendLineResult:
+        points = [
+            BubbleTrendInfluencePoint(leverage=0.2, leverage_flagged=(i == flagged_local_index))
+            for i in range(1, n + 1)
+        ]
+        influence = BubbleTrendInfluenceDiagnostics(
+            available=True,
+            points=points,
+            standardized_residual_threshold=2.0,
+            cooks_distance_threshold=1.0,
+            leverage_threshold=0.5,
+        )
+        return BubbleTrendLineResult(
+            label="all (flagged omitted)",
+            slope=1.0,
+            intercept=0.0,
+            point_count=n,
+            influence=influence,
+        )
+
+    calls = {"n": 0}
+
+    def fake_linear_trend_line(*args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            # After round 1, point 2 of the remaining set is still flagged.
+            return (None, None, [], make_result(2, 4), None, None)
+        # Round 2 clears all flags.
+        return (None, None, [], make_result(None, 3), None, None)
+
+    monkeypatch.setattr(bubble_trend, "linear_trend_line", fake_linear_trend_line)
+
+    influence0 = BubbleTrendInfluenceDiagnostics(
+        available=True,
+        points=[
+            BubbleTrendInfluencePoint(leverage=0.2, leverage_flagged=(i == 3))
+            for i in range(1, 6)
+        ],
+        standardized_residual_threshold=2.0,
+        cooks_distance_threshold=1.0,
+        leverage_threshold=0.5,
+    )
+    outcome = bubble_trend._attempt_refit(
+        [1.0, 2.0, 3.0, 4.0, 5.0],
+        [2.0, 4.0, 6.0, 8.0, 10.0],
+        None,
+        influence0,
+        x_log=False,
+        y_log=False,
+        font_size=12.0,
+        confidence_level=0.95,
+        standardized_residual_threshold=2.0,
+        label="all (flagged omitted)",
+        max_rounds=5,
+    )
+    assert any("completed in 2 round" in note for note in outcome.notes)
+    assert outcome.omitted_indices == [2, 3]
+    assert outcome.result is not None
+
+
+def test_bubble_trend_refit_round_cap_exhaustion(monkeypatch) -> None:
+    from app.graphs import bubble_trend
+    from app.graphs.bubble_models import (
+        BubbleTrendInfluenceDiagnostics,
+        BubbleTrendInfluencePoint,
+        BubbleTrendLineResult,
+    )
+
+    def make_result(flagged_local_index: int | None, n: int) -> BubbleTrendLineResult:
+        points = [
+            BubbleTrendInfluencePoint(leverage=0.2, leverage_flagged=(i == flagged_local_index))
+            for i in range(1, n + 1)
+        ]
+        influence = BubbleTrendInfluenceDiagnostics(
+            available=True,
+            points=points,
+            standardized_residual_threshold=2.0,
+            cooks_distance_threshold=1.0,
+            leverage_threshold=0.5,
+        )
+        return BubbleTrendLineResult(
+            label="all (flagged omitted)",
+            slope=1.0,
+            intercept=0.0,
+            point_count=n,
+            influence=influence,
+        )
+
+    def fake_linear_trend_line(*args, **kwargs):
+        # One round leaves a flagged point behind.
+        return (None, None, [], make_result(1, 4), None, None)
+
+    monkeypatch.setattr(bubble_trend, "linear_trend_line", fake_linear_trend_line)
+
+    influence0 = BubbleTrendInfluenceDiagnostics(
+        available=True,
+        points=[
+            BubbleTrendInfluencePoint(leverage=0.2, leverage_flagged=(i == 3))
+            for i in range(1, 6)
+        ],
+        standardized_residual_threshold=2.0,
+        cooks_distance_threshold=1.0,
+        leverage_threshold=0.5,
+    )
+    outcome = bubble_trend._attempt_refit(
+        [1.0, 2.0, 3.0, 4.0, 5.0],
+        [2.0, 4.0, 6.0, 8.0, 10.0],
+        None,
+        influence0,
+        x_log=False,
+        y_log=False,
+        font_size=12.0,
+        confidence_level=0.95,
+        standardized_residual_threshold=2.0,
+        label="all (flagged omitted)",
+        max_rounds=1,
+    )
+    assert any("reaching the round cap of 1" in note for note in outcome.notes)
