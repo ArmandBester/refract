@@ -460,15 +460,9 @@ def _build_bubble_trend_influence_plot(
     *,
     x_log: bool = False,
 ) -> FigurePayload | None:
-    """Build a two-row influence diagnostic plot for fitted bubble trend lines."""
+    """Build a three-row influence diagnostic plot for fitted bubble trend lines."""
     available = [
-        trend
-        for trend in plot_trends
-        if trend[2].available
-        and any(
-            point.standardized_residual is not None or point.cooks_distance is not None
-            for point in trend[2].points
-        )
+        trend for trend in plot_trends if trend[2].available and trend[2].points
     ]
     if not available:
         return None
@@ -477,11 +471,11 @@ def _build_bubble_trend_influence_plot(
         return None
 
     figure = make_subplots(
-        rows=2,
+        rows=3,
         cols=1,
         shared_xaxes=True,
-        vertical_spacing=0.12,
-        subplot_titles=("Standardized residual", "Cook's distance"),
+        vertical_spacing=0.10,
+        subplot_titles=("Standardized residual", "Cook's distance", "Leverage"),
     )
     legend_names: set[str] = set()
     for label, trend_xs, influence, color in available:
@@ -540,6 +534,40 @@ def _build_bubble_trend_influence_plot(
                 row=2,
                 col=1,
             )
+        leverage_points = [
+            (x, point)
+            for x, point in zip(trend_xs, influence.points, strict=True)
+            if True
+        ]
+        if leverage_points:
+            leverage_xs = [x for x, _ in leverage_points]
+            leverage_ys = [point.leverage for _, point in leverage_points]
+            leverage_threshold = (
+                3.0 * 2.0 / len(trend_xs) if len(trend_xs) > 0 else None
+            )
+            leverage_colors = [
+                (
+                    _FLAGGED_INFLUENCE_COLOR
+                    if leverage_threshold is not None and point.leverage > leverage_threshold
+                    else color
+                )
+                for _, point in leverage_points
+            ]
+            figure.add_trace(
+                go.Scatter(
+                    x=leverage_xs,
+                    y=leverage_ys,
+                    mode="markers",
+                    name=label,
+                    marker={"color": leverage_colors, "size": 6},
+                    showlegend=False,
+                    hovertemplate=(
+                        f"{label}<br>X: %{{x}}<br>Leverage: %{{y}}<extra></extra>"
+                    ),
+                ),
+                row=3,
+                col=1,
+            )
 
     std_threshold: float | None = None
     for _label, _trend_xs, influence, _color in available:
@@ -569,12 +597,27 @@ def _build_bubble_trend_influence_plot(
                 line_width=1.0,
             )
 
+    seen_leverage_thresholds: set[float] = set()
+    for _label, trend_xs, _influence, color in available:
+        threshold = 3.0 * 2.0 / len(trend_xs) if len(trend_xs) > 0 else None
+        if threshold is not None and threshold not in seen_leverage_thresholds:
+            seen_leverage_thresholds.add(threshold)
+            figure.add_hline(
+                y=threshold,
+                row=3,
+                col=1,
+                line_dash="dash",
+                line_color=color,
+                line_width=1.0,
+            )
+
     xaxis_kwargs: dict[str, Any] = {"title_text": "X"}
     if x_log:
         xaxis_kwargs["type"] = "log"
     figure.update_xaxes(**xaxis_kwargs)
     figure.update_yaxes(title_text="Standardized residual", row=1, col=1)
     figure.update_yaxes(title_text="Cook's distance", row=2, col=1)
+    figure.update_yaxes(title_text="Leverage", row=3, col=1)
 
     layout = style_layout(
         GraphStyle(),
@@ -582,5 +625,5 @@ def _build_bubble_trend_influence_plot(
         margin={"l": 70, "r": 30, "t": 60, "b": 60},
     )
     layout["title"] = {"text": "Influence diagnostics", "x": 0.5}
-    layout["height"] = 520
+    layout["height"] = 720
     return serialize_figure(figure, layout)

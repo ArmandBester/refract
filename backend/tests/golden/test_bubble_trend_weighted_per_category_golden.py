@@ -81,12 +81,13 @@ def test_bubble_trend_weighted_per_category_matches_r_golden() -> None:
 
     influence_plot = result.influence_plot
     assert influence_plot is not None
-    assert len(influence_plot.data) == 2 * len(expected["trends"])
+    assert len(influence_plot.data) == 3 * len(expected["trends"])
     color = None
     for i, trend in enumerate(result.trend_line_results):
         color = _CATEGORY_COLORS[trend.label]
-        std_trace = influence_plot.data[2 * i]
-        cook_trace = influence_plot.data[2 * i + 1]
+        std_trace = influence_plot.data[3 * i]
+        cook_trace = influence_plot.data[3 * i + 1]
+        leverage_trace = influence_plot.data[3 * i + 2]
         assert std_trace["mode"] == "markers"
         assert cook_trace["mode"] == "markers"
         assert std_trace["name"] == trend.label
@@ -111,7 +112,7 @@ def test_bubble_trend_weighted_per_category_matches_r_golden() -> None:
         ]
 
     assert "shapes" in influence_plot.layout
-    assert len(influence_plot.layout["shapes"]) == 4
+    assert len(influence_plot.layout["shapes"]) == 5
     cook_threshold_shapes = [
         shape for shape in influence_plot.layout["shapes"]
         if shape.get("y0") == result.trend_line_results[0].influence.cooks_distance_threshold

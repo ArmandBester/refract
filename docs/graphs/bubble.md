@@ -158,8 +158,8 @@ errors of the slope and intercept), `slope_ci_lower`, `slope_ci_upper`,
 `point_count`, `residual_sum_of_squares`, `residual_standard_error`, `residual_degrees_of_freedom`, `influence` (outlier and influence diagnostics: `available`, `points` with `standardized_residual`, `leverage`, `cooks_distance`, `standardized_residual_flagged`, and `cooks_distance_flagged`, plus thresholds and a `note`), and `confidence_level` (0.95).
 
 When trend lines are fitted and at least one point has finite influence diagnostics,
-`result.influence_plot` contains a two-row figure with standardized residuals and
-Cook's distance against X (with threshold lines). Flagged points use the red
+`result.influence_plot` contains a three-row figure with standardized residuals,
+Cook's distance, and leverage against X (with threshold lines). Flagged points use the red
 influence color `#b23a48`; other points use the trend color. It is `None`
 otherwise. Influence diagnostics are not appended to `result.notes`; the per-trend
 note stays in `result.trend_line_results[].influence.note`.

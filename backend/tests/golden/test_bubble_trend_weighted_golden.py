@@ -153,7 +153,7 @@ def test_bubble_trend_weighted_matches_r_golden() -> None:
     xs = [float(row[0]) for row in rows]
     influence_plot = result.influence_plot
     assert influence_plot is not None
-    assert len(influence_plot.data) == 2
+    assert len(influence_plot.data) == 3
     assert influence_plot.data[0]["mode"] == "markers"
     assert influence_plot.data[1]["mode"] == "markers"
     std_xs = [x for x, point in zip(xs, trend.influence.points, strict=True) if point.standardized_residual is not None]
@@ -177,7 +177,7 @@ def test_bubble_trend_weighted_matches_r_golden() -> None:
         if point.cooks_distance is not None
     ]
     assert "shapes" in influence_plot.layout
-    assert len(influence_plot.layout["shapes"]) == 4
+    assert len(influence_plot.layout["shapes"]) == 5
     cook_threshold_shapes = [shape for shape in influence_plot.layout["shapes"] if shape.get("y0") == trend.influence.cooks_distance_threshold]
     assert len(cook_threshold_shapes) == 1
 
