@@ -208,6 +208,10 @@ export default function MultipleLinearRegressionResultView({
                     label="Cook's distance threshold"
                     value={formatNumber(influence.cooks_distance_threshold)}
                   />
+                  <Stat
+                    label="Leverage threshold"
+                    value={formatNumber(influence.leverage_threshold)}
+                  />
                 </dl>
                 <div className="table-scroll">
                   <table className="data-table">
@@ -231,7 +235,8 @@ export default function MultipleLinearRegressionResultView({
                           <td>{formatNumber(point.cooks_distance)}</td>
                           <td>
                             {point.standardized_residual_flagged ||
-                            point.cooks_distance_flagged
+                            point.cooks_distance_flagged ||
+                            point.leverage_flagged
                               ? "Check"
                               : ""}
                           </td>
@@ -256,7 +261,9 @@ export default function MultipleLinearRegressionResultView({
                     point.standardized_residual,
                     point.leverage,
                     point.cooks_distance,
-                    point.standardized_residual_flagged || point.cooks_distance_flagged
+                    point.standardized_residual_flagged ||
+                    point.cooks_distance_flagged ||
+                    point.leverage_flagged
                       ? "Check"
                       : "",
                   ])}

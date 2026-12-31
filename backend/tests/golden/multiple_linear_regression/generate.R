@@ -124,6 +124,8 @@ for (i in seq_along(y_names)) {
   cooks_threshold <- qf(0.5, length(x_names) + 1, df.residual(fit))
   std_flags <- abs(standardized_values) > 2
   cook_flags <- unname(influence.measures(fit)$is.inf[, "cook.d"])
+  leverage_flags <- unname(influence.measures(fit)$is.inf[, "hat"])
+  leverage_threshold <- 3 * (length(x_names) + 1) / nrow(rows)
   residual_points_json <- paste(
     vapply(
       seq_len(nrow(rows)),
@@ -133,11 +135,12 @@ for (i in seq_along(y_names)) {
         cooks <- cooks_values[index]
         cooks_json <- if (is.na(cooks)) "null" else sprintf("%.17g", cooks)
         sprintf(
-          '{"fitted": %.17g, "leverage": %.17g, "residual": %.17g, "standardized_residual": %s, "cooks_distance": %s, "standardized_residual_flagged": %s, "cooks_distance_flagged": %s}',
+          '{"fitted": %.17g, "leverage": %.17g, "residual": %.17g, "standardized_residual": %s, "cooks_distance": %s, "standardized_residual_flagged": %s, "cooks_distance_flagged": %s, "leverage_flagged": %s}',
           fitted_values[index], leverage_values[index], residuals_values[index],
           std_json, cooks_json,
           tolower(as.character(std_flags[index])),
-          tolower(as.character(cook_flags[index]))
+          tolower(as.character(cook_flags[index])),
+          tolower(as.character(leverage_flags[index]))
         )
       },
       character(1)
@@ -149,18 +152,21 @@ for (i in seq_along(y_names)) {
     '{
           "available": true,
           "standardized_residual_threshold": 2,
-          "cooks_distance_threshold": %.17g
+          "cooks_distance_threshold": %.17g,
+          "leverage_threshold": %.17g
         }',
-    cooks_threshold
+    cooks_threshold,
+    leverage_threshold
   )
 
   outlier_rows <- rows
   outlier_rows[[y_name]][1] <- outlier_rows[[y_name]][1] + 5
   outlier_fit <- lm(formula, data = outlier_rows)
   outlier_flags_json <- sprintf(
-    '{"standardized_residual_flagged": [%s], "cooks_distance_flagged": [%s]}',
+    '{"standardized_residual_flagged": [%s], "cooks_distance_flagged": [%s], "leverage_flagged": [%s]}',
     flag_json(abs(rstandard(outlier_fit)) > 2),
-    flag_json(unname(influence.measures(outlier_fit)$is.inf[, "cook.d"]))
+    flag_json(unname(influence.measures(outlier_fit)$is.inf[, "cook.d"])),
+    flag_json(unname(influence.measures(outlier_fit)$is.inf[, "hat"]))
   )
 
   y_entries[i] <- sprintf(

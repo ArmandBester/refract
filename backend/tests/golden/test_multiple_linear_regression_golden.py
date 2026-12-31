@@ -143,6 +143,7 @@ def test_multiple_linear_regression_golden() -> None:
                     is want_point["standardized_residual_flagged"]
                 )
                 assert got_point.cooks_distance_flagged is want_point["cooks_distance_flagged"]
+                assert got_point.leverage_flagged is want_point["leverage_flagged"]
             assert got.influence.available is True
             _assert_close(
                 got.influence.standardized_residual_threshold,
@@ -153,6 +154,11 @@ def test_multiple_linear_regression_golden() -> None:
                 got.influence.cooks_distance_threshold,
                 want["influence"]["cooks_distance_threshold"],
                 label="influence.cooks_threshold",
+            )
+            _assert_close(
+                got.influence.leverage_threshold,
+                want["influence"]["leverage_threshold"],
+                label="influence.leverage_threshold",
             )
             assert got.influence.note is not None
 
@@ -170,6 +176,9 @@ def test_multiple_linear_regression_golden() -> None:
             assert [
                 point.cooks_distance_flagged for point in outlier_yr.residual_points
             ] == want_outlier["cooks_distance_flagged"]
+            assert [
+                point.leverage_flagged for point in outlier_yr.residual_points
+            ] == want_outlier["leverage_flagged"]
         checks = {check.name: check for check in result.checks}
         y1_check = checks["Y1: predictor collinearity"]
         assert y1_check.status == "warning"

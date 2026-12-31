@@ -75,12 +75,14 @@ class MultipleLinearResidualPoint(BaseModel):
     cooks_distance: float | None = None
     standardized_residual_flagged: bool = False
     cooks_distance_flagged: bool = False
+    leverage_flagged: bool = False
 
 
 class MultipleLinearInfluenceDiagnostics(BaseModel):
     available: bool
     standardized_residual_threshold: float | None = None
     cooks_distance_threshold: float | None = None
+    leverage_threshold: float | None = None
     note: str | None = None
 
 

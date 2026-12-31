@@ -59,6 +59,14 @@ def _influence_results(
             note=fit.note or "Regression is not available.",
         )
     threshold = fit.cooks_distance_threshold
+    coefficient_count = fit.predictor_count + 1
+    leverage_threshold = (
+        3.0 * coefficient_count / fit.n
+        if fit.residual_degrees_of_freedom is not None
+        and fit.residual_degrees_of_freedom >= 1
+        and fit.n > 0
+        else None
+    )
     points = [
         MultipleLinearResidualPoint(
             fitted=fitted,
@@ -70,6 +78,9 @@ def _influence_results(
                 standardized is not None and abs(standardized) > STANDARDIZED_RESIDUAL_THRESHOLD
             ),
             cooks_distance_flagged=cooks is not None and cooks > threshold,
+            leverage_flagged=(
+                leverage_threshold is not None and leverage > leverage_threshold
+            ),
         )
         for fitted, leverage, residual, standardized, cooks in zip(
             fit.fitted,
@@ -86,6 +97,9 @@ def _influence_results(
     cooks_flagged = [
         index for index, point in enumerate(points, start=1) if point.cooks_distance_flagged
     ]
+    leverage_flagged = [
+        index for index, point in enumerate(points, start=1) if point.leverage_flagged
+    ]
     note_parts: list[str] = []
     if fit.residual_standard_error == 0.0:
         note_parts.append(
@@ -96,12 +110,16 @@ def _influence_results(
         note_parts.append(
             "A point has leverage 1; its standardized residual and Cook's distance are undefined."
         )
-    coefficient_count = fit.predictor_count + 1
+    leverage_threshold_text = (
+        f"{leverage_threshold:.4g}" if leverage_threshold is not None else "undefined"
+    )
     note_parts.append(
         f"Pairs are flagged when |standardized residual| > "
-        f"{STANDARDIZED_RESIDUAL_THRESHOLD:g} or Cook's distance > "
-        f"{threshold:.4g} (Cook's threshold = F(0.5; {coefficient_count}, "
-        f"{fit.residual_degrees_of_freedom}) from R influence.measures)."
+        f"{STANDARDIZED_RESIDUAL_THRESHOLD:g}, Cook's distance > "
+        f"{threshold:.4g}, or leverage > {leverage_threshold_text} "
+        f"(Cook's threshold = F(0.5; {coefficient_count}, "
+        f"{fit.residual_degrees_of_freedom}) from R influence.measures; "
+        f"leverage threshold = 3 * p / n from R influence.measures)."
     )
     flagged_parts: list[str] = []
     if standardized_flagged:
@@ -110,6 +128,8 @@ def _influence_results(
         )
     if cooks_flagged:
         flagged_parts.append("Cook's distance " + ", ".join(str(index) for index in cooks_flagged))
+    if leverage_flagged:
+        flagged_parts.append("leverage " + ", ".join(str(index) for index in leverage_flagged))
     if flagged_parts:
         note_parts.append("Flagged pairs: " + "; ".join(flagged_parts) + ".")
     else:
@@ -118,6 +138,7 @@ def _influence_results(
         available=True,
         standardized_residual_threshold=STANDARDIZED_RESIDUAL_THRESHOLD,
         cooks_distance_threshold=threshold,
+        leverage_threshold=leverage_threshold,
         note=" ".join(note_parts),
     )
 

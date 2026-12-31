@@ -94,6 +94,7 @@ def test_constant_response_has_null_influence_but_vif_values() -> None:
     assert yr.regression.available
     assert yr.influence.available
     assert yr.influence.cooks_distance_threshold is not None
+    assert yr.influence.leverage_threshold == pytest.approx(3.0 * 3.0 / len(rows))
     assert all(point.standardized_residual is None for point in yr.residual_points)
     assert all(point.cooks_distance is None for point in yr.residual_points)
     assert not any(point.standardized_residual_flagged for point in yr.residual_points)
