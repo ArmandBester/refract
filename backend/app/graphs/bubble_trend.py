@@ -473,6 +473,20 @@ def add_bubble_trend_lines(
     return annotations, results, influence_plot
 
 
+def _is_flagged(point: BubbleTrendInfluencePoint) -> bool:
+    """Return whether any influence diagnostic flags this point."""
+    return (
+        point.standardized_residual_flagged
+        or point.cooks_distance_flagged
+        or point.leverage_flagged
+    )
+
+
+def _optional_text(value: float | None) -> str:
+    """Format an optional diagnostic value for hover text."""
+    return "—" if value is None else str(value)
+
+
 def _build_bubble_trend_influence_plot(
     plot_trends: list[tuple[str, list[float], BubbleTrendInfluenceDiagnostics, str]],
     *,
@@ -516,8 +530,9 @@ def _build_bubble_trend_influence_plot(
             std_hover = [
                 (
                     f"{label}<br>X: {x}<br>Standardized residual: {point.standardized_residual}<br>"
-                    f"Leverage: {point.leverage}<br>Cook's distance: {point.cooks_distance if point.cooks_distance is not None else '—'}<br>"
-                    f"Flagged: {'yes' if point.standardized_residual_flagged or point.cooks_distance_flagged or point.leverage_flagged else 'no'}"
+                    f"Leverage: {point.leverage}<br>"
+                    f"Cook's distance: {_optional_text(point.cooks_distance)}<br>"
+                    f"Flagged: {'yes' if _is_flagged(point) else 'no'}"
                     "<extra></extra>"
                 )
                 for x, point in std_points
@@ -556,9 +571,9 @@ def _build_bubble_trend_influence_plot(
             cook_hover = [
                 (
                     f"{label}<br>X: {x}<br>Cook's distance: {point.cooks_distance}<br>"
-                    f"Standardized residual: {point.standardized_residual if point.standardized_residual is not None else '—'}<br>"
+                    f"Standardized residual: {_optional_text(point.standardized_residual)}<br>"
                     f"Leverage: {point.leverage}<br>"
-                    f"Flagged: {'yes' if point.standardized_residual_flagged or point.cooks_distance_flagged or point.leverage_flagged else 'no'}"
+                    f"Flagged: {'yes' if _is_flagged(point) else 'no'}"
                     "<extra></extra>"
                 )
                 for x, point in cook_points
@@ -580,36 +595,24 @@ def _build_bubble_trend_influence_plot(
         leverage_points = [
             (x, point)
             for x, point in zip(trend_xs, influence.points, strict=True)
-            if True
         ]
         if leverage_points:
             leverage_xs = [x for x, _ in leverage_points]
             leverage_ys = [point.leverage for _, point in leverage_points]
-            leverage_threshold = (
-                3.0 * 2.0 / len(trend_xs) if len(trend_xs) > 0 else None
-            )
             leverage_colors = [
-                (
-                    _FLAGGED_INFLUENCE_COLOR
-                    if leverage_threshold is not None and point.leverage > leverage_threshold
-                    else color
-                )
+                _FLAGGED_INFLUENCE_COLOR if point.leverage_flagged else color
                 for _, point in leverage_points
             ]
             leverage_symbols = [
-                (
-                    "x"
-                    if leverage_threshold is not None and point.leverage > leverage_threshold
-                    else "circle"
-                )
+                "x" if point.leverage_flagged else "circle"
                 for _, point in leverage_points
             ]
             leverage_hover = [
                 (
                     f"{label}<br>X: {x}<br>Leverage: {point.leverage}<br>"
-                    f"Standardized residual: {point.standardized_residual if point.standardized_residual is not None else '—'}<br>"
-                    f"Cook's distance: {point.cooks_distance if point.cooks_distance is not None else '—'}<br>"
-                    f"Flagged: {'yes' if point.standardized_residual_flagged or point.cooks_distance_flagged or point.leverage_flagged else 'no'}"
+                    f"Standardized residual: {_optional_text(point.standardized_residual)}<br>"
+                    f"Cook's distance: {_optional_text(point.cooks_distance)}<br>"
+                    f"Flagged: {'yes' if _is_flagged(point) else 'no'}"
                     "<extra></extra>"
                 )
                 for x, point in leverage_points
@@ -671,8 +674,8 @@ def _build_bubble_trend_influence_plot(
             )
 
     seen_leverage_thresholds: set[float] = set()
-    for _label, trend_xs, _influence, color in available:
-        threshold = 3.0 * 2.0 / len(trend_xs) if len(trend_xs) > 0 else None
+    for _label, _trend_xs, influence, color in available:
+        threshold = influence.leverage_threshold
         if threshold is not None and threshold not in seen_leverage_thresholds:
             seen_leverage_thresholds.add(threshold)
             figure.add_hline(
