@@ -159,10 +159,14 @@ errors of the slope and intercept), `slope_ci_lower`, `slope_ci_upper`,
 When trend lines are fitted and at least one point has finite influence diagnostics,
 `result.influence_plot` contains a two-row figure with standardized residuals and
 Cook's distance against X (with threshold lines). Flagged points use the red
-influence color `#b23a48` in the plot that flags them; other points use the trend
-color. It is null otherwise. Influence diagnostics are not appended to
-`result.notes`; the per-trend note stays in
-`result.trend_line_results[].influence.note`.
+influence color `#b23a48`; other points use the trend color. It is `None`
+otherwise. Influence diagnostics are not appended to `result.notes`; the per-trend
+note stays in `result.trend_line_results[].influence.note`.
+
+Influence plots can be exported through
+`POST /api/tables/{table_id}/graphs/bubble/influence/export` and through the
+shared influence export controls in the frontend, which use per-figure saved
+export defaults.
 
 When `show_size_legend` is true and a size column is selected, the figure shows
 a size legend in the corner set by `size_legend_position`. `auto` puts it in the
