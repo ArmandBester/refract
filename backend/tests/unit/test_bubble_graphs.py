@@ -1291,3 +1291,33 @@ def test_bubble_graph_trend_line_per_category_confidence_level() -> None:
     assert [trend.label for trend in result.trend_line_results] == ["red", "blue"]
     for trend in result.trend_line_results:
         assert trend.confidence_level == 0.99
+
+
+def test_bubble_graph_trend_influence_plot_log_x_axis_type() -> None:
+    rows = [["1", "2"], ["2", "4"], ["3", "5"], ["4", "8"], ["5", "11"]]
+    result = compute_bubble_graph(
+        _input(rows=rows),
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            trend_line="linear",
+            x_axis_scale="log",
+        ),
+    )
+    assert result.influence_plot is not None
+    plot = result.influence_plot
+    assert plot.layout["xaxis"]["type"] == "log"
+
+
+def test_bubble_graph_trend_influence_threshold_flagging() -> None:
+    rows = [["1", "2"], ["2", "4"], ["3", "6"], ["4", "8"], ["5", "30"]]
+    result = compute_bubble_graph(
+        _input(rows=rows),
+        BubbleGraphParams(x_column=0, y_column=1, trend_line="linear"),
+    )
+    assert len(result.trend_line_results) == 1
+    trend = result.trend_line_results[0]
+    assert any(
+        point.standardized_residual_flagged or point.cooks_distance_flagged
+        for point in trend.influence.points
+    )

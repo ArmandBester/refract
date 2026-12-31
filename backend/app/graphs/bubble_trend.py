@@ -442,12 +442,14 @@ def add_bubble_trend_lines(
                 if result is not None:
                     results.append(result)
                     plot_trends.append((result.label, category_xs, result.influence, color))
-    influence_plot = _build_bubble_trend_influence_plot(plot_trends)
+    influence_plot = _build_bubble_trend_influence_plot(plot_trends, x_log=x_log)
     return annotations, results, influence_plot
 
 
 def _build_bubble_trend_influence_plot(
     plot_trends: list[tuple[str, list[float], BubbleTrendInfluenceDiagnostics, str]],
+    *,
+    x_log: bool = False,
 ) -> FigurePayload | None:
     """Build a two-row influence diagnostic plot for fitted bubble trend lines."""
     available = [
@@ -549,6 +551,8 @@ def _build_bubble_trend_influence_plot(
             )
 
     figure.update_xaxes(title_text="X")
+    if x_log:
+        figure.update_xaxes(type="log")
     figure.update_yaxes(title_text="Standardized residual", row=1, col=1)
     figure.update_yaxes(title_text="Cook's distance", row=2, col=1)
 
