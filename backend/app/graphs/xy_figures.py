@@ -67,6 +67,16 @@ def _line_coordinates(
     return xs, ys
 
 
+def _has_flagged_points(influence: Any) -> bool:
+    """Return whether any influence diagnostic flags a point."""
+    return any(
+        point.standardized_residual_flagged
+        or point.cooks_distance_flagged
+        or point.leverage_flagged
+        for point in influence.points
+    )
+
+
 def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> BuiltXyFigure:
     style = params.style
     notes = row_notes(scene)
@@ -96,35 +106,80 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
     ]
     refit_fit = None
     refit_notes: list[str] = []
+    cumulative_omitted: list[int] = []
     if params.refit_omitting_flagged:
         if not flagged_indices:
             refit_notes.append("No points are flagged; refit omitted.")
         else:
-            omitted_set = set(flagged_indices)
-            keep_positions = [
-                index for index in range(len(observed_x)) if (index + 1) not in omitted_set
-            ]
-            if len(keep_positions) < 2:
-                refit_notes.append(
-                    "Refit not possible: fewer than two points remain after "
-                    "omitting flagged points."
-                )
-            else:
+            current_xs = list(observed_x)
+            current_ys = list(observed_y)
+            current_influence = influence
+            current_indices = list(range(len(observed_x)))
+            rounds = 0
+            last_refit_notes: list[str] = []
+            while rounds < params.refit_max_rounds:
+                omitted_local = [
+                    index
+                    for index, point in enumerate(current_influence.points, start=1)
+                    if point.standardized_residual_flagged
+                    or point.cooks_distance_flagged
+                    or point.leverage_flagged
+                ]
+                if not omitted_local:
+                    break
+                omitted_original = [current_indices[index - 1] + 1 for index in omitted_local]
+                omitted_set = set(omitted_local)
+                keep_local = [
+                    index for index in range(len(current_xs)) if (index + 1) not in omitted_set
+                ]
+                if len(keep_local) < 2:
+                    refit_notes.append(
+                        "Refit not possible: fewer than two points remain after "
+                        "omitting flagged points."
+                    )
+                    break
                 refit_xs = np.asarray(
-                    [observed_x[index] for index in keep_positions], dtype=float
+                    [current_xs[index] for index in keep_local], dtype=float
                 )
                 refit_ys = np.asarray(
-                    [observed_y[index] for index in keep_positions], dtype=float
+                    [current_ys[index] for index in keep_local], dtype=float
                 )
                 try:
-                    refit_fit = fit_linear(refit_xs, refit_ys)
+                    candidate_fit = fit_linear(refit_xs, refit_ys)
                 except (ZeroDivisionError, ValueError):
+                    candidate_fit = None
+                rounds += 1
+                cumulative_omitted = sorted(
+                    set(cumulative_omitted + omitted_original)
+                )
+                current_indices = [current_indices[index] for index in keep_local]
+                current_xs = [current_xs[index] for index in keep_local]
+                current_ys = [current_ys[index] for index in keep_local]
+                if candidate_fit is None:
                     refit_fit = None
-                if refit_fit is None:
                     refit_notes.append("Refit could not be computed for the remaining points.")
-                else:
-                    omitted_text = ", ".join(str(index) for index in flagged_indices)
-                    refit_notes.append(f"Refit omitting flagged points {omitted_text}.")
+                    break
+                refit_fit = candidate_fit
+                current_influence = compute_influence_diagnostics(
+                    candidate_fit,
+                    np.asarray(current_xs, dtype=float),
+                    None,
+                )
+                last_refit_notes = []
+                if rounds >= params.refit_max_rounds and _has_flagged_points(
+                    current_influence
+                ):
+                    last_refit_notes.append(
+                        f"Refit stopped after reaching the round cap of "
+                        f"{params.refit_max_rounds}."
+                    )
+            if refit_fit is not None:
+                omitted_text = ", ".join(str(index) for index in cumulative_omitted)
+                refit_notes.append(f"Refit omitting flagged points {omitted_text}.")
+                if rounds > 1:
+                    refit_notes.append(f"Refit completed in {rounds} round(s).")
+                refit_notes.extend(last_refit_notes)
+            flagged_indices = cumulative_omitted or flagged_indices
 
     grid_x = [point.x for point in bands.points]
     figure = make_subplots(
