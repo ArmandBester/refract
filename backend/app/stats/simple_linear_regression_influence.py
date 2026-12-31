@@ -34,10 +34,7 @@ def compute_influence_diagnostics(
     zero_residual_variance = fit.residual_var <= 0
     unit_leverage = False
     points: list[InfluencePoint] = []
-    standardized_flagged: list[int] = []
-    cooks_flagged: list[int] = []
-    leverage_flagged: list[int] = []
-    for index, (x, residual) in enumerate(zip(xs, fit.residuals, strict=True), start=1):
+    for _index, (x, residual) in enumerate(zip(xs, fit.residuals, strict=True), start=1):
         h = leverage_at(fit, float(x))
         standardized = None
         cooks = None
@@ -46,27 +43,30 @@ def compute_influence_diagnostics(
             cooks = standardized * standardized * h / (2.0 * (1.0 - h))
         elif h >= 1.0:
             unit_leverage = True
-        standardized_is_flagged = (
-            standardized is not None and abs(standardized) > STANDARDIZED_RESIDUAL_THRESHOLD
-        )
-        cooks_is_flagged = cooks is not None and cooks > cooks_threshold
-        leverage_is_flagged = h > leverage_threshold
-        if standardized_is_flagged:
-            standardized_flagged.append(index)
-        if cooks_is_flagged:
-            cooks_flagged.append(index)
-        if leverage_is_flagged:
-            leverage_flagged.append(index)
         points.append(
             InfluencePoint(
                 standardized_residual=standardized,
                 leverage=h,
                 cooks_distance=cooks,
-                standardized_residual_flagged=standardized_is_flagged,
-                cooks_distance_flagged=cooks_is_flagged,
-                leverage_flagged=leverage_is_flagged,
+                standardized_residual_flagged=(
+                    standardized is not None
+                    and abs(standardized) > STANDARDIZED_RESIDUAL_THRESHOLD
+                ),
+                cooks_distance_flagged=cooks is not None and cooks > cooks_threshold,
+                leverage_flagged=h > leverage_threshold,
             )
         )
+    standardized_flagged = [
+        index
+        for index, point in enumerate(points, start=1)
+        if point.standardized_residual_flagged
+    ]
+    cooks_flagged = [
+        index for index, point in enumerate(points, start=1) if point.cooks_distance_flagged
+    ]
+    leverage_flagged = [
+        index for index, point in enumerate(points, start=1) if point.leverage_flagged
+    ]
     note_parts: list[str] = []
     if zero_residual_variance:
         note_parts.append(
