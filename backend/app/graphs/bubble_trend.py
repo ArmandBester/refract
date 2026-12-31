@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from typing import Any
 
 import plotly.graph_objects as go
@@ -425,58 +426,40 @@ def add_bubble_trend_lines(
         if result is not None:
             results.append(result)
             plot_trends.append((result.label, xs, result.influence, _TREND_LINE_COLOR))
-            if params.trend_line_refit_omitting_flagged and result.influence.available:
-                omitted = _flagged_indices(result.influence)
-                if not omitted:
-                    notes.append("No points are flagged; refit omitted.")
+            if params.trend_line_refit_omitting_flagged:
+                if result.influence.available:
+                    outcome = _attempt_refit(
+                        xs,
+                        ys,
+                        weights,
+                        result.influence,
+                        x_log=x_log,
+                        y_log=y_log,
+                        font_size=style.font_size,
+                        confidence_level=params.trend_line_confidence_level,
+                        standardized_residual_threshold=params.trend_line_standardized_residual_threshold,
+                        label=f"{result.label} (flagged omitted)",
+                    )
+                    notes.extend(outcome.notes)
+                    if outcome.prediction_band is not None:
+                        figure.add_trace(go.Scatter(**outcome.prediction_band))
+                    if outcome.confidence_band is not None:
+                        figure.add_trace(go.Scatter(**outcome.confidence_band))
+                    if outcome.trace is not None:
+                        outcome.trace["line"]["color"] = _TREND_LINE_COLOR
+                        outcome.trace["line"]["dash"] = "dash"
+                        figure.add_trace(go.Scatter(**outcome.trace))
+                    if outcome.annotation is not None:
+                        outcome.annotation["font"]["color"] = _TREND_LINE_COLOR
+                        outcome.annotation["y"] = 0.92
+                        annotations.append(outcome.annotation)
+                    if outcome.result is not None:
+                        results.append(outcome.result)
                 else:
-                    keep = [i for i in range(len(xs)) if (i + 1) not in omitted]
-                    if len(keep) < 2:
-                        notes.append(
-                            "Refit not possible: fewer than two points remain "
-                            "after omitting flagged points."
-                        )
-                    else:
-                        refit_xs = [xs[i] for i in keep]
-                        refit_ys = [ys[i] for i in keep]
-                        refit_weights = None if weights is None else [weights[i] for i in keep]
-                        (
-                            refit_trace,
-                            refit_annotation,
-                            refit_notes,
-                            refit_result,
-                            refit_confidence_band,
-                            refit_prediction_band,
-                        ) = linear_trend_line(
-                            refit_xs,
-                            refit_ys,
-                            x_log=x_log,
-                            y_log=y_log,
-                            font_size=style.font_size,
-                            confidence_level=params.trend_line_confidence_level,
-                            standardized_residual_threshold=params.trend_line_standardized_residual_threshold,
-                            label=f"{result.label} (flagged omitted)",
-                            weights=refit_weights,
-                        )
-                        notes.extend(refit_notes)
-                        if refit_prediction_band is not None:
-                            figure.add_trace(go.Scatter(**refit_prediction_band))
-                        if refit_confidence_band is not None:
-                            figure.add_trace(go.Scatter(**refit_confidence_band))
-                        if refit_trace is not None:
-                            refit_trace["line"]["color"] = _TREND_LINE_COLOR
-                            refit_trace["line"]["dash"] = "dash"
-                            figure.add_trace(go.Scatter(**refit_trace))
-                        if refit_annotation is not None:
-                            refit_annotation["font"]["color"] = _TREND_LINE_COLOR
-                            refit_annotation["y"] = 0.92
-                            annotations.append(refit_annotation)
-                        if refit_result is not None:
-                            omitted_text = ", ".join(str(i) for i in omitted)
-                            notes.append(f"Refit omitting flagged points {omitted_text}.")
-                            results.append(refit_result)
-                        else:
-                            notes.append("Refit could not be computed for the remaining points.")
+                    notes.append("Refit not possible: influence diagnostics are unavailable.")
+        else:
+            if params.trend_line_refit_omitting_flagged:
+                notes.append("Refit not possible: trend line is unavailable.")
     elif params.trend_line == "linear_by_category":
         if categorical_colors is None:
             notes.append("Per-category trend lines require a categorical color column.")
@@ -521,69 +504,46 @@ def add_bubble_trend_lines(
                 if result is not None:
                     results.append(result)
                     plot_trends.append((result.label, category_xs, result.influence, color))
-                    if params.trend_line_refit_omitting_flagged and result.influence.available:
-                        omitted = _flagged_indices(result.influence)
-                        if not omitted:
-                            notes.append(f"{category}: no points are flagged; refit omitted.")
+                    if params.trend_line_refit_omitting_flagged:
+                        if result.influence.available:
+                            outcome = _attempt_refit(
+                                category_xs,
+                                category_ys,
+                                category_weights,
+                                result.influence,
+                                x_log=x_log,
+                                y_log=y_log,
+                                font_size=style.font_size,
+                                confidence_level=params.trend_line_confidence_level,
+                                standardized_residual_threshold=params.trend_line_standardized_residual_threshold,
+                                label=f"{category} (flagged omitted)",
+                            )
+                            for trend_note in outcome.notes:
+                                notes.append(f"{category}: {trend_note}")
+                            if outcome.prediction_band is not None:
+                                figure.add_trace(go.Scatter(**outcome.prediction_band))
+                            if outcome.confidence_band is not None:
+                                figure.add_trace(go.Scatter(**outcome.confidence_band))
+                            if outcome.trace is not None:
+                                outcome.trace["line"]["color"] = color
+                                outcome.trace["line"]["dash"] = "dash"
+                                outcome.trace["name"] = f"{category} trend line (flagged omitted)"
+                                figure.add_trace(go.Scatter(**outcome.trace))
+                            if outcome.annotation is not None:
+                                outcome.annotation["font"]["color"] = color
+                                outcome.annotation["y"] = 0.98 - 0.06 * (index + 0.5)
+                                annotations.append(outcome.annotation)
+                            if outcome.result is not None:
+                                results.append(outcome.result)
                         else:
-                            keep = [i for i in range(len(category_xs)) if (i + 1) not in omitted]
-                            if len(keep) < 2:
-                                notes.append(
-                                    f"{category}: refit not possible: fewer than two points "
-                                    "remain after omitting flagged points."
-                                )
-                            else:
-                                refit_xs = [category_xs[i] for i in keep]
-                                refit_ys = [category_ys[i] for i in keep]
-                                refit_weights = (
-                                    None
-                                    if category_weights is None
-                                    else [category_weights[i] for i in keep]
-                                )
-                                (
-                                    refit_trace,
-                                    refit_annotation,
-                                    refit_notes,
-                                    refit_result,
-                                    refit_confidence_band,
-                                    refit_prediction_band,
-                                ) = linear_trend_line(
-                                    refit_xs,
-                                    refit_ys,
-                                    x_log=x_log,
-                                    y_log=y_log,
-                                    font_size=style.font_size,
-                                    confidence_level=params.trend_line_confidence_level,
-                                    standardized_residual_threshold=params.trend_line_standardized_residual_threshold,
-                                    label=f"{category} (flagged omitted)",
-                                    weights=refit_weights,
-                                )
-                                for trend_note in refit_notes:
-                                    notes.append(f"{category}: {trend_note}")
-                                if refit_prediction_band is not None:
-                                    figure.add_trace(go.Scatter(**refit_prediction_band))
-                                if refit_confidence_band is not None:
-                                    figure.add_trace(go.Scatter(**refit_confidence_band))
-                                if refit_trace is not None:
-                                    refit_trace["line"]["color"] = color
-                                    refit_trace["line"]["dash"] = "dash"
-                                    refit_trace["name"] = f"{category} trend line (flagged omitted)"
-                                    figure.add_trace(go.Scatter(**refit_trace))
-                                if refit_annotation is not None:
-                                    refit_annotation["font"]["color"] = color
-                                    refit_annotation["y"] = 0.98 - 0.06 * (index + 0.5)
-                                    annotations.append(refit_annotation)
-                                if refit_result is not None:
-                                    omitted_text = ", ".join(str(i) for i in omitted)
-                                    notes.append(
-                                        f"{category}: refit omitting flagged points {omitted_text}."
-                                    )
-                                    results.append(refit_result)
-                                else:
-                                    notes.append(
-                                        f"{category}: refit could not be computed for the "
-                                        "remaining points."
-                                    )
+                            notes.append(
+                                f"{category}: refit not possible: influence diagnostics "
+                                "are unavailable."
+                            )
+                else:
+                    if params.trend_line_refit_omitting_flagged:
+                        notes.append(f"{category}: refit not possible: trend line is unavailable.")
+
     influence_plot = _build_bubble_trend_influence_plot(plot_trends, x_log=x_log)
     return annotations, results, influence_plot
 
@@ -604,6 +564,81 @@ def _flagged_indices(influence: BubbleTrendInfluenceDiagnostics) -> list[int]:
         for index, point in enumerate(influence.points, start=1)
         if _is_flagged(point)
     ]
+
+
+@dataclass
+class _RefitOutcome:
+    """Result of attempting a trend-line refit without flagged points."""
+
+    omitted: list[int]
+    result: BubbleTrendLineResult | None
+    notes: list[str]
+    trace: Any = None
+    annotation: Any = None
+    confidence_band: Any = None
+    prediction_band: Any = None
+
+
+def _attempt_refit(
+    xs: list[float],
+    ys: list[float],
+    weights: list[float] | None,
+    influence: BubbleTrendInfluenceDiagnostics,
+    *,
+    x_log: bool,
+    y_log: bool,
+    font_size: float,
+    confidence_level: float,
+    standardized_residual_threshold: float,
+    label: str,
+) -> _RefitOutcome:
+    """Refit a trend line after omitting all flagged points."""
+    omitted = _flagged_indices(influence)
+    if not omitted:
+        return _RefitOutcome(omitted, None, ["No points are flagged; refit omitted."])
+    keep = [i for i in range(len(xs)) if (i + 1) not in omitted]
+    if len(keep) < 2:
+        return _RefitOutcome(
+            omitted,
+            None,
+            ["Refit not possible: fewer than two points remain after omitting flagged points."],
+        )
+    refit_xs = [xs[i] for i in keep]
+    refit_ys = [ys[i] for i in keep]
+    refit_weights = None if weights is None else [weights[i] for i in keep]
+    (
+        trace,
+        annotation,
+        refit_notes,
+        result,
+        confidence_band,
+        prediction_band,
+    ) = linear_trend_line(
+        refit_xs,
+        refit_ys,
+        x_log=x_log,
+        y_log=y_log,
+        font_size=font_size,
+        confidence_level=confidence_level,
+        standardized_residual_threshold=standardized_residual_threshold,
+        label=label,
+        weights=refit_weights,
+    )
+    notes = list(refit_notes)
+    if result is not None:
+        omitted_text = ", ".join(str(i) for i in omitted)
+        notes.append(f"Refit omitting flagged points {omitted_text}.")
+    else:
+        notes.append("Refit could not be computed for the remaining points.")
+    return _RefitOutcome(
+        omitted=omitted,
+        result=result if result is not None else None,
+        notes=notes,
+        trace=trace,
+        annotation=annotation,
+        confidence_band=confidence_band,
+        prediction_band=prediction_band,
+    )
 
 
 def _optional_text(value: float | None) -> str:
