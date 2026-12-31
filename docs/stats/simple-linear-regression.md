@@ -74,4 +74,6 @@ When `refit_omitted_indices` is non-empty, the listed 1-based point indices
 are omitted and the regression is refit once. The result stores
 `refit_omitted_indices`, `refit_regression`, and `refit_influence` for each Y
 column, plus notes describing the omitted points. A warning note is added when
-many points are flagged by the influence diagnostics.
+many points are flagged by the influence diagnostics. The table page provides a
+"Use flagged points" button that fills this field with the currently flagged point
+indices.

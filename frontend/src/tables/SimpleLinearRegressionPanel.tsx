@@ -45,6 +45,16 @@ export default function SimpleLinearRegressionPanel({
     queryFn: () => computeSimpleLinearRegression(tableId, applied),
   });
 
+  const flaggedPointIndices =
+    resultQuery.data?.y_results[0]?.influence.points
+      .map((point, index) =>
+        point.standardized_residual_flagged ||
+        point.cooks_distance_flagged ||
+        point.leverage_flagged
+          ? index + 1
+          : null,
+      )
+      .filter((value): value is number => value !== null) ?? [];
   const applyParams = (event: FormEvent) => {
     event.preventDefault();
     const confidencePercent = Number(draft.confidencePercent);
@@ -147,6 +157,18 @@ export default function SimpleLinearRegressionPanel({
               setDraft({ ...draft, refitOmittedIndices: event.target.value })
             }
           />
+          <button
+            type="button"
+            disabled={flaggedPointIndices.length === 0}
+            onClick={() =>
+              setDraft({
+                ...draft,
+                refitOmittedIndices: flaggedPointIndices.join(", "),
+              })
+            }
+          >
+            Use flagged points
+          </button>
         </div>
         <button type="submit">Recalculate</button>
       </form>

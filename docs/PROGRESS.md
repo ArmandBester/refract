@@ -2886,3 +2886,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Simple and multiple linear regression refit omitting flagged points. Added `refit_omitting_flagged` and `refit_max_rounds` params, iterative refit reusing existing leverage/Cook's/residual flags, `refit_omitted_indices`/`refit_regression`/`refit_influence` result fields, frontend controls and comparison display, unit and golden tests against R, and docs. Ruff, mypy, SLR/MLR unit/golden tests, and frontend lint/build passed.
 
 - Slice: Single refit of user-selected flagged points in SLR and MLR. Replaced automatic iterative refit with one refit of user-selected omitted indices, added a warning when more than 20% of points are flagged, recorded the robust regression evaluation in ADR 0011, and updated backend, frontend, tests, and docs. Browser verification of the omitted-indices control and refit comparison passed. Ruff, mypy, affected tests, and frontend build passed.
+
+- Slice: Added a "Use flagged points" button to the SLR and MLR panels. It fills the omitted-indices field with the currently flagged point indices. Frontend lint and build passed.
