@@ -2876,3 +2876,7 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Simple linear regression influence diagnostics leverage flags. Added `leverage_flagged` to `InfluencePoint` and `leverage_threshold` to `InfluenceDiagnostics`, computed as `3 * 2 / n` matching R `influence.measures`, threaded through backend, golden fixtures regenerated from R, frontend types and view, and docs. Ruff, mypy, simple linear regression unit/golden tests, and frontend lint/build passed.
 
 - Slice: Bubble trend refit omitting flagged points. Added `trend_line_refit_omitting_flagged` to `BubbleGraphParams`, refitting each trend line after dropping all flagged points and reporting the refit as an additional trend line result with a dashed trace, omitted-point note, and frontend toggle. Ruff, mypy, bubble unit/golden tests, and frontend lint/build passed.
+
+- Slice: Bubble trend refit no-refit notes. Added notes for cases where no refit is possible (no flagged points, fewer than two points remain, unavailable influence or trend line), plus a shared `_attempt_refit` helper and `_RefitOutcome` dataclass to remove duplicated refit logic. Ruff, mypy, and bubble unit/golden tests passed.
+
+- Slice: Bubble trend refit comparison. Added `BubbleTrendRefitComparison` (nested original/refit stats) and `trend_line_refit_comparisons` to `BubbleGraphResult`, populated for global and per-category refits, with a comparison table in the bubble panel. Ruff, mypy, bubble unit/golden tests, and frontend lint/build passed.
