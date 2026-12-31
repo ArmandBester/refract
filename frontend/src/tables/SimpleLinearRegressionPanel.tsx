@@ -30,14 +30,12 @@ export default function SimpleLinearRegressionPanel({
     confidencePercent: string;
     alpha: string;
     predictX: string;
-    refitOmittingFlagged: boolean;
-    refitMaxRounds: string;
+    refitOmittedIndices: string;
   }>({
     confidencePercent: "95",
     alpha: "0.05",
     predictX: "",
-    refitOmittingFlagged: false,
-    refitMaxRounds: "5",
+    refitOmittedIndices: "",
   });
   const [applied, setApplied] = useState<SimpleLinearRegressionParams>(DEFAULT_PARAMS);
   const [formError, setFormError] = useState<string | null>(null);
@@ -67,13 +65,12 @@ export default function SimpleLinearRegressionPanel({
         return;
       }
     }
-    const refitMaxRounds = Number(draft.refitMaxRounds);
-    if (
-      !Number.isFinite(refitMaxRounds) ||
-      refitMaxRounds < 1 ||
-      refitMaxRounds > 10
-    ) {
-      setFormError("Refit max rounds must be between 1 and 10.");
+    const refitOmittedIndices = draft.refitOmittedIndices
+      .split(",")
+      .map((value) => Number(value.trim()))
+      .filter((value) => Number.isFinite(value));
+    if (refitOmittedIndices.some((value) => !Number.isInteger(value) || value < 1)) {
+      setFormError("Omitted point indices must be positive whole numbers.");
       return;
     }
     setFormError(null);
@@ -81,8 +78,9 @@ export default function SimpleLinearRegressionPanel({
       confidence_level: confidencePercent / 100,
       alpha,
       ...(predictX !== undefined ? { predict_x: predictX } : {}),
-      refit_omitting_flagged: draft.refitOmittingFlagged,
-      refit_max_rounds: refitMaxRounds,
+      ...(refitOmittedIndices.length > 0
+        ? { refit_omitted_indices: refitOmittedIndices }
+        : {}),
     });
   };
 
@@ -139,27 +137,14 @@ export default function SimpleLinearRegressionPanel({
           />
         </div>
         <div>
-          <label htmlFor="slr-refit-omitted">Refit omitting flagged points</label>
+          <label htmlFor="slr-refit-omitted">Points to omit (comma-separated indices, optional)</label>
           <input
             id="slr-refit-omitted"
-            type="checkbox"
-            checked={draft.refitOmittingFlagged}
+            type="text"
+            placeholder="e.g. 3, 7"
+            value={draft.refitOmittedIndices}
             onChange={(event) =>
-              setDraft({ ...draft, refitOmittingFlagged: event.target.checked })
-            }
-          />
-        </div>
-        <div>
-          <label htmlFor="slr-refit-rounds">Refit max rounds</label>
-          <input
-            id="slr-refit-rounds"
-            type="number"
-            min="1"
-            max="10"
-            step="1"
-            value={draft.refitMaxRounds}
-            onChange={(event) =>
-              setDraft({ ...draft, refitMaxRounds: event.target.value })
+              setDraft({ ...draft, refitOmittedIndices: event.target.value })
             }
           />
         </div>

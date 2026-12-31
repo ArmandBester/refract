@@ -211,113 +211,79 @@ def compute_multiple_linear_regression(
         )
         residual_points, influence = _influence_results(fit)
 
-        # Refit omitting flagged points.
+        # Warning when many points are flagged.
+        flagged_count = 0
+        if influence.available:
+            flagged_count = sum(
+                1
+                for point in residual_points
+                if (
+                    point.standardized_residual_flagged
+                    or point.cooks_distance_flagged
+                    or point.leverage_flagged
+                )
+            )
+        notes: list[str] = []
+        if influence.available and n_rows > 0 and flagged_count * 5 > n_rows:
+            notes.append(
+                f"Warning: many points are flagged ({flagged_count} of {n_rows}); "
+                "review the data before omitting points."
+            )
+        # Refit omitting user-selected points.
         refit_omitted_indices: list[int] = []
         refit_regression: MultipleLinearRegressionFitResult | None = None
         refit_influence: MultipleLinearInfluenceDiagnostics | None = None
-        notes: list[str] = []
-        if params.refit_omitting_flagged:
+        if params.refit_omitted_indices:
             if not influence.available:
                 notes.append("Refit not possible: influence diagnostics are unavailable.")
             elif not fit.available:
                 notes.append("Refit not possible: regression is unavailable.")
             else:
-                current_predictors = [list(row) for row in predictor_rows]
-                current_responses = list(responses)
-                current_indices = list(range(len(responses)))
-                current_points = residual_points
-                cumulative_omitted: list[int] = []
-                rounds = 0
-                last_fit: MultipleLinearFit | None = None
-                last_influence: MultipleLinearInfluenceDiagnostics | None = None
-                last_points: list[MultipleLinearResidualPoint] = []
-                stopped_early = False
-                while rounds < params.refit_max_rounds:
-                    omitted_local = [
-                        i + 1
-                        for i, point in enumerate(current_points)
-                        if (
-                            point.standardized_residual_flagged
-                            or point.cooks_distance_flagged
-                            or point.leverage_flagged
-                        )
-                    ]
-                    if not omitted_local:
-                        break
-                    omitted_original = [current_indices[i - 1] + 1 for i in omitted_local]
-                    omitted_set = set(omitted_local)
+                omitted = sorted(set(params.refit_omitted_indices))
+                if any(index < 1 or index > n_rows for index in omitted):
+                    notes.append("Refit not possible: omitted indices are out of range.")
+                else:
+                    omitted_set = set(omitted)
                     keep_local = [
-                        i for i in range(len(current_predictors)) if (i + 1) not in omitted_set
+                        i for i in range(n_rows) if (i + 1) not in omitted_set
                     ]
                     if len(keep_local) < len(x_indices) + 1:
                         notes.append(
                             "Refit not possible: too few rows remain after omitting flagged points."
                         )
-                        stopped_early = True
-                        break
-                    refit_predictors = np.asarray(
-                        [current_predictors[i] for i in keep_local], dtype=float
-                    ).reshape(len(keep_local), len(x_indices))
-                    refit_responses = np.asarray(
-                        [current_responses[i] for i in keep_local], dtype=float
-                    )
-                    new_fit = fit_multiple_linear(
-                        refit_predictors, refit_responses, params.confidence_level
-                    )
-                    new_residual_points, new_influence = _influence_results(new_fit)
-                    rounds += 1
-                    cumulative_omitted = sorted(set(cumulative_omitted + omitted_original))
-                    current_indices = [current_indices[i] for i in keep_local]
-                    current_predictors = [current_predictors[i] for i in keep_local]
-                    current_responses = [current_responses[i] for i in keep_local]
-                    last_fit = new_fit
-                    last_influence = new_influence
-                    last_points = new_residual_points
-                    if not new_fit.available or not new_influence.available:
-                        break
-                    current_points = new_residual_points
-                if rounds == 0 and not stopped_early:
-                    notes.append("No points are flagged; refit omitted.")
-                elif rounds > 0:
-                    omitted_text = ", ".join(str(i) for i in cumulative_omitted)
-                    notes.append(f"Refit omitting flagged points {omitted_text}.")
-                    if rounds > 1:
-                        notes.append(f"Refit completed in {rounds} round(s).")
-                    if (
-                        rounds >= params.refit_max_rounds
-                        and last_influence is not None
-                        and last_influence.available
-                        and any(
-                            p.standardized_residual_flagged
-                            or p.cooks_distance_flagged
-                            or p.leverage_flagged
-                            for p in last_points
+                    else:
+                        refit_predictors = np.asarray(
+                            [predictor_rows[i] for i in keep_local], dtype=float
+                        ).reshape(len(keep_local), len(x_indices))
+                        refit_responses = np.asarray(
+                            [responses[i] for i in keep_local], dtype=float
                         )
-                    ):
-                        notes.append(
-                            "Refit stopped after reaching the round cap of "
-                            f"{params.refit_max_rounds}."
+                        new_fit = fit_multiple_linear(
+                            refit_predictors, refit_responses, params.confidence_level
                         )
-                    if last_fit is not None and last_fit.available:
-                        refit_coefficients = _coefficient_results(
-                            last_fit.coefficients, terms, last_fit.variance_inflation_factors
-                        )
-                        refit_regression = MultipleLinearRegressionFitResult(
-                            available=last_fit.available,
-                            n=len(current_responses),
-                            predictor_count=len(x_indices),
-                            residual_degrees_of_freedom=last_fit.residual_degrees_of_freedom,
-                            r_squared=last_fit.r_squared,
-                            adjusted_r_squared=last_fit.adjusted_r_squared,
-                            residual_standard_error=last_fit.residual_standard_error,
-                            f_statistic=last_fit.f_statistic,
-                            f_p_value=last_fit.f_p_value,
-                            vif_threshold=VIF_THRESHOLD,
-                            coefficients=refit_coefficients,
-                            note=last_fit.note,
-                        )
-                    refit_omitted_indices = cumulative_omitted
-                    refit_influence = last_influence
+                        _, new_influence = _influence_results(new_fit)
+                        omitted_text = ", ".join(str(i) for i in omitted)
+                        notes.append(f"Refit omitting flagged points {omitted_text}.")
+                        if new_fit.available:
+                            refit_coefficients = _coefficient_results(
+                                new_fit.coefficients, terms, new_fit.variance_inflation_factors
+                            )
+                            refit_regression = MultipleLinearRegressionFitResult(
+                                available=new_fit.available,
+                                n=len(keep_local),
+                                predictor_count=len(x_indices),
+                                residual_degrees_of_freedom=new_fit.residual_degrees_of_freedom,
+                                r_squared=new_fit.r_squared,
+                                adjusted_r_squared=new_fit.adjusted_r_squared,
+                                residual_standard_error=new_fit.residual_standard_error,
+                                f_statistic=new_fit.f_statistic,
+                                f_p_value=new_fit.f_p_value,
+                                vif_threshold=VIF_THRESHOLD,
+                                coefficients=refit_coefficients,
+                                note=new_fit.note,
+                            )
+                        refit_omitted_indices = omitted
+                        refit_influence = new_influence
 
         y_results.append(
             MultipleLinearRegressionYResult(

@@ -4147,7 +4147,11 @@ def test_multiple_linear_regression_endpoint(app_factory) -> None:
         )
         assert response.status_code == 200
         data = response.json()
-        assert data["params"] == {"confidence_level": 0.9, "alpha": 0.01}
+        assert data["params"] == {
+            "confidence_level": 0.9,
+            "alpha": 0.01,
+            "refit_omitted_indices": [],
+        }
         assert data["x_column_indices"] == [0, 1]
         assert data["x_column_titles"] == ["Dose", "Time"]
         result = data["y_results"][0]

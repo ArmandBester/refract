@@ -17,8 +17,7 @@ class SimpleLinearRegressionParams(BaseModel):
     confidence_level: float = Field(default=0.95, gt=0.0, lt=1.0)
     alpha: float = Field(default=0.05, gt=0.0, lt=1.0)
     predict_x: float | None = Field(default=None, allow_inf_nan=False)
-    refit_omitting_flagged: bool = False
-    refit_max_rounds: int = Field(default=5, ge=1, le=10)
+    refit_omitted_indices: list[int] = Field(default_factory=list)
 
 
 class SimpleLinearRegressionColumn(BaseModel):

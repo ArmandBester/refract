@@ -3847,8 +3847,7 @@ export interface SimpleLinearRegressionParams {
   confidence_level: number;
   alpha: number;
   predict_x?: number | null;
-  refit_omitting_flagged?: boolean;
-  refit_max_rounds?: number;
+  refit_omitted_indices?: number[];
 }
 
 export interface SimpleLinearResidualPoint {
@@ -4090,8 +4089,7 @@ export function computeCompareSlopesIntercepts(
 export interface MultipleLinearRegressionParams {
   confidence_level: number;
   alpha: number;
-  refit_omitting_flagged?: boolean;
-  refit_max_rounds?: number;
+  refit_omitted_indices?: number[];
 }
 
 export interface MultipleLinearResidualPoint {

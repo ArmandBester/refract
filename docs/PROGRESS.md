@@ -1,6 +1,6 @@
 # Refract progress
 
-_Last updated: 2026-12-29_
+_Last updated: 2026-12-31_
 
 ## Done
 
@@ -2884,3 +2884,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Bubble trend iterative refit. Added `trend_line_refit_max_rounds` (default 5, capped at 10) and reworked `_attempt_refit` to omit flagged points repeatedly until none remain or the cap is reached, reporting rounds and cap exhaustion in notes. Added frontend control and docs. Ruff, mypy, bubble unit/golden tests, and frontend lint/build passed.
 
 - Slice: Simple and multiple linear regression refit omitting flagged points. Added `refit_omitting_flagged` and `refit_max_rounds` params, iterative refit reusing existing leverage/Cook's/residual flags, `refit_omitted_indices`/`refit_regression`/`refit_influence` result fields, frontend controls and comparison display, unit and golden tests against R, and docs. Ruff, mypy, SLR/MLR unit/golden tests, and frontend lint/build passed.
+
+- Slice: Single refit of user-selected flagged points in SLR and MLR. Replaced automatic iterative refit with one refit of user-selected omitted indices, added a warning when more than 20% of points are flagged, recorded the robust regression evaluation in ADR 0011, and updated backend, frontend, tests, and docs. Browser verification of the omitted-indices control and refit comparison passed. Ruff, mypy, affected tests, and frontend build passed.

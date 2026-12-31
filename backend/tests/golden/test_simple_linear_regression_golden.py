@@ -542,8 +542,7 @@ def test_simple_linear_regression_refit_golden() -> None:
     params = SimpleLinearRegressionParams(
         confidence_level=0.95,
         alpha=0.05,
-        refit_omitting_flagged=True,
-        refit_max_rounds=5,
+        refit_omitted_indices=[11],
     )
     result = compute_simple_linear_regression(data, params)
     yr = result.y_results[0]

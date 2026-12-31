@@ -41,9 +41,8 @@ Values are checked against base R 4.6.2 `lm(y ~ X1 + X2)` and `summary` for coef
 
 ## Refit omitting flagged points
 
-When `refit_omitting_flagged` is true, rows flagged by any of the three
-influence rules (standardized residual, Cook's distance, leverage) are omitted
-and the regression is refit. Refit repeats up to `refit_max_rounds` (default 5,
-capped at 10) rounds, stopping early when no rows remain flagged. The result
-stores `refit_omitted_indices`, `refit_regression`, and `refit_influence` for
-each Y column, plus notes describing the omitted rows and the round count.
+When `refit_omitted_indices` is non-empty, the listed 1-based row indices are
+omitted and the regression is refit once. The result stores
+`refit_omitted_indices`, `refit_regression`, and `refit_influence` for each Y
+column, plus notes describing the omitted rows. A warning note is added when
+many rows are flagged by the influence diagnostics.

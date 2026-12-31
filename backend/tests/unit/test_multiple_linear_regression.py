@@ -393,26 +393,38 @@ def test_fit_returns_unavailable_for_zero_variance_predictor() -> None:
     assert fit.note is not None and "zero variance" in fit.note
 
 
-def test_multiple_linear_regression_refit_omitting_flagged() -> None:
+def test_multiple_linear_regression_refit_selected_point() -> None:
     rows = sample_rows() + [["5", "5", "100"]]
-    result = compute(rows, refit_omitting_flagged=True)
+    baseline_result = compute(rows)
+    baseline_y = baseline_result.y_results[0]
+    flagged = [
+        index
+        for index, point in enumerate(baseline_y.residual_points, start=1)
+        if (
+            point.standardized_residual_flagged
+            or point.cooks_distance_flagged
+            or point.leverage_flagged
+        )
+    ]
+    assert flagged
+    result = compute(rows, refit_omitted_indices=flagged)
     y = result.y_results[0]
-    assert y.refit_omitted_indices
+    assert y.refit_omitted_indices == sorted(flagged)
     assert y.refit_regression is not None
     assert y.refit_regression.available
     assert any("Refit omitting flagged points" in n for n in y.notes)
 
 
-def test_multiple_linear_regression_refit_no_flagged_points_note() -> None:
-    result = compute(sample_rows(), refit_omitting_flagged=True)
+def test_multiple_linear_regression_refit_no_selection() -> None:
+    result = compute(sample_rows())
     y = result.y_results[0]
     assert y.refit_regression is None
-    assert any("No points are flagged; refit omitted." in n for n in y.notes)
+    assert y.refit_omitted_indices == []
 
 
 def test_multiple_linear_regression_refit_unavailable_influence_note() -> None:
     rows = [["1", "2", "3"], ["2", "3", "5"]]
-    result = compute(rows, refit_omitting_flagged=True)
+    result = compute(rows, refit_omitted_indices=[1])
     y = result.y_results[0]
     assert any(
         "Refit not possible: influence diagnostics are unavailable." in n
@@ -420,88 +432,12 @@ def test_multiple_linear_regression_refit_unavailable_influence_note() -> None:
     )
 
 
-def test_multiple_linear_regression_refit_iterative_multi_round(monkeypatch) -> None:
-    from app.stats import multiple_linear_regression as mlr
-    from app.stats.multiple_linear_regression_models import (
-        MultipleLinearInfluenceDiagnostics,
-        MultipleLinearResidualPoint,
-    )
-
-    calls = {"n": 0}
-
-    def fake(fit):
-        calls["n"] += 1
-        n = len(fit.residuals) if getattr(fit, "available", False) else 0
-        # fit may be unavailable; fall back to row count unknown; use residuals length
-        if n == 0:
-            # try n from fit.n
-            n = getattr(fit, "n", 0)
-        pts = [
-            MultipleLinearResidualPoint(
-                fitted=0.0, leverage=0.1, residual=0.0, standardized_residual=0.0
-            )
-            for _ in range(n)
-        ]
-        if calls["n"] <= 2 and n > 0:
-            pts[-1] = MultipleLinearResidualPoint(
-                fitted=0.0,
-                leverage=0.1,
-                residual=0.0,
-                standardized_residual=0.0,
-                leverage_flagged=True,
-            )
-        infl = MultipleLinearInfluenceDiagnostics(
-            available=True,
-            standardized_residual_threshold=2.0,
-            cooks_distance_threshold=1.0,
-            leverage_threshold=0.5,
-        )
-        return pts, infl
-
-    monkeypatch.setattr(mlr, "_influence_results", fake)
+def test_multiple_linear_regression_refit_too_few_points_note() -> None:
     rows = sample_rows()
-    result = compute(rows, refit_omitting_flagged=True, refit_max_rounds=5)
+    result = compute(rows, refit_omitted_indices=list(range(1, 11)))
     y = result.y_results[0]
-    assert any("Refit completed in 2 round(s)." in n for n in y.notes)
-
-
-def test_multiple_linear_regression_refit_round_cap_exhaustion(monkeypatch) -> None:
-    from app.stats import multiple_linear_regression as mlr
-    from app.stats.multiple_linear_regression_models import (
-        MultipleLinearInfluenceDiagnostics,
-        MultipleLinearResidualPoint,
-    )
-
-    def fake(fit):
-        n = getattr(fit, "n", 0)
-        if n == 0:
-            n = len(getattr(fit, "residuals", []))
-        pts = [
-            MultipleLinearResidualPoint(
-                fitted=0.0, leverage=0.1, residual=0.0, standardized_residual=0.0
-            )
-            for _ in range(n)
-        ]
-        if n > 0:
-            pts[-1] = MultipleLinearResidualPoint(
-                fitted=0.0,
-                leverage=0.1,
-                residual=0.0,
-                standardized_residual=0.0,
-                leverage_flagged=True,
-            )
-        infl = MultipleLinearInfluenceDiagnostics(
-            available=True,
-            standardized_residual_threshold=2.0,
-            cooks_distance_threshold=1.0,
-            leverage_threshold=0.5,
-        )
-        return pts, infl
-
-    monkeypatch.setattr(mlr, "_influence_results", fake)
-    rows = sample_rows()
-    result = compute(rows, refit_omitting_flagged=True, refit_max_rounds=2)
-    y = result.y_results[0]
+    assert y.refit_regression is None
     assert any(
-        "Refit stopped after reaching the round cap of 2." in n for n in y.notes
+        "Refit not possible: too few rows remain" in n
+        for n in y.notes
     )

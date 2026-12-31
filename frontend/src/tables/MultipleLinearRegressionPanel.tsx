@@ -29,13 +29,11 @@ export default function MultipleLinearRegressionPanel({
   const [draft, setDraft] = useState<{
     confidencePercent: string;
     alpha: string;
-    refitOmittingFlagged: boolean;
-    refitMaxRounds: string;
+    refitOmittedIndices: string;
   }>({
     confidencePercent: "95",
     alpha: "0.05",
-    refitOmittingFlagged: false,
-    refitMaxRounds: "5",
+    refitOmittedIndices: "",
   });
   const [applied, setApplied] =
     useState<MultipleLinearRegressionParams>(DEFAULT_PARAMS);
@@ -62,21 +60,21 @@ export default function MultipleLinearRegressionPanel({
       setFormError("Alpha must be between 0 and 1 (exclusive).");
       return;
     }
-    const refitMaxRounds = Number(draft.refitMaxRounds);
-    if (
-      !Number.isFinite(refitMaxRounds) ||
-      refitMaxRounds < 1 ||
-      refitMaxRounds > 10
-    ) {
-      setFormError("Refit max rounds must be between 1 and 10.");
+    const refitOmittedIndices = draft.refitOmittedIndices
+      .split(",")
+      .map((value) => Number(value.trim()))
+      .filter((value) => Number.isFinite(value));
+    if (refitOmittedIndices.some((value) => !Number.isInteger(value) || value < 1)) {
+      setFormError("Omitted point indices must be positive whole numbers.");
       return;
     }
     setFormError(null);
     setApplied({
       confidence_level: confidencePercent / 100,
       alpha,
-      refit_omitting_flagged: draft.refitOmittingFlagged,
-      refit_max_rounds: refitMaxRounds,
+      ...(refitOmittedIndices.length > 0
+        ? { refit_omitted_indices: refitOmittedIndices }
+        : {}),
     });
   };
 
@@ -122,27 +120,14 @@ export default function MultipleLinearRegressionPanel({
           />
         </div>
         <div>
-          <label htmlFor="mlr-refit-omitted">Refit omitting flagged points</label>
+          <label htmlFor="mlr-refit-omitted">Points to omit (comma-separated indices, optional)</label>
           <input
             id="mlr-refit-omitted"
-            type="checkbox"
-            checked={draft.refitOmittingFlagged}
+            type="text"
+            placeholder="e.g. 3, 7"
+            value={draft.refitOmittedIndices}
             onChange={(event) =>
-              setDraft({ ...draft, refitOmittingFlagged: event.target.checked })
-            }
-          />
-        </div>
-        <div>
-          <label htmlFor="mlr-refit-rounds">Refit max rounds</label>
-          <input
-            id="mlr-refit-rounds"
-            type="number"
-            min="1"
-            max="10"
-            step="1"
-            value={draft.refitMaxRounds}
-            onChange={(event) =>
-              setDraft({ ...draft, refitMaxRounds: event.target.value })
+              setDraft({ ...draft, refitOmittedIndices: event.target.value })
             }
           />
         </div>

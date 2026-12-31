@@ -294,85 +294,50 @@ def test_p_values_bounded(values: list[float]) -> None:
         assert 0.0 <= r.regression.r_squared <= 1.0
 
 
-def test_simple_linear_regression_refit_omitting_flagged() -> None:
+def test_simple_linear_regression_refit_selected_point() -> None:
     pairs = [(float(x), 2.0 * x + 1.0) for x in range(1, 11)] + [(5.0, 100.0)]
-    r = yr(pairs, refit_omitting_flagged=True)
-    assert r.refit_omitted_indices
+    baseline = yr(pairs)
+    flagged = [
+        index
+        for index, point in enumerate(baseline.influence.points, start=1)
+        if (
+            point.standardized_residual_flagged
+            or point.cooks_distance_flagged
+            or point.leverage_flagged
+        )
+    ]
+    assert flagged
+    r = yr(pairs, refit_omitted_indices=flagged)
+    assert r.refit_omitted_indices == sorted(flagged)
     assert r.refit_regression is not None
     assert r.refit_regression.available
     assert any("Refit omitting flagged points" in n for n in r.notes)
 
 
-def test_simple_linear_regression_refit_no_flagged_points_note() -> None:
+def test_simple_linear_regression_refit_requires_selected_points() -> None:
     pairs = [(float(x), 2.0 * x + 1.0) for x in range(1, 6)]
-    r = yr(pairs, refit_omitting_flagged=True)
+    r = yr(pairs)
     assert r.refit_regression is None
-    assert any("No points are flagged; refit omitted." in n for n in r.notes)
+    assert r.refit_omitted_indices == []
 
 
 def test_simple_linear_regression_refit_unavailable_influence_note() -> None:
     pairs = [(1.0, 2.0), (2.0, 4.0)]
-    r = yr(pairs, refit_omitting_flagged=True)
+    r = yr(pairs, refit_omitted_indices=[1])
     assert any(
         "Refit not possible: influence diagnostics are unavailable." in n
         for n in r.notes
     )
 
 
-def test_simple_linear_regression_refit_iterative_multi_round(monkeypatch) -> None:
-    from app.stats import simple_linear_regression as slr
-    from app.stats.simple_linear_regression_models import (
-        InfluenceDiagnostics,
-        InfluencePoint,
-    )
-
-    calls = {"n": 0}
-
-    def fake(fit, xs, reg_note):
-        calls["n"] += 1
-        n = len(xs) if xs is not None else 0
-        pts = [InfluencePoint(leverage=0.1) for _ in range(n)]
-        if calls["n"] <= 2:
-            if n > 0:
-                pts[-1] = InfluencePoint(leverage=0.1, leverage_flagged=True)
-        return InfluenceDiagnostics(
-            available=True,
-            points=pts,
-            standardized_residual_threshold=2.0,
-            cooks_distance_threshold=1.0,
-            leverage_threshold=0.5,
-        )
-
-    monkeypatch.setattr(slr, "compute_influence_diagnostics", fake)
-    pairs = [(float(x), 2.0 * x + 1.0) for x in range(1, 7)]
-    r = yr(pairs, refit_omitting_flagged=True, refit_max_rounds=5)
-    assert any("Refit completed in 2 round(s)." in n for n in r.notes)
-
-
-def test_simple_linear_regression_refit_round_cap_exhaustion(monkeypatch) -> None:
-    from app.stats import simple_linear_regression as slr
-    from app.stats.simple_linear_regression_models import (
-        InfluenceDiagnostics,
-        InfluencePoint,
-    )
-
-    def fake(fit, xs, reg_note):
-        n = len(xs) if xs is not None else 0
-        pts = [InfluencePoint(leverage=0.1) for _ in range(n)]
-        if n > 0:
-            pts[-1] = InfluencePoint(leverage=0.1, leverage_flagged=True)
-        return InfluenceDiagnostics(
-            available=True,
-            points=pts,
-            standardized_residual_threshold=2.0,
-            cooks_distance_threshold=1.0,
-            leverage_threshold=0.5,
-        )
-
-    monkeypatch.setattr(slr, "compute_influence_diagnostics", fake)
-    pairs = [(float(x), 2.0 * x + 1.0) for x in range(1, 7)]
-    r = yr(pairs, refit_omitting_flagged=True, refit_max_rounds=2)
+def test_simple_linear_regression_refit_too_few_points_note() -> None:
+    pairs = [(float(x), 2.0 * x + 1.0) for x in range(1, 6)]
+    r = yr(pairs, refit_omitted_indices=[1, 2, 3])
+    assert r.refit_regression is None
     assert any(
-        "Refit stopped after reaching the round cap of 2." in n
+        "Refit not possible: fewer than three points remain" in n
         for n in r.notes
     )
+
+
+

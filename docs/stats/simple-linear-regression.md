@@ -70,11 +70,8 @@ golden fixture also checks the residual order and Q-Q coordinates, and the
 threshold flags on an outlier example against the same base R functions.
 ## Refit omitting flagged points
 
-When `refit_omitting_flagged` is true, points flagged by any of the three
-influence rules (standardized residual, Cook's distance, leverage) are omitted
-and the regression is refit. Refit repeats up to `refit_max_rounds` (default 5,
-capped at 10) rounds, stopping early when no points remain flagged. The result
-stores `refit_omitted_indices`, `refit_regression`, and `refit_influence` for
-each Y column, plus notes describing the omitted points and the round count.
-If no points are flagged, a "No points are flagged; refit omitted." note is
-added and no refit result is stored.
+When `refit_omitted_indices` is non-empty, the listed 1-based point indices
+are omitted and the regression is refit once. The result stores
+`refit_omitted_indices`, `refit_regression`, and `refit_influence` for each Y
+column, plus notes describing the omitted points. A warning note is added when
+many points are flagged by the influence diagnostics.
