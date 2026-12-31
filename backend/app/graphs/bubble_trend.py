@@ -15,6 +15,7 @@ from app.graphs.bubble_models import (
     BubbleTrendInfluencePoint,
     BubbleTrendLineResult,
     BubbleTrendRefitComparison,
+    BubbleTrendRefitStats,
 )
 from app.graphs.common import format_number, rgba, serialize_figure, style_layout
 from app.graphs.models import FigurePayload, GraphStyle
@@ -461,14 +462,18 @@ def add_bubble_trend_lines(
                             BubbleTrendRefitComparison(
                                 label=result.label,
                                 omitted_indices=list(outcome.omitted_indices),
-                                original_slope=result.slope,
-                                original_intercept=result.intercept,
-                                original_r_squared=result.r_squared,
-                                original_point_count=result.point_count,
-                                refit_slope=outcome.result.slope,
-                                refit_intercept=outcome.result.intercept,
-                                refit_r_squared=outcome.result.r_squared,
-                                refit_point_count=outcome.result.point_count,
+                                original=BubbleTrendRefitStats(
+                                    slope=result.slope,
+                                    intercept=result.intercept,
+                                    r_squared=result.r_squared,
+                                    point_count=result.point_count,
+                                ),
+                                refit=BubbleTrendRefitStats(
+                                    slope=outcome.result.slope,
+                                    intercept=outcome.result.intercept,
+                                    r_squared=outcome.result.r_squared,
+                                    point_count=outcome.result.point_count,
+                                ),
                             )
                         )
                 else:
@@ -550,14 +555,18 @@ def add_bubble_trend_lines(
                                     BubbleTrendRefitComparison(
                                         label=category,
                                         omitted_indices=list(outcome.omitted_indices),
-                                        original_slope=result.slope,
-                                        original_intercept=result.intercept,
-                                        original_r_squared=result.r_squared,
-                                        original_point_count=result.point_count,
-                                        refit_slope=outcome.result.slope,
-                                        refit_intercept=outcome.result.intercept,
-                                        refit_r_squared=outcome.result.r_squared,
-                                        refit_point_count=outcome.result.point_count,
+                                        original=BubbleTrendRefitStats(
+                                            slope=result.slope,
+                                            intercept=result.intercept,
+                                            r_squared=result.r_squared,
+                                            point_count=result.point_count,
+                                        ),
+                                        refit=BubbleTrendRefitStats(
+                                            slope=outcome.result.slope,
+                                            intercept=outcome.result.intercept,
+                                            r_squared=outcome.result.r_squared,
+                                            point_count=outcome.result.point_count,
+                                        ),
                                     )
                                 )
                         else:

@@ -1733,14 +1733,14 @@ function BubbleGraphPanelContent({
                         <tr key={index}>
                           <td>{comparison.label}</td>
                           <td>{comparison.omitted_indices.join(", ") || "—"}</td>
-                          <td>{comparison.original_slope?.toFixed(4) ?? "—"}</td>
-                          <td>{comparison.refit_slope?.toFixed(4) ?? "—"}</td>
-                          <td>{comparison.original_intercept?.toFixed(4) ?? "—"}</td>
-                          <td>{comparison.refit_intercept?.toFixed(4) ?? "—"}</td>
-                          <td>{comparison.original_r_squared?.toFixed(4) ?? "—"}</td>
-                          <td>{comparison.refit_r_squared?.toFixed(4) ?? "—"}</td>
-                          <td>{comparison.original_point_count}</td>
-                          <td>{comparison.refit_point_count}</td>
+                          <td>{comparison.original.slope?.toFixed(4) ?? "—"}</td>
+                          <td>{comparison.refit.slope?.toFixed(4) ?? "—"}</td>
+                          <td>{comparison.original.intercept?.toFixed(4) ?? "—"}</td>
+                          <td>{comparison.refit.intercept?.toFixed(4) ?? "—"}</td>
+                          <td>{comparison.original.r_squared?.toFixed(4) ?? "—"}</td>
+                          <td>{comparison.refit.r_squared?.toFixed(4) ?? "—"}</td>
+                          <td>{comparison.original.point_count}</td>
+                          <td>{comparison.refit.point_count}</td>
                         </tr>
                       ))}
                     </tbody>

@@ -1383,7 +1383,7 @@ def test_bubble_graph_trend_line_refit_omitting_flagged() -> None:
     assert any("flagged omitted" in label for label in labels)
     assert len(result.trend_line_refit_comparisons) == 1
     comparison = result.trend_line_refit_comparisons[0]
-    assert comparison.refit_point_count < comparison.original_point_count
+    assert comparison.refit.point_count < comparison.original.point_count
     assert any(
         "Refit omitting flagged points" in note
         for trend in result.trend_line_results
