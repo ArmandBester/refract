@@ -121,6 +121,13 @@ def test_bubble_trend_weighted_outlier_matches_r_golden() -> None:
         rtol=1e-9,
         atol=1e-12,
     )
+    assert_close(
+        trend.influence.leverage_threshold,
+        float(expected_influence["leverage_threshold"]),
+        label="influence.leverage_threshold",
+        rtol=1e-9,
+        atol=1e-12,
+    )
     assert len(trend.influence.points) == len(expected_influence["points"])
     for actual_point, expected_point in zip(
         trend.influence.points, expected_influence["points"], strict=True
@@ -150,6 +157,7 @@ def test_bubble_trend_weighted_outlier_matches_r_golden() -> None:
             expected_point["standardized_residual_flagged"]
         )
         assert actual_point.cooks_distance_flagged == bool(expected_point["cooks_distance_flagged"])
+        assert actual_point.leverage_flagged == bool(expected_point["leverage_flagged"])
 
     xs = [float(row[0]) for row in rows]
     influence_plot = result.influence_plot

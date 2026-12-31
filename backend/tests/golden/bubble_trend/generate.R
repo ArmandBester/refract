@@ -107,14 +107,16 @@ if (length(p_band_xs) == length(points_x)) {
 cooks_threshold <- qf(0.5, 2, n - 2)
 std_flags <- abs(rstandard(fit)) > 2
 cook_flags <- unname(influence.measures(fit)$is.inf[, "cook.d"])
+hat_flags <- unname(influence.measures(fit)$is.inf[, "hat"])
 influence_json <- sprintf(
-  '{\n    "available": true,\n    "standardized_residual_threshold": 2,\n    "cooks_distance_threshold": %.17g,\n    "points": [%s]\n  }',
+  '{\n    "available": true,\n    "standardized_residual_threshold": 2,\n    "cooks_distance_threshold": %.17g,\n    "leverage_threshold": %.17g,\n    "points": [%s]\n  }',
   cooks_threshold,
+  3 * 2 / n,
   paste(
     sprintf(
-      '{\"standardized_residual\": %.17g, \"leverage\": %.17g, \"cooks_distance\": %.17g, \"standardized_residual_flagged\": %s, \"cooks_distance_flagged\": %s}',
+      '{\"standardized_residual\": %.17g, \"leverage\": %.17g, \"cooks_distance\": %.17g, \"standardized_residual_flagged\": %s, \"cooks_distance_flagged\": %s, \"leverage_flagged\": %s}',
       rstandard(fit), hatvalues(fit), cooks.distance(fit),
-      tolower(as.character(std_flags)), tolower(as.character(cook_flags))
+      tolower(as.character(std_flags)), tolower(as.character(cook_flags)), tolower(as.character(hat_flags))
     ),
     collapse = ", "
   )

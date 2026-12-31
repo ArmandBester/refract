@@ -99,6 +99,7 @@ for (g in unique(rows$Group)) {
   cooks_threshold <- qf(0.5, 2, residual_degrees_of_freedom)
   std_flags <- abs(rstandard(fit)) > 2
   cook_flags <- unname(influence.measures(fit)$is.inf[, "cook.d"])
+hat_flags <- unname(influence.measures(fit)$is.inf[, "hat"])
 
   influence_points <- paste(
     vapply(seq_along(x), function(i) {

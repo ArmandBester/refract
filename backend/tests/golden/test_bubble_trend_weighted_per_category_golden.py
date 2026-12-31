@@ -78,6 +78,7 @@ def test_bubble_trend_weighted_per_category_matches_r_golden() -> None:
             assert_close(actual_point.cooks_distance, float(expected_point["cooks_distance"]), label=f"{trend.label}.cook", rtol=1e-9, atol=1e-12)
             assert actual_point.standardized_residual_flagged == bool(expected_point["standardized_residual_flagged"])
             assert actual_point.cooks_distance_flagged == bool(expected_point["cooks_distance_flagged"])
+            assert actual_point.leverage_flagged == bool(expected_point["leverage_flagged"])
 
     influence_plot = result.influence_plot
     assert influence_plot is not None

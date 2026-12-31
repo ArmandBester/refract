@@ -149,7 +149,11 @@ def linear_trend_line(
     influence_points: list[BubbleTrendInfluencePoint] = []
     standardized_flagged: list[int] = []
     cooks_flagged: list[int] = []
+    leverage_flagged: list[int] = []
     cooks_threshold_value: float | None = None
+    leverage_threshold_value: float | None = (
+        3.0 * 2.0 / count if degrees_of_freedom >= 1 and count > 0 else None
+    )
     if degrees_of_freedom >= 1:
         cooks_threshold_value = float(stats.f.ppf(0.5, 2, degrees_of_freedom))
     for index, (x_value, residual_value) in enumerate(
@@ -175,10 +179,15 @@ def linear_trend_line(
             and cooks_threshold_value is not None
             and cooks > cooks_threshold_value
         )
+        leverage_is_flagged = (
+            leverage_threshold_value is not None and h_value > leverage_threshold_value
+        )
         if standardized_is_flagged:
             standardized_flagged.append(index)
         if cooks_is_flagged:
             cooks_flagged.append(index)
+        if leverage_is_flagged:
+            leverage_flagged.append(index)
         influence_points.append(
             BubbleTrendInfluencePoint(
                 standardized_residual=standardized,
@@ -186,6 +195,7 @@ def linear_trend_line(
                 cooks_distance=cooks,
                 standardized_residual_flagged=standardized_is_flagged,
                 cooks_distance_flagged=cooks_is_flagged,
+                leverage_flagged=leverage_is_flagged,
             )
         )
     influence_available = degrees_of_freedom >= 1
@@ -210,9 +220,12 @@ def linear_trend_line(
         note_parts.append(
             "Pairs are flagged when |standardized residual| > "
             + format(standardized_residual_threshold, "g")
-            + " or Cook's distance > "
+            + ", Cook's distance > "
             + threshold_text
-            + " (Cook's threshold = F(0.5; 2, n - 2) from R influence.measures)."
+            + ", or leverage > "
+            + format(leverage_threshold_value, "g")
+            + " (Cook's threshold = F(0.5; 2, n - 2); "
+            + "leverage threshold = 3 * p / n from R influence.measures)."
         )
         flagged_parts: list[str] = []
         if standardized_flagged:
@@ -222,6 +235,10 @@ def linear_trend_line(
         if cooks_flagged:
             flagged_parts.append(
                 "Cook's distance: " + ", ".join(str(index) for index in cooks_flagged)
+            )
+        if leverage_flagged:
+            flagged_parts.append(
+                "leverage: " + ", ".join(str(index) for index in leverage_flagged)
             )
         if flagged_parts:
             note_parts.append("Flagged pairs: " + "; ".join(flagged_parts) + ".")
@@ -234,6 +251,7 @@ def linear_trend_line(
             standardized_residual_threshold if degrees_of_freedom >= 1 else None
         ),
         cooks_distance_threshold=cooks_threshold_value,
+        leverage_threshold=leverage_threshold_value,
         note=" ".join(note_parts) if note_parts else None,
     )
 
