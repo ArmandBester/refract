@@ -18,10 +18,11 @@ This analysis is available for XY tables. It pairs one X column with every Y col
   Standardized residuals and Cook's distance are undefined when residual standard
   error is zero or leverage is 1; the result gives a note in those cases.
 - Influence thresholds and flags: a pair is flagged when |standardized residual|
-  exceeds 2 (a common textbook screening rule) or Cook's distance exceeds
-  `F(0.5; 2, n - 2)`. The Cook's distance rule matches base R
-  `influence.measures`, which flags `pf(cook.d, 2, n - 2) > 0.5`. The thresholds
-  are echoed in the result. Each point has flags for both statistics, and the
+  exceeds 2 (a common textbook screening rule), Cook's distance exceeds
+  `F(0.5; 2, n - 2)`, or leverage exceeds `3 * 2 / n`. The Cook's distance and
+  leverage rules match base R `influence.measures`, which flags
+  `pf(cook.d, 2, n - 2) > 0.5` and `hat > 3 * 2 / n`. The thresholds are
+  echoed in the result. Each point has flags for all three statistics, and the
   note states the thresholds and lists flagged pair numbers (or states that no
   pair is flagged).
 - Assumption checks use the explicit `alpha` option (default 0.05), which is echoed in results.

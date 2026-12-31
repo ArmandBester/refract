@@ -3943,9 +3943,11 @@ export interface SimpleLinearRegressionResult {
         cooks_distance: number | null;
         standardized_residual_flagged: boolean;
         cooks_distance_flagged: boolean;
+        leverage_flagged: boolean;
       }[];
       standardized_residual_threshold: number | null;
       cooks_distance_threshold: number | null;
+      leverage_threshold: number | null;
       note?: string | null;
     };
     residual_points: SimpleLinearResidualPoint[];

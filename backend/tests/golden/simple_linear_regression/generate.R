@@ -134,21 +134,26 @@ residual_guides <- json_residual_guides(rstandard(fit))
 # Outlier and influence diagnostics.
 # Cook's distance threshold from base R influence.measures (k = 2 coefficients).
 cooks_threshold <- qf(0.5, 2, n - 2)
+leverage_threshold <- 3 * 2 / n
 std_flags <- abs(rstandard(fit)) > 2
 cook_flags <- unname(influence.measures(fit)$is.inf[, "cook.d"])
+leverage_flags <- unname(influence.measures(fit)$is.inf[, "hat"])
 influence_json <- sprintf(
   '{
           "available": true,
           "standardized_residual_threshold": 2,
           "cooks_distance_threshold": %.17g,
+          "leverage_threshold": %.17g,
           "points": [%s]
         }',
   cooks_threshold,
+  leverage_threshold,
   paste(
     sprintf(
-      '{"standardized_residual": %.17g, "leverage": %.17g, "cooks_distance": %.17g, "standardized_residual_flagged": %s, "cooks_distance_flagged": %s}',
+      '{"standardized_residual": %.17g, "leverage": %.17g, "cooks_distance": %.17g, "standardized_residual_flagged": %s, "cooks_distance_flagged": %s, "leverage_flagged": %s}',
       rstandard(fit), hatvalues(fit), cooks.distance(fit),
-      tolower(as.character(std_flags)), tolower(as.character(cook_flags))
+      tolower(as.character(std_flags)), tolower(as.character(cook_flags)),
+      tolower(as.character(leverage_flags))
     ),
     collapse = ", "
   )
@@ -162,11 +167,16 @@ outlier_measures <- influence.measures(outlier_fit)
 outlier_flags_json <- sprintf(
   '{
           "standardized_residual_flagged": [%s],
-          "cooks_distance_flagged": [%s]
+          "cooks_distance_flagged": [%s],
+          "leverage_flagged": [%s]
         }',
   paste(tolower(as.character(abs(rstandard(outlier_fit)) > 2)), collapse = ", "),
   paste(
     tolower(as.character(unname(outlier_measures$is.inf[, "cook.d"]))),
+    collapse = ", "
+  ),
+  paste(
+    tolower(as.character(unname(outlier_measures$is.inf[, "hat"]))),
     collapse = ", "
   )
 )

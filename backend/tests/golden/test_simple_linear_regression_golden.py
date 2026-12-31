@@ -219,6 +219,11 @@ def test_simple_linear_regression_golden() -> None:
                 want_influence["cooks_distance_threshold"],
                 label="cooks_distance_threshold",
             )
+            _assert_close(
+                influence.leverage_threshold,
+                want_influence["leverage_threshold"],
+                label="leverage_threshold",
+            )
             assert len(influence.points) == len(want_influence["points"])
             for point, want_point in zip(influence.points, want_influence["points"], strict=False):
                 _assert_close(
@@ -239,6 +244,7 @@ def test_simple_linear_regression_golden() -> None:
                 assert point.cooks_distance_flagged is want_point["cooks_distance_flagged"], (
                     "cooks_distance_flagged"
                 )
+                assert point.leverage_flagged is want_point["leverage_flagged"], "leverage_flagged"
             want_residual_points = want["residual_points"]
             assert len(got.residual_points) == len(want_residual_points)
             for residual_point, want_residual in zip(
@@ -278,6 +284,9 @@ def test_simple_linear_regression_golden() -> None:
         ] == want_outlier["standardized_residual_flagged"]
         assert [point.cooks_distance_flagged for point in outlier_influence.points] == want_outlier[
             "cooks_distance_flagged"
+        ]
+        assert [point.leverage_flagged for point in outlier_influence.points] == want_outlier[
+            "leverage_flagged"
         ]
 
 
