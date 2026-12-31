@@ -51,6 +51,7 @@ def linear_trend_line(
     y_log: bool,
     font_size: float,
     confidence_level: float = 0.95,
+    standardized_residual_threshold: float = 2.0,
     label: str = "all",
     weights: list[float] | None = None,
 ) -> tuple[
@@ -166,7 +167,9 @@ def linear_trend_line(
             cooks = standardized * standardized * h_value / (2.0 * (1.0 - h_value))
         elif h_value >= 1.0:
             unit_leverage = True
-        standardized_is_flagged = standardized is not None and abs(standardized) > 2.0
+        standardized_is_flagged = (
+            standardized is not None and abs(standardized) > standardized_residual_threshold
+        )
         cooks_is_flagged = (
             cooks is not None
             and cooks_threshold_value is not None
@@ -205,7 +208,9 @@ def linear_trend_line(
             f"{cooks_threshold_value:.4g}" if cooks_threshold_value is not None else "undefined"
         )
         note_parts.append(
-            "Pairs are flagged when |standardized residual| > 2 or Cook's distance > "
+            "Pairs are flagged when |standardized residual| > "
+            + format(standardized_residual_threshold, "g")
+            + " or Cook's distance > "
             + threshold_text
             + " (Cook's threshold = F(0.5; 2, n - 2) from R influence.measures)."
         )
@@ -225,7 +230,9 @@ def linear_trend_line(
     influence_diagnostics = BubbleTrendInfluenceDiagnostics(
         available=influence_available,
         points=influence_points if degrees_of_freedom >= 1 else [],
-        standardized_residual_threshold=2.0 if degrees_of_freedom >= 1 else None,
+        standardized_residual_threshold=(
+            standardized_residual_threshold if degrees_of_freedom >= 1 else None
+        ),
         cooks_distance_threshold=cooks_threshold_value,
         note=" ".join(note_parts) if note_parts else None,
     )
@@ -384,6 +391,7 @@ def add_bubble_trend_lines(
             y_log=y_log,
             font_size=style.font_size,
             confidence_level=params.trend_line_confidence_level,
+            standardized_residual_threshold=params.trend_line_standardized_residual_threshold,
             label="all",
             weights=weights,
         )
@@ -422,6 +430,7 @@ def add_bubble_trend_lines(
                     y_log=y_log,
                     font_size=style.font_size,
                     confidence_level=params.trend_line_confidence_level,
+                    standardized_residual_threshold=params.trend_line_standardized_residual_threshold,
                     label=category,
                     weights=category_weights,
                 )
@@ -532,8 +541,18 @@ def _build_bubble_trend_influence_plot(
                 col=1,
             )
 
-    figure.add_hline(y=2.0, row=1, col=1, line_dash="dash", line_color="#b23a48", line_width=1.0)
-    figure.add_hline(y=-2.0, row=1, col=1, line_dash="dash", line_color="#b23a48", line_width=1.0)
+    std_threshold: float | None = None
+    for _label, _trend_xs, influence, _color in available:
+        if influence.standardized_residual_threshold is not None:
+            std_threshold = influence.standardized_residual_threshold
+            break
+    if std_threshold is not None:
+        figure.add_hline(
+            y=std_threshold, row=1, col=1, line_dash="dash", line_color="#b23a48", line_width=1.0
+        )
+        figure.add_hline(
+            y=-std_threshold, row=1, col=1, line_dash="dash", line_color="#b23a48", line_width=1.0
+        )
     figure.add_hline(y=0.0, row=1, col=1, line_dash="dash", line_color="#6b7280", line_width=1.0)
 
     seen_thresholds: set[float] = set()

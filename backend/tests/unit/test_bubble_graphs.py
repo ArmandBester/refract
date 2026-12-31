@@ -1321,3 +1321,41 @@ def test_bubble_graph_trend_influence_threshold_flagging() -> None:
         point.standardized_residual_flagged or point.cooks_distance_flagged
         for point in trend.influence.points
     )
+
+
+def test_bubble_graph_trend_influence_residual_threshold_echoed() -> None:
+    xs = [1.0, 2.0, 2.5, 4.0, 5.5, 7.0]
+    ys = [2.1, 3.9, 4.2, 6.8, 8.1, 10.5]
+    rows = [[str(x), str(y)] for x, y in zip(xs, ys, strict=True)]
+    result = compute_bubble_graph(
+        _input(rows=rows),
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            trend_line="linear",
+            trend_line_standardized_residual_threshold=3.0,
+        ),
+    )
+    trend = result.trend_line_results[0]
+    assert trend.influence.standardized_residual_threshold == 3.0
+    assert "> 3" in (trend.influence.note or "")
+
+
+def test_bubble_graph_trend_influence_plot_residual_threshold_lines() -> None:
+    xs = [1.0, 2.0, 2.5, 4.0, 5.5, 7.0]
+    ys = [2.1, 3.9, 4.2, 6.8, 8.1, 10.5]
+    rows = [[str(x), str(y)] for x, y in zip(xs, ys, strict=True)]
+    result = compute_bubble_graph(
+        _input(rows=rows),
+        BubbleGraphParams(
+            x_column=0,
+            y_column=1,
+            trend_line="linear",
+            trend_line_standardized_residual_threshold=3.0,
+        ),
+    )
+    plot = result.influence_plot
+    assert plot is not None
+    y_values = [shape.get("y0") for shape in plot.layout["shapes"]]
+    assert 3.0 in y_values
+    assert -3.0 in y_values
