@@ -550,9 +550,10 @@ def _build_bubble_trend_influence_plot(
                 line_width=1.0,
             )
 
-    figure.update_xaxes(title_text="X")
+    xaxis_kwargs: dict[str, Any] = {"title_text": "X"}
     if x_log:
-        figure.update_xaxes(type="log")
+        xaxis_kwargs["type"] = "log"
+    figure.update_xaxes(**xaxis_kwargs)
     figure.update_yaxes(title_text="Standardized residual", row=1, col=1)
     figure.update_yaxes(title_text="Cook's distance", row=2, col=1)
 
