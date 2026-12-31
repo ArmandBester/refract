@@ -45,16 +45,21 @@ export default function SimpleLinearRegressionPanel({
     queryFn: () => computeSimpleLinearRegression(tableId, applied),
   });
 
-  const flaggedPointIndices =
-    resultQuery.data?.y_results[0]?.influence.points
-      .map((point, index) =>
-        point.standardized_residual_flagged ||
-        point.cooks_distance_flagged ||
-        point.leverage_flagged
-          ? index + 1
-          : null,
-      )
-      .filter((value): value is number => value !== null) ?? [];
+  const flaggedPointIndices = Array.from(
+    new Set(
+      (resultQuery.data?.y_results ?? []).flatMap((result) =>
+        result.influence.points.map((point, index) =>
+          point.standardized_residual_flagged ||
+          point.cooks_distance_flagged ||
+          point.leverage_flagged
+            ? index + 1
+            : null,
+        ),
+      ),
+    ),
+  )
+    .filter((value): value is number => value !== null)
+    .sort((a, b) => a - b);
   const applyParams = (event: FormEvent) => {
     event.preventDefault();
     const confidencePercent = Number(draft.confidencePercent);
