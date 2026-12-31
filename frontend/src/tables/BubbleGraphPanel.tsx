@@ -1734,6 +1734,7 @@ function BubbleGraphPanelContent({
               <PlotlyChart figure={data.influence_plot} />
               <GraphExportControls
                 tableId={tableId}
+                figure="influence_plot"
                 onExport={(params) =>
                   exportBubbleInfluenceGraph(tableId, data.params, params)
                 }

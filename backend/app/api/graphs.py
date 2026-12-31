@@ -208,9 +208,12 @@ def get_graph_export_defaults(
     table_id: int,
     current_user: CurrentUser,
     db: DbDep,
+    figure: str = "bubble",
 ) -> GraphExportDefaultsResult:
     table = get_owned_table(current_user, db, table_id)
-    return graph_service.get_graph_export_defaults(table)
+    if figure not in {"bubble", "influence_plot"}:
+        raise GraphInputError("Unknown export figure.")
+    return graph_service.get_graph_export_defaults(table, figure)
 
 
 @router.put(
@@ -222,9 +225,12 @@ def save_graph_export_defaults(
     payload: GraphExportParams,
     current_user: CurrentUser,
     db: DbDep,
+    figure: str = "bubble",
 ) -> GraphExportDefaultsResult:
     table = get_owned_table(current_user, db, table_id)
-    return graph_service.save_graph_export_defaults(db, table, payload)
+    if figure not in {"bubble", "influence_plot"}:
+        raise GraphInputError("Unknown export figure.")
+    return graph_service.save_graph_export_defaults(db, table, payload, figure)
 
 
 @router.delete(
@@ -235,9 +241,12 @@ def clear_graph_export_defaults(
     table_id: int,
     current_user: CurrentUser,
     db: DbDep,
+    figure: str = "bubble",
 ) -> GraphExportDefaultsResult:
     table = get_owned_table(current_user, db, table_id)
-    return graph_service.clear_graph_export_defaults(db, table)
+    if figure not in {"bubble", "influence_plot"}:
+        raise GraphInputError("Unknown export figure.")
+    return graph_service.clear_graph_export_defaults(db, table, figure)
 
 
 @router.get(

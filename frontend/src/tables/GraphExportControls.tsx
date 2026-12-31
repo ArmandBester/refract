@@ -20,11 +20,13 @@ import {
 
 interface GraphExportControlsProps {
   tableId: number;
+  figure?: "bubble" | "influence_plot";
   onExport: (params: GraphExportParams) => Promise<GraphExportFile>;
 }
 
 export default function GraphExportControls({
   tableId,
+  figure = "bubble",
   onExport,
 }: GraphExportControlsProps) {
   const queryClient = useQueryClient();
@@ -35,11 +37,11 @@ export default function GraphExportControls({
   );
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const queryKey = ["graph-export-defaults", tableId] as const;
+  const queryKey = ["graph-export-defaults", tableId, figure] as const;
 
   const defaultsQuery = useQuery({
     queryKey,
-    queryFn: () => getGraphExportDefaults(tableId),
+    queryFn: () => getGraphExportDefaults(tableId, figure),
   });
 
   useEffect(() => {
@@ -87,7 +89,7 @@ export default function GraphExportControls({
     setNotice(null);
     setPending("save");
     try {
-      const result = await saveGraphExportDefaults(tableId, parsed.params);
+      const result = await saveGraphExportDefaults(tableId, parsed.params, figure);
       queryClient.setQueryData(queryKey, result);
       setDraft(exportToDraft(result.params));
       setNotice("Export defaults saved for this table.");
@@ -103,7 +105,7 @@ export default function GraphExportControls({
     setNotice(null);
     setPending("reset");
     try {
-      const result = await clearGraphExportDefaults(tableId);
+      const result = await clearGraphExportDefaults(tableId, figure);
       queryClient.setQueryData(queryKey, result);
       setDraft(exportToDraft(result.params));
       setNotice("Custom export defaults cleared; built-in defaults restored.");

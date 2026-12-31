@@ -3545,18 +3545,20 @@ export function exportAnalysisTable(
 
 export function getGraphExportDefaults(
   tableId: number | string,
+  figure: "bubble" | "influence_plot" = "bubble",
 ): Promise<GraphExportDefaultsResult> {
   return apiFetch<GraphExportDefaultsResult>(
-    `/api/tables/${tableId}/graphs/export-defaults`,
+    `/api/tables/${tableId}/graphs/export-defaults?figure=${figure}`,
   );
 }
 
 export function saveGraphExportDefaults(
   tableId: number | string,
   params: GraphExportParams,
+  figure: "bubble" | "influence_plot" = "bubble",
 ): Promise<GraphExportDefaultsResult> {
   return apiFetch<GraphExportDefaultsResult>(
-    `/api/tables/${tableId}/graphs/export-defaults`,
+    `/api/tables/${tableId}/graphs/export-defaults?figure=${figure}`,
     {
       method: "PUT",
       body: JSON.stringify(params),
@@ -3566,9 +3568,10 @@ export function saveGraphExportDefaults(
 
 export function clearGraphExportDefaults(
   tableId: number | string,
+  figure: "bubble" | "influence_plot" = "bubble",
 ): Promise<GraphExportDefaultsResult> {
   return apiFetch<GraphExportDefaultsResult>(
-    `/api/tables/${tableId}/graphs/export-defaults`,
+    `/api/tables/${tableId}/graphs/export-defaults?figure=${figure}`,
     { method: "DELETE" },
   );
 }

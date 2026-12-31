@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
@@ -231,17 +233,34 @@ def export_grouped_graph_table(
     )
 
 
-def _stored_export_defaults(table: DataTable) -> GraphExportParams | None:
-    if table.graph_export_defaults is None:
+def _export_defaults_storage(table: DataTable) -> dict[str, Any]:
+    raw = table.graph_export_defaults
+    if not isinstance(raw, dict):
+        return {}
+    # Backward-compatible storage: an older row may store one params object
+    # directly instead of a figure-keyed mapping.
+    if "format" in raw:
+        return {"bubble": raw}
+    return dict(raw)
+
+
+def _stored_export_defaults(
+    table: DataTable, figure: str = "bubble"
+) -> GraphExportParams | None:
+    storage = _export_defaults_storage(table)
+    stored = storage.get(figure)
+    if not isinstance(stored, dict):
         return None
     try:
-        return GraphExportParams.model_validate(table.graph_export_defaults)
+        return GraphExportParams.model_validate(stored)
     except ValidationError:
         return None
 
 
-def get_graph_export_defaults(table: DataTable) -> GraphExportDefaultsResult:
-    saved = _stored_export_defaults(table)
+def get_graph_export_defaults(
+    table: DataTable, figure: str = "bubble"
+) -> GraphExportDefaultsResult:
+    saved = _stored_export_defaults(table, figure)
     if saved is not None:
         return GraphExportDefaultsResult(table_id=table.id, params=saved, saved=True)
     return GraphExportDefaultsResult(
@@ -252,16 +271,22 @@ def get_graph_export_defaults(table: DataTable) -> GraphExportDefaultsResult:
 
 
 def save_graph_export_defaults(
-    db: Session, table: DataTable, params: GraphExportParams
+    db: Session, table: DataTable, params: GraphExportParams, figure: str = "bubble"
 ) -> GraphExportDefaultsResult:
-    table.graph_export_defaults = params.model_dump(mode="json")
+    storage = _export_defaults_storage(table)
+    storage[figure] = params.model_dump(mode="json")
+    table.graph_export_defaults = storage
     db.commit()
     db.refresh(table)
     return GraphExportDefaultsResult(table_id=table.id, params=params, saved=True)
 
 
-def clear_graph_export_defaults(db: Session, table: DataTable) -> GraphExportDefaultsResult:
-    table.graph_export_defaults = None
+def clear_graph_export_defaults(
+    db: Session, table: DataTable, figure: str = "bubble"
+) -> GraphExportDefaultsResult:
+    storage = _export_defaults_storage(table)
+    storage.pop(figure, None)
+    table.graph_export_defaults = storage if storage else None
     db.commit()
     db.refresh(table)
     return GraphExportDefaultsResult(
