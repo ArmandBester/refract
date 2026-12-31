@@ -20,6 +20,7 @@ from app.stats.simple_linear_regression_influence import (
 )
 from app.stats.simple_linear_regression_models import (
     CorrelationResult,
+    InfluenceDiagnostics,
     LackOfFitResult,
     PredictionResult,
     RegressionResult,
@@ -30,6 +31,100 @@ from app.stats.simple_linear_regression_models import (
     SimpleLinearRegressionResult,
     SimpleLinearRegressionYResult,
 )
+
+
+def _fit_slr_regression(
+    xs: np.ndarray,
+    ys: np.ndarray,
+    confidence: float,
+) -> tuple[RegressionResult, LinearFit | None, InfluenceDiagnostics, str | None]:
+    """Fit simple linear regression and influence diagnostics for given arrays."""
+    n = len(xs)
+    t_crit_cache: dict[int, float] = {}
+
+    def t_crit(df: int) -> float:
+        if df not in t_crit_cache:
+            t_crit_cache[df] = float(stats.t.ppf((1.0 + confidence) / 2.0, df))
+        return t_crit_cache[df]
+
+    reg_available = False
+    slope = None
+    intercept = None
+    slope_se = None
+    intercept_se = None
+    slope_t = None
+    slope_p = None
+    intercept_t = None
+    intercept_p = None
+    slope_lo = None
+    slope_hi = None
+    intercept_lo = None
+    intercept_hi = None
+    r_squared = None
+    adj_r_squared = None
+    residual_se = None
+    f_stat = None
+    f_p = None
+    rdf = None
+    reg_note = None
+    fit: LinearFit | None = None
+    if n >= 3 and float(xs.min()) < float(xs.max()):
+        fit = fit_linear(xs, ys)
+        slope = fit.slope
+        intercept = fit.intercept
+        rdf = fit.df
+        residual_var = fit.residual_var
+        residual_se = fit.residual_se
+        slope_se = math.sqrt(residual_var / fit.sxx)
+        intercept_se = math.sqrt(residual_var * (1.0 / n + fit.x_mean * fit.x_mean / fit.sxx))
+        if slope_se > 0:
+            slope_t = slope / slope_se
+            slope_p = float(2.0 * stats.t.sf(abs(slope_t), rdf))
+        if intercept_se > 0:
+            intercept_t = intercept / intercept_se
+            intercept_p = float(2.0 * stats.t.sf(abs(intercept_t), rdf))
+        tc = t_crit(rdf)
+        slope_lo = slope - tc * slope_se
+        slope_hi = slope + tc * slope_se
+        intercept_lo = intercept - tc * intercept_se
+        intercept_hi = intercept + tc * intercept_se
+        r_squared = max(0.0, 1.0 - fit.rss / fit.syy) if fit.syy > 0 else None
+        if r_squared is not None:
+            adj_r_squared = 1.0 - (1.0 - r_squared) * (n - 1) / (n - 2)
+        if residual_var > 0:
+            f_stat = (slope * slope * fit.sxx) / residual_var
+            f_p = float(stats.f.sf(f_stat, 1, rdf))
+        reg_available = True
+    elif n < 3:
+        reg_note = "At least three paired observations are required."
+    else:
+        reg_note = "X has zero variance; regression is undefined."
+
+    influence = compute_influence_diagnostics(fit, xs, reg_note)
+    reg = RegressionResult(
+        available=reg_available,
+        n=n,
+        slope=slope,
+        intercept=intercept,
+        slope_standard_error=slope_se,
+        intercept_standard_error=intercept_se,
+        slope_t=slope_t,
+        slope_p_value=slope_p,
+        intercept_t=intercept_t,
+        intercept_p_value=intercept_p,
+        slope_ci_lower=slope_lo,
+        slope_ci_upper=slope_hi,
+        intercept_ci_lower=intercept_lo,
+        intercept_ci_upper=intercept_hi,
+        r_squared=r_squared,
+        adjusted_r_squared=adj_r_squared,
+        residual_standard_error=residual_se,
+        f_statistic=f_stat,
+        f_p_value=f_p,
+        residual_degrees_of_freedom=rdf,
+        note=reg_note,
+    )
+    return reg, fit, influence, reg_note
 
 
 def compute_simple_linear_regression(
@@ -129,60 +224,27 @@ def compute_simple_linear_regression(
             corr_note = "At least three paired observations are required."
 
         # Regression.
-        reg_available = False
-        slope = None
-        intercept = None
-        slope_se = None
-        intercept_se = None
-        slope_t = None
-        slope_p = None
-        intercept_t = None
-        intercept_p = None
-        slope_lo = None
-        slope_hi = None
-        intercept_lo = None
-        intercept_hi = None
-        r_squared = None
-        adj_r_squared = None
-        residual_se = None
-        f_stat = None
-        f_p = None
-        rdf = None
-        reg_note = None
-        residuals_list: list[float] = []
-        fit: LinearFit | None = None
-        if n >= 3 and xs.min() < xs.max():
-            fit = fit_linear(xs, ys)
-            slope = fit.slope
-            intercept = fit.intercept
-            residuals_list = fit.residuals
-            rdf = fit.df
-            residual_var = fit.residual_var
-            residual_se = fit.residual_se
-            slope_se = math.sqrt(residual_var / fit.sxx)
-            intercept_se = math.sqrt(residual_var * (1.0 / n + fit.x_mean * fit.x_mean / fit.sxx))
-            if slope_se > 0:
-                slope_t = slope / slope_se
-                slope_p = float(2.0 * stats.t.sf(abs(slope_t), rdf))
-            if intercept_se > 0:
-                intercept_t = intercept / intercept_se
-                intercept_p = float(2.0 * stats.t.sf(abs(intercept_t), rdf))
-            tc = t_crit(rdf)
-            slope_lo = slope - tc * slope_se
-            slope_hi = slope + tc * slope_se
-            intercept_lo = intercept - tc * intercept_se
-            intercept_hi = intercept + tc * intercept_se
-            r_squared = max(0.0, 1.0 - fit.rss / fit.syy) if fit.syy > 0 else None
-            if r_squared is not None:
-                adj_r_squared = 1.0 - (1.0 - r_squared) * (n - 1) / (n - 2)
-            if residual_var > 0:
-                f_stat = (slope * slope * fit.sxx) / residual_var
-                f_p = float(stats.f.sf(f_stat, 1, rdf))
-            reg_available = True
-        elif n < 3:
-            reg_note = "At least three paired observations are required."
-        else:
-            reg_note = "X has zero variance; regression is undefined."
+        reg, fit, influence, reg_note = _fit_slr_regression(xs, ys, confidence)
+        reg_available = reg.available
+        slope = reg.slope
+        intercept = reg.intercept
+        slope_se = reg.slope_standard_error
+        intercept_se = reg.intercept_standard_error
+        slope_t = reg.slope_t
+        slope_p = reg.slope_p_value
+        intercept_t = reg.intercept_t
+        intercept_p = reg.intercept_p_value
+        slope_lo = reg.slope_ci_lower
+        slope_hi = reg.slope_ci_upper
+        intercept_lo = reg.intercept_ci_lower
+        intercept_hi = reg.intercept_ci_upper
+        r_squared = reg.r_squared
+        adj_r_squared = reg.adjusted_r_squared
+        residual_se = reg.residual_standard_error
+        f_stat = reg.f_statistic
+        f_p = reg.f_p_value
+        rdf = reg.residual_degrees_of_freedom
+        residuals_list = [] if fit is None else list(fit.residuals)
 
         lack_of_fit = _lack_of_fit(fit, xs, ys, reg_note)
         influence = compute_influence_diagnostics(fit, xs, reg_note)
@@ -199,6 +261,98 @@ def compute_simple_linear_regression(
                     xs, fit.residuals, influence.points, strict=True
                 )
             ]
+
+        notes: list[str] = []
+        # Refit omitting flagged points.
+        refit_omitted_indices: list[int] = []
+        refit_regression: RegressionResult | None = None
+        refit_influence: InfluenceDiagnostics | None = None
+        if params.refit_omitting_flagged:
+            if not influence.available:
+                notes.append("Refit not possible: influence diagnostics are unavailable.")
+            elif fit is None:
+                notes.append("Refit not possible: regression is unavailable.")
+            else:
+                current_xs = [float(v) for v in xs]
+                current_ys = [float(v) for v in ys]
+                current_indices = list(range(len(xs)))
+                current_influence = influence
+                cumulative_omitted: list[int] = []
+                rounds = 0
+                last_reg: RegressionResult | None = None
+                last_influence: InfluenceDiagnostics | None = None
+                stopped_early = False
+                while rounds < params.refit_max_rounds:
+                    omitted_local = [
+                        i + 1
+                        for i, point in enumerate(current_influence.points)
+                        if (
+                            point.standardized_residual_flagged
+                            or point.cooks_distance_flagged
+                            or point.leverage_flagged
+                        )
+                    ]
+                    if not omitted_local:
+                        break
+                    omitted_original = [current_indices[i - 1] + 1 for i in omitted_local]
+                    omitted_set = set(omitted_local)
+                    keep_local = [
+                        i for i in range(len(current_xs)) if (i + 1) not in omitted_set
+                    ]
+                    if len(keep_local) < 3:
+                        notes.append(
+                            "Refit not possible: fewer than three points remain "
+                            "after omitting flagged points."
+                        )
+                        stopped_early = True
+                        break
+                    refit_xs = np.asarray([current_xs[i] for i in keep_local], dtype=float)
+                    refit_ys = np.asarray([current_ys[i] for i in keep_local], dtype=float)
+                    new_reg, new_fit, new_influence, new_reg_note = _fit_slr_regression(
+                        refit_xs, refit_ys, confidence
+                    )
+                    rounds += 1
+                    cumulative_omitted = sorted(
+                        set(cumulative_omitted + omitted_original)
+                    )
+                    current_indices = [current_indices[i] for i in keep_local]
+                    current_xs = [float(v) for v in refit_xs]
+                    current_ys = [float(v) for v in refit_ys]
+                    last_reg = new_reg
+                    last_influence = new_influence
+                    if new_fit is None or not new_influence.available:
+                        if new_reg_note:
+                            notes.append(new_reg_note)
+                        break
+                    current_influence = new_influence
+                if rounds == 0 and not stopped_early:
+                    notes.append("No points are flagged; refit omitted.")
+                elif rounds > 0:
+                    omitted_text = ", ".join(str(i) for i in cumulative_omitted)
+                    notes.append(f"Refit omitting flagged points {omitted_text}.")
+                    if rounds > 1:
+                        notes.append(f"Refit completed in {rounds} round(s).")
+                    if (
+                        rounds >= params.refit_max_rounds
+                        and last_influence is not None
+                        and last_influence.available
+                        and any(
+                            p.standardized_residual_flagged
+                            or p.cooks_distance_flagged
+                            or p.leverage_flagged
+                            for p in last_influence.points
+                        )
+                    ):
+                        notes.append(
+                            "Refit stopped after reaching the round cap of "
+                            f"{params.refit_max_rounds}."
+                        )
+                    if last_reg is not None and not last_reg.available:
+                        if last_reg.note:
+                            notes.append(last_reg.note)
+                    refit_omitted_indices = cumulative_omitted
+                    refit_regression = last_reg
+                    refit_influence = last_influence
 
         # Prediction at a user-chosen X.
         prediction = None
@@ -257,7 +411,6 @@ def compute_simple_linear_regression(
             runs_p_value=runs_test.p_value,
             residuals=residuals_list,
         )
-        notes: list[str] = []
         if corr_note:
             notes.append(corr_note)
         if reg_note and reg_note != corr_note:
@@ -278,6 +431,9 @@ def compute_simple_linear_regression(
                 diagnostics=diag,
                 influence=influence,
                 residual_points=residual_points,
+                refit_omitted_indices=refit_omitted_indices,
+                refit_regression=refit_regression,
+                refit_influence=refit_influence,
                 notes=notes,
             )
         )

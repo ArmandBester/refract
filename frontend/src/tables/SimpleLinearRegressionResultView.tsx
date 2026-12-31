@@ -373,6 +373,46 @@ export default function SimpleLinearRegressionResultView({
               </p>
             )}
 
+            {yr.refit_regression && (
+              <div className="bubble-trend-refit-comparison">
+                <h4>Refit comparison (flagged points omitted)</h4>
+                <p className="muted">
+                  Omitted point indices: {yr.refit_omitted_indices.join(", ") || "none"}
+                </p>
+                <table className="analysis-table">
+                  <thead>
+                    <tr>
+                      <th></th>
+                      <th>Original</th>
+                      <th>Refit</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th>Slope</th>
+                      <td>{formatNumber(reg.slope)}</td>
+                      <td>{formatNumber(yr.refit_regression?.slope)}</td>
+                    </tr>
+                    <tr>
+                      <th>Intercept</th>
+                      <td>{formatNumber(reg.intercept)}</td>
+                      <td>{formatNumber(yr.refit_regression?.intercept)}</td>
+                    </tr>
+                    <tr>
+                      <th>R²</th>
+                      <td>{formatNumber(reg.r_squared)}</td>
+                      <td>{formatNumber(yr.refit_regression?.r_squared)}</td>
+                    </tr>
+                    <tr>
+                      <th>n</th>
+                      <td>{reg.n}</td>
+                      <td>{yr.refit_regression?.n}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            )}
+
             {yr.notes.length > 0 && (
               <ul className="descriptive-notes">
                 {yr.notes.map((note, index) => (

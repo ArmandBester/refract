@@ -3847,6 +3847,8 @@ export interface SimpleLinearRegressionParams {
   confidence_level: number;
   alpha: number;
   predict_x?: number | null;
+  refit_omitting_flagged?: boolean;
+  refit_max_rounds?: number;
 }
 
 export interface SimpleLinearResidualPoint {
@@ -3951,6 +3953,9 @@ export interface SimpleLinearRegressionResult {
       note?: string | null;
     };
     residual_points: SimpleLinearResidualPoint[];
+    refit_omitted_indices: number[];
+    refit_regression: SimpleLinearRegressionResult["y_results"][number]["regression"] | null;
+    refit_influence: SimpleLinearRegressionResult["y_results"][number]["influence"] | null;
     notes: string[];
   }[];
   checks: AssumptionCheck[];
@@ -4085,6 +4090,8 @@ export function computeCompareSlopesIntercepts(
 export interface MultipleLinearRegressionParams {
   confidence_level: number;
   alpha: number;
+  refit_omitting_flagged?: boolean;
+  refit_max_rounds?: number;
 }
 
 export interface MultipleLinearResidualPoint {
@@ -4151,6 +4158,10 @@ export interface MultipleLinearRegressionResult {
       note?: string | null;
     };
     residual_points: MultipleLinearResidualPoint[];
+    refit_omitted_indices: number[];
+    refit_regression: MultipleLinearRegressionResult["y_results"][number]["regression"] | null;
+    refit_influence: MultipleLinearRegressionResult["y_results"][number]["influence"] | null;
+    notes: string[];
   }[];
   checks: AssumptionCheck[];
   summary: string;

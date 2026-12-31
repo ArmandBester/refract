@@ -17,6 +17,8 @@ class SimpleLinearRegressionParams(BaseModel):
     confidence_level: float = Field(default=0.95, gt=0.0, lt=1.0)
     alpha: float = Field(default=0.05, gt=0.0, lt=1.0)
     predict_x: float | None = Field(default=None, allow_inf_nan=False)
+    refit_omitting_flagged: bool = False
+    refit_max_rounds: int = Field(default=5, ge=1, le=10)
 
 
 class SimpleLinearRegressionColumn(BaseModel):
@@ -124,6 +126,9 @@ class SimpleLinearRegressionYResult(BaseModel):
     diagnostics: ResidualDiagnostics
     influence: InfluenceDiagnostics
     residual_points: list[ResidualPoint] = Field(default_factory=list)
+    refit_omitted_indices: list[int] = Field(default_factory=list)
+    refit_regression: RegressionResult | None = None
+    refit_influence: InfluenceDiagnostics | None = None
     notes: list[str] = Field(default_factory=list)
 
 

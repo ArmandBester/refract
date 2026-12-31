@@ -29,9 +29,13 @@ export default function MultipleLinearRegressionPanel({
   const [draft, setDraft] = useState<{
     confidencePercent: string;
     alpha: string;
+    refitOmittingFlagged: boolean;
+    refitMaxRounds: string;
   }>({
     confidencePercent: "95",
     alpha: "0.05",
+    refitOmittingFlagged: false,
+    refitMaxRounds: "5",
   });
   const [applied, setApplied] =
     useState<MultipleLinearRegressionParams>(DEFAULT_PARAMS);
@@ -58,10 +62,21 @@ export default function MultipleLinearRegressionPanel({
       setFormError("Alpha must be between 0 and 1 (exclusive).");
       return;
     }
+    const refitMaxRounds = Number(draft.refitMaxRounds);
+    if (
+      !Number.isFinite(refitMaxRounds) ||
+      refitMaxRounds < 1 ||
+      refitMaxRounds > 10
+    ) {
+      setFormError("Refit max rounds must be between 1 and 10.");
+      return;
+    }
     setFormError(null);
     setApplied({
       confidence_level: confidencePercent / 100,
       alpha,
+      refit_omitting_flagged: draft.refitOmittingFlagged,
+      refit_max_rounds: refitMaxRounds,
     });
   };
 
@@ -104,6 +119,31 @@ export default function MultipleLinearRegressionPanel({
             step="any"
             value={draft.alpha}
             onChange={(event) => setDraft({ ...draft, alpha: event.target.value })}
+          />
+        </div>
+        <div>
+          <label htmlFor="mlr-refit-omitted">Refit omitting flagged points</label>
+          <input
+            id="mlr-refit-omitted"
+            type="checkbox"
+            checked={draft.refitOmittingFlagged}
+            onChange={(event) =>
+              setDraft({ ...draft, refitOmittingFlagged: event.target.checked })
+            }
+          />
+        </div>
+        <div>
+          <label htmlFor="mlr-refit-rounds">Refit max rounds</label>
+          <input
+            id="mlr-refit-rounds"
+            type="number"
+            min="1"
+            max="10"
+            step="1"
+            value={draft.refitMaxRounds}
+            onChange={(event) =>
+              setDraft({ ...draft, refitMaxRounds: event.target.value })
+            }
           />
         </div>
         <button type="submit">Recalculate</button>

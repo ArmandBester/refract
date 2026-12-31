@@ -30,10 +30,14 @@ export default function SimpleLinearRegressionPanel({
     confidencePercent: string;
     alpha: string;
     predictX: string;
+    refitOmittingFlagged: boolean;
+    refitMaxRounds: string;
   }>({
     confidencePercent: "95",
     alpha: "0.05",
     predictX: "",
+    refitOmittingFlagged: false,
+    refitMaxRounds: "5",
   });
   const [applied, setApplied] = useState<SimpleLinearRegressionParams>(DEFAULT_PARAMS);
   const [formError, setFormError] = useState<string | null>(null);
@@ -63,11 +67,22 @@ export default function SimpleLinearRegressionPanel({
         return;
       }
     }
+    const refitMaxRounds = Number(draft.refitMaxRounds);
+    if (
+      !Number.isFinite(refitMaxRounds) ||
+      refitMaxRounds < 1 ||
+      refitMaxRounds > 10
+    ) {
+      setFormError("Refit max rounds must be between 1 and 10.");
+      return;
+    }
     setFormError(null);
     setApplied({
       confidence_level: confidencePercent / 100,
       alpha,
       ...(predictX !== undefined ? { predict_x: predictX } : {}),
+      refit_omitting_flagged: draft.refitOmittingFlagged,
+      refit_max_rounds: refitMaxRounds,
     });
   };
 
@@ -120,6 +135,31 @@ export default function SimpleLinearRegressionPanel({
             value={draft.predictX}
             onChange={(event) =>
               setDraft({ ...draft, predictX: event.target.value })
+            }
+          />
+        </div>
+        <div>
+          <label htmlFor="slr-refit-omitted">Refit omitting flagged points</label>
+          <input
+            id="slr-refit-omitted"
+            type="checkbox"
+            checked={draft.refitOmittingFlagged}
+            onChange={(event) =>
+              setDraft({ ...draft, refitOmittingFlagged: event.target.checked })
+            }
+          />
+        </div>
+        <div>
+          <label htmlFor="slr-refit-rounds">Refit max rounds</label>
+          <input
+            id="slr-refit-rounds"
+            type="number"
+            min="1"
+            max="10"
+            step="1"
+            value={draft.refitMaxRounds}
+            onChange={(event) =>
+              setDraft({ ...draft, refitMaxRounds: event.target.value })
             }
           />
         </div>

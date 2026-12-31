@@ -38,3 +38,12 @@ Both options are explicit and echoed in `result.params`.
 ## Reference
 
 Values are checked against base R 4.6.2 `lm(y ~ X1 + X2)` and `summary` for coefficients, standard errors, t statistics, p-values, R squared, adjusted R squared, residual standard error, and F; `confint` for coefficient confidence intervals; `shapiro.test` for residual normality; the same base R sign-based runs-test formula used for simple linear regression; `fitted`, `hatvalues`, `residuals`, and `rstandard` for the residual points; `cooks.distance` for Cook's distance; `influence.measures` for Cook's flags and the threshold rule; and base R auxiliary regressions (`1 / (1 - R^2)`) for VIF. The golden fixture also raises the first Y value by 5 to check standardized-residual and Cook's flags against R. The normal Q-Q theoretical quantiles use base R `qnorm(ppoints(m))` (`a = 3/8` for `m <= 10`, else `a = 1/2`), and the golden test compares the residual order and Q-Q coordinates. The golden fixture covers two predictors and two Y columns with one case in `backend/tests/golden/multiple_linear_regression/`.
+
+## Refit omitting flagged points
+
+When `refit_omitting_flagged` is true, rows flagged by any of the three
+influence rules (standardized residual, Cook's distance, leverage) are omitted
+and the regression is refit. Refit repeats up to `refit_max_rounds` (default 5,
+capped at 10) rounds, stopping early when no rows remain flagged. The result
+stores `refit_omitted_indices`, `refit_regression`, and `refit_influence` for
+each Y column, plus notes describing the omitted rows and the round count.
