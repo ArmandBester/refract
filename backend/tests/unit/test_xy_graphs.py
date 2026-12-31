@@ -976,3 +976,122 @@ def test_xy_outputs_are_json_safe_and_keep_row_order(points: list[tuple[float, f
         trace = result.figure.data[0]
         assert trace["x"] == pytest.approx([x for x, _ in points])
         assert trace["y"] == pytest.approx([y for _, y in points])
+
+
+def test_xy_regression_refit_multiple_rounds(monkeypatch) -> None:
+    import app.graphs.xy_figures as xy_figures
+    from app.stats.simple_linear_regression_models import (
+        InfluenceDiagnostics,
+        InfluencePoint,
+    )
+
+    real_compute = xy_figures.compute_influence_diagnostics
+    call_count = {"n": 0}
+
+    def fake_compute(fit, xs, reg_note):
+        call_count["n"] += 1
+        if call_count["n"] == 1:
+            return real_compute(fit, xs, reg_note)
+        if call_count["n"] == 2:
+            n = len(xs)
+            return InfluenceDiagnostics(
+                available=True,
+                points=[
+                    InfluencePoint(
+                        standardized_residual=3.0 if i == 1 else 0.1,
+                        leverage=0.2,
+                        cooks_distance=1.0 if i == 1 else 0.1,
+                        standardized_residual_flagged=(i == 1),
+                        cooks_distance_flagged=False,
+                        leverage_flagged=False,
+                    )
+                    for i in range(1, n + 1)
+                ],
+                standardized_residual_threshold=2.0,
+                cooks_distance_threshold=1.0,
+                leverage_threshold=0.5,
+                note="fake",
+            )
+        n = len(xs)
+        return InfluenceDiagnostics(
+            available=True,
+            points=[
+                InfluencePoint(
+                    standardized_residual=0.1,
+                    leverage=0.2,
+                    cooks_distance=0.1,
+                    standardized_residual_flagged=False,
+                    cooks_distance_flagged=False,
+                    leverage_flagged=False,
+                )
+                for _ in range(n)
+            ],
+            standardized_residual_threshold=2.0,
+            cooks_distance_threshold=1.0,
+            leverage_threshold=0.5,
+            note="fake",
+        )
+
+    monkeypatch.setattr(
+        xy_figures, "compute_influence_diagnostics", fake_compute
+    )
+
+    rows = [["1", "2"], ["2", "4"], ["3", "5"], ["4", "7"], ["5", "8"], ["6", "100"]]
+    result = run_xy(
+        [("X", "x"), ("Y", "y")],
+        rows,
+        graph_type="regression",
+        refit_omitting_flagged=True,
+        refit_max_rounds=2,
+    )
+    assert any("completed in 2 round" in note for note in result.notes)
+    assert any("Refit omitting flagged points" in note for note in result.notes)
+
+
+def test_xy_regression_refit_round_cap(monkeypatch) -> None:
+    import app.graphs.xy_figures as xy_figures
+    from app.stats.simple_linear_regression_models import (
+        InfluenceDiagnostics,
+        InfluencePoint,
+    )
+
+    real_compute = xy_figures.compute_influence_diagnostics
+    call_count = {"n": 0}
+
+    def fake_compute(fit, xs, reg_note):
+        call_count["n"] += 1
+        if call_count["n"] == 1:
+            return real_compute(fit, xs, reg_note)
+        n = len(xs)
+        return InfluenceDiagnostics(
+            available=True,
+            points=[
+                InfluencePoint(
+                    standardized_residual=3.0 if i == 1 else 0.1,
+                    leverage=0.2,
+                    cooks_distance=1.0 if i == 1 else 0.1,
+                    standardized_residual_flagged=(i == 1),
+                    cooks_distance_flagged=False,
+                    leverage_flagged=False,
+                )
+                for i in range(1, n + 1)
+            ],
+            standardized_residual_threshold=2.0,
+            cooks_distance_threshold=1.0,
+            leverage_threshold=0.5,
+            note="fake",
+        )
+
+    monkeypatch.setattr(
+        xy_figures, "compute_influence_diagnostics", fake_compute
+    )
+
+    rows = [["1", "2"], ["2", "4"], ["3", "5"], ["4", "7"], ["5", "8"], ["6", "100"]]
+    result = run_xy(
+        [("X", "x"), ("Y", "y")],
+        rows,
+        graph_type="regression",
+        refit_omitting_flagged=True,
+        refit_max_rounds=1,
+    )
+    assert any("reaching the round cap of 1" in note for note in result.notes)
