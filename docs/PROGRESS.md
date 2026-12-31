@@ -2888,3 +2888,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Single refit of user-selected flagged points in SLR and MLR. Replaced automatic iterative refit with one refit of user-selected omitted indices, added a warning when more than 20% of points are flagged, recorded the robust regression evaluation in ADR 0011, and updated backend, frontend, tests, and docs. Browser verification of the omitted-indices control and refit comparison passed. Ruff, mypy, affected tests, and frontend build passed.
 
 - Slice: Added a "Use flagged points" button to the SLR and MLR panels. It fills the omitted-indices field with the currently flagged point indices. Frontend lint and build passed.
+
+- Slice: Showed the refit line and marked omitted points on XY regression graphs. Added `refit_omitting_flagged` and `refit_max_rounds` to `XyGraphParams`, refit line drawing, omitted-point markers, frontend controls, and tests. Ruff, mypy, XY graph unit tests, frontend lint/build passed.

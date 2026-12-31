@@ -2943,6 +2943,8 @@ export interface XyGraphParams {
   shared_parameters?: string[] | null;
   interpolation_y?: number[] | null;
   weight_by?: NonlinearWeightBy;
+  refit_omitting_flagged?: boolean;
+  refit_max_rounds?: number;
   style: XyGraphStyle;
 }
 

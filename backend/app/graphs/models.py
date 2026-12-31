@@ -152,6 +152,8 @@ class XyGraphParams(BaseModel):
     shared_parameters: list[str] | None = None
     interpolation_y: list[float] | None = None
     weight_by: WeightChoice = "none"
+    refit_omitting_flagged: bool = False
+    refit_max_rounds: int = Field(default=1, ge=1, le=10)
     style: XyGraphStyle = Field(default_factory=XyGraphStyle)
 
     @model_validator(mode="after")
@@ -174,6 +176,10 @@ class XyGraphParams(BaseModel):
                     "Initial values, fixed values, bounds, shared parameters, "
                     "interpolation targets, and weighting are only available for "
                     "nonlinear graphs."
+                )
+            if self.refit_omitting_flagged and self.graph_type != "regression":
+                raise ValueError(
+                    "Refit omitting flagged points is only available for regression graphs."
                 )
             return self
         if self.equation is not None:

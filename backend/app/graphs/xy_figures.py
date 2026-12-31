@@ -87,6 +87,45 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
     cooks_threshold = influence.cooks_distance_threshold
     assert standardized_threshold is not None and cooks_threshold is not None
 
+    flagged_indices = [
+        index
+        for index, point in enumerate(influence.points, start=1)
+        if point.standardized_residual_flagged
+        or point.cooks_distance_flagged
+        or point.leverage_flagged
+    ]
+    refit_fit = None
+    refit_notes: list[str] = []
+    if params.refit_omitting_flagged:
+        if not flagged_indices:
+            refit_notes.append("No points are flagged; refit omitted.")
+        else:
+            omitted_set = set(flagged_indices)
+            keep_positions = [
+                index for index in range(len(observed_x)) if (index + 1) not in omitted_set
+            ]
+            if len(keep_positions) < 2:
+                refit_notes.append(
+                    "Refit not possible: fewer than two points remain after "
+                    "omitting flagged points."
+                )
+            else:
+                refit_xs = np.asarray(
+                    [observed_x[index] for index in keep_positions], dtype=float
+                )
+                refit_ys = np.asarray(
+                    [observed_y[index] for index in keep_positions], dtype=float
+                )
+                try:
+                    refit_fit = fit_linear(refit_xs, refit_ys)
+                except (ZeroDivisionError, ValueError):
+                    refit_fit = None
+                if refit_fit is None:
+                    refit_notes.append("Refit could not be computed for the remaining points.")
+                else:
+                    omitted_text = ", ".join(str(index) for index in flagged_indices)
+                    refit_notes.append(f"Refit omitting flagged points {omitted_text}.")
+
     grid_x = [point.x for point in bands.points]
     figure = make_subplots(
         rows=3,
@@ -126,11 +165,48 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
         row=1,
         col=1,
     )
-    marker = {
-        "color": style.color,
-        "size": style.point_size,
-        "symbol": style.point_shape,
-    }
+    if params.refit_omitting_flagged and refit_fit is not None:
+        refit_grid = np.linspace(
+            min(observed_x), max(observed_x), REGRESSION_BAND_GRID_POINTS
+        )
+        figure.add_trace(
+            go.Scatter(
+                x=[float(value) for value in refit_grid],
+                y=[
+                    float(refit_fit.intercept + refit_fit.slope * value)
+                    for value in refit_grid
+                ],
+                mode="lines",
+                name="Refit line",
+                line={
+                    "color": style.color,
+                    "width": style.line_width,
+                    "dash": "dash",
+                },
+                hovertemplate="Refit line<br>X: %{x}<br>Y: %{y}<extra></extra>",
+            ),
+            row=1,
+            col=1,
+        )
+    if params.refit_omitting_flagged and flagged_indices:
+        omitted_set = set(flagged_indices)
+        marker = {
+            "color": [
+                "#b23a48" if (index + 1) in omitted_set else style.color
+                for index in range(len(observed_x))
+            ],
+            "size": style.point_size,
+            "symbol": [
+                "x" if (index + 1) in omitted_set else style.point_shape
+                for index in range(len(observed_x))
+            ],
+        }
+    else:
+        marker = {
+            "color": style.color,
+            "size": style.point_size,
+            "symbol": style.point_shape,
+        }
     figure.add_trace(
         go.Scatter(
             x=observed_x,
@@ -221,6 +297,7 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
     }
     layout["annotations"] = annotations
     graph_notes = [f"Influence diagnostics: {influence.note}"] if influence.note else []
+    graph_notes.extend(refit_notes)
     return BuiltXyFigure(
         figure=serialize_figure(figure, layout),
         series=[series_result(scene, available=True, notes=notes)],

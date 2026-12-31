@@ -63,6 +63,8 @@ const DEFAULT_PARAMS: XyGraphParams = {
   shared_parameters: null,
   interpolation_y: null,
   weight_by: "none",
+  refit_omitting_flagged: false,
+  refit_max_rounds: 1,
   style: DEFAULT_XY_STYLE,
 };
 
@@ -163,6 +165,12 @@ function XyGraphPanelContent({
   );
   const [interpolationDraft, setInterpolationDraft] = useState(() =>
     interpolationTargetsDraft(initialParams.interpolation_y),
+  );
+  const [refitOmittingFlagged, setRefitOmittingFlagged] = useState(
+    initialParams.refit_omitting_flagged ?? false,
+  );
+  const [refitMaxRounds, setRefitMaxRounds] = useState(
+    initialParams.refit_max_rounds ?? 1,
   );
   const [applied, setApplied] = useState<XyGraphParams>(initialParams);
   const [confidenceDraft, setConfidenceDraft] = useState(() =>
@@ -275,6 +283,9 @@ function XyGraphPanelContent({
       shared_parameters: shared,
       interpolation_y: interpolation,
       weight_by: graphType === "nonlinear" ? weightBy : "none",
+      refit_omitting_flagged:
+        graphType === "regression" ? refitOmittingFlagged : false,
+      refit_max_rounds: graphType === "regression" ? refitMaxRounds : 1,
       style: {
         ...parsedStyle.style,
         series_styles: parsedSeriesStyles.styles,
@@ -463,6 +474,34 @@ function XyGraphPanelContent({
             initialValues={isCustom ? initialDraft : undefined}
             onInitialChange={isCustom ? setInitialDraft : undefined}
           />
+        )}
+        {graphType === "regression" && (
+          <div className="table-form-row descriptive-controls">
+            <div>
+              <label htmlFor="xy-refit-omitted">
+                <input
+                  id="xy-refit-omitted"
+                  type="checkbox"
+                  checked={refitOmittingFlagged}
+                  onChange={(event) =>
+                    setRefitOmittingFlagged(event.target.checked)
+                  }
+                />
+                Refit regression omitting flagged points
+              </label>
+            </div>
+            <div>
+              <label htmlFor="xy-refit-rounds">Refit max rounds</label>
+              <input
+                id="xy-refit-rounds"
+                type="number"
+                min="1"
+                max="10"
+                value={refitMaxRounds}
+                onChange={(event) => setRefitMaxRounds(Number(event.target.value))}
+              />
+            </div>
+          </div>
         )}
         <GraphStyleControls
           idPrefix="xy-graph"
