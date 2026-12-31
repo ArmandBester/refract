@@ -447,6 +447,7 @@ def add_bubble_trend_lines(
                         confidence_level=params.trend_line_confidence_level,
                         standardized_residual_threshold=params.trend_line_standardized_residual_threshold,
                         label=f"{result.label} (flagged omitted)",
+                        max_rounds=params.trend_line_refit_max_rounds,
                     )
                     notes.extend(outcome.notes)
                     _add_refit_to_figure(
@@ -538,6 +539,7 @@ def add_bubble_trend_lines(
                                 confidence_level=params.trend_line_confidence_level,
                                 standardized_residual_threshold=params.trend_line_standardized_residual_threshold,
                                 label=f"{category} (flagged omitted)",
+                                max_rounds=params.trend_line_refit_max_rounds,
                             )
                             for trend_note in outcome.notes:
                                 notes.append(f"{category}: {trend_note}")
@@ -651,58 +653,102 @@ def _attempt_refit(
     confidence_level: float,
     standardized_residual_threshold: float,
     label: str,
+    max_rounds: int = 1,
 ) -> _RefitOutcome:
-    """Refit a trend line after omitting all flagged points."""
-    omitted = _flagged_indices(influence)
-    if not omitted:
+    """Refit a trend line, omitting flagged points, for up to ``max_rounds`` rounds."""
+    current_xs = list(xs)
+    current_ys = list(ys)
+    current_weights = None if weights is None else list(weights)
+    current_influence = influence
+    current_indices = list(range(len(xs)))  # positions in the original point list
+    cumulative_omitted: list[int] = []
+    rounds = 0
+    last_result: BubbleTrendLineResult | None = None
+    last_trace: Any = None
+    last_annotation: Any = None
+    last_confidence_band: Any = None
+    last_prediction_band: Any = None
+    last_refit_notes: list[str] = []
+    while rounds < max_rounds:
+        omitted_local = _flagged_indices(current_influence)
+        if not omitted_local:
+            break
+        omitted_original = [current_indices[i - 1] + 1 for i in omitted_local]
+        omitted_set = set(omitted_local)
+        keep_local = [i for i in range(len(current_xs)) if (i + 1) not in omitted_set]
+        if len(keep_local) < 2:
+            return _RefitOutcome(
+                None,
+                ["Refit not possible: fewer than two points remain after omitting flagged points."],
+                omitted_indices=sorted(set(cumulative_omitted + omitted_original)),
+            )
+        refit_xs = [current_xs[i] for i in keep_local]
+        refit_ys = [current_ys[i] for i in keep_local]
+        refit_weights = (
+            None
+            if current_weights is None
+            else [current_weights[i] for i in keep_local]
+        )
+        (
+            trace,
+            annotation,
+            refit_notes,
+            result,
+            confidence_band,
+            prediction_band,
+        ) = linear_trend_line(
+            refit_xs,
+            refit_ys,
+            x_log=x_log,
+            y_log=y_log,
+            font_size=font_size,
+            confidence_level=confidence_level,
+            standardized_residual_threshold=standardized_residual_threshold,
+            label=label,
+            weights=refit_weights,
+        )
+        rounds += 1
+        cumulative_omitted = sorted(set(cumulative_omitted + omitted_original))
+        current_indices = [current_indices[i] for i in keep_local]
+        current_xs, current_ys, current_weights = refit_xs, refit_ys, refit_weights
+        last_result = result
+        last_trace = trace
+        last_annotation = annotation
+        last_confidence_band = confidence_band
+        last_prediction_band = prediction_band
+        last_refit_notes = list(refit_notes)
+        if result is None or not result.influence.available:
+            break
+        current_influence = result.influence
+    if rounds == 0:
         return _RefitOutcome(
             None,
             ["No points are flagged; refit omitted."],
-            omitted_indices=omitted,
+            omitted_indices=[],
         )
-    omitted_set = set(omitted)
-    keep = [i for i in range(len(xs)) if (i + 1) not in omitted_set]
-    if len(keep) < 2:
-        return _RefitOutcome(
-            None,
-            ["Refit not possible: fewer than two points remain after omitting flagged points."],
-            omitted_indices=omitted,
-        )
-    refit_xs = [xs[i] for i in keep]
-    refit_ys = [ys[i] for i in keep]
-    refit_weights = None if weights is None else [weights[i] for i in keep]
-    (
-        trace,
-        annotation,
-        refit_notes,
-        result,
-        confidence_band,
-        prediction_band,
-    ) = linear_trend_line(
-        refit_xs,
-        refit_ys,
-        x_log=x_log,
-        y_log=y_log,
-        font_size=font_size,
-        confidence_level=confidence_level,
-        standardized_residual_threshold=standardized_residual_threshold,
-        label=label,
-        weights=refit_weights,
-    )
-    notes = list(refit_notes)
-    if result is not None:
-        omitted_text = ", ".join(str(i) for i in omitted)
+    notes = list(last_refit_notes)
+    if last_result is not None:
+        omitted_text = ", ".join(str(i) for i in cumulative_omitted)
         notes.append(f"Refit omitting flagged points {omitted_text}.")
+        if rounds > 1:
+            notes.append(f"Refit completed in {rounds} round(s).")
+        # Warn if the cap stopped the process while flags remain.
+        if rounds >= max_rounds and last_result.influence.available:
+            remaining_flags = _flagged_indices(last_result.influence)
+            if remaining_flags:
+                notes.append(
+                    f"Refit stopped after reaching the round cap of {max_rounds}."
+                )
     else:
         notes.append("Refit could not be computed for the remaining points.")
     return _RefitOutcome(
-        result=result,
+        result=last_result,
         notes=notes,
-        omitted_indices=omitted,
-        trace=trace,
-        annotation=annotation,
-        confidence_band=confidence_band,
-        prediction_band=prediction_band,
+        omitted_indices=cumulative_omitted,
+        trace=last_trace,
+        annotation=last_annotation,
+        confidence_band=last_confidence_band,
+        prediction_band=last_prediction_band,
     )
 
 

@@ -2880,3 +2880,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: Bubble trend refit no-refit notes. Added notes for cases where no refit is possible (no flagged points, fewer than two points remain, unavailable influence or trend line), plus a shared `_attempt_refit` helper and `_RefitOutcome` dataclass to remove duplicated refit logic. Ruff, mypy, and bubble unit/golden tests passed.
 
 - Slice: Bubble trend refit comparison. Added `BubbleTrendRefitComparison` (nested original/refit stats) and `trend_line_refit_comparisons` to `BubbleGraphResult`, populated for global and per-category refits, with a comparison table in the bubble panel. Ruff, mypy, bubble unit/golden tests, and frontend lint/build passed.
+
+- Slice: Bubble trend iterative refit. Added `trend_line_refit_max_rounds` (default 5, capped at 10) and reworked `_attempt_refit` to omit flagged points repeatedly until none remain or the cap is reached, reporting rounds and cap exhaustion in notes. Added frontend control and docs. Ruff, mypy, bubble unit/golden tests, and frontend lint/build passed.
