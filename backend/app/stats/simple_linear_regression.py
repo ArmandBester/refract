@@ -247,7 +247,6 @@ def compute_simple_linear_regression(
         residuals_list = [] if fit is None else list(fit.residuals)
 
         lack_of_fit = _lack_of_fit(fit, xs, ys, reg_note)
-        influence = compute_influence_diagnostics(fit, xs, reg_note)
         residual_points: list[ResidualPoint] = []
         if fit is not None:
             residual_points = [

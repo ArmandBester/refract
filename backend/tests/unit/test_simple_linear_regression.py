@@ -317,3 +317,62 @@ def test_simple_linear_regression_refit_unavailable_influence_note() -> None:
         "Refit not possible: influence diagnostics are unavailable." in n
         for n in r.notes
     )
+
+
+def test_simple_linear_regression_refit_iterative_multi_round(monkeypatch) -> None:
+    from app.stats import simple_linear_regression as slr
+    from app.stats.simple_linear_regression_models import (
+        InfluenceDiagnostics,
+        InfluencePoint,
+    )
+
+    calls = {"n": 0}
+
+    def fake(fit, xs, reg_note):
+        calls["n"] += 1
+        n = len(xs) if xs is not None else 0
+        pts = [InfluencePoint(leverage=0.1) for _ in range(n)]
+        if calls["n"] <= 2:
+            if n > 0:
+                pts[-1] = InfluencePoint(leverage=0.1, leverage_flagged=True)
+        return InfluenceDiagnostics(
+            available=True,
+            points=pts,
+            standardized_residual_threshold=2.0,
+            cooks_distance_threshold=1.0,
+            leverage_threshold=0.5,
+        )
+
+    monkeypatch.setattr(slr, "compute_influence_diagnostics", fake)
+    pairs = [(float(x), 2.0 * x + 1.0) for x in range(1, 7)]
+    r = yr(pairs, refit_omitting_flagged=True, refit_max_rounds=5)
+    assert any("Refit completed in 2 round(s)." in n for n in r.notes)
+
+
+def test_simple_linear_regression_refit_round_cap_exhaustion(monkeypatch) -> None:
+    from app.stats import simple_linear_regression as slr
+    from app.stats.simple_linear_regression_models import (
+        InfluenceDiagnostics,
+        InfluencePoint,
+    )
+
+    def fake(fit, xs, reg_note):
+        n = len(xs) if xs is not None else 0
+        pts = [InfluencePoint(leverage=0.1) for _ in range(n)]
+        if n > 0:
+            pts[-1] = InfluencePoint(leverage=0.1, leverage_flagged=True)
+        return InfluenceDiagnostics(
+            available=True,
+            points=pts,
+            standardized_residual_threshold=2.0,
+            cooks_distance_threshold=1.0,
+            leverage_threshold=0.5,
+        )
+
+    monkeypatch.setattr(slr, "compute_influence_diagnostics", fake)
+    pairs = [(float(x), 2.0 * x + 1.0) for x in range(1, 7)]
+    r = yr(pairs, refit_omitting_flagged=True, refit_max_rounds=2)
+    assert any(
+        "Refit stopped after reaching the round cap of 2." in n
+        for n in r.notes
+    )
