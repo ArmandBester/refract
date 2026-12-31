@@ -441,18 +441,13 @@ def add_bubble_trend_lines(
                         label=f"{result.label} (flagged omitted)",
                     )
                     notes.extend(outcome.notes)
-                    if outcome.prediction_band is not None:
-                        figure.add_trace(go.Scatter(**outcome.prediction_band))
-                    if outcome.confidence_band is not None:
-                        figure.add_trace(go.Scatter(**outcome.confidence_band))
-                    if outcome.trace is not None:
-                        outcome.trace["line"]["color"] = _TREND_LINE_COLOR
-                        outcome.trace["line"]["dash"] = "dash"
-                        figure.add_trace(go.Scatter(**outcome.trace))
-                    if outcome.annotation is not None:
-                        outcome.annotation["font"]["color"] = _TREND_LINE_COLOR
-                        outcome.annotation["y"] = 0.92
-                        annotations.append(outcome.annotation)
+                    _add_refit_to_figure(
+                        figure,
+                        annotations,
+                        outcome,
+                        color=_TREND_LINE_COLOR,
+                        annotation_y=0.92,
+                    )
                     if outcome.result is not None:
                         results.append(outcome.result)
                 else:
@@ -520,19 +515,14 @@ def add_bubble_trend_lines(
                             )
                             for trend_note in outcome.notes:
                                 notes.append(f"{category}: {trend_note}")
-                            if outcome.prediction_band is not None:
-                                figure.add_trace(go.Scatter(**outcome.prediction_band))
-                            if outcome.confidence_band is not None:
-                                figure.add_trace(go.Scatter(**outcome.confidence_band))
-                            if outcome.trace is not None:
-                                outcome.trace["line"]["color"] = color
-                                outcome.trace["line"]["dash"] = "dash"
-                                outcome.trace["name"] = f"{category} trend line (flagged omitted)"
-                                figure.add_trace(go.Scatter(**outcome.trace))
-                            if outcome.annotation is not None:
-                                outcome.annotation["font"]["color"] = color
-                                outcome.annotation["y"] = 0.98 - 0.06 * (index + 0.5)
-                                annotations.append(outcome.annotation)
+                            _add_refit_to_figure(
+                                figure,
+                                annotations,
+                                outcome,
+                                color=color,
+                                annotation_y=0.98 - 0.06 * (index + 0.5),
+                                trace_name=f"{category} trend line (flagged omitted)",
+                            )
                             if outcome.result is not None:
                                 results.append(outcome.result)
                         else:
@@ -570,13 +560,38 @@ def _flagged_indices(influence: BubbleTrendInfluenceDiagnostics) -> list[int]:
 class _RefitOutcome:
     """Result of attempting a trend-line refit without flagged points."""
 
-    omitted: list[int]
     result: BubbleTrendLineResult | None
     notes: list[str]
     trace: Any = None
     annotation: Any = None
     confidence_band: Any = None
     prediction_band: Any = None
+
+
+def _add_refit_to_figure(
+    figure: Any,
+    annotations: list[dict[str, Any]],
+    outcome: _RefitOutcome,
+    *,
+    color: str,
+    annotation_y: float,
+    trace_name: str | None = None,
+) -> None:
+    """Add a refit's traces and annotation to the figure."""
+    if outcome.prediction_band is not None:
+        figure.add_trace(go.Scatter(**outcome.prediction_band))
+    if outcome.confidence_band is not None:
+        figure.add_trace(go.Scatter(**outcome.confidence_band))
+    if outcome.trace is not None:
+        outcome.trace["line"]["color"] = color
+        outcome.trace["line"]["dash"] = "dash"
+        if trace_name is not None:
+            outcome.trace["name"] = trace_name
+        figure.add_trace(go.Scatter(**outcome.trace))
+    if outcome.annotation is not None:
+        outcome.annotation["font"]["color"] = color
+        outcome.annotation["y"] = annotation_y
+        annotations.append(outcome.annotation)
 
 
 def _attempt_refit(
@@ -595,11 +610,11 @@ def _attempt_refit(
     """Refit a trend line after omitting all flagged points."""
     omitted = _flagged_indices(influence)
     if not omitted:
-        return _RefitOutcome(omitted, None, ["No points are flagged; refit omitted."])
-    keep = [i for i in range(len(xs)) if (i + 1) not in omitted]
+        return _RefitOutcome(None, ["No points are flagged; refit omitted."])
+    omitted_set = set(omitted)
+    keep = [i for i in range(len(xs)) if (i + 1) not in omitted_set]
     if len(keep) < 2:
         return _RefitOutcome(
-            omitted,
             None,
             ["Refit not possible: fewer than two points remain after omitting flagged points."],
         )
@@ -631,8 +646,7 @@ def _attempt_refit(
     else:
         notes.append("Refit could not be computed for the remaining points.")
     return _RefitOutcome(
-        omitted=omitted,
-        result=result if result is not None else None,
+        result=result,
         notes=notes,
         trace=trace,
         annotation=annotation,
