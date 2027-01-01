@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Response, status
 
 from app.api.deps import CurrentUser, DbDep
 from app.api.schemas import ProjectCreate, ProjectOut, ProjectUpdate
+from app.services import bundle as bundle_service
 from app.services import projects as project_service
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
@@ -46,3 +47,22 @@ def delete_project(project_id: int, current_user: CurrentUser, db: DbDep) -> Non
     if project is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
     project_service.delete_project(db, project)
+
+
+@router.get("/{project_id}/bundle")
+def export_project_bundle(
+    project_id: int, current_user: CurrentUser, db: DbDep
+) -> Response:
+    project = project_service.get_project(db, current_user.id, project_id)
+    if project is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
+    try:
+        content = bundle_service.build_project_bundle(db, current_user.id, project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    filename = f"{project.name}-bundle.zip".replace(" ", "-")
+    return Response(
+        content=content,
+        media_type="application/zip",
+        headers={"content-disposition": f'attachment; filename="{filename}"'},
+    )

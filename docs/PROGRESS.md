@@ -2894,3 +2894,8 @@ panel and trace counts. Result views update their residual plot caption.
 - Slice: XY regression refit parity with SLR/MLR. Added `refit_omitted_indices` manual override mode (takes precedence over automatic iterative mode), complete no-refit notes, an original-vs-refit comparison (`XyRefitStats`/`XyRefitComparison`, `refit_comparisons`), exposed `refit_flagged_indices` for the frontend "Use flagged points" button, and frontend state/input/button/comparison table with settings roundtrip. Ruff, mypy, XY graph unit/API/settings tests, and frontend lint/build passed.
 
 - Slice: Removed auto-iterative refit mode from XY regression graphs. Dropped `refit_omitting_flagged` and `refit_max_rounds` from `XyGraphParams`, removed round tracking (`round_omitted_indices`) from `XyRefitComparison`, and kept manual omitted indices plus the comparison. Unified the duplicated manual-refit logic across simple linear regression, multiple linear regression, and XY graphs into a shared `run_manual_refit` helper in `backend/app/stats/refit_common.py`. Updated tests, golden fixture, frontend, and docs. Ruff, mypy, focused unit/golden/API tests, and frontend build passed.
+
+### Reproducibility bundle (slice)
+
+- Added GET /api/projects/{id}/bundle returning a deterministic zip with project,
+  tables, analyses, custom equations, graph settings, and a manifest.json of file hashes.
