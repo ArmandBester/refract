@@ -70,6 +70,7 @@ def test_xy_graph_defaults_echo_and_preserve_row_order(app_factory) -> None:
             "shared_parameters": None,
             "interpolation_y": None,
             "weight_by": "none",
+            "refit_omitted_indices": [],
             "style": {
                 "color": "#2f6f9f",
                 "background_color": "#ffffff",

@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import numpy as np
 from scipy import stats
 
 from app.stats.column_data import cell_at, classify_cell
 from app.stats.common import ResidualPoint, shapiro_wilk, sign_runs_test
+from app.stats.refit_common import run_manual_refit
 from app.stats.simple_linear_regression_checks import build_checks
 from app.stats.simple_linear_regression_fit import (
     LinearFit,
@@ -259,37 +261,38 @@ def compute_simple_linear_regression(
         refit_regression: RegressionResult | None = None
         refit_influence: InfluenceDiagnostics | None = None
         if params.refit_omitted_indices:
-            if not influence.available:
-                notes.append("Refit not possible: influence diagnostics are unavailable.")
-            elif fit is None:
-                notes.append("Refit not possible: regression is unavailable.")
-            else:
-                omitted = sorted(set(params.refit_omitted_indices))
-                if any(index < 1 or index > n for index in omitted):
-                    notes.append("Refit not possible: omitted indices are out of range.")
-                else:
-                    omitted_set = set(omitted)
-                    keep_local = [
-                        i for i in range(n) if (i + 1) not in omitted_set
-                    ]
-                    if len(keep_local) < 3:
-                        notes.append(
-                            "Refit not possible: fewer than three points remain "
-                            "after omitting flagged points."
-                        )
-                    else:
-                        refit_xs = np.asarray([float(xs[i]) for i in keep_local], dtype=float)
-                        refit_ys = np.asarray([float(ys[i]) for i in keep_local], dtype=float)
-                        new_reg, _new_fit, new_influence = _fit_slr_regression(
-                            refit_xs, refit_ys, confidence
-                        )
-                        omitted_text = ", ".join(str(i) for i in omitted)
-                        notes.append(f"Refit omitting flagged points {omitted_text}.")
-                        if not new_reg.available and new_reg.note:
-                            notes.append(new_reg.note)
-                        refit_omitted_indices = omitted
-                        refit_regression = new_reg
-                        refit_influence = new_influence
+            def _do_refit(
+                keep: list[int],
+                xs: Any = xs,
+                ys: Any = ys,
+                confidence: float = confidence,
+            ) -> tuple[RegressionResult, InfluenceDiagnostics] | None:
+                refit_xs = np.asarray([float(xs[i]) for i in keep], dtype=float)
+                refit_ys = np.asarray([float(ys[i]) for i in keep], dtype=float)
+                new_reg, _new_fit, new_influence = _fit_slr_regression(
+                    refit_xs, refit_ys, confidence
+                )
+                return new_reg, new_influence
+
+            omitted, new_reg, new_influence, refit_notes = run_manual_refit(
+                n=n,
+                influence_available=influence.available,
+                fit_available=fit is not None,
+                omitted_indices=params.refit_omitted_indices,
+                min_remaining=3,
+                too_few_message=(
+                    "Refit not possible: fewer than three points remain "
+                    "after omitting flagged points."
+                ),
+                refit=_do_refit,
+            )
+            notes.extend(refit_notes)
+            if new_reg is not None:
+                if not new_reg.available and new_reg.note:
+                    notes.append(new_reg.note)
+                refit_omitted_indices = omitted
+                refit_regression = new_reg
+                refit_influence = new_influence
 
         # Prediction at a user-chosen X.
         prediction = None

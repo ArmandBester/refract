@@ -1,0 +1,21 @@
+{
+  "refit_flagged_indices": [6],
+  "refit_comparisons": [
+    {
+      "omitted_indices": [6],
+      "original": {
+        "slope": 14.400000000000002,
+        "intercept": -29.400000000000023,
+        "r_squared": 0.48306709265175724,
+        "point_count": 6
+      },
+      "refit": {
+        "slope": 1.4999999999999998,
+        "intercept": 0.70000000000000173,
+        "r_squared": 0.98684210526315796,
+        "point_count": 5
+      }
+    }
+  ]
+}
+

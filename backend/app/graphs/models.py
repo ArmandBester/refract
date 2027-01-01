@@ -152,8 +152,7 @@ class XyGraphParams(BaseModel):
     shared_parameters: list[str] | None = None
     interpolation_y: list[float] | None = None
     weight_by: WeightChoice = "none"
-    refit_omitting_flagged: bool = False
-    refit_max_rounds: int = Field(default=1, ge=1, le=10)
+    refit_omitted_indices: list[int] = Field(default_factory=list)
     style: XyGraphStyle = Field(default_factory=XyGraphStyle)
 
     @model_validator(mode="after")
@@ -177,9 +176,9 @@ class XyGraphParams(BaseModel):
                     "interpolation targets, and weighting are only available for "
                     "nonlinear graphs."
                 )
-            if self.refit_omitting_flagged and self.graph_type != "regression":
+            if self.refit_omitted_indices and self.graph_type != "regression":
                 raise ValueError(
-                    "Refit omitting flagged points is only available for regression graphs."
+                    "Refit omitting selected points is only available for regression graphs."
                 )
             return self
         if self.equation is not None:
@@ -379,6 +378,23 @@ class ColumnGraphResult(BaseModel):
     notes: list[str] = Field(default_factory=list)
 
 
+class XyRefitStats(BaseModel):
+    """Fitted statistics for one side of an XY refit comparison."""
+
+    slope: float | None = None
+    intercept: float | None = None
+    r_squared: float | None = None
+    point_count: int = 0
+
+
+class XyRefitComparison(BaseModel):
+    """Side-by-side comparison of an original and refit XY regression."""
+
+    omitted_indices: list[int] = Field(default_factory=list)
+    original: XyRefitStats
+    refit: XyRefitStats
+
+
 class XyGraphResult(BaseModel):
     table_id: int
     table_name: str
@@ -388,6 +404,8 @@ class XyGraphResult(BaseModel):
     x_column_title: str
     figure: FigurePayload
     series: list[GraphSeriesResult]
+    refit_flagged_indices: list[int] = Field(default_factory=list)
+    refit_comparisons: list[XyRefitComparison] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
 
 
@@ -475,5 +493,7 @@ __all__ = [
     "XyGraphSettingsResult",
     "XyGraphStyle",
     "XyGraphType",
+    "XyRefitComparison",
+    "XyRefitStats",
     "XySeriesStyle",
 ]

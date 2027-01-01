@@ -36,9 +36,10 @@ All options are explicit Pydantic fields, validated by the API and echoed in
 | `shared_parameters` | `null` | list of names or `null` | Optional non-fixed equation parameter names to fit as one shared value across all Y columns |
 | `interpolation_y` | `null` | list of up to 20 finite numbers or `null` | Optional target Y values to mark interpolated X values with confidence interval bars |
 | `weight_by` | `"none"` | `"none"`, `"inverse_y"`, `"inverse_y_squared"`, `"inverse_x_squared"` | Optional weighting for nonlinear fits; rows with undefined weights are excluded and reported in series notes |
+| `refit_omitted_indices` | `[]` | list of 1-based point indices | Refit once after omitting these points; only for `graph_type = "regression"` |
 | `style` | see below | `XyGraphStyle` | Explicit display style |
 
-`custom_equation`, `initial_values`, `fixed_values`, `bounds`, `shared_parameters`, `interpolation_y`, and non-`none` `weight_by` are rejected for non-nonlinear graph types. They follow the validation rules in `docs/stats/nonlinear-regression.md`. When `shared_parameters` is non-empty, the graph requires at least two Y columns; without shared parameters, a nonlinear graph still requires exactly one Y column. Custom equations follow the same column rule and support interpolation.
+`custom_equation`, `initial_values`, `fixed_values`, `bounds`, `shared_parameters`, `interpolation_y`, and non-`none` `weight_by` are rejected for non-nonlinear graph types. They follow the validation rules in `docs/stats/nonlinear-regression.md`. ``refit_omitted_indices` is rejected for non-regression graph types. When `shared_parameters` is non-empty, the graph requires at least two Y columns; without shared parameters, a nonlinear graph still requires exactly one Y column. Custom equations follow the same column rule and support interpolation.
 
 `XyGraphStyle` has the shared `GraphStyle` fields plus two XY fields:
 
@@ -86,8 +87,8 @@ confidence band, and residual points; its shape applies to observed and residual
   `"No numeric X-Y pairs"` and no trace. If no series can be plotted, table notes
   include `"No series could be plotted for this graph."`.
 - Result metadata includes `x_column_index`, `x_column_title`, per-Y-series
-  `column_index`/`title`/`n`/`missing`/`non_numeric`/`available`/`note`/`notes`, and
-  table-level notes.
+  `column_index`/`title`/`n`/`missing`/`non_numeric`/`available`/`note`/`notes`,
+  table-level notes, `refit_flagged_indices`, and `refit_comparisons`.
 
 ## Graph types
 
@@ -135,6 +136,17 @@ Reference: base R `lm` and `predict(fit, interval = "confidence")` /
 - Graph notes state the influence thresholds and list flagged pair numbers, or
   state that no pair is flagged. The same notes appear in the regression result
   view.
+- Refit is optional and only applies to regression graphs. When
+  `refit_omitted_indices` is non-empty, a single refit is computed after omitting
+  those 1-based point indices. The refit line is drawn as a dashed line, and
+  omitted points are marked with a distinct color and symbol. When a refit is not
+  possible (unavailable influence diagnostics or regression, out-of-range indices,
+  fewer than two points remaining, or a non-computable fit), a plain-language
+  no-refit note is added to the graph notes. `result.refit_flagged_indices` lists
+  the point indices flagged by the original influence diagnostics, for use by the
+  "Use flagged points" control. `result.refit_comparisons` contains one
+  `XyRefitComparison` per refit (omitted indices plus original and refit
+  `XyRefitStats` with slope, intercept, R-squared, and point count).
 - Confidence level is explicit in `XyGraphParams` and echoed in `result.params`.
 
 ### Nonlinear curve graph (`nonlinear`)
@@ -170,7 +182,11 @@ computed in TypeScript or by Plotly.js.
 The frontend `XyGraphPanel.tsx` posts the explicit params through TanStack Query on
 each save revision and form submit and renders the returned figure with
 `PlotlyChart.tsx`. When the figure has no traces, the chart and export controls are
-hidden and only the notes are shown.
+hidden and only the notes are shown. For regression graphs it also offers a refit
+control for manually omitted indices and a **Use flagged points** button that fills
+the omitted-indices field from
+`result.refit_flagged_indices`, plus a refit comparison table built from
+`result.refit_comparisons`.
 
 ## Validation
 

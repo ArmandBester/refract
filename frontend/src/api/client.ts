@@ -2943,8 +2943,7 @@ export interface XyGraphParams {
   shared_parameters?: string[] | null;
   interpolation_y?: number[] | null;
   weight_by?: NonlinearWeightBy;
-  refit_omitting_flagged?: boolean;
-  refit_max_rounds?: number;
+  refit_omitted_indices?: number[];
   style: XyGraphStyle;
 }
 
@@ -2959,6 +2958,19 @@ export interface GraphSeriesResult {
   notes: string[];
 }
 
+export interface XyRefitStats {
+  slope: number | null;
+  intercept: number | null;
+  r_squared: number | null;
+  point_count: number;
+}
+
+export interface XyRefitComparison {
+  omitted_indices: number[];
+  original: XyRefitStats;
+  refit: XyRefitStats;
+}
+
 export interface XyGraphResult {
   table_id: number;
   table_name: string;
@@ -2968,6 +2980,8 @@ export interface XyGraphResult {
   x_column_title: string;
   figure: FigurePayload;
   series: GraphSeriesResult[];
+  refit_flagged_indices: number[];
+  refit_comparisons: XyRefitComparison[];
   notes: string[];
 }
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 import plotly.graph_objects as go
@@ -14,6 +14,7 @@ from app.graphs.models import (
     GraphSeriesResult,
     XyGraphParams,
     XyGraphStyle,
+    XyRefitComparison,
     XySeriesStyle,
 )
 from app.graphs.scene import XySeriesScene
@@ -38,6 +39,8 @@ class BuiltXyFigure:
     figure: FigurePayload
     series: list[GraphSeriesResult]
     notes: list[str]
+    refit_flagged_indices: list[int] = field(default_factory=list)
+    refit_comparisons: list[XyRefitComparison] = field(default_factory=list)
 
 
 def row_notes(scene: XySeriesScene) -> list[str]:
@@ -287,6 +290,8 @@ def unavailable_figure(
             for scene in scenes
         ],
         notes=["No series could be plotted for this graph."],
+        refit_flagged_indices=[],
+        refit_comparisons=[],
     )
 
 

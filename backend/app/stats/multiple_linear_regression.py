@@ -26,6 +26,7 @@ from app.stats.multiple_linear_regression_models import (
     MultipleLinearRegressionYResult,
     MultipleLinearResidualPoint,
 )
+from app.stats.refit_common import run_manual_refit
 
 
 def _coefficient_results(
@@ -234,56 +235,63 @@ def compute_multiple_linear_regression(
         refit_regression: MultipleLinearRegressionFitResult | None = None
         refit_influence: MultipleLinearInfluenceDiagnostics | None = None
         if params.refit_omitted_indices:
-            if not influence.available:
-                notes.append("Refit not possible: influence diagnostics are unavailable.")
-            elif not fit.available:
-                notes.append("Refit not possible: regression is unavailable.")
-            else:
-                omitted = sorted(set(params.refit_omitted_indices))
-                if any(index < 1 or index > n_rows for index in omitted):
-                    notes.append("Refit not possible: omitted indices are out of range.")
-                else:
-                    omitted_set = set(omitted)
-                    keep_local = [
-                        i for i in range(n_rows) if (i + 1) not in omitted_set
-                    ]
-                    if len(keep_local) < len(x_indices) + 1:
-                        notes.append(
-                            "Refit not possible: too few rows remain after omitting flagged points."
-                        )
-                    else:
-                        refit_predictors = np.asarray(
-                            [predictor_rows[i] for i in keep_local], dtype=float
-                        ).reshape(len(keep_local), len(x_indices))
-                        refit_responses = np.asarray(
-                            [responses[i] for i in keep_local], dtype=float
-                        )
-                        new_fit = fit_multiple_linear(
-                            refit_predictors, refit_responses, params.confidence_level
-                        )
-                        _, new_influence = _influence_results(new_fit)
-                        omitted_text = ", ".join(str(i) for i in omitted)
-                        notes.append(f"Refit omitting flagged points {omitted_text}.")
-                        if new_fit.available:
-                            refit_coefficients = _coefficient_results(
-                                new_fit.coefficients, terms, new_fit.variance_inflation_factors
-                            )
-                            refit_regression = MultipleLinearRegressionFitResult(
-                                available=new_fit.available,
-                                n=len(keep_local),
-                                predictor_count=len(x_indices),
-                                residual_degrees_of_freedom=new_fit.residual_degrees_of_freedom,
-                                r_squared=new_fit.r_squared,
-                                adjusted_r_squared=new_fit.adjusted_r_squared,
-                                residual_standard_error=new_fit.residual_standard_error,
-                                f_statistic=new_fit.f_statistic,
-                                f_p_value=new_fit.f_p_value,
-                                vif_threshold=VIF_THRESHOLD,
-                                coefficients=refit_coefficients,
-                                note=new_fit.note,
-                            )
-                        refit_omitted_indices = omitted
-                        refit_influence = new_influence
+            def _do_refit(
+                keep: list[int],
+                predictor_rows: list[list[float]] = predictor_rows,
+                responses: list[float] = responses,
+                x_indices: list[int] = x_indices,
+                confidence_level: float = params.confidence_level,
+                terms: list[str] = terms,
+            ) -> (
+                tuple[MultipleLinearRegressionFitResult, MultipleLinearInfluenceDiagnostics]
+                | None
+            ):
+                refit_predictors = np.asarray(
+                    [predictor_rows[i] for i in keep], dtype=float
+                ).reshape(len(keep), len(x_indices))
+                refit_responses = np.asarray(
+                    [responses[i] for i in keep], dtype=float
+                )
+                new_fit = fit_multiple_linear(
+                    refit_predictors, refit_responses, confidence_level
+                )
+                _, new_influence = _influence_results(new_fit)
+                refit_coefficients = _coefficient_results(
+                    new_fit.coefficients, terms, new_fit.variance_inflation_factors
+                ) if new_fit.available else []
+                refit_result = MultipleLinearRegressionFitResult(
+                    available=new_fit.available,
+                    n=len(keep),
+                    predictor_count=len(x_indices),
+                    residual_degrees_of_freedom=new_fit.residual_degrees_of_freedom,
+                    r_squared=new_fit.r_squared,
+                    adjusted_r_squared=new_fit.adjusted_r_squared,
+                    residual_standard_error=new_fit.residual_standard_error,
+                    f_statistic=new_fit.f_statistic,
+                    f_p_value=new_fit.f_p_value,
+                    vif_threshold=VIF_THRESHOLD if new_fit.available else None,
+                    coefficients=refit_coefficients,
+                    note=new_fit.note,
+                )
+                return refit_result, new_influence
+
+            omitted, new_reg, new_influence, refit_notes = run_manual_refit(
+                n=n_rows,
+                influence_available=influence.available,
+                fit_available=fit.available,
+                omitted_indices=params.refit_omitted_indices,
+                min_remaining=len(x_indices) + 1,
+                too_few_message=(
+                    "Refit not possible: too few rows remain after omitting flagged points."
+                ),
+                refit=_do_refit,
+            )
+            notes.extend(refit_notes)
+            if new_reg is not None:
+                refit_omitted_indices = omitted
+                refit_influence = new_influence
+                if new_reg.available:
+                    refit_regression = new_reg
 
         y_results.append(
             MultipleLinearRegressionYResult(

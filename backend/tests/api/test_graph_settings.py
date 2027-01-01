@@ -113,6 +113,7 @@ def _custom_payloads() -> dict[str, dict]:
             "shared_parameters": None,
             "interpolation_y": None,
             "weight_by": "none",
+            "refit_omitted_indices": [],
             "style": {
                 **style,
                 "line_width": 3.5,

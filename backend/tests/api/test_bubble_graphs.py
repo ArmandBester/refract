@@ -164,18 +164,18 @@ def test_bubble_graph_settings_export_and_roundtrip(app_factory, monkeypatch) ->
             "x_axis_max": 20,
             "y_axis_min": -1,
             "y_axis_max": 10,
-            "bubble_min_size": 10,
-            "bubble_max_size": 40,
+            "bubble_min_size": 10.0,
+            "bubble_max_size": 40.0,
             "bubble_opacity": 0.4,
             "bubble_outline_color": "#223344",
             "bubble_outline_width": 1.5,
-            "size_range_min": 0,
-            "size_range_max": 12,
+            "size_range_min": 0.0,
+            "size_range_max": 12.0,
             "color_palette": "cividis",
             "category_order": ["blue", "red"],
             "category_colors": {"blue": "#112233"},
-            "color_min": 0,
-            "color_max": 100,
+            "color_min": 0.0,
+            "color_max": 100.0,
             "color_midpoint": None,
             "colorbar_title": "Signal",
             "label_source": "row",
@@ -184,6 +184,9 @@ def test_bubble_graph_settings_export_and_roundtrip(app_factory, monkeypatch) ->
             "label_overlap_mode": "stagger",
             "trend_line": "linear",
             "trend_line_confidence_level": 0.99,
+            "trend_line_standardized_residual_threshold": 2.0,
+            "trend_line_refit_omitting_flagged": False,
+            "trend_line_refit_max_rounds": 5,
             "trend_line_weighted_by_size": False,
             "x_error_column": None,
             "x_error_lower_column": None,
@@ -305,6 +308,10 @@ def test_bubble_graph_trend_influence_plot_present_when_on(app_factory) -> None:
         assert result["influence_plot"] is not None
         plot = result["influence_plot"]
         assert isinstance(plot["data"], list)
-        assert len(plot["data"]) == 2
+        assert len(plot["data"]) == 4
         assert all(trace["mode"] == "markers" for trace in plot["data"])
-        assert all(len(trace["x"]) == 6 for trace in plot["data"])
+        assert all(
+            len(trace["x"]) == 6
+            for trace in plot["data"]
+            if trace.get("name") != "Flagged"
+        )

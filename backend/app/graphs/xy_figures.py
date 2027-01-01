@@ -14,7 +14,12 @@ from app.graphs.common import (
     serialize_figure,
     style_layout,
 )
-from app.graphs.models import GraphSeriesResult, XyGraphParams
+from app.graphs.models import (
+    GraphSeriesResult,
+    XyGraphParams,
+    XyRefitComparison,
+    XyRefitStats,
+)
 from app.graphs.scene import XySeriesScene
 from app.graphs.xy_figure_common import (
     BuiltXyFigure,
@@ -33,6 +38,7 @@ from app.graphs.xy_figure_common import (
 from app.graphs.xy_nonlinear_global import build_nonlinear_global_figure
 from app.stats.nonlinear_regression_fit import fit_nonlinear
 from app.stats.nonlinear_regression_weights import domain_out_note, weighted_out_note
+from app.stats.refit_common import run_manual_refit
 from app.stats.simple_linear_regression_bands import (
     REGRESSION_BAND_GRID_POINTS,
     compute_regression_bands,
@@ -67,16 +73,6 @@ def _line_coordinates(
     return xs, ys
 
 
-def _has_flagged_points(influence: Any) -> bool:
-    """Return whether any influence diagnostic flags a point."""
-    return any(
-        point.standardized_residual_flagged
-        or point.cooks_distance_flagged
-        or point.leverage_flagged
-        for point in influence.points
-    )
-
-
 def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> BuiltXyFigure:
     style = params.style
     notes = row_notes(scene)
@@ -97,7 +93,7 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
     cooks_threshold = influence.cooks_distance_threshold
     assert standardized_threshold is not None and cooks_threshold is not None
 
-    flagged_indices = [
+    original_flagged_indices = [
         index
         for index, point in enumerate(influence.points, start=1)
         if point.standardized_residual_flagged
@@ -106,80 +102,72 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
     ]
     refit_fit = None
     refit_notes: list[str] = []
-    cumulative_omitted: list[int] = []
-    if params.refit_omitting_flagged:
-        if not flagged_indices:
-            refit_notes.append("No points are flagged; refit omitted.")
-        else:
-            current_xs = list(observed_x)
-            current_ys = list(observed_y)
-            current_influence = influence
-            current_indices = list(range(len(observed_x)))
-            rounds = 0
-            last_refit_notes: list[str] = []
-            while rounds < params.refit_max_rounds:
-                omitted_local = [
-                    index
-                    for index, point in enumerate(current_influence.points, start=1)
-                    if point.standardized_residual_flagged
-                    or point.cooks_distance_flagged
-                    or point.leverage_flagged
-                ]
-                if not omitted_local:
-                    break
-                omitted_original = [current_indices[index - 1] + 1 for index in omitted_local]
-                cumulative_omitted = sorted(
-                    set(cumulative_omitted + omitted_original)
-                )
-                omitted_set = set(omitted_local)
-                keep_local = [
-                    index for index in range(len(current_xs)) if (index + 1) not in omitted_set
-                ]
-                if len(keep_local) < 2:
-                    refit_notes.append(
-                        "Refit not possible: fewer than two points remain after "
-                        "omitting flagged points."
-                    )
-                    break
-                refit_xs = np.asarray(
-                    [current_xs[index] for index in keep_local], dtype=float
-                )
-                refit_ys = np.asarray(
-                    [current_ys[index] for index in keep_local], dtype=float
-                )
-                try:
-                    candidate_fit = fit_linear(refit_xs, refit_ys)
-                except (ZeroDivisionError, ValueError):
-                    candidate_fit = None
-                rounds += 1
-                current_indices = [current_indices[index] for index in keep_local]
-                current_xs = [current_xs[index] for index in keep_local]
-                current_ys = [current_ys[index] for index in keep_local]
-                if candidate_fit is None:
-                    refit_fit = None
-                    refit_notes.append("Refit could not be computed for the remaining points.")
-                    break
-                refit_fit = candidate_fit
-                current_influence = compute_influence_diagnostics(
-                    candidate_fit,
-                    np.asarray(current_xs, dtype=float),
-                    None,
-                )
-                last_refit_notes = []
-                if rounds >= params.refit_max_rounds and _has_flagged_points(
-                    current_influence
-                ):
-                    last_refit_notes.append(
-                        f"Refit stopped after reaching the round cap of "
-                        f"{params.refit_max_rounds}."
-                    )
-            if refit_fit is not None:
-                omitted_text = ", ".join(str(index) for index in cumulative_omitted)
-                refit_notes.append(f"Refit omitting flagged points {omitted_text}.")
-                if rounds > 1:
-                    refit_notes.append(f"Refit completed in {rounds} round(s).")
-                refit_notes.extend(last_refit_notes)
-            flagged_indices = cumulative_omitted or flagged_indices
+    omitted_indices: list[int] = []
+    refit_comparisons: list[XyRefitComparison] = []
+
+    manual_indices = list(params.refit_omitted_indices or [])
+    refit_enabled = bool(manual_indices)
+
+    def _r_squared(fit_value: Any, xs_values: list[float], ys_values: list[float]) -> float | None:
+        if fit_value is None:
+            return None
+        syy = float(fit_value.syy)
+        if syy <= 0:
+            return None
+        return max(0.0, 1.0 - float(fit_value.rss) / syy)
+
+    if refit_enabled:
+        def _do_refit(keep: list[int]) -> tuple[Any, None] | None:
+            refit_xs = np.asarray([observed_x[i] for i in keep], dtype=float)
+            refit_ys = np.asarray([observed_y[i] for i in keep], dtype=float)
+            try:
+                candidate_fit = fit_linear(refit_xs, refit_ys)
+            except (ZeroDivisionError, ValueError):
+                candidate_fit = None
+            if candidate_fit is None:
+                return None
+            return candidate_fit, None
+
+        omitted, candidate_fit, _influence, helper_notes = run_manual_refit(
+            n=len(observed_x),
+            influence_available=influence.available,
+            fit_available=fit is not None,
+            omitted_indices=manual_indices,
+            min_remaining=2,
+            too_few_message=(
+                "Refit not possible: fewer than two points remain after "
+                "omitting flagged points."
+            ),
+            refit=_do_refit,
+        )
+        refit_notes.extend(helper_notes)
+        if candidate_fit is not None:
+            refit_fit = candidate_fit
+            omitted_indices = omitted
+
+    if refit_fit is not None and omitted_indices:
+        kept = [
+            index for index in range(len(observed_x)) if (index + 1) not in set(omitted_indices)
+        ]
+        kept_xs = [observed_x[index] for index in kept]
+        kept_ys = [observed_y[index] for index in kept]
+        refit_comparisons.append(
+            XyRefitComparison(
+                omitted_indices=list(omitted_indices),
+                original=XyRefitStats(
+                    slope=fit.slope,
+                    intercept=fit.intercept,
+                    r_squared=_r_squared(fit, observed_x, observed_y),
+                    point_count=len(observed_x),
+                ),
+                refit=XyRefitStats(
+                    slope=refit_fit.slope,
+                    intercept=refit_fit.intercept,
+                    r_squared=_r_squared(refit_fit, kept_xs, kept_ys),
+                    point_count=refit_fit.n,
+                ),
+            )
+        )
 
     grid_x = [point.x for point in bands.points]
     figure = make_subplots(
@@ -220,17 +208,12 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
         row=1,
         col=1,
     )
-    if params.refit_omitting_flagged and refit_fit is not None:
-        refit_grid = np.linspace(
-            min(observed_x), max(observed_x), REGRESSION_BAND_GRID_POINTS
-        )
+    if refit_fit is not None:
+        refit_grid = np.linspace(min(observed_x), max(observed_x), REGRESSION_BAND_GRID_POINTS)
         figure.add_trace(
             go.Scatter(
                 x=[float(value) for value in refit_grid],
-                y=[
-                    float(refit_fit.intercept + refit_fit.slope * value)
-                    for value in refit_grid
-                ],
+                y=[float(refit_fit.intercept + refit_fit.slope * value) for value in refit_grid],
                 mode="lines",
                 name="Refit line",
                 line={
@@ -243,8 +226,8 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
             row=1,
             col=1,
         )
-    if params.refit_omitting_flagged and flagged_indices:
-        omitted_set = set(flagged_indices)
+    if omitted_indices:
+        omitted_set = set(omitted_indices)
         marker = {
             "color": [
                 "#b23a48" if (index + 1) in omitted_set else style.color
@@ -357,6 +340,8 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
         figure=serialize_figure(figure, layout),
         series=[series_result(scene, available=True, notes=notes)],
         notes=graph_notes,
+        refit_flagged_indices=list(original_flagged_indices),
+        refit_comparisons=refit_comparisons,
     )
 
 

@@ -95,5 +95,7 @@ def compute_xy_graph(data: XyGraphInput, params: XyGraphParams) -> XyGraphResult
         x_column_title=x_title,
         figure=built.figure,
         series=built.series,
+        refit_flagged_indices=built.refit_flagged_indices,
+        refit_comparisons=built.refit_comparisons,
         notes=built.notes,
     )

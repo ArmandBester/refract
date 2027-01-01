@@ -63,8 +63,7 @@ const DEFAULT_PARAMS: XyGraphParams = {
   shared_parameters: null,
   interpolation_y: null,
   weight_by: "none",
-  refit_omitting_flagged: false,
-  refit_max_rounds: 1,
+  refit_omitted_indices: [],
   style: DEFAULT_XY_STYLE,
 };
 
@@ -166,11 +165,8 @@ function XyGraphPanelContent({
   const [interpolationDraft, setInterpolationDraft] = useState(() =>
     interpolationTargetsDraft(initialParams.interpolation_y),
   );
-  const [refitOmittingFlagged, setRefitOmittingFlagged] = useState(
-    initialParams.refit_omitting_flagged ?? false,
-  );
-  const [refitMaxRounds, setRefitMaxRounds] = useState(
-    initialParams.refit_max_rounds ?? 1,
+  const [refitOmittedIndices, setRefitOmittedIndices] = useState(
+    (initialParams.refit_omitted_indices ?? []).join(", "),
   );
   const [applied, setApplied] = useState<XyGraphParams>(initialParams);
   const [confidenceDraft, setConfidenceDraft] = useState(() =>
@@ -272,6 +268,18 @@ function XyGraphPanelContent({
         initialValuesForParams = custom.initial_values;
       }
     }
+    const refitOmittedIndicesParsed = refitOmittedIndices
+      .split(",")
+      .map((value) => Number(value.trim()))
+      .filter((value) => Number.isFinite(value));
+    if (
+      refitOmittedIndicesParsed.some(
+        (value) => !Number.isInteger(value) || value < 1,
+      )
+    ) {
+      setFormError("Omitted point indices must be positive whole numbers.");
+      return;
+    }
     const nextParams: XyGraphParams = {
       graph_type: graphType,
       confidence_level: confidenceLevel,
@@ -283,9 +291,8 @@ function XyGraphPanelContent({
       shared_parameters: shared,
       interpolation_y: interpolation,
       weight_by: graphType === "nonlinear" ? weightBy : "none",
-      refit_omitting_flagged:
-        graphType === "regression" ? refitOmittingFlagged : false,
-      refit_max_rounds: graphType === "regression" ? refitMaxRounds : 1,
+      refit_omitted_indices:
+        graphType === "regression" ? refitOmittedIndicesParsed : [],
       style: {
         ...parsedStyle.style,
         series_styles: parsedSeriesStyles.styles,
@@ -478,28 +485,31 @@ function XyGraphPanelContent({
         {graphType === "regression" && (
           <div className="table-form-row descriptive-controls">
             <div>
-              <label htmlFor="xy-refit-omitted">
-                <input
-                  id="xy-refit-omitted"
-                  type="checkbox"
-                  checked={refitOmittingFlagged}
-                  onChange={(event) =>
-                    setRefitOmittingFlagged(event.target.checked)
-                  }
-                />
-                Refit regression omitting flagged points
+              <label htmlFor="xy-refit-omitted-indices">
+                Points to omit (comma-separated indices, optional)
               </label>
-            </div>
-            <div>
-              <label htmlFor="xy-refit-rounds">Refit max rounds</label>
               <input
-                id="xy-refit-rounds"
-                type="number"
-                min="1"
-                max="10"
-                value={refitMaxRounds}
-                onChange={(event) => setRefitMaxRounds(Number(event.target.value))}
+                id="xy-refit-omitted-indices"
+                type="text"
+                placeholder="e.g. 3, 7"
+                value={refitOmittedIndices}
+                onChange={(event) =>
+                  setRefitOmittedIndices(event.target.value)
+                }
               />
+              <button
+                type="button"
+                disabled={
+                  (data?.refit_flagged_indices ?? []).length === 0
+                }
+                onClick={() =>
+                  setRefitOmittedIndices(
+                    (data?.refit_flagged_indices ?? []).join(", "),
+                  )
+                }
+              >
+                Use flagged points
+              </button>
             </div>
           </div>
         )}
@@ -562,6 +572,41 @@ function XyGraphPanelContent({
                 onExport={(params) => exportXyGraph(tableId, data.params, params)}
               />
             </>
+          )}
+          {data.refit_comparisons.length > 0 && (
+            <div className="bubble-trend-refit-comparison">
+              <h4>Refit comparison</h4>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Omitted points</th>
+                    <th>Original slope</th>
+                    <th>Refit slope</th>
+                    <th>Original intercept</th>
+                    <th>Refit intercept</th>
+                    <th>Original R²</th>
+                    <th>Refit R²</th>
+                    <th>Original n</th>
+                    <th>Refit n</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.refit_comparisons.map((comparison, index) => (
+                    <tr key={index}>
+                      <td>{comparison.omitted_indices.join(", ") || "—"}</td>
+                      <td>{comparison.original.slope?.toFixed(4) ?? "—"}</td>
+                      <td>{comparison.refit.slope?.toFixed(4) ?? "—"}</td>
+                      <td>{comparison.original.intercept?.toFixed(4) ?? "—"}</td>
+                      <td>{comparison.refit.intercept?.toFixed(4) ?? "—"}</td>
+                      <td>{comparison.original.r_squared?.toFixed(4) ?? "—"}</td>
+                      <td>{comparison.refit.r_squared?.toFixed(4) ?? "—"}</td>
+                      <td>{comparison.original.point_count}</td>
+                      <td>{comparison.refit.point_count}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
           {notes.length > 0 && (
             <ul className="descriptive-notes">
