@@ -18,7 +18,7 @@ vi.mock("../api/client", () => ({
   listTables: vi.fn().mockResolvedValue([]),
 }));
 
-vi.mock("./LayoutPanelRenderer", () => ({
+vi.mock("./LayoutGraphPanel", () => ({
   default: ({ tableId, family }: { tableId: number; family: string }) => (
     <span data-testid="panel-renderer">
       {family}#{tableId}

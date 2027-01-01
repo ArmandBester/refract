@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import LayoutPanelRenderer from "./LayoutPanelRenderer";
+import LayoutGraphPanel from "./LayoutGraphPanel";
 import { useState, type FormEvent } from "react";
 
 import {
@@ -100,6 +100,7 @@ export default function ProjectLayoutsPanel({ projectId }: { projectId: number }
             </button>
           </div>
           <div
+            className="layout-grid"
             style={{
               display: "grid",
               gridTemplateColumns: `repeat(${layout.spec.columns}, 1fr)`,
@@ -118,7 +119,7 @@ export default function ProjectLayoutsPanel({ projectId }: { projectId: number }
                   overflow: "hidden",
                 }}
               >
-                <LayoutPanelRenderer tableId={panel.table_id} family={panel.graph_family} />
+                <LayoutGraphPanel tableId={panel.table_id} family={panel.graph_family} projectId={projectId} />
               </div>
             ))}
           </div>

@@ -369,6 +369,17 @@ h3 {
   font-size: 1.25rem;
 }
 
+/* Compact read-only rendering of graphs inside layouts. */
+.layout-grid .graph-panel form,
+.layout-grid .graph-panel button,
+.layout-grid .graph-panel input,
+.layout-grid .graph-panel select,
+.layout-grid .graph-panel textarea,
+.layout-grid .graph-panel .graph-style-controls,
+.layout-grid .graph-panel .graph-export-controls {
+  display: none;
+}
+
 .graph-form-actions {
   margin-top: 0.75rem;
 }
