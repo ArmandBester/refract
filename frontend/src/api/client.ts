@@ -135,6 +135,24 @@ export function downloadProjectBundle(
   return apiFetchFile(`/api/projects/${id}/bundle`, { method: "GET" }, "project-bundle.zip");
 }
 
+export interface ProjectBundleValidationResult {
+  valid: boolean;
+  project_name: string;
+  table_count: number;
+  equation_count: number;
+  analysis_count: number;
+}
+
+export function importProjectBundle(
+  contentBase64: string,
+  dryRun = false,
+): Promise<any> {
+  return apiFetch<any>("/api/projects/import-bundle", {
+    method: "POST",
+    body: JSON.stringify({ content_base64: contentBase64, dry_run: dryRun }),
+  });
+}
+
 export interface SavedCustomEquation {
   id: number;
   project_id: number;
@@ -259,6 +277,7 @@ export function importTableFile(
     content_base64: string;
     has_header: boolean;
     delimiter: DelimiterChoice;
+    columns?: ColumnSpec[];
   },
 ): Promise<TableData> {
   return apiFetch<TableData>(`/api/projects/${projectId}/tables/import/file`, {

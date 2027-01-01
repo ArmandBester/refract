@@ -1,14 +1,15 @@
 from __future__ import annotations
 
+import math
 from typing import Any
 
 
 def _is_number(value: str) -> bool:
     try:
-        float(value)
+        parsed = float(value)
     except (TypeError, ValueError):
         return False
-    return True
+    return math.isfinite(parsed)
 
 
 def infer_columns(titles: list[str], rows: list[list[str | None]]) -> list[dict[str, Any]]:

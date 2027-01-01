@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { ApiError, createProject, listProjects } from "../api/client";
+import { ApiError, createProject, importProjectBundle, listProjects } from "../api/client";
 
 function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
@@ -12,6 +12,8 @@ function errorMessage(error: unknown): string {
 export default function ProjectListPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [bundleError, setBundleError] = useState<string | null>(null);
+  const [bundlePending, setBundlePending] = useState(false);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -27,6 +29,31 @@ export default function ProjectListPage() {
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     createMutation.mutate();
+  };
+
+  const onBundleFile = async (file: File | undefined) => {
+    if (!file) return;
+    setBundleError(null);
+    setBundlePending(true);
+    try {
+      const contentBase64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = reader.result as string;
+          const comma = result.indexOf(",");
+          resolve(comma >= 0 ? result.slice(comma + 1) : result);
+        };
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+      const imported = await importProjectBundle(contentBase64);
+      await queryClient.invalidateQueries({ queryKey: ["projects"] });
+      navigate(`/projects/${imported.id}`);
+    } catch (error) {
+      setBundleError(errorMessage(error));
+    } finally {
+      setBundlePending(false);
+    }
   };
 
   return (
@@ -56,12 +83,24 @@ export default function ProjectListPage() {
             />
           </div>
           {createMutation.isError && (
-            <p className="error">{errorMessage(createMutation.error)}</p>
-          )}
-          <button type="submit" disabled={createMutation.isPending}>
-            {createMutation.isPending ? "Creating…" : "Create project"}
-          </button>
+        <p className="error">{errorMessage(createMutation.error)}</p>
+      )}
+      <button type="submit" disabled={createMutation.isPending}>
+        {createMutation.isPending ? "Creating…" : "Create project"}
+      </button>
         </form>
+      </div>
+
+      <div className="card stack">
+        <h2>Import bundle</h2>
+        <input
+          type="file"
+          accept=".zip,application/zip"
+          disabled={bundlePending}
+          onChange={(event) => void onBundleFile(event.target.files?.[0])}
+        />
+        {bundlePending && <p className="muted">Importing bundle…</p>}
+        {bundleError && <p className="error">{bundleError}</p>}
       </div>
 
       {projectsQuery.isLoading && <p>Loading projects…</p>}

@@ -2904,3 +2904,4 @@ panel and trace counts. Result views update their residual plot caption.
 
 - Added Excel (.xlsx) parsing via openpyxl and column-type inference.
 - Added POST /api/projects/{id}/tables/import/preview and /import/file endpoints (base64 upload).
+- Import wizard now supports optional column title/role overrides (with common field aliases), server-side payload limits, and finite-only numeric inference.

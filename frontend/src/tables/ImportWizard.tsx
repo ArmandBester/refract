@@ -7,6 +7,8 @@ import {
   importTableFile,
   previewTableImport,
   type ColumnInference,
+  type ColumnRole,
+  type ColumnSpec,
   type DelimiterChoice,
   type TableKind,
   type TableImportPreview,
@@ -15,6 +17,19 @@ import {
 function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   return "Something went wrong. Please try again.";
+}
+
+function defaultColumnRole(kind: TableKind, index: number): ColumnRole {
+  if (kind === "parts_of_whole") return index === 0 ? "label" : "value";
+  if (kind === "xy") return index === 0 ? "x" : "y";
+  if (kind === "contingency") return index === 0 ? "label" : "value";
+  if (kind === "survival") {
+    if (index === 0) return "time";
+    if (index === 1) return "event";
+    if (index === 2) return "group";
+    return "covariate";
+  }
+  return "value";
 }
 
 function fileToBase64(file: File): Promise<string> {
@@ -42,8 +57,20 @@ export default function ImportWizard({ projectId }: { projectId: number }) {
   const [preview, setPreview] = useState<TableImportPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [columnTitles, setColumnTitles] = useState<string[]>([]);
+  const [columnRoles, setColumnRoles] = useState<ColumnRole[]>([]);
 
   const queryKey = ["projects", String(projectId), "tables"];
+
+  useEffect(() => {
+    if (!preview) {
+      setColumnTitles([]);
+      setColumnRoles([]);
+      return;
+    }
+    setColumnTitles(preview.titles);
+    setColumnRoles(preview.titles.map((_, index) => defaultColumnRole(kind, index)));
+  }, [preview, kind]);
 
   useEffect(() => {
     if (!contentBase64 || !fileName) return;
@@ -100,6 +127,11 @@ export default function ImportWizard({ projectId }: { projectId: number }) {
     }
     setError(null);
     try {
+      const columns: ColumnSpec[] = columnTitles.map((title, index) => ({
+        title: title.trim() || preview?.titles[index] || `Column ${index + 1}`,
+        role: columnRoles[index] || defaultColumnRole(kind, index),
+        group: null,
+      }));
       const table = await importTableFile(projectId, {
         name,
         kind,
@@ -107,6 +139,7 @@ export default function ImportWizard({ projectId }: { projectId: number }) {
         content_base64: contentBase64,
         has_header: hasHeader,
         delimiter,
+        columns,
       });
       await queryClient.invalidateQueries({ queryKey });
       navigate(`/tables/${table.id}`);
@@ -207,14 +240,53 @@ export default function ImportWizard({ projectId }: { projectId: number }) {
                 ))}
               </tbody>
             </table>
-            <ul className="muted">
-              {preview.inferred.map((column: ColumnInference) => (
-                <li key={column.index}>
-                  {column.title}: {column.is_numeric ? "numeric" : "text"} (
-                  {column.non_null_count} non-empty, {column.distinct_count} distinct)
-                </li>
-              ))}
-            </ul>
+            <table className="import-preview">
+              <thead>
+                <tr>
+                  <th>Column</th>
+                  <th>Title override</th>
+                  <th>Role override</th>
+                  <th>Inferred type</th>
+                </tr>
+              </thead>
+              <tbody>
+                {preview.inferred.map((column: ColumnInference) => (
+                  <tr key={column.index}>
+                    <td>{column.title}</td>
+                    <td>
+                      <input
+                        value={columnTitles[column.index] ?? ""}
+                        onChange={(event) => {
+                          const next = [...columnTitles];
+                          next[column.index] = event.target.value;
+                          setColumnTitles(next);
+                        }}
+                      />
+                    </td>
+                    <td>
+                      <select
+                        value={columnRoles[column.index] ?? defaultColumnRole(kind, column.index)}
+                        onChange={(event) => {
+                          const next = [...columnRoles];
+                          next[column.index] = event.target.value as ColumnRole;
+                          setColumnRoles(next);
+                        }}
+                      >
+                        <option value="value">value</option>
+                        <option value="x">x</option>
+                        <option value="y">y</option>
+                        <option value="label">label</option>
+                        <option value="time">time</option>
+                        <option value="event">event</option>
+                        <option value="group">group</option>
+                        <option value="covariate">covariate</option>
+                      </select>
+                    </td>
+                    <td>{column.is_numeric ? "numeric" : "text"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </form>

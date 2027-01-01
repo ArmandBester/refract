@@ -1,9 +1,18 @@
 from __future__ import annotations
 
+import base64
+from typing import Any
+
 from fastapi import APIRouter, HTTPException, Response, status
 
 from app.api.deps import CurrentUser, DbDep
-from app.api.schemas import ProjectCreate, ProjectOut, ProjectUpdate
+from app.api.schemas import (
+    ProjectBundleImportRequest,
+    ProjectBundleValidationResult,
+    ProjectCreate,
+    ProjectOut,
+    ProjectUpdate,
+)
 from app.services import bundle as bundle_service
 from app.services import projects as project_service
 
@@ -63,3 +72,37 @@ def export_project_bundle(
         media_type="application/zip",
         headers={"content-disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.post("/import-bundle")
+def import_project_bundle(
+    payload: ProjectBundleImportRequest, current_user: CurrentUser, db: DbDep
+) -> Any:
+    try:
+        data = base64.b64decode(payload.content_base64, validate=True)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Invalid base64 content",
+        ) from exc
+    if payload.dry_run:
+        try:
+            result = bundle_service.validate_project_bundle(data)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+            ) from exc
+        return ProjectBundleValidationResult(
+            valid=bool(result["valid"]),
+            project_name=str(result["project_name"]),
+            table_count=int(str(result["table_count"])),
+            equation_count=int(str(result["equation_count"])),
+            analysis_count=int(str(result["analysis_count"])),
+        )
+    try:
+        project = bundle_service.restore_project_bundle(db, current_user.id, data)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+    return ProjectOut.model_validate(project)

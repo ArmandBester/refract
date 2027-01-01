@@ -39,6 +39,19 @@ class ProjectUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=5000)
 
 
+class ProjectBundleImportRequest(BaseModel):
+    content_base64: str = Field(min_length=1, max_length=50_000_000)
+    dry_run: bool = False
+
+
+class ProjectBundleValidationResult(BaseModel):
+    valid: bool
+    project_name: str
+    table_count: int
+    equation_count: int
+    analysis_count: int
+
+
 class ProjectOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -179,10 +192,15 @@ class TableImportRequest(BaseModel):
     csv_text: str = Field(min_length=1, max_length=5_000_000)
     has_header: bool = True
     delimiter: DelimiterChoice = "auto"
+    columns: list[ColumnSpec] | None = Field(default=None, min_length=1, max_length=500)
+    column_overrides: list[ColumnSpec] | None = Field(default=None, min_length=1, max_length=500)
+    overrides: list[ColumnSpec] | None = Field(default=None, min_length=1, max_length=500)
+    column_roles: list[ColumnRole] | None = Field(default=None, min_length=1, max_length=500)
+    column_titles: list[str] | None = Field(default=None, min_length=1, max_length=500)
 
 class TableImportPreviewRequest(BaseModel):
     filename: str = Field(min_length=1, max_length=255)
-    content_base64: str = Field(min_length=1)
+    content_base64: str = Field(min_length=1, max_length=7_000_000)
     has_header: bool = True
     delimiter: DelimiterChoice = "auto"
 
@@ -206,9 +224,14 @@ class TableImportFileRequest(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     kind: TableKind
     filename: str = Field(min_length=1, max_length=255)
-    content_base64: str = Field(min_length=1)
+    content_base64: str = Field(min_length=1, max_length=7_000_000)
     has_header: bool = True
     delimiter: DelimiterChoice = "auto"
+    columns: list[ColumnSpec] | None = Field(default=None, min_length=1, max_length=500)
+    column_overrides: list[ColumnSpec] | None = Field(default=None, min_length=1, max_length=500)
+    overrides: list[ColumnSpec] | None = Field(default=None, min_length=1, max_length=500)
+    column_roles: list[ColumnRole] | None = Field(default=None, min_length=1, max_length=500)
+    column_titles: list[str] | None = Field(default=None, min_length=1, max_length=500)
 
 
 class TableSummaryOut(BaseModel):

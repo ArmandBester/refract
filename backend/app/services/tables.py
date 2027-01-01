@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.schemas import (
     CellUpdate,
+    ColumnRole,
     ColumnSpec,
     TableCreate,
     TableImportRequest,
@@ -300,15 +301,46 @@ def _create_imported_table(
     kind: str,
     titles: list[str],
     rows: list[list[str | None]],
+    columns_override: list[ColumnSpec] | None = None,
+    column_roles: list[ColumnRole] | None = None,
+    column_titles: list[str] | None = None,
 ) -> DataTable:
-    columns = [
-        {
-            "title": title,
-            "role": _import_role(kind, index),  # type: ignore[arg-type]
-            "group": None,
-        }
-        for index, title in enumerate(titles)
-    ]
+    if columns_override is not None:
+        if len(columns_override) != len(titles):
+            raise TableValidationError(
+                f"Column override has {len(columns_override)} columns; expected {len(titles)}"
+            )
+        columns = _columns_to_dicts(columns_override)
+    elif column_roles is not None or column_titles is not None:
+        roles = column_roles if column_roles is not None else [
+            _import_role(kind, index) for index in range(len(titles))  # type: ignore[arg-type]
+        ]
+        title_values = column_titles if column_titles is not None else titles
+        if len(roles) != len(titles):
+            raise TableValidationError(
+                f"Column roles has {len(roles)} entries; expected {len(titles)}"
+            )
+        if len(title_values) != len(titles):
+            raise TableValidationError(
+                f"Column titles has {len(title_values)} entries; expected {len(titles)}"
+            )
+        columns = [
+            {
+                "title": title_values[index],
+                "role": roles[index],
+                "group": None,
+            }
+            for index in range(len(titles))
+        ]
+    else:
+        columns = [
+            {
+                "title": title,
+                "role": _import_role(kind, index),  # type: ignore[arg-type]
+                "group": None,
+            }
+            for index, title in enumerate(titles)
+        ]
     validate_columns(kind, columns)  # type: ignore[arg-type]
     _validate_kind_rows(kind, columns, rows)  # type: ignore[arg-type]
     table = DataTable(
@@ -338,8 +370,21 @@ def import_table(
         )
     except CsvImportError as exc:
         raise TableValidationError(str(exc)) from exc
+    columns_override = (
+        payload.columns
+        or payload.column_overrides
+        or payload.overrides
+    )
     return _create_imported_table(
-        db, project, payload.name, payload.kind, titles, rows
+        db,
+        project,
+        payload.name,
+        payload.kind,
+        titles,
+        rows,
+        columns_override=columns_override,
+        column_roles=payload.column_roles,
+        column_titles=payload.column_titles,
     )
 
 
@@ -350,6 +395,8 @@ def _is_excel(filename: str) -> bool:
 def parse_upload(
     filename: str, data: bytes, *, has_header: bool, delimiter: str
 ) -> tuple[list[str], list[list[str | None]]]:
+    if len(data) > 5_000_000:
+        raise TableValidationError("File is larger than 5 MB")
     if _is_excel(filename):
         try:
             return parse_excel_bytes(data, has_header=has_header)
@@ -400,6 +447,11 @@ def import_uploaded_table(
     *,
     has_header: bool,
     delimiter: str,
+    columns: list[ColumnSpec] | None = None,
+    column_overrides: list[ColumnSpec] | None = None,
+    overrides: list[ColumnSpec] | None = None,
+    column_roles: list[ColumnRole] | None = None,
+    column_titles: list[str] | None = None,
 ) -> DataTable | None:
     project = _owned_project(db, owner_id, project_id)
     if project is None:
@@ -407,7 +459,18 @@ def import_uploaded_table(
     titles, rows = parse_upload(
         filename, data, has_header=has_header, delimiter=delimiter
     )
-    return _create_imported_table(db, project, name, kind, titles, rows)
+    resolved_columns = columns or column_overrides or overrides
+    return _create_imported_table(
+        db,
+        project,
+        name,
+        kind,
+        titles,
+        rows,
+        columns_override=resolved_columns,
+        column_roles=column_roles,
+        column_titles=column_titles,
+    )
 
 
 def _insert_derived_table(
