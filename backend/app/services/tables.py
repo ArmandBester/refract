@@ -293,6 +293,37 @@ def create_table(
     return table
 
 
+def _create_imported_table(
+    db: Session,
+    project: Project,
+    name: str,
+    kind: str,
+    titles: list[str],
+    rows: list[list[str | None]],
+) -> DataTable:
+    columns = [
+        {
+            "title": title,
+            "role": _import_role(kind, index),  # type: ignore[arg-type]
+            "group": None,
+        }
+        for index, title in enumerate(titles)
+    ]
+    validate_columns(kind, columns)  # type: ignore[arg-type]
+    _validate_kind_rows(kind, columns, rows)  # type: ignore[arg-type]
+    table = DataTable(
+        project_id=project.id,
+        name=name,
+        kind=kind,
+        columns=columns,
+        rows=rows,
+    )
+    db.add(table)
+    db.commit()
+    db.refresh(table)
+    return table
+
+
 def import_table(
     db: Session, owner_id: int, project_id: int, payload: TableImportRequest
 ) -> DataTable | None:
@@ -307,27 +338,9 @@ def import_table(
         )
     except CsvImportError as exc:
         raise TableValidationError(str(exc)) from exc
-    columns = [
-        {
-            "title": title,
-            "role": _import_role(payload.kind, index),
-            "group": None,
-        }
-        for index, title in enumerate(titles)
-    ]
-    validate_columns(payload.kind, columns)
-    _validate_kind_rows(payload.kind, columns, rows)
-    table = DataTable(
-        project_id=project.id,
-        name=payload.name,
-        kind=payload.kind,
-        columns=columns,
-        rows=rows,
+    return _create_imported_table(
+        db, project, payload.name, payload.kind, titles, rows
     )
-    db.add(table)
-    db.commit()
-    db.refresh(table)
-    return table
 
 
 def _is_excel(filename: str) -> bool:
@@ -338,7 +351,10 @@ def parse_upload(
     filename: str, data: bytes, *, has_header: bool, delimiter: str
 ) -> tuple[list[str], list[list[str | None]]]:
     if _is_excel(filename):
-        return parse_excel_bytes(data, has_header=has_header)
+        try:
+            return parse_excel_bytes(data, has_header=has_header)
+        except CsvImportError as exc:
+            raise TableValidationError(str(exc)) from exc
     try:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
@@ -362,12 +378,7 @@ def preview_import(
     project = _owned_project(db, owner_id, project_id)
     if project is None:
         return None
-    try:
-        titles, rows = parse_upload(filename, data, has_header=has_header, delimiter=delimiter)
-    except TableValidationError:
-        raise
-    except CsvImportError as exc:
-        raise TableValidationError(str(exc)) from exc
+    titles, rows = parse_upload(filename, data, has_header=has_header, delimiter=delimiter)
     inferred = infer_columns(titles, rows)
     preview_rows = rows[:50]
     return {
@@ -393,32 +404,10 @@ def import_uploaded_table(
     project = _owned_project(db, owner_id, project_id)
     if project is None:
         return None
-    try:
-        titles, rows = parse_upload(filename, data, has_header=has_header, delimiter=delimiter)
-    except CsvImportError as exc:
-        raise TableValidationError(str(exc)) from exc
-    columns = [
-        {
-            "title": title,
-            "role": _import_role(kind, index),  # type: ignore[arg-type]
-            "group": None,
-        }
-        for index, title in enumerate(titles)
-    ]
-
-    validate_columns(kind, columns)  # type: ignore[arg-type]
-    _validate_kind_rows(kind, columns, rows)  # type: ignore[arg-type]
-    table = DataTable(
-        project_id=project.id,
-        name=name,
-        kind=kind,
-        columns=columns,
-        rows=rows,
+    titles, rows = parse_upload(
+        filename, data, has_header=has_header, delimiter=delimiter
     )
-    db.add(table)
-    db.commit()
-    db.refresh(table)
-    return table
+    return _create_imported_table(db, project, name, kind, titles, rows)
 
 
 def _insert_derived_table(

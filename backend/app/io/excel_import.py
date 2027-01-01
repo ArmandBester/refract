@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import io
-from typing import Literal
 
 from openpyxl import load_workbook
 
