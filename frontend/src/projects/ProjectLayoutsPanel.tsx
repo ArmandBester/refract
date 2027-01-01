@@ -30,6 +30,7 @@ export default function ProjectLayoutsPanel({ projectId }: { projectId: number }
   const [rows, setRows] = useState(2);
   const [columns, setColumns] = useState(2);
   const [formError, setFormError] = useState<string | null>(null);
+  const [panelError, setPanelError] = useState<string | null>(null);
 
   const createMutation = useMutation({
     mutationFn: (payload: { name: string; spec: LayoutSpec }) =>
@@ -64,12 +65,17 @@ export default function ProjectLayoutsPanel({ projectId }: { projectId: number }
   };
 
   const addPanel = async (layout: ProjectLayout, panel: LayoutPanel) => {
-    const nextSpec: LayoutSpec = {
-      ...layout.spec,
-      panels: [...layout.spec.panels, panel],
-    };
-    await updateLayout(layout.id, { spec: nextSpec });
-    await queryClient.invalidateQueries({ queryKey });
+    setPanelError(null);
+    try {
+      const nextSpec: LayoutSpec = {
+        ...layout.spec,
+        panels: [...layout.spec.panels, panel],
+      };
+      await updateLayout(layout.id, { spec: nextSpec });
+      await queryClient.invalidateQueries({ queryKey });
+    } catch (error) {
+      setPanelError(errorMessage(error));
+    }
   };
 
   return (
@@ -128,6 +134,7 @@ export default function ProjectLayoutsPanel({ projectId }: { projectId: number }
               tables={tablesQuery.data ?? []}
               onAdd={(panel) => addPanel(layout, panel)}
             />
+            {panelError && <p className="error">{panelError}</p>}
           </details>
         </div>
       ))}
