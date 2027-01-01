@@ -109,6 +109,8 @@ def render_layout_export(
             cell["rowspan"] = rs
         if cs > 1:
             cell["colspan"] = cs
+        if str(panel.get("graph_family")) == "pie":
+            cell["type"] = "domain"
         specs[r][c] = cell if cell else {}
 
     titles: list[str] = [""] * (rows * cols)

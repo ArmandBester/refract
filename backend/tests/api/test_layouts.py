@@ -393,3 +393,246 @@ def test_layout_export_volcano_family(app_factory) -> None:
         assert response.status_code == 200, response.text
         assert response.headers["content-type"] == "image/png"
         assert len(response.content) > 0
+
+
+def _grouped_table(client, project_id: int) -> dict:
+    created = client.post(
+        f"/api/projects/{project_id}/tables",
+        json={
+            "name": "Groups",
+            "kind": "grouped",
+            "columns": [
+                {"title": "Control", "role": "value", "group": "Set A"},
+                {"title": "Control", "role": "value", "group": "Set A"},
+                {"title": "Treated", "role": "value", "group": "Set B"},
+            ],
+        },
+    )
+    assert created.status_code == 201
+    table = created.json()
+    updated = client.patch(
+        f"/api/tables/{table['id']}",
+        json={"rows": [["1", "2", "5"], ["3", "4", "6"]]},
+    )
+    assert updated.status_code == 200
+    return updated.json()
+
+
+def _survival_table(client, project_id: int) -> dict:
+    columns = [
+        {"title": "Time", "role": "time", "group": None},
+        {"title": "Event", "role": "event", "group": None},
+        {"title": "Group", "role": "group", "group": None},
+    ]
+    rows = [
+        ["1", "1", "A"],
+        ["2", "0", "A"],
+        ["3", "1", "A"],
+        ["5", "1", "B"],
+        ["6", "0", "B"],
+    ]
+    created = client.post(
+        f"/api/projects/{project_id}/tables",
+        json={"name": "Times", "kind": "survival", "columns": columns},
+    )
+    assert created.status_code == 201
+    table = created.json()
+    updated = client.patch(f"/api/tables/{table['id']}", json={"rows": rows})
+    assert updated.status_code == 200
+    return updated.json()
+
+
+def _contingency_table(client, project_id: int) -> dict:
+    columns = [
+        {"title": "Row", "role": "label", "group": None},
+        {"title": "Disease", "role": "value", "group": None},
+        {"title": "No disease", "role": "value", "group": None},
+    ]
+    rows = [["Exposed", "20", "10"], ["Unexposed", "8", "22"]]
+    created = client.post(
+        f"/api/projects/{project_id}/tables",
+        json={"name": "Counts", "kind": "contingency", "columns": columns},
+    )
+    assert created.status_code == 201
+    table = created.json()
+    updated = client.patch(f"/api/tables/{table['id']}", json={"rows": rows})
+    assert updated.status_code == 200
+    return updated.json()
+
+
+def _roc_table(client, project_id: int) -> dict:
+    columns = [
+        {"title": "Negative", "role": "value", "group": None},
+        {"title": "Positive", "role": "value", "group": None},
+    ]
+    rows = [["1", "2"], ["2", "3"], ["2", "4"], ["3", "5"], ["4", "6"]]
+    created = client.post(
+        f"/api/projects/{project_id}/tables",
+        json={"name": "Markers", "kind": "column", "columns": columns},
+    )
+    assert created.status_code == 201
+    table = created.json()
+    updated = client.patch(f"/api/tables/{table['id']}", json={"rows": rows})
+    assert updated.status_code == 200
+    return updated.json()
+
+
+def _bland_altman_table(client, project_id: int) -> dict:
+    columns = [
+        {"title": "X", "role": "x", "group": None},
+        {"title": "Y", "role": "y", "group": None},
+    ]
+    rows = [["1", "2"], ["2", "3"], ["3", "4"]]
+    created = client.post(
+        f"/api/projects/{project_id}/tables",
+        json={"name": "Methods", "kind": "xy", "columns": columns},
+    )
+    assert created.status_code == 201
+    table = created.json()
+    updated = client.patch(f"/api/tables/{table['id']}", json={"rows": rows})
+    assert updated.status_code == 200
+    return updated.json()
+
+
+def _bubble_table(client, project_id: int) -> dict:
+    columns = [
+        {"title": "X", "role": "value", "group": None},
+        {"title": "Y", "role": "value", "group": None},
+        {"title": "Size", "role": "value", "group": None},
+    ]
+    rows = [["1", "2", "3"], ["2", "4", "6"]]
+    created = client.post(
+        f"/api/projects/{project_id}/tables",
+        json={"name": "Bubble", "kind": "multiple_variables", "columns": columns},
+    )
+    assert created.status_code == 201
+    table = created.json()
+    updated = client.patch(f"/api/tables/{table['id']}", json={"rows": rows})
+    assert updated.status_code == 200
+    return updated.json()
+
+
+def _pie_table(client, project_id: int) -> dict:
+    columns = [
+        {"title": "Label", "role": "label", "group": None},
+        {"title": "Value", "role": "value", "group": None},
+    ]
+    created = client.post(
+        f"/api/projects/{project_id}/tables",
+        json={"name": "Shares", "kind": "parts_of_whole", "columns": columns},
+    )
+    assert created.status_code == 201
+    table = created.json()
+    updated = client.patch(
+        f"/api/tables/{table['id']}",
+        json={"rows": [["A", "10"], ["B", "20"]]},
+    )
+    assert updated.status_code == 200
+    return updated.json()
+
+
+def _nway_table(client, project_id: int) -> dict:
+    rows: list[list[str]] = []
+    for _a in ("a1", "a2"):
+        for _b in ("b1", "b2"):
+            for _c in ("c1", "c2"):
+                for _rep in range(2):
+                    _value = 10.0 + (4.5 if _a == "a2" else 0.0)
+                    rows.append([f"{_value:.12g}", _a, _b, _c, "unused"])
+    columns = [
+        {"title": "Y", "role": "value", "group": None},
+        {"title": "A", "role": "value", "group": None},
+        {"title": "B", "role": "value", "group": None},
+        {"title": "C", "role": "value", "group": None},
+        {"title": "Unused", "role": "value", "group": None},
+    ]
+    created = client.post(
+        f"/api/projects/{project_id}/tables",
+        json={"name": "Factor", "kind": "multiple_variables", "columns": columns},
+    )
+    assert created.status_code == 201
+    table = created.json()
+    updated = client.patch(f"/api/tables/{table['id']}", json={"rows": rows})
+    assert updated.status_code == 200
+    return updated.json()
+
+
+def _export_layout(client, project_id: int, table: dict, family: str) -> None:
+    created = client.post(
+        f"/api/projects/{project_id}/layouts",
+        json={
+            "name": f"{family} layout",
+            "spec": {
+                "rows": 1,
+                "columns": 1,
+                "panels": [
+                    {"row": 0, "col": 0, "rowspan": 1, "colspan": 1, "table_id": table["id"], "graph_family": family},
+                ],
+            },
+        },
+    )
+    assert created.status_code == 201, created.text
+    layout_id = created.json()["id"]
+    response = client.post(
+        f"/api/layouts/{layout_id}/export",
+        json={"format": "png", "width_inches": 4, "height_inches": 3, "dpi": 100},
+    )
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "image/png"
+    assert len(response.content) > 0
+
+
+def test_layout_export_grouped_family(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _grouped_table(client, project_id)
+        _export_layout(client, project_id, table, "grouped")
+
+
+def test_layout_export_survival_family(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _survival_table(client, project_id)
+        _export_layout(client, project_id, table, "survival")
+
+
+def test_layout_export_contingency_family(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _contingency_table(client, project_id)
+        _export_layout(client, project_id, table, "contingency")
+
+
+def test_layout_export_roc_family(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _roc_table(client, project_id)
+        _export_layout(client, project_id, table, "roc")
+
+
+def test_layout_export_bland_altman_family(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _bland_altman_table(client, project_id)
+        _export_layout(client, project_id, table, "bland-altman")
+
+
+def test_layout_export_bubble_family(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _bubble_table(client, project_id)
+        _export_layout(client, project_id, table, "bubble")
+
+
+def test_layout_export_pie_family(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _pie_table(client, project_id)
+        _export_layout(client, project_id, table, "pie")
+
+
+def test_layout_export_nway_family(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _nway_table(client, project_id)
+        _export_layout(client, project_id, table, "n-way-anova-means")
