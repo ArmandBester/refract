@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -45,6 +45,31 @@ export default function ImportWizard({ projectId }: { projectId: number }) {
 
   const queryKey = ["projects", String(projectId), "tables"];
 
+  useEffect(() => {
+    if (!contentBase64 || !fileName) return;
+    let cancelled = false;
+    setPending(true);
+    setError(null);
+    previewTableImport(projectId, {
+      filename: fileName,
+      content_base64: contentBase64,
+      has_header: hasHeader,
+      delimiter,
+    })
+      .then((result) => {
+        if (!cancelled) setPreview(result);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(errorMessage(err));
+      })
+      .finally(() => {
+        if (!cancelled) setPending(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, fileName, contentBase64, hasHeader, delimiter]);
+
   const onFileChange = async (file: File | undefined) => {
     setError(null);
     setPreview(null);
@@ -59,21 +84,11 @@ export default function ImportWizard({ projectId }: { projectId: number }) {
     }
     try {
       const base64 = await fileToBase64(file);
-      setContentBase64(base64);
       setFileName(file.name);
+      setContentBase64(base64);
       if (!name) setName(file.name.replace(/\.[^.]+$/, ""));
-      setPending(true);
-      const result = await previewTableImport(projectId, {
-        filename: file.name,
-        content_base64: base64,
-        has_header: hasHeader,
-        delimiter,
-      });
-      setPreview(result);
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setPending(false);
+    } catch {
+      setError("Could not read the selected file.");
     }
   };
 
@@ -172,7 +187,7 @@ export default function ImportWizard({ projectId }: { projectId: number }) {
         {preview && (
           <div className="stack">
             <p className="muted">
-              Preview: {preview.rows.length} of {preview.titles.length} columns shown
+              Preview: {preview.rows.length} rows, {preview.titles.length} columns
             </p>
             <table className="import-preview">
               <thead>
