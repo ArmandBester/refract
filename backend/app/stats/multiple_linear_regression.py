@@ -240,7 +240,6 @@ def compute_multiple_linear_regression(
                 predictor_rows: list[list[float]] = predictor_rows,
                 responses: list[float] = responses,
                 x_indices: list[int] = x_indices,
-                confidence_level: float = params.confidence_level,
                 terms: list[str] = terms,
             ) -> (
                 tuple[MultipleLinearRegressionFitResult, MultipleLinearInfluenceDiagnostics]
@@ -253,7 +252,7 @@ def compute_multiple_linear_regression(
                     [responses[i] for i in keep], dtype=float
                 )
                 new_fit = fit_multiple_linear(
-                    refit_predictors, refit_responses, confidence_level
+                    refit_predictors, refit_responses, params.confidence_level
                 )
                 _, new_influence = _influence_results(new_fit)
                 refit_coefficients = _coefficient_results(

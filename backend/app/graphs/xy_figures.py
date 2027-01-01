@@ -106,7 +106,6 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
     refit_comparisons: list[XyRefitComparison] = []
 
     manual_indices = list(params.refit_omitted_indices or [])
-    refit_enabled = bool(manual_indices)
 
     def _r_squared(fit_value: Any, xs_values: list[float], ys_values: list[float]) -> float | None:
         if fit_value is None:
@@ -116,7 +115,7 @@ def _build_regression_figure(scene: XySeriesScene, params: XyGraphParams) -> Bui
             return None
         return max(0.0, 1.0 - float(fit_value.rss) / syy)
 
-    if refit_enabled:
+    if manual_indices:
         def _do_refit(keep: list[int]) -> tuple[Any, None] | None:
             refit_xs = np.asarray([observed_x[i] for i in keep], dtype=float)
             refit_ys = np.asarray([observed_y[i] for i in keep], dtype=float)
