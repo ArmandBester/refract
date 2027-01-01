@@ -10,6 +10,7 @@ from app.db.base import Base
 
 if TYPE_CHECKING:
     from app.models.custom_equation import SavedCustomEquation
+    from app.models.layout import Layout
     from app.models.table import DataTable
     from app.models.user import User
 
@@ -31,5 +32,8 @@ class Project(Base):
         back_populates="project", cascade="all, delete-orphan", passive_deletes=True
     )
     saved_custom_equations: Mapped[list[SavedCustomEquation]] = relationship(
+        back_populates="project", cascade="all, delete-orphan", passive_deletes=True
+    )
+    layouts: Mapped[list[Layout]] = relationship(
         back_populates="project", cascade="all, delete-orphan", passive_deletes=True
     )

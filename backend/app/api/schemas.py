@@ -347,3 +347,39 @@ class SavedAnalysisRecomputeUndoOut(BaseModel):
     table_id: int
     restored: int
     skipped: int
+
+
+class LayoutPanel(BaseModel):
+    row: int = Field(ge=0)
+    col: int = Field(ge=0)
+    rowspan: int = Field(default=1, ge=1, le=6)
+    colspan: int = Field(default=1, ge=1, le=6)
+    table_id: int = Field(ge=1)
+    graph_family: str = Field(min_length=1, max_length=64)
+
+
+class LayoutSpec(BaseModel):
+    rows: int = Field(ge=1, le=6)
+    columns: int = Field(ge=1, le=6)
+    panels: list[LayoutPanel] = Field(default_factory=list, max_length=36)
+
+
+class LayoutCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    spec: LayoutSpec
+
+
+class LayoutUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    spec: LayoutSpec | None = None
+
+
+class LayoutOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    project_id: int
+    name: str
+    spec: LayoutSpec
+    created_at: datetime
+    updated_at: datetime
