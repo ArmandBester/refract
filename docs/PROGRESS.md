@@ -2905,3 +2905,13 @@ panel and trace counts. Result views update their residual plot caption.
 - Added Excel (.xlsx) parsing via openpyxl and column-type inference.
 - Added POST /api/projects/{id}/tables/import/preview and /import/file endpoints (base64 upload).
 - Import wizard now supports optional column title/role overrides (with common field aliases), server-side payload limits, and finite-only numeric inference.
+
+### Layouts (multi-graph figures) slice
+
+- Added project-scoped layouts: `layouts` table, CRUD API, validation of panel
+  positions/references and graph-family/table-kind compatibility.
+- Bundle export/import now includes layouts with table-id remapping and count
+  verification.
+- Frontend: project layouts panel creates/deletes layouts, arranges panels in a
+  grid, and renders each panel's graph from saved settings.
+- Tests: backend layouts API, bundle round-trip for layouts, frontend create/render tests.
