@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-
 from app.graphs.pca_plots import (
     build_pca_biplot,
     build_pca_loadings_plot,
@@ -11,7 +10,7 @@ from app.graphs.pca_plots import (
 )
 from app.stats.pca import compute_pca
 from app.stats.pca_models import PcaColumn, PcaInput, PcaParams
-from tests.golden.golden_checks import assert_close_sequence, load_expected, load_json, load_table
+from tests.golden.golden_checks import assert_close_sequence, load_expected, load_table
 
 GOLDEN_DIR = Path(__file__).parent / "pca"
 

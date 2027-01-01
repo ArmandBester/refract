@@ -4,8 +4,8 @@ import json
 import math
 from pathlib import Path
 
-from app.graphs.volcano import compute_volcano_graph
 from app.graphs.models import VolcanoGraphParams
+from app.graphs.volcano import compute_volcano_graph
 from app.stats.multiple_t import (
     MultipleTColumn,
     MultipleTInput,
