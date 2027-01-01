@@ -14,6 +14,8 @@ export default function ProjectListPage() {
   const [description, setDescription] = useState("");
   const [bundleError, setBundleError] = useState<string | null>(null);
   const [bundlePending, setBundlePending] = useState(false);
+  const [bundleFile, setBundleFile] = useState<File | null>(null);
+  const [bundleReport, setBundleReport] = useState<string | null>(null);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -31,21 +33,42 @@ export default function ProjectListPage() {
     createMutation.mutate();
   };
 
-  const onBundleFile = async (file: File | undefined) => {
-    if (!file) return;
+  const readFileAsBase64 = async (file: File): Promise<string> =>
+    new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = reader.result as string;
+        const comma = result.indexOf(",");
+        resolve(comma >= 0 ? result.slice(comma + 1) : result);
+      };
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+
+  const onCheckBundle = async () => {
+    if (!bundleFile) return;
+    setBundleError(null);
+    setBundleReport(null);
+    setBundlePending(true);
+    try {
+      const contentBase64 = await readFileAsBase64(bundleFile);
+      const result = await importProjectBundle(contentBase64, true);
+      setBundleReport(
+        `Valid bundle: ${result.project_name} (${result.table_count} tables, ${result.equation_count} equations, ${result.analysis_count} analyses)`,
+      );
+    } catch (error) {
+      setBundleError(errorMessage(error));
+    } finally {
+      setBundlePending(false);
+    }
+  };
+
+  const onImportBundle = async () => {
+    if (!bundleFile) return;
     setBundleError(null);
     setBundlePending(true);
     try {
-      const contentBase64 = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const result = reader.result as string;
-          const comma = result.indexOf(",");
-          resolve(comma >= 0 ? result.slice(comma + 1) : result);
-        };
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(file);
-      });
+      const contentBase64 = await readFileAsBase64(bundleFile);
       const imported = await importProjectBundle(contentBase64);
       await queryClient.invalidateQueries({ queryKey: ["projects"] });
       navigate(`/projects/${imported.id}`);
@@ -97,9 +120,18 @@ export default function ProjectListPage() {
           type="file"
           accept=".zip,application/zip"
           disabled={bundlePending}
-          onChange={(event) => void onBundleFile(event.target.files?.[0])}
+          onChange={(event) => setBundleFile(event.target.files?.[0] ?? null)}
         />
-        {bundlePending && <p className="muted">Importing bundle…</p>}
+        <div className="row">
+          <button type="button" className="secondary" disabled={bundlePending || !bundleFile} onClick={() => void onCheckBundle()}>
+            {bundlePending ? "Checking…" : "Check bundle"}
+          </button>
+          <button type="button" disabled={bundlePending || !bundleFile} onClick={() => void onImportBundle()}>
+            {bundlePending ? "Importing…" : "Import bundle"}
+          </button>
+        </div>
+        {bundleReport && <p className="muted">{bundleReport}</p>}
+        {bundlePending && <p className="muted">Working…</p>}
         {bundleError && <p className="error">{bundleError}</p>}
       </div>
 

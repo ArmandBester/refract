@@ -322,3 +322,34 @@ def test_project_bundle_dry_run_invalid_checksum(app_factory) -> None:
             json={"content_base64": base64.b64encode(tampered.getvalue()).decode(), "dry_run": True},
         )
         assert response.status_code == 422
+
+
+def test_project_bundle_round_trip_graph_settings(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id)
+        settings_response = client.put(
+            f"/api/tables/{table['id']}/graphs/column/settings",
+            json={},
+        )
+        assert settings_response.status_code == 200
+
+        original_table = client.get(f"/api/tables/{table['id']}")
+        assert original_table.status_code == 200
+        original_settings = original_table.json().get("graph_settings")
+
+        exported = client.get(f"/api/projects/{project_id}/bundle")
+        assert exported.status_code == 200
+        imported = client.post(
+            "/api/projects/import-bundle",
+            json={"content_base64": base64.b64encode(exported.content).decode()},
+        )
+        assert imported.status_code == 200
+        restored_project_id = imported.json()["id"]
+
+        restored_tables = client.get(f"/api/projects/{restored_project_id}/tables")
+        assert restored_tables.status_code == 200
+        restored_table_id = restored_tables.json()[0]["id"]
+        restored_table = client.get(f"/api/tables/{restored_table_id}")
+        assert restored_table.status_code == 200
+        assert restored_table.json().get("graph_settings") == original_settings

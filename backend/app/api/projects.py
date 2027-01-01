@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import base64
-from typing import Any
+from typing import Any, cast
 
 from fastapi import APIRouter, HTTPException, Response, status
 
@@ -95,9 +95,9 @@ def import_project_bundle(
         return ProjectBundleValidationResult(
             valid=bool(result["valid"]),
             project_name=str(result["project_name"]),
-            table_count=int(str(result["table_count"])),
-            equation_count=int(str(result["equation_count"])),
-            analysis_count=int(str(result["analysis_count"])),
+            table_count=int(cast(int, result["table_count"])),
+            equation_count=int(cast(int, result["equation_count"])),
+            analysis_count=int(cast(int, result["analysis_count"])),
         )
     try:
         project = bundle_service.restore_project_bundle(db, current_user.id, data)

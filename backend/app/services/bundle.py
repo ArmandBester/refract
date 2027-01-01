@@ -26,6 +26,102 @@ def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _open_archive(data: bytes) -> zipfile.ZipFile:
+    try:
+        return zipfile.ZipFile(io.BytesIO(data))
+    except (zipfile.BadZipFile, OSError) as exc:
+        raise ValueError("Bundle is not a valid zip file") from exc
+
+
+def _read_json(archive: zipfile.ZipFile, path: str) -> Any:
+    try:
+        return json.loads(archive.read(path))
+    except (json.JSONDecodeError, OSError, KeyError) as exc:
+        raise ValueError(f"Bundle contains invalid JSON: {path}") from exc
+
+
+def _load_bundle(data: bytes) -> dict[str, Any]:
+    """Validate and parse a bundle into memory."""
+    archive = _open_archive(data)
+    try:
+        names = set(archive.namelist())
+        if "manifest.json" not in names or "project.json" not in names:
+            raise ValueError("Bundle is missing required files")
+
+        manifest = _read_json(archive, "manifest.json")
+        project_payload = _read_json(archive, "project.json")
+
+        if not isinstance(manifest, dict) or manifest.get("format") != "refract-bundle":
+            raise ValueError("Bundle manifest is invalid")
+
+        for entry in manifest.get("files", []):
+            if not isinstance(entry, dict):
+                raise ValueError("Bundle manifest entry is invalid")
+            path = entry.get("path")
+            if not isinstance(path, str) or path not in names:
+                raise ValueError(f"Bundle is missing file {path}")
+            content = archive.read(path)
+            if _sha256(content) != entry.get("sha256"):
+                raise ValueError(f"Bundle checksum mismatch for {path}")
+            if len(content) != entry.get("size"):
+                raise ValueError(f"Bundle size mismatch for {path}")
+
+        project_name = project_payload.get("name")
+        if not isinstance(project_name, str) or not project_name.strip():
+            raise ValueError("Bundle project name is invalid")
+
+        table_index: list[Any] = []
+        if "tables/index.json" in names:
+            table_index = _read_json(archive, "tables/index.json")
+        if not isinstance(table_index, list):
+            raise ValueError("Bundle table index is invalid")
+
+        table_payloads: dict[Any, dict[str, Any]] = {}
+        analysis_payloads: dict[Any, list[dict[str, Any]]] = {}
+        analysis_count = 0
+        for item in table_index:
+            if not isinstance(item, dict):
+                raise ValueError("Bundle table index entry is invalid")
+            old_id = item.get("id")
+            path = item.get("path")
+            if not isinstance(path, str) or path not in names:
+                raise ValueError("Bundle table entry is invalid")
+            payload = _read_json(archive, path)
+            if not isinstance(payload, dict):
+                raise ValueError("Bundle table payload is invalid")
+            table_payloads[old_id] = payload
+
+            analysis_path = f"analyses/{old_id}.json"
+            if analysis_path in names:
+                analyses = _read_json(archive, analysis_path)
+                if not isinstance(analyses, list):
+                    raise ValueError("Bundle analysis payload is invalid")
+                analysis_payloads[old_id] = analyses
+                analysis_count += len(analyses)
+
+        equations: list[Any] = []
+        if "custom_equations.json" in names:
+            equations = _read_json(archive, "custom_equations.json")
+            if not isinstance(equations, list):
+                raise ValueError("Bundle custom equations payload is invalid")
+
+        return {
+            "project_name": project_name,
+            "project_payload": project_payload,
+            "table_index": table_index,
+            "table_payloads": table_payloads,
+            "analysis_payloads": analysis_payloads,
+            "equations": equations,
+            "counts": {
+                "table_count": len(table_index),
+                "equation_count": len(equations),
+                "analysis_count": analysis_count,
+            },
+        }
+    finally:
+        archive.close()
+
+
 def build_project_bundle(db: Session, owner_id: int, project_id: int) -> bytes:
     project = db.scalar(
         select(Project).where(Project.id == project_id, Project.owner_id == owner_id)
@@ -145,208 +241,114 @@ def build_project_bundle(db: Session, owner_id: int, project_id: int) -> bytes:
 
 def validate_project_bundle(data: bytes) -> dict[str, object]:
     """Validate a bundle without writing to the database."""
-    try:
-        archive = zipfile.ZipFile(io.BytesIO(data))
-    except (zipfile.BadZipFile, OSError) as exc:
-        raise ValueError("Bundle is not a valid zip file") from exc
-
-    names = set(archive.namelist())
-    if "manifest.json" not in names or "project.json" not in names:
-        raise ValueError("Bundle is missing required files")
-
-    try:
-        manifest = json.loads(archive.read("manifest.json"))
-        project_payload = json.loads(archive.read("project.json"))
-    except (json.JSONDecodeError, KeyError, OSError) as exc:
-        raise ValueError("Bundle contains invalid JSON") from exc
-
-    if not isinstance(manifest, dict) or manifest.get("format") != "refract-bundle":
-        raise ValueError("Bundle manifest is invalid")
-
-    for entry in manifest.get("files", []):
-        path = entry.get("path")
-        if not isinstance(path, str) or path not in names:
-            raise ValueError(f"Bundle is missing file {path}")
-        content = archive.read(path)
-        if _sha256(content) != entry.get("sha256"):
-            raise ValueError(f"Bundle checksum mismatch for {path}")
-        if len(content) != entry.get("size"):
-            raise ValueError(f"Bundle size mismatch for {path}")
-
-    project_name = project_payload.get("name")
-    if not isinstance(project_name, str) or not project_name.strip():
-        raise ValueError("Bundle project name is invalid")
-
-    table_index = []
-    if "tables/index.json" in names:
-        table_index = json.loads(archive.read("tables/index.json"))
-    if not isinstance(table_index, list):
-        raise ValueError("Bundle table index is invalid")
-
-    analysis_count = 0
-    for item in table_index:
-        if not isinstance(item, dict):
-            raise ValueError("Bundle table index entry is invalid")
-        path = item.get("path")
-        if not isinstance(path, str) or path not in names:
-            raise ValueError("Bundle table entry is invalid")
-        payload = json.loads(archive.read(path))
-        if not isinstance(payload, dict):
-            raise ValueError("Bundle table payload is invalid")
-        analysis_path = f"analyses/{item.get('id')}.json"
-        if analysis_path in names:
-            analyses = json.loads(archive.read(analysis_path))
-            if not isinstance(analyses, list):
-                raise ValueError("Bundle analysis payload is invalid")
-            analysis_count += len(analyses)
-
-    equation_count = 0
-    if "custom_equations.json" in names:
-        equations = json.loads(archive.read("custom_equations.json"))
-        if not isinstance(equations, list):
-            raise ValueError("Bundle custom equations payload is invalid")
-        equation_count = len(equations)
-
+    bundle = _load_bundle(data)
+    counts = bundle["counts"]
     return {
         "valid": True,
-        "project_name": project_name,
-        "table_count": len(table_index),
-        "equation_count": equation_count,
-        "analysis_count": analysis_count,
+        "project_name": bundle["project_name"],
+        "table_count": counts["table_count"],
+        "equation_count": counts["equation_count"],
+        "analysis_count": counts["analysis_count"],
     }
 
 
 def restore_project_bundle(db: Session, owner_id: int, data: bytes) -> Project:
     """Restore a project from an exported bundle and verify its contents."""
-    validate_project_bundle(data)
+    bundle = _load_bundle(data)
 
-    try:
-        archive = zipfile.ZipFile(io.BytesIO(data))
-    except (zipfile.BadZipFile, OSError) as exc:
-        raise ValueError("Bundle is not a valid zip file") from exc
-
-    names = set(archive.namelist())
-    json.loads(archive.read("manifest.json"))
-    project_payload = json.loads(archive.read("project.json"))
-    project_name = project_payload["name"]
-
+    project_payload = bundle["project_payload"]
     project = Project(
         owner_id=owner_id,
-        name=project_name,
+        name=bundle["project_name"],
         description=project_payload.get("description") or "",
     )
     db.add(project)
     db.flush()
 
-    table_index = []
-    if "tables/index.json" in names:
-        table_index = json.loads(archive.read("tables/index.json"))
-    if not isinstance(table_index, list):
-        raise ValueError("Bundle table index is invalid")
+    # Restore tables, analyses, equations using parsed payloads.
+    table_index = bundle["table_index"]
+    table_payloads = bundle["table_payloads"]
+    analysis_payloads = bundle["analysis_payloads"]
+    equations = bundle["equations"]
 
-    old_to_new_table_ids: dict[int, int] = {}
-    restored_tables = 0
+    restored_tables: list[DataTable] = []
+    restored_analysis_count = 0
     for item in table_index:
-        if not isinstance(item, dict):
-            raise ValueError("Bundle table index entry is invalid")
         old_id = item.get("id")
-        path = item.get("path")
-        if not isinstance(old_id, int) or not isinstance(path, str) or path not in names:
-            raise ValueError("Bundle table entry is invalid")
-        table_payload = json.loads(archive.read(path))
+        payload = table_payloads[old_id]
         table = DataTable(
             project_id=project.id,
-            name=table_payload["name"],
-            kind=table_payload["kind"],
-            columns=table_payload["columns"],
-            rows=table_payload["rows"],
-            graph_export_defaults=table_payload.get("graph_export_defaults"),
-            graph_settings=table_payload.get("graph_settings"),
-            volcano_graph_settings=table_payload.get("volcano_graph_settings"),
-            roc_graph_settings=table_payload.get("roc_graph_settings"),
-            bland_altman_graph_settings=table_payload.get("bland_altman_graph_settings"),
+            name=payload["name"],
+            kind=payload["kind"],
+            columns=payload["columns"],
+            rows=payload["rows"],
+            graph_export_defaults=payload.get("graph_export_defaults"),
+            graph_settings=payload.get("graph_settings"),
+            volcano_graph_settings=payload.get("volcano_graph_settings"),
+            roc_graph_settings=payload.get("roc_graph_settings"),
+            bland_altman_graph_settings=payload.get("bland_altman_graph_settings"),
         )
         db.add(table)
         db.flush()
-        old_to_new_table_ids[old_id] = table.id
-        restored_tables += 1
+        restored_tables.append(table)
 
-        analysis_path = f"analyses/{old_id}.json"
-        if analysis_path in names:
-            analyses = json.loads(archive.read(analysis_path))
-            if not isinstance(analyses, list):
-                raise ValueError("Bundle analysis payload is invalid")
-            for analysis in analyses:
-                db.add(
-                    SavedAnalysis(
-                        table_id=table.id,
-                        analysis_key=analysis["analysis_key"],
-                        title=analysis.get("title"),
-                        params=analysis["params"],
-                        result=analysis["result"],
-                        summary=analysis.get("summary", ""),
-                        table_fingerprint=analysis.get("table_fingerprint"),
-                        pinned=bool(analysis.get("pinned", False)),
-                        version=analysis.get("version", 1),
-                    )
-                )
-
-    if "custom_equations.json" in names:
-        equations = json.loads(archive.read("custom_equations.json"))
-        if not isinstance(equations, list):
-            raise ValueError("Bundle custom equations payload is invalid")
-        for equation in equations:
+        for analysis in analysis_payloads.get(old_id, []):
             db.add(
-                SavedCustomEquation(
-                    project_id=project.id,
-                    name=equation["name"],
-                    expression=equation["expression"],
-                    parameters=equation["parameters"],
+                SavedAnalysis(
+                    table_id=table.id,
+                    analysis_key=analysis["analysis_key"],
+                    title=analysis.get("title"),
+                    params=analysis["params"],
+                    result=analysis["result"],
+                    summary=analysis.get("summary", ""),
+                    table_fingerprint=analysis.get("table_fingerprint"),
+                    pinned=bool(analysis.get("pinned", False)),
+                    version=analysis.get("version", 1),
                 )
             )
+            restored_analysis_count += 1
+
+    for equation in equations:
+        db.add(
+            SavedCustomEquation(
+                project_id=project.id,
+                name=equation["name"],
+                expression=equation["expression"],
+                parameters=equation["parameters"],
+            )
+        )
+
+    db.flush()
 
     # Verify restored counts and stored values before committing.
-    # Verify restored counts and stored values against the bundle.
-    restored_table_rows = list(
-        db.scalars(select(DataTable).where(DataTable.project_id == project.id)).all()
+    db_table_count = db.scalar(
+        select(func.count()).select_from(DataTable).where(DataTable.project_id == project.id)
     )
-    if len(restored_table_rows) != restored_tables:
-        raise ValueError("Bundle restore verification failed: table count")
-    restored_equation_count = db.scalar(
+    db_equation_count = db.scalar(
         select(func.count()).select_from(SavedCustomEquation).where(
             SavedCustomEquation.project_id == project.id
         )
     )
-    restored_analysis_count = db.scalar(
+    db_analysis_count = db.scalar(
         select(func.count()).select_from(SavedAnalysis).where(
-            SavedAnalysis.table_id.in_(list(old_to_new_table_ids.values()) or [0])
+            SavedAnalysis.table_id.in_([t.id for t in restored_tables] or [0])
         )
     )
-    expected_equation_count = len(
-        json.loads(archive.read("custom_equations.json"))
-    ) if "custom_equations.json" in names else 0
-    expected_analysis_count = 0
-    for item in table_index:
-        analysis_path = f"analyses/{item['id']}.json"
-        if analysis_path in names:
-            expected_analysis_count += len(json.loads(archive.read(analysis_path)))
-    if restored_equation_count != expected_equation_count:
+    expected_table_count = len(table_index)
+    expected_equation_count = len(equations)
+    expected_analysis_count = bundle["counts"]["analysis_count"]
+    if db_table_count != expected_table_count:
+        raise ValueError("Bundle restore verification failed: table count")
+    if db_equation_count != expected_equation_count:
         raise ValueError("Bundle restore verification failed: equation count")
-    if restored_analysis_count != expected_analysis_count:
+    if db_analysis_count != expected_analysis_count:
         raise ValueError("Bundle restore verification failed: analysis count")
 
-    # Verify table values.
-    for item in table_index:
-        path = item["path"]
-        payload = json.loads(archive.read(path))
-        restored = db.scalar(
-            select(DataTable).where(
-                DataTable.project_id == project.id, DataTable.name == payload["name"]
-            )
-        )
+    for item, restored in zip(table_index, restored_tables, strict=True):
+        old_id = item.get("id")
+        payload = table_payloads[old_id]
         values_match = (
-            restored is not None
-            and restored.columns == payload["columns"]
+            restored.columns == payload["columns"]
             and restored.rows == payload["rows"]
             and restored.graph_export_defaults == payload.get("graph_export_defaults")
             and restored.graph_settings == payload.get("graph_settings")
