@@ -80,9 +80,11 @@ function graphTypeLabel(graphType: ColumnGraphType): string {
 export default function GraphPanel({
   tableId,
   revision,
+  readOnly,
 }: {
   tableId: number;
   revision: number;
+  readOnly?: boolean;
 }) {
   const settingsQuery = useQuery({
     queryKey: ["column-graph-settings", tableId],
@@ -103,6 +105,7 @@ export default function GraphPanel({
       key={tableId}
       tableId={tableId}
       revision={revision}
+      readOnly={readOnly}
       initialParams={settingsQuery.data?.params ?? DEFAULT_PARAMS}
       settingsLoadError={
         settingsQuery.isError
@@ -116,11 +119,13 @@ export default function GraphPanel({
 function ColumnGraphPanelContent({
   tableId,
   revision,
+  readOnly,
   initialParams,
   settingsLoadError,
 }: {
   tableId: number;
   revision: number;
+  readOnly?: boolean;
   initialParams: ColumnGraphParams;
   settingsLoadError: string | null;
 }) {
@@ -211,7 +216,7 @@ function ColumnGraphPanelContent({
 
       {settingsLoadError && <p className="error">{settingsLoadError}</p>}
 
-      <form onSubmit={applyParams}>
+      {!readOnly && (<form onSubmit={applyParams}>
         <div className="table-form-row descriptive-controls">
           <div>
             <label htmlFor="graph-type">Graph type</label>
@@ -363,7 +368,7 @@ function ColumnGraphPanelContent({
             {savingSettings ? "Saving settings…" : "Update graph"}
           </button>
         </div>
-      </form>
+      </form>)}
 
       {formError && <p className="error">{formError}</p>}
       {settingsError && <p className="error">{settingsError}</p>}

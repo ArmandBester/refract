@@ -50,9 +50,11 @@ function reconcileSeriesColors(
 export default function SurvivalGraphPanel({
   tableId,
   revision,
+  readOnly,
 }: {
   tableId: number;
   revision: number;
+  readOnly?: boolean;
 }) {
   const settingsQuery = useQuery({
     queryKey: ["survival-graph-settings", tableId],
@@ -73,6 +75,7 @@ export default function SurvivalGraphPanel({
       key={tableId}
       tableId={tableId}
       revision={revision}
+      readOnly={readOnly}
       initialParams={settingsQuery.data?.params ?? DEFAULT_PARAMS}
       settingsLoadError={
         settingsQuery.isError
@@ -86,11 +89,13 @@ export default function SurvivalGraphPanel({
 function SurvivalGraphPanelContent({
   tableId,
   revision,
+  readOnly,
   initialParams,
   settingsLoadError,
 }: {
   tableId: number;
   revision: number;
+  readOnly?: boolean;
   initialParams: SurvivalGraphParams;
   settingsLoadError: string | null;
 }) {
@@ -245,7 +250,7 @@ function SurvivalGraphPanelContent({
 
       {settingsLoadError && <p className="error">{settingsLoadError}</p>}
 
-      <form onSubmit={applyParams}>
+      {!readOnly && (<form onSubmit={applyParams}>
         <div className="table-form-row descriptive-controls">
           <div>
             <label htmlFor="survival-graph-show-bands">Confidence bands</label>
@@ -361,7 +366,7 @@ function SurvivalGraphPanelContent({
             {resettingSettings ? "Resetting…" : "Reset to defaults"}
           </button>
         </div>
-      </form>
+      </form>)}
 
       {formError && <p className="error">{formError}</p>}
       {settingsError && <p className="error">{settingsError}</p>}

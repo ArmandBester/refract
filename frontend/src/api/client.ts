@@ -5685,3 +5685,17 @@ export function updateLayout(
 export function deleteLayout(id: number): Promise<void> {
   return apiFetch<void>(`/api/layouts/${id}`, { method: "DELETE" });
 }
+
+export function exportLayout(
+  layoutId: number | string,
+  exportParams: GraphExportParams,
+): Promise<GraphExportFile> {
+  return apiFetchFile(
+    `/api/layouts/${layoutId}/export`,
+    {
+      method: "POST",
+      body: JSON.stringify(exportParams),
+    },
+    `layout.${exportParams.format}`,
+  );
+}

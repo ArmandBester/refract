@@ -66,9 +66,11 @@ function draftFromParams(params: GroupedGraphParams): DraftParams {
 export default function GroupedGraphPanel({
   tableId,
   revision,
+  readOnly,
 }: {
   tableId: number;
   revision: number;
+  readOnly?: boolean;
 }) {
   const settingsQuery = useQuery({
     queryKey: ["grouped-graph-settings", tableId],
@@ -89,6 +91,7 @@ export default function GroupedGraphPanel({
       key={tableId}
       tableId={tableId}
       revision={revision}
+      readOnly={readOnly}
       initialParams={settingsQuery.data?.params ?? DEFAULT_PARAMS}
       settingsLoadError={
         settingsQuery.isError
@@ -102,11 +105,13 @@ export default function GroupedGraphPanel({
 function GroupedGraphPanelContent({
   tableId,
   revision,
+  readOnly,
   initialParams,
   settingsLoadError,
 }: {
   tableId: number;
   revision: number;
+  readOnly?: boolean;
   initialParams: GroupedGraphParams;
   settingsLoadError: string | null;
 }) {
@@ -192,7 +197,7 @@ function GroupedGraphPanelContent({
 
       {settingsLoadError && <p className="error">{settingsLoadError}</p>}
 
-      <form onSubmit={applyParams}>
+      {!readOnly && (<form onSubmit={applyParams}>
         <div className="table-form-row descriptive-controls">
           <div>
             <label htmlFor="grouped-graph-type">Graph type</label>
@@ -309,7 +314,7 @@ function GroupedGraphPanelContent({
             {savingSettings ? "Saving settings…" : "Update graph"}
           </button>
         </div>
-      </form>
+      </form>)}
 
       {formError && <p className="error">{formError}</p>}
       {settingsError && <p className="error">{settingsError}</p>}

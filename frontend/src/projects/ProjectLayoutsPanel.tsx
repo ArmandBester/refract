@@ -3,12 +3,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import LayoutGraphPanel from "./LayoutGraphPanel";
 import { useState, type FormEvent } from "react";
 
+import { downloadFile } from "../tables/exportParams";
+
 import {
   ApiError,
   createLayout,
   deleteLayout,
   listLayouts,
   listTables,
+  exportLayout,
   updateLayout,
   type ProjectLayout,
   type LayoutPanel,
@@ -102,6 +105,25 @@ export default function ProjectLayoutsPanel({ projectId }: { projectId: number }
               }}
             >
               Delete
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              onClick={async () => {
+                try {
+                  const file = await exportLayout(layout.id, {
+                    format: "png",
+                    width_inches: 8,
+                    height_inches: 5,
+                    dpi: 300,
+                  });
+                  downloadFile(file);
+                } catch (error) {
+                  setFormError(errorMessage(error));
+                }
+              }}
+            >
+              Export
             </button>
           </div>
           <div

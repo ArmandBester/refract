@@ -39,9 +39,11 @@ const DEFAULT_PARAMS: RocGraphParams = {
 export default function RocGraphPanel({
   tableId,
   revision,
+  readOnly,
 }: {
   tableId: number;
   revision: number;
+  readOnly?: boolean;
 }) {
   const settingsQuery = useQuery({
     queryKey: ["roc-graph-settings", tableId],
@@ -62,6 +64,7 @@ export default function RocGraphPanel({
       key={tableId}
       tableId={tableId}
       revision={revision}
+      readOnly={readOnly}
       initialParams={settingsQuery.data?.params ?? DEFAULT_PARAMS}
       settingsLoadError={
         settingsQuery.isError
@@ -75,11 +78,13 @@ export default function RocGraphPanel({
 function RocGraphPanelContent({
   tableId,
   revision,
+  readOnly,
   initialParams,
   settingsLoadError,
 }: {
   tableId: number;
   revision: number;
+  readOnly?: boolean;
   initialParams: RocGraphParams;
   settingsLoadError: string | null;
 }) {
@@ -221,7 +226,7 @@ function RocGraphPanelContent({
 
       {settingsLoadError && <p className="error">{settingsLoadError}</p>}
 
-      <form onSubmit={applyParams}>
+      {!readOnly && (<form onSubmit={applyParams}>
         <div className="table-form-row descriptive-controls">
           <div>
             <label htmlFor="roc-graph-positive">Positive (case) group</label>
@@ -327,7 +332,7 @@ function RocGraphPanelContent({
             {resettingSettings ? "Resetting…" : "Reset to defaults"}
           </button>
         </div>
-      </form>
+      </form>)}
 
       {formError && <p className="error">{formError}</p>}
       {settingsError && <p className="error">{settingsError}</p>}

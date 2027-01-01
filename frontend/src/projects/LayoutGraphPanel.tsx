@@ -23,29 +23,29 @@ export default function LayoutGraphPanel({
 }) {
   switch (family) {
     case "column":
-      return <GraphPanel tableId={tableId} revision={revision} />;
+      return <GraphPanel tableId={tableId} revision={revision} readOnly={true} />;
     case "xy":
-      return <XyGraphPanel tableId={tableId} projectId={projectId} revision={revision} />;
+      return <XyGraphPanel tableId={tableId} projectId={projectId} revision={revision} readOnly={true} />;
     case "grouped":
-      return <GroupedGraphPanel tableId={tableId} revision={revision} />;
+      return <GroupedGraphPanel tableId={tableId} revision={revision} readOnly={true} />;
     case "volcano":
-      return <VolcanoPanel tableId={tableId} revision={revision} />;
+      return <VolcanoPanel tableId={tableId} revision={revision} readOnly={true} />;
     case "contingency":
       return (
-        <ContingencyGraphPanel tableId={tableId} revision={revision} rowCount={0} columnTitles={[]} />
+        <ContingencyGraphPanel tableId={tableId} revision={revision} rowCount={0} columnTitles={[]} readOnly={true} />
       );
     case "survival":
-      return <SurvivalGraphPanel tableId={tableId} revision={revision} />;
+      return <SurvivalGraphPanel tableId={tableId} revision={revision} readOnly={true} />;
     case "pie":
-      return <PieGraphPanel tableId={tableId} revision={revision} />;
+      return <PieGraphPanel tableId={tableId} revision={revision} readOnly={true} />;
     case "roc":
-      return <RocGraphPanel tableId={tableId} revision={revision} />;
+      return <RocGraphPanel tableId={tableId} revision={revision} readOnly={true} />;
     case "bland-altman":
-      return <BlandAltmanGraphPanel tableId={tableId} revision={revision} />;
+      return <BlandAltmanGraphPanel tableId={tableId} revision={revision} readOnly={true} />;
     case "n-way-anova-means":
-      return <NAwayAnovaMeansGraphPanel tableId={tableId} revision={revision} columns={[]} />;
+      return <NAwayAnovaMeansGraphPanel tableId={tableId} revision={revision} columns={[]} readOnly={true} />;
     case "bubble":
-      return <BubbleGraphPanel tableId={tableId} revision={revision} columns={[]} />;
+      return <BubbleGraphPanel tableId={tableId} revision={revision} columns={[]} readOnly={true} />;
     default:
       return <p className="error">{`Unsupported graph family: ${family}`}</p>;
   }

@@ -110,11 +110,13 @@ function initialSeriesColors(
 export default function ContingencyGraphPanel({
   tableId,
   revision,
+  readOnly,
   rowCount,
   columnTitles,
 }: {
   tableId: number;
   revision: number;
+  readOnly?: boolean;
   rowCount: number;
   columnTitles: string[];
 }) {
@@ -137,6 +139,7 @@ export default function ContingencyGraphPanel({
       key={tableId}
       tableId={tableId}
       revision={revision}
+      readOnly={readOnly}
       rowCount={rowCount}
       columnTitles={columnTitles}
       initialParams={settingsQuery.data?.params ?? DEFAULT_PARAMS}
@@ -152,6 +155,7 @@ export default function ContingencyGraphPanel({
 function ContingencyGraphPanelContent({
   tableId,
   revision,
+  readOnly,
   rowCount,
   columnTitles,
   initialParams,
@@ -159,6 +163,7 @@ function ContingencyGraphPanelContent({
 }: {
   tableId: number;
   revision: number;
+  readOnly?: boolean;
   rowCount: number;
   columnTitles: string[];
   initialParams: ContingencyGraphParams;
@@ -341,7 +346,7 @@ function ContingencyGraphPanelContent({
 
       {settingsLoadError && <p className="error">{settingsLoadError}</p>}
 
-      <form onSubmit={applyParams}>
+      {!readOnly && (<form onSubmit={applyParams}>
         <div className="table-form-row descriptive-controls">
           <div>
             <label htmlFor="contingency-graph-type">Graph type</label>
@@ -551,7 +556,7 @@ function ContingencyGraphPanelContent({
             {resettingSettings ? "Resetting…" : "Reset to defaults"}
           </button>
         </div>
-      </form>
+      </form>)}
 
       {formError && <p className="error">{formError}</p>}
       {settingsError && <p className="error">{settingsError}</p>}

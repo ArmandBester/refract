@@ -49,10 +49,12 @@ function graphErrorMessage(error: unknown): string {
 export default function NAwayAnovaMeansGraphPanel({
   tableId,
   revision,
+  readOnly,
   columns,
 }: {
   tableId: number;
   revision: number;
+  readOnly?: boolean;
   columns: ColumnSpec[];
 }) {
   const settingsQuery = useQuery({
@@ -80,6 +82,7 @@ export default function NAwayAnovaMeansGraphPanel({
       key={tableId}
       tableId={tableId}
       revision={revision}
+      readOnly={readOnly}
       columns={columns}
       initialParams={initialParams}
       settingsLoadError={
@@ -92,12 +95,14 @@ export default function NAwayAnovaMeansGraphPanel({
 function NAwayAnovaMeansGraphPanelContent({
   tableId,
   revision,
+  readOnly,
   columns,
   initialParams,
   settingsLoadError,
 }: {
   tableId: number;
   revision: number;
+  readOnly?: boolean;
   columns: ColumnSpec[];
   initialParams: NWayAnovaMeansGraphParams | null;
   settingsLoadError: string | null;
@@ -291,7 +296,7 @@ function NAwayAnovaMeansGraphPanelContent({
 
       {settingsLoadError && <p className="error">{settingsLoadError}</p>}
 
-      <form onSubmit={applyParams}>
+      {!readOnly && (<form onSubmit={applyParams}>
         <div className="table-form-row descriptive-controls">
           <div>
             <label htmlFor="n-way-anova-means-graph-response">Response column</label>
@@ -445,7 +450,7 @@ function NAwayAnovaMeansGraphPanelContent({
             {resettingSettings ? "Resetting…" : "Reset to defaults"}
           </button>
         </div>
-      </form>
+      </form>)}
 
       {formError && <p className="error">{formError}</p>}
       {settingsError && <p className="error">{settingsError}</p>}

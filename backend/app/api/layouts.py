@@ -1,11 +1,14 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Body, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import CurrentUser, DbDep
+from app.api.deps import AnalysisExecutorDep, CurrentUser, DbDep
+from app.api.graph_common import export_response, graph_errors
 from app.api.schemas import LayoutCreate, LayoutOut, LayoutUpdate
+from app.graphs.models import GraphExportParams
 from app.models import Layout, Project, User
+from app.services import layout_export
 from app.services import layouts as service
 from app.services import projects as project_service
 
@@ -76,3 +79,20 @@ def update_layout(
 def delete_layout(layout_id: int, current_user: CurrentUser, db: DbDep) -> None:
     layout = _owned_layout(current_user, db, layout_id)
     service.delete_layout(db, layout)
+
+
+@router.post("/api/layouts/{layout_id}/export")
+def export_layout(
+    layout_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    executor: AnalysisExecutorDep,
+    payload: GraphExportParams | None = Body(default=None),
+) -> Response:
+    layout = _owned_layout(current_user, db, layout_id)
+    resolved = payload if payload is not None else GraphExportParams()
+    with graph_errors():
+        rendered = layout_export.render_layout_export(
+            db, executor, current_user.id, layout.id, resolved
+        )
+    return export_response(rendered)

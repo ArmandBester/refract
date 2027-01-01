@@ -42,9 +42,11 @@ const DEFAULT_PARAMS: BlandAltmanGraphParams = {
 export default function BlandAltmanGraphPanel({
   tableId,
   revision,
+  readOnly,
 }: {
   tableId: number;
   revision: number;
+  readOnly?: boolean;
 }) {
   const settingsQuery = useQuery({
     queryKey: ["bland-altman-graph-settings", tableId],
@@ -65,6 +67,7 @@ export default function BlandAltmanGraphPanel({
       key={tableId}
       tableId={tableId}
       revision={revision}
+      readOnly={readOnly}
       initialParams={settingsQuery.data?.params ?? DEFAULT_PARAMS}
       settingsLoadError={
         settingsQuery.isError
@@ -78,11 +81,13 @@ export default function BlandAltmanGraphPanel({
 function BlandAltmanGraphPanelContent({
   tableId,
   revision,
+  readOnly,
   initialParams,
   settingsLoadError,
 }: {
   tableId: number;
   revision: number;
+  readOnly?: boolean;
   initialParams: BlandAltmanGraphParams;
   settingsLoadError: string | null;
 }) {
@@ -212,7 +217,7 @@ function BlandAltmanGraphPanelContent({
 
       {settingsLoadError && <p className="error">{settingsLoadError}</p>}
 
-      <form onSubmit={applyParams}>
+      {!readOnly && (<form onSubmit={applyParams}>
         <div className="table-form-row descriptive-controls">
           <div>
             <label htmlFor="bland-altman-graph-confidence">Confidence level (%)</label>
@@ -317,7 +322,7 @@ function BlandAltmanGraphPanelContent({
             {resettingSettings ? "Resetting…" : "Reset to defaults"}
           </button>
         </div>
-      </form>
+      </form>)}
 
       {formError && <p className="error">{formError}</p>}
       {settingsError && <p className="error">{settingsError}</p>}

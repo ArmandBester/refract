@@ -217,10 +217,12 @@ function parseAxisRange(
 export default function BubbleGraphPanel({
   tableId,
   revision,
+  readOnly,
   columns,
 }: {
   tableId: number;
   revision: number;
+  readOnly?: boolean;
   columns: ColumnSpec[];
 }) {
   const settingsQuery = useQuery({
@@ -245,6 +247,7 @@ export default function BubbleGraphPanel({
       key={tableId}
       tableId={tableId}
       revision={revision}
+      readOnly={readOnly}
       columns={columns}
       initialParams={initialParams}
       settingsLoadError={
@@ -257,12 +260,14 @@ export default function BubbleGraphPanel({
 function BubbleGraphPanelContent({
   tableId,
   revision,
+  readOnly,
   columns,
   initialParams,
   settingsLoadError,
 }: {
   tableId: number;
   revision: number;
+  readOnly?: boolean;
   columns: ColumnSpec[];
   initialParams: BubbleGraphParams | null;
   settingsLoadError: string | null;
@@ -1041,7 +1046,7 @@ function BubbleGraphPanelContent({
 
       {settingsLoadError && <p className="error">{settingsLoadError}</p>}
 
-      <form onSubmit={applyParams}>
+      {!readOnly && (<form onSubmit={applyParams}>
         <div className="table-form-row descriptive-controls">
           <div>
             <label htmlFor="bubble-x-column">X column</label>
@@ -1655,7 +1660,7 @@ function BubbleGraphPanelContent({
             {resettingSettings ? "Resetting…" : "Reset to defaults"}
           </button>
         </div>
-      </form>
+      </form>)}
 
       {formError && <p className="error">{formError}</p>}
       {settingsError && <p className="error">{settingsError}</p>}

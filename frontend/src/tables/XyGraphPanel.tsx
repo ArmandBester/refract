@@ -81,10 +81,12 @@ export default function XyGraphPanel({
   tableId,
   projectId,
   revision,
+  readOnly,
 }: {
   tableId: number;
   projectId: number;
   revision: number;
+  readOnly?: boolean;
 }) {
   const settingsQuery = useQuery({
     queryKey: ["xy-graph-settings", tableId],
@@ -106,6 +108,7 @@ export default function XyGraphPanel({
       tableId={tableId}
       projectId={projectId}
       revision={revision}
+      readOnly={readOnly}
       initialParams={settingsQuery.data?.params ?? DEFAULT_PARAMS}
       settingsLoadError={
         settingsQuery.isError
@@ -120,12 +123,14 @@ function XyGraphPanelContent({
   tableId,
   projectId,
   revision,
+  readOnly,
   initialParams,
   settingsLoadError,
 }: {
   tableId: number;
   projectId: number;
   revision: number;
+  readOnly?: boolean;
   initialParams: XyGraphParams;
   settingsLoadError: string | null;
 }) {
@@ -360,7 +365,7 @@ function XyGraphPanelContent({
 
       {settingsLoadError && <p className="error">{settingsLoadError}</p>}
 
-      <form onSubmit={applyParams}>
+      {!readOnly && (<form onSubmit={applyParams}>
         <div className="table-form-row descriptive-controls">
           <div>
             <label htmlFor="xy-graph-type">Graph type</label>
@@ -535,7 +540,7 @@ function XyGraphPanelContent({
             {savingSettings ? "Saving settings…" : "Update graph"}
           </button>
         </div>
-      </form>
+      </form>)}
 
       {formError && <p className="error">{formError}</p>}
       {settingsError && <p className="error">{settingsError}</p>}

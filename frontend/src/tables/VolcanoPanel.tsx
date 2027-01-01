@@ -96,9 +96,11 @@ function effectMetricLabel(metric: VolcanoEffectMetric): string {
 export default function VolcanoPanel({
   tableId,
   revision,
+  readOnly,
 }: {
   tableId: number;
   revision: number;
+  readOnly?: boolean;
 }) {
   const settingsQuery = useQuery({
     queryKey: ["volcano-graph-settings", tableId],
@@ -119,6 +121,7 @@ export default function VolcanoPanel({
       key={tableId}
       tableId={tableId}
       revision={revision}
+      readOnly={readOnly}
       initialParams={settingsQuery.data?.params ?? DEFAULT_PARAMS}
       settingsLoadError={
         settingsQuery.isError
@@ -132,11 +135,13 @@ export default function VolcanoPanel({
 function VolcanoPanelContent({
   tableId,
   revision,
+  readOnly,
   initialParams,
   settingsLoadError,
 }: {
   tableId: number;
   revision: number;
+  readOnly?: boolean;
   initialParams: VolcanoGraphParams;
   settingsLoadError: string | null;
 }) {
@@ -271,7 +276,7 @@ function VolcanoPanelContent({
 
       {settingsLoadError && <p className="error">{settingsLoadError}</p>}
 
-      <form onSubmit={applyParams}>
+      {!readOnly && (<form onSubmit={applyParams}>
         <h3>Analysis</h3>
         <div className="table-form-row descriptive-controls">
           <div>
@@ -502,7 +507,7 @@ function VolcanoPanelContent({
             {savingSettings ? "Saving settings…" : "Update volcano plot"}
           </button>
         </div>
-      </form>
+      </form>)}
 
       {formError && <p className="error">{formError}</p>}
       {settingsError && <p className="error">{settingsError}</p>}
