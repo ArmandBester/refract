@@ -10,6 +10,10 @@ The manifest `version` field starts at `1`. New bundle versions must add new fie
 
 When the bundle format changes, add a new version number and keep a reader for the previous version. The import endpoint accepts older versions and upgrades them in memory before restore. Checksums are verified for every listed file before any data is written.
 
+## Restore size limit
+
+Bundles larger than 50 MB are rejected before parsing, with a clear error.
+
 ## Restore verification
 
 Restore checks table columns, rows, and graph settings against the bundle after writing. If any value differs, the restore is rolled back and the request fails.

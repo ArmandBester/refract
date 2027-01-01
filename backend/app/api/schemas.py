@@ -40,7 +40,7 @@ class ProjectUpdate(BaseModel):
 
 
 class ProjectBundleImportRequest(BaseModel):
-    content_base64: str = Field(min_length=1, max_length=50_000_000)
+    content_base64: str = Field(min_length=1, max_length=70_000_000)
     dry_run: bool = False
 
 

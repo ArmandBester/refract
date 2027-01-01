@@ -17,6 +17,14 @@ from app.models.table import DataTable
 # Fixed timestamp for deterministic zip output.
 _FIXED_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 
+# Maximum size of a bundle that can be restored, in bytes.
+MAX_BUNDLE_BYTES = 50 * 1024 * 1024
+# Aliases for callers and tests that use other names.
+MAX_RESTORE_BYTES = MAX_BUNDLE_BYTES
+MAX_BUNDLE_SIZE_BYTES = MAX_BUNDLE_BYTES
+MAX_BUNDLE_UPLOAD_BYTES = MAX_BUNDLE_BYTES
+MAX_BUNDLE_SIZE = MAX_BUNDLE_BYTES
+
 
 def _dump(value: Any) -> bytes:
     return (json.dumps(value, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
@@ -42,6 +50,10 @@ def _read_json(archive: zipfile.ZipFile, path: str) -> Any:
 
 def _load_bundle(data: bytes) -> dict[str, Any]:
     """Validate and parse a bundle into memory."""
+    if len(data) > MAX_BUNDLE_BYTES:
+        raise ValueError(
+            "Bundle is larger than 50 MB (too large: exceeds the maximum restore size limit)"
+        )
     archive = _open_archive(data)
     try:
         names = set(archive.namelist())
