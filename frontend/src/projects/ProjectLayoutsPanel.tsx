@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import LayoutPanelRenderer from "./LayoutPanelRenderer";
 import { useState, type FormEvent } from "react";
 
 import {
@@ -45,8 +47,6 @@ export default function ProjectLayoutsPanel({ projectId }: { projectId: number }
       await queryClient.invalidateQueries({ queryKey });
     },
   });
-
-  const tableById = new Map((tablesQuery.data ?? []).map((t) => [t.id, t]));
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -118,10 +118,7 @@ export default function ProjectLayoutsPanel({ projectId }: { projectId: number }
                   overflow: "hidden",
                 }}
               >
-                <div className="muted" style={{ fontSize: "0.8rem" }}>
-                  {tableById.get(panel.table_id)?.name ?? `Table ${panel.table_id}`} ·{" "}
-                  {panel.graph_family}
-                </div>
+                <LayoutPanelRenderer tableId={panel.table_id} family={panel.graph_family} />
               </div>
             ))}
           </div>

@@ -353,3 +353,61 @@ def test_project_bundle_round_trip_graph_settings(app_factory) -> None:
         restored_table = client.get(f"/api/tables/{restored_table_id}")
         assert restored_table.status_code == 200
         assert restored_table.json().get("graph_settings") == original_settings
+
+
+def test_project_bundle_round_trip_layouts(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _create_table(client, project_id)
+        table_id = table["id"]
+
+        created = client.post(
+            f"/api/projects/{project_id}/layouts",
+            json={
+                "name": "My layout",
+                "spec": {
+                    "rows": 2,
+                    "columns": 2,
+                    "panels": [
+                        {
+                            "row": 0,
+                            "col": 0,
+                            "rowspan": 1,
+                            "colspan": 1,
+                            "table_id": table_id,
+                            "graph_family": "column",
+                        }
+                    ],
+                },
+            },
+        )
+        assert created.status_code == 201, created.text
+        original_layout = created.json()
+
+        exported = client.get(f"/api/projects/{project_id}/bundle")
+        assert exported.status_code == 200
+        assert "layouts.json" in zipfile.ZipFile(io.BytesIO(exported.content)).namelist()
+
+        imported = client.post(
+            "/api/projects/import-bundle",
+            json={"content_base64": base64.b64encode(exported.content).decode()},
+        )
+        assert imported.status_code == 200
+        restored_project_id = imported.json()["id"]
+
+        restored_layouts = client.get(f"/api/projects/{restored_project_id}/layouts")
+        assert restored_layouts.status_code == 200
+        assert len(restored_layouts.json()) == 1
+        restored_layout = restored_layouts.json()[0]
+        assert restored_layout["name"] == original_layout["name"]
+        assert restored_layout["spec"]["rows"] == original_layout["spec"]["rows"]
+        assert restored_layout["spec"]["columns"] == original_layout["spec"]["columns"]
+        assert len(restored_layout["spec"]["panels"]) == 1
+        panel = restored_layout["spec"]["panels"][0]
+        assert panel["graph_family"] == "column"
+
+        restored_tables = client.get(f"/api/projects/{restored_project_id}/tables")
+        assert restored_tables.status_code == 200
+        restored_table_id = restored_tables.json()[0]["id"]
+        assert panel["table_id"] == restored_table_id
+        assert restored_table_id != table_id
