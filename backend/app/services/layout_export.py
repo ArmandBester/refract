@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.graphs.export import RenderedGraphExport, render_graph_export
 from app.graphs.models import FigurePayload, GraphExportParams
 from app.jobs.analysis_executor import AnalysisExecutor
-from app.models import DataTable, Project
+from app.models import DataTable
 from app.services import (
     bland_altman_graphs,
     bubble_graphs,
@@ -83,9 +83,6 @@ def render_layout_export(
 ) -> RenderedGraphExport:
     layout = get_layout(db, owner_id, layout_id)
     if layout is None:
-        raise ValueError("Layout not found")
-    project = db.get(Project, layout.project_id)
-    if project is None or project.owner_id != owner_id:
         raise ValueError("Layout not found")
     tables = {
         t.id: t
