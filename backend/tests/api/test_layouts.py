@@ -227,3 +227,69 @@ def test_layout_cascade_on_project_delete(app_factory) -> None:
         layout_id = layout.json()["id"]
         assert client.delete(f"/api/projects/{project_id}").status_code == 204
         assert client.get(f"/api/layouts/{layout_id}").status_code == 404
+
+
+def test_layout_export_multi_panel_grid(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        tables = [_create_table(client, project_id, "column") for _ in range(4)]
+        table_ids = [t["id"] for t in tables]
+
+        created = client.post(
+            f"/api/projects/{project_id}/layouts",
+            json={
+                "name": "Grid",
+                "spec": {
+                    "rows": 2,
+                    "columns": 2,
+                    "panels": [
+                        {"row": 0, "col": 0, "rowspan": 1, "colspan": 1, "table_id": table_ids[0], "graph_family": "column"},
+                        {"row": 0, "col": 1, "rowspan": 1, "colspan": 1, "table_id": table_ids[1], "graph_family": "column"},
+                        {"row": 1, "col": 0, "rowspan": 1, "colspan": 1, "table_id": table_ids[2], "graph_family": "column"},
+                        {"row": 1, "col": 1, "rowspan": 1, "colspan": 1, "table_id": table_ids[3], "graph_family": "column"},
+                    ],
+                },
+            },
+        )
+        assert created.status_code == 201, created.text
+        layout_id = created.json()["id"]
+
+        response = client.post(
+            f"/api/layouts/{layout_id}/export",
+            json={"format": "png", "width_inches": 8, "height_inches": 6, "dpi": 100},
+        )
+        assert response.status_code == 200, response.text
+        assert response.headers["content-type"] == "image/png"
+        assert len(response.content) > 0
+
+
+def test_layout_export_spanning_panels(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table_a = _create_table(client, project_id, "column")
+        table_b = _create_table(client, project_id, "column")
+
+        created = client.post(
+            f"/api/projects/{project_id}/layouts",
+            json={
+                "name": "Span",
+                "spec": {
+                    "rows": 2,
+                    "columns": 2,
+                    "panels": [
+                        {"row": 0, "col": 0, "rowspan": 2, "colspan": 1, "table_id": table_a["id"], "graph_family": "column"},
+                        {"row": 0, "col": 1, "rowspan": 1, "colspan": 1, "table_id": table_b["id"], "graph_family": "column"},
+                    ],
+                },
+            },
+        )
+        assert created.status_code == 201, created.text
+        layout_id = created.json()["id"]
+
+        response = client.post(
+            f"/api/layouts/{layout_id}/export",
+            json={"format": "pdf", "width_inches": 8, "height_inches": 6, "dpi": 100},
+        )
+        assert response.status_code == 200, response.text
+        assert response.headers["content-type"] == "application/pdf"
+        assert len(response.content) > 0
