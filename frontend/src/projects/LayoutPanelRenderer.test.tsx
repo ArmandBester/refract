@@ -39,6 +39,7 @@ vi.mock("../tables/PlotlyChart", () => ({
 }));
 
 import LayoutPanelRenderer from "./LayoutPanelRenderer";
+import { computeXyGraph, getXyGraphSettings } from "../api/client";
 
 describe("LayoutPanelRenderer", () => {
   it("renders a chart on success", async () => {
@@ -54,6 +55,23 @@ describe("LayoutPanelRenderer", () => {
 
     await waitFor(() => expect(screen.getByTestId("plotly-chart")).toBeInTheDocument());
     expect(screen.getByTestId("plotly-chart")).toHaveTextContent("ok");
+  });
+
+  it("renders a non-column panel on success", async () => {
+    vi.mocked(getXyGraphSettings).mockResolvedValue({ params: {} });
+    vi.mocked(computeXyGraph).mockResolvedValue({
+      figure: { title: "xy-ok", data: [], layout: {} },
+    });
+
+    const queryClient = new QueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <LayoutPanelRenderer tableId={9} family="xy" />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId("plotly-chart")).toBeInTheDocument());
+    expect(screen.getByTestId("plotly-chart")).toHaveTextContent("xy-ok");
   });
 
   it("shows an error for an unsupported family", async () => {
