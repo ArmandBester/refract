@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import ImportWizard from "./ImportWizard";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -253,6 +254,8 @@ export default function ProjectTablesPanel({ projectId }: { projectId: number })
           )}
         </form>
       </details>
+
+      <ImportWizard projectId={projectId} />
     </div>
   );
 }

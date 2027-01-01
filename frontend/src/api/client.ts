@@ -217,6 +217,56 @@ export function importTable(
   });
 }
 
+export interface ColumnInference {
+  index: number;
+  title: string;
+  is_numeric: boolean;
+  non_null_count: number;
+  distinct_count: number;
+}
+
+export interface TableImportPreview {
+  filename: string;
+  titles: string[];
+  rows: Array<Array<string | null>>;
+  inferred: ColumnInference[];
+}
+
+export function previewTableImport(
+  projectId: number,
+  payload: {
+    filename: string;
+    content_base64: string;
+    has_header: boolean;
+    delimiter: DelimiterChoice;
+  },
+): Promise<TableImportPreview> {
+  return apiFetch<TableImportPreview>(
+    `/api/projects/${projectId}/tables/import/preview`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function importTableFile(
+  projectId: number,
+  payload: {
+    name: string;
+    kind: TableKind;
+    filename: string;
+    content_base64: string;
+    has_header: boolean;
+    delimiter: DelimiterChoice;
+  },
+): Promise<TableData> {
+  return apiFetch<TableData>(`/api/projects/${projectId}/tables/import/file`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 export function getTable(id: number | string): Promise<TableData> {
   return apiFetch<TableData>(`/api/tables/${id}`);
 }
