@@ -26,6 +26,11 @@ export default function ProjectLayoutsPanel({ projectId }: { projectId: number }
   const layoutsQuery = useQuery({ queryKey, queryFn: () => listLayouts(projectId) });
   const tablesQuery = useQuery({ queryKey: ["tables", projectId], queryFn: () => listTables(projectId) });
 
+  const tableRevision = (tableId: number): number => {
+    const table = tablesQuery.data?.find((t) => t.id === tableId);
+    return table ? new Date(table.updated_at).getTime() : 0;
+  };
+
   const [name, setName] = useState("");
   const [rows, setRows] = useState(2);
   const [columns, setColumns] = useState(2);
@@ -119,7 +124,7 @@ export default function ProjectLayoutsPanel({ projectId }: { projectId: number }
                   overflow: "hidden",
                 }}
               >
-                <LayoutGraphPanel tableId={panel.table_id} family={panel.graph_family} projectId={projectId} />
+                <LayoutGraphPanel tableId={panel.table_id} family={panel.graph_family} projectId={projectId} revision={tableRevision(panel.table_id)} />
               </div>
             ))}
           </div>
