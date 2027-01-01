@@ -180,6 +180,36 @@ class TableImportRequest(BaseModel):
     has_header: bool = True
     delimiter: DelimiterChoice = "auto"
 
+class TableImportPreviewRequest(BaseModel):
+    filename: str = Field(min_length=1, max_length=255)
+    content_base64: str = Field(min_length=1)
+    has_header: bool = True
+    delimiter: DelimiterChoice = "auto"
+
+
+class ColumnInferenceOut(BaseModel):
+    index: int
+    title: str
+    is_numeric: bool
+    non_null_count: int
+    distinct_count: int
+
+
+class TableImportPreviewResponse(BaseModel):
+    filename: str
+    titles: list[str]
+    rows: list[list[str | None]]
+    inferred: list[ColumnInferenceOut]
+
+
+class TableImportFileRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    kind: TableKind
+    filename: str = Field(min_length=1, max_length=255)
+    content_base64: str = Field(min_length=1)
+    has_header: bool = True
+    delimiter: DelimiterChoice = "auto"
+
 
 class TableSummaryOut(BaseModel):
     id: int
