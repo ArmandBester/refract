@@ -18,7 +18,9 @@ from app.api.schemas import (
     TableUpdate,
     TableWideToLongRequest,
 )
+from app.io.column_inference import infer_columns
 from app.io.csv_import import CsvImportError, parse_delimited_text
+from app.io.excel_import import parse_excel_bytes
 from app.models import DataTable, Project
 from app.services.calculated_columns import (
     CalculatedColumnError,
@@ -319,6 +321,97 @@ def import_table(
         project_id=project.id,
         name=payload.name,
         kind=payload.kind,
+        columns=columns,
+        rows=rows,
+    )
+    db.add(table)
+    db.commit()
+    db.refresh(table)
+    return table
+
+
+def _is_excel(filename: str) -> bool:
+    return filename.lower().endswith((".xlsx", ".xls"))
+
+
+def parse_upload(
+    filename: str, data: bytes, *, has_header: bool, delimiter: str
+) -> tuple[list[str], list[list[str | None]]]:
+    if _is_excel(filename):
+        return parse_excel_bytes(data, has_header=has_header)
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise TableValidationError("File is not valid UTF-8 text") from exc
+    try:
+        return parse_delimited_text(text, has_header=has_header, delimiter=delimiter)  # type: ignore[arg-type]
+    except CsvImportError as exc:
+        raise TableValidationError(str(exc)) from exc
+
+
+def preview_import(
+    db: Session,
+    owner_id: int,
+    project_id: int,
+    filename: str,
+    data: bytes,
+    *,
+    has_header: bool,
+    delimiter: str,
+) -> dict[str, Any] | None:
+    project = _owned_project(db, owner_id, project_id)
+    if project is None:
+        return None
+    try:
+        titles, rows = parse_upload(filename, data, has_header=has_header, delimiter=delimiter)
+    except TableValidationError:
+        raise
+    except CsvImportError as exc:
+        raise TableValidationError(str(exc)) from exc
+    inferred = infer_columns(titles, rows)
+    preview_rows = rows[:50]
+    return {
+        "filename": filename,
+        "titles": titles,
+        "rows": preview_rows,
+        "inferred": inferred,
+    }
+
+
+def import_uploaded_table(
+    db: Session,
+    owner_id: int,
+    project_id: int,
+    name: str,
+    kind: str,
+    filename: str,
+    data: bytes,
+    *,
+    has_header: bool,
+    delimiter: str,
+) -> DataTable | None:
+    project = _owned_project(db, owner_id, project_id)
+    if project is None:
+        return None
+    try:
+        titles, rows = parse_upload(filename, data, has_header=has_header, delimiter=delimiter)
+    except CsvImportError as exc:
+        raise TableValidationError(str(exc)) from exc
+    columns = [
+        {
+            "title": title,
+            "role": _import_role(kind, index),  # type: ignore[arg-type]
+            "group": None,
+        }
+        for index, title in enumerate(titles)
+    ]
+
+    validate_columns(kind, columns)  # type: ignore[arg-type]
+    _validate_kind_rows(kind, columns, rows)  # type: ignore[arg-type]
+    table = DataTable(
+        project_id=project.id,
+        name=name,
+        kind=kind,
         columns=columns,
         rows=rows,
     )

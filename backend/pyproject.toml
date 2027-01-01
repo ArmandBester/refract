@@ -17,6 +17,7 @@ dependencies = [
     "plotly>=6,<7",
     "kaleido>=1.5.2",
     "statsmodels>=0.14,<1",
+    "openpyxl>=3.1.5",
 ]
 
 [dependency-groups]
@@ -53,5 +54,5 @@ mypy_path = "."
 packages = ["app"]
 
 [[tool.mypy.overrides]]
-module = ["plotly", "plotly.*", "statsmodels", "statsmodels.*"]
+module = ["plotly", "plotly.*", "statsmodels", "statsmodels.*", "openpyxl", "openpyxl.*"]
 ignore_missing_imports = true

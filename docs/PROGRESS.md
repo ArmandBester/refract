@@ -2899,3 +2899,8 @@ panel and trace counts. Result views update their residual plot caption.
 
 - Added GET /api/projects/{id}/bundle returning a deterministic zip with project,
   tables, analyses, custom equations, graph settings, and a manifest.json of file hashes.
+
+### Import wizard (backend slice)
+
+- Added Excel (.xlsx) parsing via openpyxl and column-type inference.
+- Added POST /api/projects/{id}/tables/import/preview and /import/file endpoints (base64 upload).

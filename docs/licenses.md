@@ -65,6 +65,7 @@ they are used:
 | statsmodels | 0.15.0 | BSD-3-Clause |
 | plotly | 6.9.0 | MIT |
 | kaleido | 1.5.2 | MIT |
+| openpyxl | 3.1.5 | MIT |
 | pytest (dev) | 8.4.2 | MIT |
 | httpx (dev) | 0.29.0 | BSD-3-Clause |
 | ruff (dev) | 0.17.8 | MIT |
@@ -76,7 +77,7 @@ they are used:
 
 All 66 resolved backend distributions (direct and transitive) fall into these groups:
 
-- **MIT (33):** alembic, annotated-doc, annotated-types, anyio, argon2-cffi,
+- **MIT (34):** alembic, annotated-doc, annotated-types, anyio, argon2-cffi,
   argon2-cffi-bindings, choreographer, fastapi, formulaic, h11, httptools, iniconfig,
   interface-meta, kaleido, librt, logistro, Mako, mypy, mypy_extensions, narwhals,
   platformdirs, plotly, pluggy, pydantic, pydantic-settings, pydantic_core, pytest,

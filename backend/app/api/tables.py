@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+
 from fastapi import APIRouter, HTTPException, status
 
 from app.api.deps import CurrentUser, DbDep
@@ -7,6 +9,9 @@ from app.api.schemas import (
     CellBatchResult,
     CellsUpdateRequest,
     TableCreate,
+    TableImportFileRequest,
+    TableImportPreviewRequest,
+    TableImportPreviewResponse,
     TableImportRequest,
     TableLongToWideRequest,
     TableOut,
@@ -82,6 +87,83 @@ def import_table(
     try:
         table = table_service.import_table(db, current_user.id, project_id, payload)
     except TableValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+    if table is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
+    return TableOut.model_validate(table)
+
+
+@router.post(
+    "/api/projects/{project_id}/tables/import/preview",
+    response_model=TableImportPreviewResponse,
+)
+def preview_table_import(
+    project_id: int, payload: TableImportPreviewRequest, current_user: CurrentUser, db: DbDep
+) -> TableImportPreviewResponse:
+    project = project_service.get_project(db, current_user.id, project_id)
+    if project is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
+    try:
+        data = base64.b64decode(payload.content_base64, validate=True)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Invalid base64 content"
+        ) from exc
+    try:
+        result = table_service.preview_import(
+            db,
+            current_user.id,
+            project_id,
+            payload.filename,
+            data,
+            has_header=payload.has_header,
+            delimiter=payload.delimiter,
+        )
+    except table_service.TableValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+    if result is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
+    from app.api.schemas import ColumnInferenceOut
+
+    return TableImportPreviewResponse(
+        filename=result["filename"],
+        titles=result["titles"],
+        rows=result["rows"],
+        inferred=[ColumnInferenceOut(**item) for item in result["inferred"]],
+    )
+
+
+@router.post(
+    "/api/projects/{project_id}/tables/import/file",
+    response_model=TableOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def import_table_file(
+    project_id: int, payload: TableImportFileRequest, current_user: CurrentUser, db: DbDep
+) -> TableOut:
+    try:
+        data = base64.b64decode(payload.content_base64, validate=True)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Invalid base64 content"
+        ) from exc
+    try:
+        table = table_service.import_uploaded_table(
+            db,
+            current_user.id,
+            project_id,
+            payload.name,
+            payload.kind,
+            payload.filename,
+            data,
+            has_header=payload.has_header,
+            delimiter=payload.delimiter,
+        )
+    except table_service.TableValidationError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
