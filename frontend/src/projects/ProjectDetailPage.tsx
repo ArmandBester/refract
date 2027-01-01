@@ -5,9 +5,11 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ApiError,
   deleteProject,
+  downloadProjectBundle,
   getProject,
   updateProject,
 } from "../api/client";
+import { downloadFile } from "../tables/exportParams";
 import ProjectCustomEquationsPanel from "../tables/ProjectCustomEquationsPanel";
 import ProjectTablesPanel from "../tables/ProjectTablesPanel";
 
@@ -23,6 +25,7 @@ export default function ProjectDetailPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [saved, setSaved] = useState(false);
+  const [bundlePending, setBundlePending] = useState(false);
 
   const projectQuery = useQuery({
     queryKey: ["projects", id],
@@ -114,6 +117,22 @@ export default function ProjectDetailPage() {
               }}
             >
               Delete project
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={bundlePending}
+              onClick={async () => {
+                setBundlePending(true);
+                try {
+                  const file = await downloadProjectBundle(Number(id));
+                  downloadFile(file);
+                } finally {
+                  setBundlePending(false);
+                }
+              }}
+            >
+              {bundlePending ? "Preparing bundle…" : "Download bundle"}
             </button>
           </div>
         </form>

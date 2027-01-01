@@ -129,6 +129,12 @@ export function deleteProject(id: number): Promise<void> {
   return apiFetch<void>(`/api/projects/${id}`, { method: "DELETE" });
 }
 
+export function downloadProjectBundle(
+  id: number | string,
+): Promise<GraphExportFile> {
+  return apiFetchFile(`/api/projects/${id}/bundle`, { method: "GET" }, "project-bundle.zip");
+}
+
 export interface SavedCustomEquation {
   id: number;
   project_id: number;
