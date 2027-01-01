@@ -293,3 +293,103 @@ def test_layout_export_spanning_panels(app_factory) -> None:
         assert response.status_code == 200, response.text
         assert response.headers["content-type"] == "application/pdf"
         assert len(response.content) > 0
+
+
+def _xy_table(client, project_id: int) -> dict:
+    created = client.post(
+        f"/api/projects/{project_id}/tables",
+        json={
+            "name": "XY",
+            "kind": "xy",
+            "columns": [
+                {"title": "Dose", "role": "x", "group": None},
+                {"title": "Response", "role": "y", "group": None},
+            ],
+        },
+    )
+    assert created.status_code == 201
+    table = created.json()
+    updated = client.patch(
+        f"/api/tables/{table['id']}",
+        json={"rows": [["0", "1"], ["1", "2"], ["2", "3"]]},
+    )
+    assert updated.status_code == 200
+    return updated.json()
+
+
+def _volcano_table(client, project_id: int) -> dict:
+    columns = [
+        {"title": "Control", "role": "value", "group": None},
+        {"title": "High", "role": "value", "group": None},
+        {"title": "Low", "role": "value", "group": None},
+    ]
+    rows = [
+        ["10.0", "12.0", "8.0"],
+        ["10.1", "12.1", "8.1"],
+        ["9.9", "11.9", "7.9"],
+    ]
+    created = client.post(
+        f"/api/projects/{project_id}/tables",
+        json={"name": "Volcano", "kind": "column", "columns": columns},
+    )
+    assert created.status_code == 201
+    table = created.json()
+    updated = client.patch(f"/api/tables/{table['id']}", json={"rows": rows})
+    assert updated.status_code == 200
+    return updated.json()
+
+
+def test_layout_export_xy_family(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _xy_table(client, project_id)
+        created = client.post(
+            f"/api/projects/{project_id}/layouts",
+            json={
+                "name": "XY layout",
+                "spec": {
+                    "rows": 1,
+                    "columns": 1,
+                    "panels": [
+                        {"row": 0, "col": 0, "rowspan": 1, "colspan": 1, "table_id": table["id"], "graph_family": "xy"},
+                    ],
+                },
+            },
+        )
+        assert created.status_code == 201, created.text
+        layout_id = created.json()["id"]
+        response = client.post(
+            f"/api/layouts/{layout_id}/export",
+            json={"format": "png", "width_inches": 4, "height_inches": 3, "dpi": 100},
+        )
+        assert response.status_code == 200, response.text
+        assert response.headers["content-type"] == "image/png"
+        assert len(response.content) > 0
+
+
+def test_layout_export_volcano_family(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        table = _volcano_table(client, project_id)
+        created = client.post(
+            f"/api/projects/{project_id}/layouts",
+            json={
+                "name": "Volcano layout",
+                "spec": {
+                    "rows": 1,
+                    "columns": 1,
+                    "panels": [
+                        {"row": 0, "col": 0, "rowspan": 1, "colspan": 1, "table_id": table["id"], "graph_family": "volcano"},
+                    ],
+                },
+            },
+        )
+        assert created.status_code == 201, created.text
+        layout_id = created.json()["id"]
+        response = client.post(
+            f"/api/layouts/{layout_id}/export",
+            json={"format": "png", "width_inches": 4, "height_inches": 3, "dpi": 100},
+        )
+        assert response.status_code == 200, response.text
+        assert response.headers["content-type"] == "image/png"
+        assert len(response.content) > 0
