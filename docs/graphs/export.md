@@ -215,3 +215,15 @@ Kaleido 1.x requires a Chrome/Chromium executable and basic fonts:
   Kaleido/Chromium rendering is not automated in this environment. Both paths consume
   the same backend-built figure payload; tests verify file structure, dimensions, and
   figure preservation.
+
+## Combined layout export
+
+- Backend: `POST /api/layouts/{layout_id}/export` composes every panel of a saved
+  layout into one Plotly figure using `plotly.subplots.make_subplots`. Each panel's
+  saved settings are mapped to its graph-table builder; pie panels use a domain
+  subplot type. The combined figure is exported through the same Kaleido path as
+  single graphs, so on-screen and exported output match.
+- Frontend: the project layouts panel has an **Export** button that downloads the
+  combined image.
+- Tests: `backend/tests/api/test_layouts.py` covers single-panel, multi-panel grid,
+  spanning, and every non-column graph family.

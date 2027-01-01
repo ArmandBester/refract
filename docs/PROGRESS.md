@@ -2915,3 +2915,15 @@ panel and trace counts. Result views update their residual plot caption.
 - Frontend: project layouts panel creates/deletes layouts, arranges panels in a
   grid, and renders each panel's graph from saved settings.
 - Tests: backend layouts API, bundle round-trip for layouts, frontend create/render tests.
+
+### Layouts combined export and read-only panels (slice)
+
+- Backend: added `POST /api/layouts/{layout_id}/export` that composes all panels of a
+  saved layout into one Plotly figure via `make_subplots`, mapping each panel's saved
+  settings to its graph-table builder, then exports via Kaleido. Pie panels use a domain
+  subplot type.
+- Frontend: replaced CSS compact mode with a real `readOnly` prop on each graph panel;
+  `LayoutGraphPanel` passes `readOnly={true}`. Project layouts panel has an Export button.
+- Tests: backend export tests cover multi-panel grids, spanning panels, and every graph
+  family; frontend read-only tests verify controls hide and show for all 11 panels.
+- Checks: backend and frontend test suites, lint, and build pass.
