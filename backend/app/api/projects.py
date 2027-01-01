@@ -53,14 +53,11 @@ def delete_project(project_id: int, current_user: CurrentUser, db: DbDep) -> Non
 def export_project_bundle(
     project_id: int, current_user: CurrentUser, db: DbDep
 ) -> Response:
-    project = project_service.get_project(db, current_user.id, project_id)
-    if project is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
     try:
         content = bundle_service.build_project_bundle(db, current_user.id, project_id)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-    filename = f"{project.name}-bundle.zip".replace(" ", "-")
+    filename = f"project-{project_id}-bundle.zip"
     return Response(
         content=content,
         media_type="application/zip",

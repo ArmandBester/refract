@@ -139,6 +139,5 @@ def build_project_bundle(db: Session, owner_id: int, project_id: int) -> bytes:
         for name in sorted(entries):
             info = zipfile.ZipInfo(filename=name, date_time=_FIXED_ZIP_TIME)
             info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o600 << 16
             zf.writestr(info, entries[name])
     return buffer.getvalue()
