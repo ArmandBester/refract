@@ -141,13 +141,14 @@ export interface ProjectBundleValidationResult {
   table_count: number;
   equation_count: number;
   analysis_count: number;
+  layout_count: number;
 }
 
 export function importProjectBundle(
   contentBase64: string,
   dryRun = false,
-): Promise<any> {
-  return apiFetch<any>("/api/projects/import-bundle", {
+): Promise<Project | ProjectBundleValidationResult> {
+  return apiFetch<Project | ProjectBundleValidationResult>("/api/projects/import-bundle", {
     method: "POST",
     body: JSON.stringify({ content_base64: contentBase64, dry_run: dryRun }),
   });

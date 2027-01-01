@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { ApiError, createProject, importProjectBundle, listProjects } from "../api/client";
+import type { Project, ProjectBundleValidationResult } from "../api/client";
 
 function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
@@ -52,9 +53,9 @@ export default function ProjectListPage() {
     setBundlePending(true);
     try {
       const contentBase64 = await readFileAsBase64(bundleFile);
-      const result = await importProjectBundle(contentBase64, true);
+      const result = (await importProjectBundle(contentBase64, true)) as ProjectBundleValidationResult;
       setBundleReport(
-        `Valid bundle: ${result.project_name} (${result.table_count} tables, ${result.equation_count} equations, ${result.analysis_count} analyses)`,
+        `Valid bundle: ${result.project_name} (${result.table_count} tables, ${result.equation_count} equations, ${result.analysis_count} analyses, ${result.layout_count} layouts)`,
       );
     } catch (error) {
       setBundleError(errorMessage(error));
@@ -69,7 +70,7 @@ export default function ProjectListPage() {
     setBundlePending(true);
     try {
       const contentBase64 = await readFileAsBase64(bundleFile);
-      const imported = await importProjectBundle(contentBase64);
+      const imported = (await importProjectBundle(contentBase64)) as Project;
       await queryClient.invalidateQueries({ queryKey: ["projects"] });
       navigate(`/projects/${imported.id}`);
     } catch (error) {
