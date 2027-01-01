@@ -9,7 +9,7 @@ import {
   getProject,
   updateProject,
 } from "../api/client";
-import { downloadFile } from "../tables/exportParams";
+import { downloadFile, errorText } from "../tables/exportParams";
 import ProjectCustomEquationsPanel from "../tables/ProjectCustomEquationsPanel";
 import ProjectTablesPanel from "../tables/ProjectTablesPanel";
 
@@ -26,6 +26,7 @@ export default function ProjectDetailPage() {
   const [description, setDescription] = useState("");
   const [saved, setSaved] = useState(false);
   const [bundlePending, setBundlePending] = useState(false);
+  const [bundleError, setBundleError] = useState<string | null>(null);
 
   const projectQuery = useQuery({
     queryKey: ["projects", id],
@@ -124,9 +125,12 @@ export default function ProjectDetailPage() {
               disabled={bundlePending}
               onClick={async () => {
                 setBundlePending(true);
+                setBundleError(null);
                 try {
                   const file = await downloadProjectBundle(Number(id));
                   downloadFile(file);
+                } catch (error) {
+                  setBundleError(errorText(error, "Could not download bundle."));
                 } finally {
                   setBundlePending(false);
                 }
@@ -134,6 +138,7 @@ export default function ProjectDetailPage() {
             >
               {bundlePending ? "Preparing bundle…" : "Download bundle"}
             </button>
+            {bundleError && <p className="error">{bundleError}</p>}
           </div>
         </form>
       </div>
