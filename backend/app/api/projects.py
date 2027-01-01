@@ -98,6 +98,7 @@ def import_project_bundle(
             table_count=int(cast(int, result["table_count"])),
             equation_count=int(cast(int, result["equation_count"])),
             analysis_count=int(cast(int, result["analysis_count"])),
+            layout_count=int(cast(int, result["layout_count"])),
         )
     try:
         project = bundle_service.restore_project_bundle(db, current_user.id, data)

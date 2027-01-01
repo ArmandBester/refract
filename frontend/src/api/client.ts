@@ -5628,3 +5628,59 @@ export function undoStaleSavedAnalyses(
     { method: "POST" },
   );
 }
+
+export interface ProjectLayout {
+  id: number;
+  project_id: number;
+  name: string;
+  spec: LayoutSpec;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LayoutPanel {
+  row: number;
+  col: number;
+  rowspan: number;
+  colspan: number;
+  table_id: number;
+  graph_family: string;
+}
+
+export interface LayoutSpec {
+  rows: number;
+  columns: number;
+  panels: LayoutPanel[];
+}
+
+export function listLayouts(projectId: number | string): Promise<ProjectLayout[]> {
+  return apiFetch<ProjectLayout[]>(`/api/projects/${projectId}/layouts`);
+}
+
+export function createLayout(
+  projectId: number,
+  payload: { name: string; spec: LayoutSpec },
+): Promise<ProjectLayout> {
+  return apiFetch<ProjectLayout>(`/api/projects/${projectId}/layouts`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getLayout(id: number): Promise<ProjectLayout> {
+  return apiFetch<ProjectLayout>(`/api/layouts/${id}`);
+}
+
+export function updateLayout(
+  id: number,
+  payload: { name?: string; spec?: LayoutSpec },
+): Promise<ProjectLayout> {
+  return apiFetch<ProjectLayout>(`/api/layouts/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteLayout(id: number): Promise<void> {
+  return apiFetch<void>(`/api/layouts/${id}`, { method: "DELETE" });
+}

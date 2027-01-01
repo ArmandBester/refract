@@ -11,6 +11,7 @@ import {
 } from "../api/client";
 import { downloadFile, errorText } from "../tables/exportParams";
 import ProjectCustomEquationsPanel from "../tables/ProjectCustomEquationsPanel";
+import ProjectLayoutsPanel from "../projects/ProjectLayoutsPanel";
 import ProjectTablesPanel from "../tables/ProjectTablesPanel";
 
 function errorMessage(error: unknown): string {
@@ -144,6 +145,7 @@ export default function ProjectDetailPage() {
       </div>
       <ProjectTablesPanel projectId={project.id} />
       <ProjectCustomEquationsPanel projectId={project.id} />
+      <ProjectLayoutsPanel projectId={project.id} />
       <p className="muted">Analyses and graphs arrive in later phases.</p>
     </div>
   );

@@ -50,6 +50,7 @@ class ProjectBundleValidationResult(BaseModel):
     table_count: int
     equation_count: int
     analysis_count: int
+    layout_count: int
 
 
 class ProjectOut(BaseModel):

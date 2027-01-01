@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.custom_equation import SavedCustomEquation
+from app.models.layout import Layout
 from app.models.project import Project
 from app.models.saved_analysis import SavedAnalysis
 from app.models.table import DataTable
@@ -117,6 +118,12 @@ def _load_bundle(data: bytes) -> dict[str, Any]:
             if not isinstance(equations, list):
                 raise ValueError("Bundle custom equations payload is invalid")
 
+        layouts: list[Any] = []
+        if "layouts.json" in names:
+            layouts = _read_json(archive, "layouts.json")
+            if not isinstance(layouts, list):
+                raise ValueError("Bundle layouts payload is invalid")
+
         return {
             "project_name": project_name,
             "project_payload": project_payload,
@@ -124,10 +131,12 @@ def _load_bundle(data: bytes) -> dict[str, Any]:
             "table_payloads": table_payloads,
             "analysis_payloads": analysis_payloads,
             "equations": equations,
+            "layouts": layouts,
             "counts": {
                 "table_count": len(table_index),
                 "equation_count": len(equations),
                 "analysis_count": analysis_count,
+                "layout_count": len(layouts),
             },
         }
     finally:
@@ -151,6 +160,11 @@ def build_project_bundle(db: Session, owner_id: int, project_id: int) -> bytes:
             select(SavedCustomEquation)
             .where(SavedCustomEquation.project_id == project_id)
             .order_by(SavedCustomEquation.id)
+        ).all()
+    )
+    layouts = list(
+        db.scalars(
+            select(Layout).where(Layout.project_id == project_id).order_by(Layout.id)
         ).all()
     )
 
@@ -225,6 +239,17 @@ def build_project_bundle(db: Session, owner_id: int, project_id: int) -> bytes:
         ]
         entries["custom_equations.json"] = _dump(eq_payload)
 
+    if layouts:
+        layout_payload = [
+            {
+                "id": lay.id,
+                "name": lay.name,
+                "spec": lay.spec,
+            }
+            for lay in layouts
+        ]
+        entries["layouts.json"] = _dump(layout_payload)
+
     # Manifest with hashes.
     manifest_files = []
     for name in sorted(entries):
@@ -261,6 +286,7 @@ def validate_project_bundle(data: bytes) -> dict[str, object]:
         "table_count": counts["table_count"],
         "equation_count": counts["equation_count"],
         "analysis_count": counts["analysis_count"],
+        "layout_count": counts["layout_count"],
     }
 
 
@@ -282,8 +308,10 @@ def restore_project_bundle(db: Session, owner_id: int, data: bytes) -> Project:
     table_payloads = bundle["table_payloads"]
     analysis_payloads = bundle["analysis_payloads"]
     equations = bundle["equations"]
+    layouts = bundle["layouts"]
 
     restored_tables: list[DataTable] = []
+    old_to_new_table_ids: dict[Any, int] = {}
     restored_analysis_count = 0
     for item in table_index:
         old_id = item.get("id")
@@ -303,6 +331,7 @@ def restore_project_bundle(db: Session, owner_id: int, data: bytes) -> Project:
         db.add(table)
         db.flush()
         restored_tables.append(table)
+        old_to_new_table_ids[old_id] = table.id
 
         for analysis in analysis_payloads.get(old_id, []):
             db.add(
@@ -330,6 +359,22 @@ def restore_project_bundle(db: Session, owner_id: int, data: bytes) -> Project:
             )
         )
 
+    for layout in layouts:
+        spec = layout.get("spec", {})
+        if isinstance(spec, dict) and isinstance(spec.get("panels"), list):
+            for panel in spec["panels"]:
+                if isinstance(panel, dict) and "table_id" in panel:
+                    old_tid = panel["table_id"]
+                    if old_tid in old_to_new_table_ids:
+                        panel["table_id"] = old_to_new_table_ids[old_tid]
+        db.add(
+            Layout(
+                project_id=project.id,
+                name=layout["name"],
+                spec=spec,
+            )
+        )
+
     db.flush()
 
     # Verify restored counts and stored values before committing.
@@ -346,15 +391,21 @@ def restore_project_bundle(db: Session, owner_id: int, data: bytes) -> Project:
             SavedAnalysis.table_id.in_([t.id for t in restored_tables] or [0])
         )
     )
+    db_layout_count = db.scalar(
+        select(func.count()).select_from(Layout).where(Layout.project_id == project.id)
+    )
     expected_table_count = len(table_index)
     expected_equation_count = len(equations)
     expected_analysis_count = bundle["counts"]["analysis_count"]
+    expected_layout_count = len(layouts)
     if db_table_count != expected_table_count:
         raise ValueError("Bundle restore verification failed: table count")
     if db_equation_count != expected_equation_count:
         raise ValueError("Bundle restore verification failed: equation count")
     if db_analysis_count != expected_analysis_count:
         raise ValueError("Bundle restore verification failed: analysis count")
+    if db_layout_count != expected_layout_count:
+        raise ValueError("Bundle restore verification failed: layout count")
 
     for item, restored in zip(table_index, restored_tables, strict=True):
         old_id = item.get("id")
