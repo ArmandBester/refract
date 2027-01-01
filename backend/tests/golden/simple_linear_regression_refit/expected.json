@@ -1,0 +1,14 @@
+{
+  "refit_omitted_indices": [11],
+  "refit_regression": {
+    "slope": 1.9951515151515153,
+    "intercept": 0.066666666666663488,
+    "r_squared": 0.99914184868730871,
+    "n": 10
+  },
+  "refit_influence": {
+    "cooks_distance_threshold": 0.75682846001088411,
+    "leverage_threshold": 0.59999999999999998
+  }
+}
+

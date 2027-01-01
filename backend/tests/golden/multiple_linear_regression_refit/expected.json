@@ -1,0 +1,14 @@
+{
+  "refit_omitted_indices": [11],
+  "refit_regression": {
+    "r_squared": 0.99654362959365383,
+    "adjusted_r_squared": 0.99555609519184063,
+    "residual_standard_error": 0.3492849839314599,
+    "n": 10
+  },
+  "refit_influence": {
+    "cooks_distance_threshold": 0.87094425318728519,
+    "leverage_threshold": 0.90000000000000002
+  }
+}
+
