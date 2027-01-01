@@ -30,7 +30,6 @@ export default function ProjectLayoutsPanel({ projectId }: { projectId: number }
   const [rows, setRows] = useState(2);
   const [columns, setColumns] = useState(2);
   const [formError, setFormError] = useState<string | null>(null);
-  const [panelError, setPanelError] = useState<string | null>(null);
 
   const createMutation = useMutation({
     mutationFn: (payload: { name: string; spec: LayoutSpec }) =>
@@ -65,17 +64,12 @@ export default function ProjectLayoutsPanel({ projectId }: { projectId: number }
   };
 
   const addPanel = async (layout: ProjectLayout, panel: LayoutPanel) => {
-    setPanelError(null);
-    try {
-      const nextSpec: LayoutSpec = {
-        ...layout.spec,
-        panels: [...layout.spec.panels, panel],
-      };
-      await updateLayout(layout.id, { spec: nextSpec });
-      await queryClient.invalidateQueries({ queryKey });
-    } catch (error) {
-      setPanelError(errorMessage(error));
-    }
+    const nextSpec: LayoutSpec = {
+      ...layout.spec,
+      panels: [...layout.spec.panels, panel],
+    };
+    await updateLayout(layout.id, { spec: nextSpec });
+    await queryClient.invalidateQueries({ queryKey });
   };
 
   return (
@@ -134,7 +128,6 @@ export default function ProjectLayoutsPanel({ projectId }: { projectId: number }
               tables={tablesQuery.data ?? []}
               onAdd={(panel) => addPanel(layout, panel)}
             />
-            {panelError && <p className="error">{panelError}</p>}
           </details>
         </div>
       ))}
@@ -191,7 +184,7 @@ function AddPanelForm({
   onAdd,
 }: {
   tables: { id: number; name: string; kind: string }[];
-  onAdd: (panel: LayoutPanel) => void;
+  onAdd: (panel: LayoutPanel) => Promise<void>;
 }) {
   const [tableId, setTableId] = useState<number | null>(null);
   const [family, setFamily] = useState("column");
@@ -199,6 +192,7 @@ function AddPanelForm({
   const [col, setCol] = useState(0);
   const [rowspan, setRowspan] = useState(1);
   const [colspan, setColspan] = useState(1);
+  const [error, setError] = useState<string | null>(null);
 
   const families = [
     "column",
@@ -214,10 +208,15 @@ function AddPanelForm({
     "contingency",
   ];
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (tableId === null) return;
-    onAdd({ row, col, rowspan, colspan, table_id: tableId, graph_family: family });
+    setError(null);
+    try {
+      await onAdd({ row, col, rowspan, colspan, table_id: tableId, graph_family: family });
+    } catch (err) {
+      setError(errorMessage(err));
+    }
   };
 
   return (
@@ -264,6 +263,7 @@ function AddPanelForm({
       <button type="submit" disabled={tableId === null}>
         Add panel
       </button>
+      {error && <p className="error">{error}</p>}
     </form>
   );
 }

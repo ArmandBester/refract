@@ -20,11 +20,6 @@ _FIXED_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 
 # Maximum size of a bundle that can be restored, in bytes.
 MAX_BUNDLE_BYTES = 50 * 1024 * 1024
-# Aliases for callers and tests that use other names.
-MAX_RESTORE_BYTES = MAX_BUNDLE_BYTES
-MAX_BUNDLE_SIZE_BYTES = MAX_BUNDLE_BYTES
-MAX_BUNDLE_UPLOAD_BYTES = MAX_BUNDLE_BYTES
-MAX_BUNDLE_SIZE = MAX_BUNDLE_BYTES
 
 
 def _dump(value: Any) -> bytes:

@@ -7,7 +7,6 @@ from app.api.schemas import LayoutCreate, LayoutSpec, LayoutUpdate
 from app.models import DataTable, Layout, Project
 
 MAX_LAYOUTS = 100
-MAX_NAME_LENGTH = 200
 
 GRAPH_FAMILY_TABLE_KINDS: dict[str, set[str]] = {
     "column": {"column"},
@@ -36,12 +35,10 @@ def _clean_name(name: str) -> str:
     cleaned = name.strip()
     if not cleaned:
         raise LayoutError("Name cannot be blank.")
-    if len(cleaned) > MAX_NAME_LENGTH:
-        raise LayoutError(f"Name is longer than {MAX_NAME_LENGTH} characters.")
     return cleaned
 
 
-def _validate_spec(db: Session, project_id: int, spec: LayoutSpec) -> LayoutSpec:
+def _validate_spec(db: Session, project_id: int, spec: LayoutSpec) -> None:
     # Validate panel positions and references.
     seen: set[tuple[int, int]] = set()
     for panel in spec.panels:
@@ -64,7 +61,6 @@ def _validate_spec(db: Session, project_id: int, spec: LayoutSpec) -> LayoutSpec
                 if (r, c) in seen:
                     raise LayoutError("Panels overlap.")
                 seen.add((r, c))
-    return spec
 
 
 def list_layouts(db: Session, project_id: int) -> list[Layout]:
@@ -100,8 +96,8 @@ def create_layout(db: Session, project: Project, payload: LayoutCreate) -> Layou
     )
     if existing is not None:
         raise LayoutConflict("A layout with this name already exists in the project.")
-    spec = _validate_spec(db, project.id, payload.spec)
-    layout = Layout(project_id=project.id, name=name, spec=spec.model_dump())
+    _validate_spec(db, project.id, payload.spec)
+    layout = Layout(project_id=project.id, name=name, spec=payload.spec.model_dump())
     db.add(layout)
     db.commit()
     db.refresh(layout)
@@ -122,8 +118,8 @@ def update_layout(db: Session, layout: Layout, payload: LayoutUpdate) -> Layout:
             raise LayoutConflict("A layout with this name already exists in the project.")
         layout.name = name
     if payload.spec is not None:
-        spec = _validate_spec(db, layout.project_id, payload.spec)
-        layout.spec = spec.model_dump()
+        _validate_spec(db, layout.project_id, payload.spec)
+        layout.spec = payload.spec.model_dump()
     db.commit()
     db.refresh(layout)
     return layout

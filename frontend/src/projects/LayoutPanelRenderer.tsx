@@ -27,36 +27,28 @@ import {
 } from "../api/client";
 import PlotlyChart from "../tables/PlotlyChart";
 
-const settingsFns: Record<string, (id: number) => Promise<{ params: unknown }>> = {
-  column: getColumnGraphSettings,
-  xy: getXyGraphSettings,
-  grouped: getGroupedGraphSettings,
-  volcano: getVolcanoGraphSettings,
-  contingency: getContingencyGraphSettings,
-  survival: getSurvivalGraphSettings,
-  pie: getPieGraphSettings,
-  roc: getRocGraphSettings,
-  "bland-altman": getBlandAltmanGraphSettings,
-  "n-way-anova-means": getNWayAnovaMeansGraphSettings,
-  bubble: getBubbleGraphSettings,
+type GraphSettings = { params: unknown };
+type GraphResult = { figure: FigurePayload };
+
+type Renderer = {
+  family: string;
+  getSettings: (id: number) => Promise<GraphSettings>;
+  compute: (id: number, params: unknown) => Promise<GraphResult>;
 };
 
-const computeFns: Record<
-  string,
-  (id: number, params: unknown) => Promise<{ figure: FigurePayload }>
-> = {
-  column: (id, params) => computeColumnGraph(id, params as never),
-  xy: (id, params) => computeXyGraph(id, params as never),
-  grouped: (id, params) => computeGroupedGraph(id, params as never),
-  volcano: (id, params) => computeVolcanoGraph(id, params as never),
-  contingency: (id, params) => computeContingencyGraph(id, params as never),
-  survival: (id, params) => computeSurvivalGraph(id, params as never),
-  pie: (id, params) => computePieGraph(id, params as never),
-  roc: (id, params) => computeRocGraph(id, params as never),
-  "bland-altman": (id, params) => computeBlandAltmanGraph(id, params as never),
-  "n-way-anova-means": (id, params) => computeNWayAnovaMeansGraph(id, params as never),
-  bubble: (id, params) => computeBubbleGraph(id, params as never),
-};
+const RENDERERS: Renderer[] = [
+  { family: "column", getSettings: getColumnGraphSettings, compute: (id, p) => computeColumnGraph(id, p as never) },
+  { family: "xy", getSettings: getXyGraphSettings, compute: (id, p) => computeXyGraph(id, p as never) },
+  { family: "grouped", getSettings: getGroupedGraphSettings, compute: (id, p) => computeGroupedGraph(id, p as never) },
+  { family: "volcano", getSettings: getVolcanoGraphSettings, compute: (id, p) => computeVolcanoGraph(id, p as never) },
+  { family: "contingency", getSettings: getContingencyGraphSettings, compute: (id, p) => computeContingencyGraph(id, p as never) },
+  { family: "survival", getSettings: getSurvivalGraphSettings, compute: (id, p) => computeSurvivalGraph(id, p as never) },
+  { family: "pie", getSettings: getPieGraphSettings, compute: (id, p) => computePieGraph(id, p as never) },
+  { family: "roc", getSettings: getRocGraphSettings, compute: (id, p) => computeRocGraph(id, p as never) },
+  { family: "bland-altman", getSettings: getBlandAltmanGraphSettings, compute: (id, p) => computeBlandAltmanGraph(id, p as never) },
+  { family: "n-way-anova-means", getSettings: getNWayAnovaMeansGraphSettings, compute: (id, p) => computeNWayAnovaMeansGraph(id, p as never) },
+  { family: "bubble", getSettings: getBubbleGraphSettings, compute: (id, p) => computeBubbleGraph(id, p as never) },
+];
 
 export default function LayoutPanelRenderer({
   tableId,
@@ -65,21 +57,22 @@ export default function LayoutPanelRenderer({
   tableId: number;
   family: string;
 }) {
+  const renderer = RENDERERS.find((r) => r.family === family);
+
   const query = useQuery({
     queryKey: ["layout-panel", tableId, family],
     queryFn: async () => {
-      const settingsFn = settingsFns[family];
-      const computeFn = computeFns[family];
-      if (!settingsFn || !computeFn) {
-        throw new Error(`Unsupported graph family: ${family}`);
-      }
-      const settings = await settingsFn(tableId);
-      const result = await computeFn(tableId, settings.params);
-      return result;
+      if (!renderer) throw new Error(`Unsupported graph family: ${family}`);
+      const settings = await renderer.getSettings(tableId);
+      return renderer.compute(tableId, settings.params);
     },
     retry: false,
+    enabled: !!renderer,
   });
 
+  if (!renderer) {
+    return <p className="error">{`Unsupported graph family: ${family}`}</p>;
+  }
   if (query.isPending) {
     return <p className="muted">Loading graph…</p>;
   }

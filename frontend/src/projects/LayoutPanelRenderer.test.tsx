@@ -33,7 +33,7 @@ vi.mock("../api/client", () => ({
 }));
 
 vi.mock("../tables/PlotlyChart", () => ({
-  default: ({ figure }: { figure: unknown }) => (
+  default: ({ figure }: { figure?: { title?: string } }) => (
     <div data-testid="plotly-chart">{figure?.title ?? "chart"}</div>
   ),
 }));
