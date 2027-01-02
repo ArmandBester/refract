@@ -754,6 +754,42 @@ export interface BlandAltmanParams {
   alpha: number;
 }
 
+export interface AreaUnderCurveParams {
+  baseline: number;
+  x_from: number | null;
+  x_to: number | null;
+  interpolate_boundaries: boolean;
+  normalize: boolean;
+  bootstrap_replicates: number;
+  bootstrap_seed: number;
+  confidence_level: number;
+}
+
+export interface AreaUnderCurveYResult {
+  column_index: number;
+  title: string;
+  n_pairs: number;
+  missing_pairs: number;
+  non_numeric_pairs: number;
+  auc: number;
+  auc_ci_lower: number | null;
+  auc_ci_upper: number | null;
+  auc_p_value: number | null;
+  normalized_auc: number | null;
+}
+
+export interface AreaUnderCurveResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: AreaUnderCurveParams;
+  x_column_index: number;
+  x_column_title: string;
+  y_results: AreaUnderCurveYResult[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
 export interface BlandAltmanPoint {
   row_index: number;
   mean: number;
@@ -807,6 +843,13 @@ export function computeBlandAltman(
   params: BlandAltmanParams,
 ): Promise<BlandAltmanResult> {
   return runAnalysisJob<BlandAltmanResult>(tableId, "bland-altman", params);
+}
+
+export function computeAreaUnderCurve(
+  tableId: number | string,
+  params: AreaUnderCurveParams,
+): Promise<AreaUnderCurveResult> {
+  return runAnalysisJob<AreaUnderCurveResult>(tableId, "area-under-curve", params);
 }
 
 export type CoxTies = "efron" | "breslow";
@@ -3348,6 +3391,86 @@ export function computeRocGraph(
   });
 }
 
+export interface AucGraphStyle extends GraphStyle {
+  line_width: number;
+  fill_color: string;
+}
+
+export interface AucGraphParams {
+  analysis: AreaUnderCurveParams;
+  show_baseline: boolean;
+  show_range: boolean;
+  show_auc_annotation: boolean;
+  style: AucGraphStyle;
+}
+
+export interface AucGraphResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: AucGraphParams;
+  figure: FigurePayload;
+  auc: number | null;
+  auc_ci_lower: number | null;
+  auc_ci_upper: number | null;
+  notes: string[];
+}
+
+export interface AucGraphSettingsResult {
+  table_id: number;
+  params: AucGraphParams;
+  saved: boolean;
+}
+
+export function computeAucGraph(
+  tableId: number | string,
+  params: AucGraphParams,
+): Promise<AucGraphResult> {
+  return apiFetch<AucGraphResult>(`/api/tables/${tableId}/graphs/auc`, {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
+
+export function getAucGraphSettings(
+  tableId: number | string,
+): Promise<AucGraphSettingsResult> {
+  return apiFetch<AucGraphSettingsResult>(`/api/tables/${tableId}/graphs/auc/settings`);
+}
+
+export function saveAucGraphSettings(
+  tableId: number | string,
+  params: AucGraphParams,
+): Promise<AucGraphSettingsResult> {
+  return apiFetch<AucGraphSettingsResult>(`/api/tables/${tableId}/graphs/auc/settings`, {
+    method: "PUT",
+    body: JSON.stringify(params),
+  });
+}
+
+export function clearAucGraphSettings(
+  tableId: number | string,
+): Promise<AucGraphSettingsResult> {
+  return apiFetch<AucGraphSettingsResult>(`/api/tables/${tableId}/graphs/auc/settings`, {
+    method: "DELETE",
+  });
+}
+
+export function exportAucGraph(
+  tableId: number | string,
+  graph: AucGraphParams,
+  exportParams: GraphExportParams,
+): Promise<GraphExportFile> {
+  return apiFetchFile(
+    `/api/tables/${tableId}/graphs/auc/export`,
+    {
+      method: "POST",
+      body: JSON.stringify({ graph, export: exportParams }),
+    },
+    `graph.${exportParams.format}`,
+  );
+}
+
 export interface BlandAltmanGraphStyle extends GraphStyle {
   line_width: number;
 }
@@ -5835,3 +5958,156 @@ export function computePowerCorrelation(
 }
 
 // Aliases for shorter names.
+
+export interface NestedParams {
+  alpha: number;
+  confidence_level: number;
+  adjustment: string;
+}
+
+export interface NestedGroupOption {
+  group_index: number;
+  title: string;
+  column_indices: number[];
+}
+
+export interface NestedGroupSummary {
+  group_index: number;
+  title: string;
+  subcolumn_count: number;
+  n: number;
+  missing: number;
+  non_numeric: number;
+  mean: number | null;
+  sd: number | null;
+  median: number | null;
+  subcolumn_spread: number | null;
+  normality: NormalityTest;
+  notes: string[];
+}
+
+export interface NestedSubcolumnSummary {
+  group_index: number;
+  group_title: string;
+  column_index: number;
+  title: string;
+  n: number;
+  mean: number | null;
+  sd: number | null;
+}
+
+export interface NestedVarianceComponent {
+  source: string;
+  variance: number | null;
+  sd: number | null;
+}
+
+export interface NestedFixedEffect {
+  group_index: number;
+  title: string;
+  estimate: number | null;
+  standard_error: number | null;
+  df: number | null;
+  statistic: number | null;
+  p_value: number | null;
+}
+
+export interface NestedContrast {
+  group_a_index: number;
+  group_b_index: number;
+  group_a_title: string;
+  group_b_title: string;
+  estimate: number | null;
+  standard_error: number | null;
+  df: number | null;
+  statistic: number | null;
+  p_value: number | null;
+  p_adjusted: number | null;
+  ci_lower: number | null;
+  ci_upper: number | null;
+  rejected: boolean | null;
+}
+
+
+export interface BartlettResult {
+  available: boolean;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  note: string | null;
+}
+
+export interface NestedRows {
+  total_rows: number;
+  groups: number;
+  subcolumns: number;
+  observations: number;
+  missing_cells: number;
+  non_numeric_cells: number;
+}
+
+export interface NestedOmnibus {
+  available: boolean;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  groups: number;
+  subcolumns: number;
+  observations: number;
+  note: string | null;
+}
+
+export interface NestedLikelihoodRatio {
+  available: boolean;
+  statistic: number | null;
+  df: number | null;
+  p_value: number | null;
+  log_likelihood_null: number | null;
+  log_likelihood_full: number | null;
+  note: string | null;
+}
+
+export interface NestedResidual {
+  condition: string;
+  fitted: number | null;
+  residual: number | null;
+  standardized_residual: number | null;
+}
+
+export interface NestedResult {
+  table_id: number;
+  table_name: string;
+  kind: TableKind;
+  params: NestedParams;
+  groups: NestedGroupOption[];
+  group_summaries: NestedGroupSummary[];
+  subcolumns: NestedSubcolumnSummary[];
+  rows: NestedRows;
+  fixed_effects: NestedFixedEffect[];
+  variance_components: NestedVarianceComponent[];
+  subcolumn_variance: number | null;
+  subcolumn_sd: number | null;
+  residual_variance: number | null;
+  residual_sd: number | null;
+  residuals: NestedResidual[];
+  residual_plot: FigurePayload | null;
+  qq_plot: FigurePayload | null;
+  residual_normality: NormalityTest;
+  residual_homogeneity: BartlettResult;
+  omnibus: NestedOmnibus;
+  likelihood_ratio: NestedLikelihoodRatio;
+  log_likelihood_null: number | null;
+  log_likelihood_full: number | null;
+  aic: number | null;
+  bic: number | null;
+  contrasts: NestedContrast[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computeNested(
+  tableId: number | string,
+  params: NestedParams,
+): Promise<NestedResult> {
+  return runAnalysisJob<NestedResult>(tableId, "nested", params);
+}

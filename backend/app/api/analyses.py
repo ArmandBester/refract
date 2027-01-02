@@ -17,6 +17,10 @@ from app.jobs.analysis_executor import (
 )
 from app.models import DataTable, User
 from app.services import tables as table_service
+from app.stats.area_under_curve_models import (
+    AreaUnderCurveParams,
+    AreaUnderCurveResult,
+)
 from app.stats.bland_altman_models import (
     BlandAltmanParams,
     BlandAltmanResult,
@@ -100,6 +104,10 @@ from app.stats.n_way_anova_models import (
 from app.stats.nemenyi import (
     NemenyiParams,
     NemenyiResult,
+)
+from app.stats.nested_models import (
+    NestedParams,
+    NestedResult,
 )
 from app.stats.newman_keuls import (
     NewmanKeulsParams,
@@ -338,6 +346,22 @@ def bland_altman_analysis(
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else BlandAltmanParams()
     return _run_analysis(db, executor, table, "bland-altman", resolved, BlandAltmanResult)
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/area-under-curve",
+    response_model=AreaUnderCurveResult,
+)
+def area_under_curve_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    executor: AnalysisExecutorDep,
+    params: AreaUnderCurveParams | None = Body(default=None),
+) -> AreaUnderCurveResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else AreaUnderCurveParams()
+    return _run_analysis(db, executor, table, "area-under-curve", resolved, AreaUnderCurveResult)
 
 
 @router.post(
@@ -1031,3 +1055,19 @@ def two_group_analysis(
     table = _get_owned_table(current_user, db, table_id)
     resolved = params if params is not None else TwoGroupParams()
     return _run_analysis(db, executor, table, "two-group", resolved, TwoGroupResult)
+
+
+@router.post(
+    "/api/tables/{table_id}/analyses/nested",
+    response_model=NestedResult,
+)
+def nested_analysis(
+    table_id: int,
+    current_user: CurrentUser,
+    db: DbDep,
+    executor: AnalysisExecutorDep,
+    params: NestedParams | None = Body(default=None),
+) -> NestedResult:
+    table = _get_owned_table(current_user, db, table_id)
+    resolved = params if params is not None else NestedParams()
+    return _run_analysis(db, executor, table, "nested", resolved, NestedResult)

@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from app.models import DataTable
 from app.services import analyses as analysis_service
+from app.stats.area_under_curve_models import AreaUnderCurveParams
 from app.stats.bland_altman_models import BlandAltmanParams
 from app.stats.compare_slopes_intercepts_models import CompareSlopesInterceptsParams
 from app.stats.contingency import ContingencyParams
@@ -27,6 +28,7 @@ from app.stats.kruskal_wallis import KruskalWallisParams
 from app.stats.logistic_regression_models import LogisticRegressionParams
 from app.stats.multiple_linear_regression_models import MultipleLinearRegressionParams
 from app.stats.multiple_t import MultipleTParams
+from app.stats.nested_models import NestedParams
 from app.stats.n_way_anova_comparisons_models import NWayAnovaComparisonsParams
 from app.stats.n_way_anova_means_models import NWayAnovaMeansParams
 from app.stats.n_way_anova_models import NWayAnovaParams
@@ -109,6 +111,12 @@ ANALYSIS_SPECS: dict[str, AnalysisSpec] = {
         "Bland-Altman analysis",
         BlandAltmanParams,
         analysis_service.bland_altman_table,
+    ),
+    "area-under-curve": AnalysisSpec(
+        "area-under-curve",
+        "Area under the curve",
+        AreaUnderCurveParams,
+        analysis_service.area_under_curve_table,
     ),
     "rout": AnalysisSpec("rout", "ROUT outlier detection", RoutParams, analysis_service.rout_table),
     "two-group": AnalysisSpec(
@@ -202,6 +210,12 @@ ANALYSIS_SPECS: dict[str, AnalysisSpec] = {
         "Repeated-measures mixed model",
         RepeatedMeasuresMixedModelParams,
         analysis_service.repeated_measures_mixed_model_table,
+    ),
+    "nested": AnalysisSpec(
+        "nested",
+        "Nested mixed model (nested t test / nested one-way ANOVA)",
+        NestedParams,
+        analysis_service.nested_table,
     ),
     "simple-linear-regression": AnalysisSpec(
         "simple-linear-regression",

@@ -28,6 +28,7 @@ EXPECTED_KEYS = {
     "repeated-measures-simple-effects",
     "repeated-measures-posthoc",
     "repeated-measures-mixed-model",
+    "nested",
     "simple-linear-regression",
     "deming-regression",
     "compare-slopes-intercepts",
@@ -50,6 +51,7 @@ EXPECTED_KEYS = {
     "parts-of-whole",
     "roc",
     "bland-altman",
+    "area-under-curve",
 }
 
 

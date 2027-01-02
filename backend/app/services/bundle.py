@@ -194,6 +194,7 @@ def build_project_bundle(db: Session, owner_id: int, project_id: int) -> bytes:
             "volcano_graph_settings": table.volcano_graph_settings,
             "roc_graph_settings": table.roc_graph_settings,
             "bland_altman_graph_settings": table.bland_altman_graph_settings,
+            "auc_graph_settings": table.auc_graph_settings,
             "created_at": table.created_at.isoformat() if table.created_at else None,
             "updated_at": table.updated_at.isoformat() if table.updated_at else None,
         }
@@ -322,6 +323,7 @@ def restore_project_bundle(db: Session, owner_id: int, data: bytes) -> Project:
             volcano_graph_settings=payload.get("volcano_graph_settings"),
             roc_graph_settings=payload.get("roc_graph_settings"),
             bland_altman_graph_settings=payload.get("bland_altman_graph_settings"),
+            auc_graph_settings=payload.get("auc_graph_settings"),
         )
         db.add(table)
         db.flush()

@@ -1,5 +1,6 @@
 import {
   ApiError,
+  type AucGraphStyle,
   type BlandAltmanGraphStyle,
   type BubbleGraphStyle,
   type ContingencyGraphStyle,
@@ -91,6 +92,14 @@ export const DEFAULT_ROC_STYLE: RocGraphStyle = {
   x_axis_title: "1 - specificity",
   y_axis_title: "Sensitivity",
   line_width: 2,
+};
+
+export const DEFAULT_AUC_STYLE: AucGraphStyle = {
+  ...BASE_STYLE,
+  x_axis_title: "X",
+  y_axis_title: "Y",
+  line_width: 2,
+  fill_color: "rgba(31, 119, 180, 0.2)",
 };
 
 export const DEFAULT_BLAND_ALTMAN_STYLE: BlandAltmanGraphStyle = {
@@ -260,6 +269,21 @@ export function parseRocGraphStyleDraft(
   }
   return {
     style: { ...base.style, line_width: lineWidth },
+    error: null,
+  };
+}
+
+export function parseAucGraphStyleDraft(
+  draft: GraphStyleDraft,
+): StyleParseResult<AucGraphStyle> {
+  const base = parseBaseStyleDraft(draft);
+  if (base.error !== null) return base;
+  const lineWidth = parseNumber(draft.line_width, 0.5, 10);
+  if (lineWidth === null) {
+    return { style: null, error: "Line width must be between 0.5 and 10." };
+  }
+  return {
+    style: { ...base.style, line_width: lineWidth, fill_color: "rgba(31, 119, 180, 0.2)" },
     error: null,
   };
 }

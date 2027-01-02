@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import type {
+  AreaUnderCurveResult,
   BlandAltmanResult,
   CompareSlopesInterceptsResult,
   ContingencyResult,
@@ -18,6 +19,7 @@ import type {
   KruskalWallisResult,
   MultipleLinearRegressionResult,
   MultipleTResult,
+  NestedResult,
   NWayAnovaComparisonsResult,
   NWayAnovaMeansResult,
   NWayAnovaResult,
@@ -46,6 +48,7 @@ import type {
   TwoGroupResult,
   TwoWayAnovaResult,
 } from "../api/client";
+import AreaUnderCurveResultView from "./AreaUnderCurveResultView";
 import BlandAltmanResultView from "./BlandAltmanResultView";
 import CompareSlopesInterceptsResultView from "./CompareSlopesInterceptsResultView";
 import ContingencyResultView from "./ContingencyResultView";
@@ -63,6 +66,7 @@ import HolmSidakResultView from "./HolmSidakResultView";
 import KruskalWallisResultView from "./KruskalWallisResultView";
 import MultipleLinearRegressionResultView from "./MultipleLinearRegressionResultView";
 import MultipleTTestResultView from "./MultipleTTestResultView";
+import NestedResultView from "./NestedResultView";
 import NAwayAnovaComparisonsResultView from "./NAwayAnovaComparisonsResultView";
 import NAwayAnovaMeansResultView from "./NAwayAnovaMeansResultView";
 import NAwayAnovaResultView from "./NAwayAnovaResultView";
@@ -101,6 +105,9 @@ const VIEWS: Record<string, (result: unknown) => ReactNode> = {
   ),
   cox: (result) => <CoxResultView result={result as CoxResult} />,
   roc: (result) => <RocResultView result={result as RocResult} />,
+  "area-under-curve": (result) => (
+    <AreaUnderCurveResultView result={result as AreaUnderCurveResult} />
+  ),
   "bland-altman": (result) => (
     <BlandAltmanResultView result={result as BlandAltmanResult} />
   ),
@@ -109,6 +116,7 @@ const VIEWS: Record<string, (result: unknown) => ReactNode> = {
   "multiple-t-tests": (result) => (
     <MultipleTTestResultView result={result as MultipleTResult} />
   ),
+  nested: (result) => <NestedResultView result={result as NestedResult} />,
   "one-way-anova": (result) => <OneWayAnovaResultView result={result as OneWayAnovaResult} />,
   "tukey-hsd": (result) => <TukeyHsdResultView result={result as TukeyHsdResult} />,
   "games-howell": (result) => (

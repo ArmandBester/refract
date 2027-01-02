@@ -2469,6 +2469,36 @@ panel and trace counts. Result views update their residual plot caption.
   `docs/stats/bland-altman.md`, `docs/graphs/bland-altman.md`, ADR 0004, and
   ADR 0005.
 
+### Phase 4 — Area under the curve for XY tables
+
+- Added `app.stats.area_under_curve` and `area_under_curve_models`: trapezoidal
+  area under the curve for XY tables with exactly one X column and at least one Y
+  column, using `np.trapezoid` (`ys - baseline` against `xs`) to match R
+  `pracma::trapz`. `AreaUnderCurveParams` has `baseline` (default 0.0), plus
+  `x_from`/`x_to` for partial AUC over an X range, `interpolate_boundaries`
+  for optional linear interpolation at the boundaries, `normalize` for AUC
+  divided by the X span, and `bootstrap_replicates` (capped at 10,000),
+  `bootstrap_seed`, and `confidence_level` for a seeded bootstrap confidence
+  interval (percentile method, resampling pairs and sorting within each
+  replicate) with a two-sided p-value for `AUC = 0`. Results echo the X/Y
+  columns, pair counts (including missing and non-numeric pairs), AUC per Y
+  column (or a note), normalized AUC, AUC CI bounds, bootstrap p-value,
+  assumption checks, and a plain-language summary. Handles fewer than two
+  paired observations and zero-variance X.
+- Added R golden fixture `backend/tests/golden/area_under_curve/` with cases for
+  baseline 0 (AUC 16.0) and baseline 1 (AUC 12.0), plus missing and non-numeric
+  pairs and a partial-AUC case (AUC 8.5). Golden test compares pair counts, AUC,
+  notes, checks, and summary.
+- Added `POST /api/tables/{table_id}/analyses/area-under-curve`, registered the
+  `area-under-curve` key for saved analyses and async jobs, and added
+  `AreaUnderCurvePanel` and `AreaUnderCurveResultView` to XY table pages with one
+  X column. The panel supports saving the analysis.
+- Added unit and API tests for AUC, validation, edge cases, partial AUC,
+  bootstrap reproducibility and CI bounds, saved analyses, and owner scoping.
+  Documented formulas and reference in `docs/stats/area-under-curve.md`.
+- Added a backend-built AUC curve graph with shaded area, baseline, and selected
+  X range, plus export and saved settings; added frontend panel and API tests.
+
 ### Phase 5 — Multiple variables table kind
 
 - Added the `multiple_variables` table kind for mixed numeric and text columns.
@@ -2943,3 +2973,18 @@ panel and trace counts. Result views update their residual plot caption.
 - Power: added ANOVA power/sample-size (Cohen's f), endpoint `POST /api/projects/{project_id}/power/anova`, frontend panel, golden tests, API smoke test, and unit tests.
 
 - Power: added correlation power/sample-size (Pearson r via R `pwr::pwr.r.test`), endpoint `POST /api/projects/{project_id}/power/correlation`, frontend panel, golden tests, API smoke test, and unit tests.
+
+### Nested tables slice (nested t test / nested one-way ANOVA)
+
+- Backend: added `app/stats/nested.py` and `nested_models.py` implementing a
+  random-intercept mixed model for Grouped tables, with fixed condition
+  effects, subcolumn random intercept, variance components, LRT, pairwise
+  contrasts, checks, and summary. Registered `nested` analysis and API route.
+  Fit now uses statsmodels `MixedLM` instead of a hand-rolled optimizer.
+- Frontend: added `NestedPanel`, `NestedResultView`, `NestedGraphPanel`, client
+  types, and wired into `TablePage` and saved-analysis registry. Graph shows
+  per-condition subcolumn spread from `NestedGroupSummary.subcolumn_spread`.
+- Tests: R golden test `tests/golden/test_nested_golden.py` against `nlme::lme`,
+  plus golden fixture guard.
+- Docs: `docs/stats/nested.md`.
+- Checks: ruff, mypy, backend golden tests, and frontend build pass.

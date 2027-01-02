@@ -11,6 +11,7 @@ from app.graphs.models import FigurePayload, GraphExportParams
 from app.jobs.analysis_executor import AnalysisExecutor
 from app.models import DataTable
 from app.services import (
+    auc_graphs,
     bland_altman_graphs,
     bubble_graphs,
     contingency_graphs,
@@ -57,6 +58,10 @@ def _panel_figure(
     if family == "roc":
         return roc_graphs.roc_graph_table(
             db, executor, table, roc_graphs.get_roc_graph_settings(table).params
+        ).figure
+    if family == "auc":
+        return auc_graphs.auc_graph_table(
+            db, executor, table, auc_graphs.get_auc_graph_settings(table).params
         ).figure
     if family == "bland-altman":
         return bland_altman_graphs.bland_altman_graph_table(

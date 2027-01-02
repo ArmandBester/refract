@@ -4,6 +4,7 @@ from pydantic import BaseModel
 
 from app.graphs.mixed_model_diagnostics import build_residual_figure
 from app.graphs.models import FigurePayload
+from app.graphs.nested_diagnostics import build_nested_qq_figure
 from app.graphs.nonlinear_fit_plots import (
     build_global_comparison_plot,
     build_global_fit_plot,
@@ -22,6 +23,13 @@ from app.graphs.residual_plots import (
     build_simple_linear_residual_plot,
 )
 from app.models import DataTable
+from app.stats.area_under_curve import compute_area_under_curve
+from app.stats.area_under_curve_models import (
+    AreaUnderCurveColumn,
+    AreaUnderCurveInput,
+    AreaUnderCurveParams,
+    AreaUnderCurveResult,
+)
 from app.stats.bland_altman import (
     BlandAltmanColumn,
     BlandAltmanInput,
@@ -167,6 +175,13 @@ from app.stats.nemenyi import (
     NemenyiParams,
     NemenyiResult,
     compute_nemenyi,
+)
+from app.stats.nested import compute_nested
+from app.stats.nested_models import (
+    NestedColumn,
+    NestedInput,
+    NestedParams,
+    NestedResult,
 )
 from app.stats.newman_keuls import (
     NewmanKeulsColumn,
@@ -493,6 +508,30 @@ def table_to_bland_altman_input(table: DataTable) -> BlandAltmanInput:
 def bland_altman_table(table: DataTable, params: BlandAltmanParams) -> BlandAltmanResult:
     """Run the Bland-Altman agreement analysis on a table snapshot."""
     return compute_bland_altman(table_to_bland_altman_input(table), params)
+
+
+def table_to_area_under_curve_input(table: DataTable) -> AreaUnderCurveInput:
+    columns: list[AreaUnderCurveColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        columns.append(
+            AreaUnderCurveColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+            )
+        )
+    return AreaUnderCurveInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def area_under_curve_table(table: DataTable, params: AreaUnderCurveParams) -> AreaUnderCurveResult:
+    """Run the area-under-the-curve analysis on a table snapshot."""
+    return compute_area_under_curve(table_to_area_under_curve_input(table), params)
 
 
 def table_to_survival_input(table: DataTable) -> SurvivalInput:
@@ -1092,6 +1131,46 @@ def repeated_measures_mixed_model_table(
     if result.residuals:
         figure = build_residual_figure(result.residuals)
         result = result.model_copy(update={"residual_plot": figure.model_dump()})
+    return result
+
+
+def table_to_nested_input(table: DataTable) -> NestedInput:
+    columns: list[NestedColumn] = []
+    for index, column in enumerate(table.columns):
+        role = column.get("role")
+        group = column.get("group")
+        columns.append(
+            NestedColumn(
+                title=column_title(column, index),
+                role=role if isinstance(role, str) else "value",
+                group=group if isinstance(group, str) else None,
+            )
+        )
+    return NestedInput(
+        table_id=table.id,
+        table_name=table.name,
+        kind=table.kind,
+        columns=columns,
+        rows=table.rows,
+    )
+
+
+def nested_table(table: DataTable, params: NestedParams) -> NestedResult:
+    """Run the nested mixed model on a table snapshot."""
+    result = compute_nested(table_to_nested_input(table), params)
+    if result.residuals:
+        residual_figure = build_residual_figure(result.residuals)
+        qq_figure = build_nested_qq_figure(result.residuals)
+        result = result.model_copy(
+            update={
+                "residual_plot": (
+                    residual_figure.model_dump() if residual_figure is not None else None
+                ),
+                "qq_plot": (
+                    qq_figure.model_dump() if qq_figure is not None else None
+                ),
+            }
+        )
     return result
 
 

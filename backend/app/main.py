@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api import (
     analyses,
     analysis_jobs,
+    auc_graphs,
     auth,
     bland_altman_graphs,
     bubble_graphs,
@@ -117,6 +118,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(survival_graphs.router)
     app.include_router(pie_graphs.router)
     app.include_router(roc_graphs.router)
+    app.include_router(auc_graphs.router)
     app.include_router(bland_altman_graphs.router)
     app.include_router(bubble_graphs.router)
     app.include_router(exports.router)

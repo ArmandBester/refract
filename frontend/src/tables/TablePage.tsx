@@ -4,6 +4,8 @@ import { Link, useParams } from "react-router-dom";
 
 import { ApiError, getTable, type ColumnSpec } from "../api/client";
 import BlandAltmanGraphPanel from "./BlandAltmanGraphPanel";
+import AreaUnderCurvePanel from "./AreaUnderCurvePanel";
+import AucGraphPanel from "./AucGraphPanel";
 import BlandAltmanPanel from "./BlandAltmanPanel";
 import CompareSlopesInterceptsPanel from "./CompareSlopesInterceptsPanel";
 import DemingRegressionPanel from "./DemingRegressionPanel";
@@ -13,6 +15,8 @@ import FriedmanPanel from "./FriedmanPanel";
 import NemenyiPanel from "./NemenyiPanel";
 import RepeatedMeasuresAnovaPanel from "./RepeatedMeasuresAnovaPanel";
 import RepeatedMeasuresMixedModelPanel from "./RepeatedMeasuresMixedModelPanel";
+import NestedPanel from "./NestedPanel";
+import NestedGraphPanel from "./NestedGraphPanel";
 import RepeatedMeasuresPosthocPanel from "./RepeatedMeasuresPosthocPanel";
 import RepeatedMeasuresSimpleEffectsPanel from "./RepeatedMeasuresSimpleEffectsPanel";
 import RepeatedMeasuresTwoWayAnovaPanel from "./RepeatedMeasuresTwoWayAnovaPanel";
@@ -194,6 +198,12 @@ export default function TablePage() {
           {xColumnCount === 1 && (
             <SimpleLinearRegressionPanel tableId={table.id} revision={revision} />
           )}
+          {xColumnCount === 1 && (
+            <AreaUnderCurvePanel tableId={table.id} revision={revision} />
+          )}
+          {xColumnCount === 1 && (
+            <AucGraphPanel tableId={table.id} revision={revision} />
+          )}
           {xColumnCount === 1 && yColumnCount === 1 && (
             <DemingRegressionPanel tableId={table.id} revision={revision} />
           )}
@@ -345,6 +355,8 @@ export default function TablePage() {
           <RepeatedMeasuresTwoWayAnovaPanel tableId={table.id} revision={revision} />
           <RepeatedMeasuresSimpleEffectsPanel tableId={table.id} revision={revision} />
           <RepeatedMeasuresMixedModelPanel tableId={table.id} revision={revision} />
+          <NestedPanel tableId={table.id} revision={revision} />
+          <NestedGraphPanel tableId={table.id} revision={revision} />
           <RepeatedMeasuresPosthocPanel tableId={table.id} revision={revision} />
           <TwoWayAnovaPanel tableId={table.id} revision={revision} />
           <DunnPosthocPanel tableId={table.id} revision={revision} />
