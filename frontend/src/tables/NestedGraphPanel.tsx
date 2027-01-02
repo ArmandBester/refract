@@ -3,7 +3,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { computeNested, type NestedParams } from "../api/client";
 import PlotlyChart from "./PlotlyChart";
 
-const DEFAULT_PARAMS: NestedParams = { alpha: 0.05, confidence_level: 0.95, adjustment: "holm" };
+const DEFAULT_PARAMS: NestedParams = { alpha: 0.05, confidence_level: 0.95, adjustment: "holm", reml: false };
 
 export default function NestedGraphPanel({
   tableId,

@@ -53,6 +53,7 @@ def _fit_model(
     block_values: list[np.ndarray],
     block_conditions: list[int],
     num_conditions: int,
+    reml: bool = False,
 ) -> tuple[bool, float, float, np.ndarray, np.ndarray, float]:
     import warnings
 
@@ -73,7 +74,7 @@ def _fit_model(
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             model = MixedLM(y, design, groups=groups)
-            result = model.fit(method="powell", reml=False)
+            result = model.fit(method="powell", reml=reml)
         if not np.all(np.isfinite(result.fe_params)):
             return unavailable()
         sigma2 = float(result.scale)
@@ -202,14 +203,15 @@ def compute_nested(data: NestedInput, params: NestedParams) -> NestedResult:
             )
 
     sufficient = observation_count >= num_conditions + 1 and subcolumn_count >= 2
+    reml = bool(params.reml)
     if sufficient:
         full_success, full_sigma2, full_tau2, full_beta, full_cov, full_loglik = _fit_model(
-            subcolumn_values, subcolumn_conditions, num_conditions
+            subcolumn_values, subcolumn_conditions, num_conditions, reml
         )
         null_blocks = subcolumn_values
         null_conditions = [0 for _ in subcolumn_conditions]
         null_success, null_sigma2, null_tau2, null_beta, null_cov, null_loglik = _fit_model(
-            null_blocks, null_conditions, 1
+            null_blocks, null_conditions, 1, reml
         )
     else:
         full_success = null_success = False
@@ -263,7 +265,9 @@ def compute_nested(data: NestedInput, params: NestedParams) -> NestedResult:
     lrt_statistic: float | None = None
     lrt_p: float | None = None
     lrt_note: str | None = None
-    if full_success and null_success:
+    if reml:
+        lrt_note = "The likelihood-ratio test requires ML, not REML."
+    elif full_success and null_success:
         statistic = 2.0 * (full_loglik - null_loglik)
         if math.isfinite(statistic) and statistic >= 0.0:
             lrt_statistic = statistic

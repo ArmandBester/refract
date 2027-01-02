@@ -6,7 +6,8 @@
       "params": {
         "alpha": 0.05,
         "confidence_level": 0.95,
-        "adjustment": "holm"
+        "adjustment": "holm",
+        "reml": false
       },
       "expected_kind": "grouped",
       "input_columns": [
@@ -312,7 +313,8 @@
       "params": {
         "alpha": 0.05,
         "confidence_level": 0.95,
-        "adjustment": "holm"
+        "adjustment": "holm",
+        "reml": false
       },
       "expected_kind": "grouped",
       "input_columns": [
@@ -618,7 +620,8 @@
       "params": {
         "alpha": 0.05,
         "confidence_level": 0.95,
-        "adjustment": "holm"
+        "adjustment": "holm",
+        "reml": false
       },
       "expected_kind": "grouped",
       "input_columns": [
@@ -910,6 +913,927 @@
         "available": true,
         "statistic": 0.9252391327345594,
         "p_value": 0.16004700094943092
+      },
+      "residual_homogeneity": {
+        "available": true,
+        "statistic": 0.8568886771716155,
+        "df": 5,
+        "p_value": 0.9732638081111276
+      }
+    },
+    {
+      "name": "three_groups_reml",
+      "input_file": "input.csv",
+      "params": {
+        "alpha": 0.05,
+        "confidence_level": 0.95,
+        "adjustment": "holm",
+        "reml": true
+      },
+      "expected_kind": "grouped",
+      "input_columns": [
+        {
+          "source_index": 0,
+          "title": "A1",
+          "group": "A"
+        },
+        {
+          "source_index": 1,
+          "title": "A2",
+          "group": "A"
+        },
+        {
+          "source_index": 2,
+          "title": "B1",
+          "group": "B"
+        },
+        {
+          "source_index": 3,
+          "title": "B2",
+          "group": "B"
+        },
+        {
+          "source_index": 4,
+          "title": "C1",
+          "group": "C"
+        },
+        {
+          "source_index": 5,
+          "title": "C2",
+          "group": "C"
+        }
+      ],
+      "groups": [
+        {
+          "group_index": 0,
+          "title": "A",
+          "column_indices": [
+            0,
+            1
+          ]
+        },
+        {
+          "group_index": 1,
+          "title": "B",
+          "column_indices": [
+            2,
+            3
+          ]
+        },
+        {
+          "group_index": 2,
+          "title": "C",
+          "column_indices": [
+            4,
+            5
+          ]
+        }
+      ],
+      "group_summaries": [
+        {
+          "group_index": 0,
+          "title": "A",
+          "subcolumn_count": 2,
+          "n": 8,
+          "missing": 0,
+          "non_numeric": 0,
+          "mean": 10.0125,
+          "sd": 0.15526475085202962,
+          "median": 10,
+          "subcolumn_spread": 0.08838834764831845,
+          "normality": {
+            "available": true,
+            "statistic": 0.9520059167411542,
+            "p_value": 0.731430338214569
+          },
+          "notes": []
+        },
+        {
+          "group_index": 1,
+          "title": "B",
+          "subcolumn_count": 2,
+          "n": 8,
+          "missing": 0,
+          "non_numeric": 0,
+          "mean": 5.1,
+          "sd": 0.13093073414159534,
+          "median": 5.1,
+          "subcolumn_spread": 0.07071067811865513,
+          "normality": {
+            "available": true,
+            "statistic": 0.9650728568413804,
+            "p_value": 0.856792541762663
+          },
+          "notes": []
+        },
+        {
+          "group_index": 2,
+          "title": "C",
+          "subcolumn_count": 2,
+          "n": 8,
+          "missing": 0,
+          "non_numeric": 0,
+          "mean": 7.0375,
+          "sd": 0.1407885953173359,
+          "median": 7.05,
+          "subcolumn_spread": 0.01767766952966331,
+          "normality": {
+            "available": true,
+            "statistic": 0.9344412214414384,
+            "p_value": 0.557344720890471
+          },
+          "notes": []
+        }
+      ],
+      "subcolumns": [
+        {
+          "group_index": 0,
+          "group_title": "A",
+          "column_index": 0,
+          "title": "A1",
+          "n": 4,
+          "mean": 10.075,
+          "sd": 0.1707825127659935
+        },
+        {
+          "group_index": 0,
+          "group_title": "A",
+          "column_index": 1,
+          "title": "A2",
+          "n": 4,
+          "mean": 9.95,
+          "sd": 0.1290994448735801
+        },
+        {
+          "group_index": 1,
+          "group_title": "B",
+          "column_index": 2,
+          "title": "B1",
+          "n": 4,
+          "mean": 5.05,
+          "sd": 0.12909944487358047
+        },
+        {
+          "group_index": 1,
+          "group_title": "B",
+          "column_index": 3,
+          "title": "B2",
+          "n": 4,
+          "mean": 5.15,
+          "sd": 0.12909944487358055
+        },
+        {
+          "group_index": 2,
+          "group_title": "C",
+          "column_index": 4,
+          "title": "C1",
+          "n": 4,
+          "mean": 7.025,
+          "sd": 0.17078251276599338
+        },
+        {
+          "group_index": 2,
+          "group_title": "C",
+          "column_index": 5,
+          "title": "C2",
+          "n": 4,
+          "mean": 7.05,
+          "sd": 0.12909944487358047
+        }
+      ],
+      "group_count": 3,
+      "subcolumn_count": 6,
+      "observation_count": 24,
+      "missing_cells": 0,
+      "non_numeric_cells": 0,
+      "fixed_effects": [
+        {
+          "group_index": 0,
+          "title": "A",
+          "estimate": 10.012500000000001,
+          "standard_error": 0.05044445325533381,
+          "df": 3,
+          "statistic": 198.48564815084632,
+          "p_value": 2.819965095159053e-07
+        },
+        {
+          "group_index": 1,
+          "title": "B",
+          "estimate": 5.1,
+          "standard_error": 0.05044445325533381,
+          "df": 3,
+          "statistic": 101.10130392702283,
+          "p_value": 2.133278411081771e-06
+        },
+        {
+          "group_index": 2,
+          "title": "C",
+          "estimate": 7.0375000000000005,
+          "standard_error": 0.05044445325533381,
+          "df": 3,
+          "statistic": 139.50988752674965,
+          "p_value": 8.120363234661095e-07
+        }
+      ],
+      "variance_components": [
+        {
+          "source": "Subcolumns (random intercept)",
+          "variance": 1.615770187117717e-11,
+          "sd": 4.019664397829397e-06
+        },
+        {
+          "source": "Residual",
+          "variance": 0.020357142849205655,
+          "sd": 0.14267845965388629
+        }
+      ],
+      "subcolumn_variance": 1.615770187117717e-11,
+      "subcolumn_sd": 4.019664397829397e-06,
+      "residual_variance": 0.020357142849205655,
+      "residual_sd": 0.14267845965388629,
+      "omnibus_available": false,
+      "omnibus_statistic": null,
+      "omnibus_df": null,
+      "omnibus_p_value": null,
+      "omnibus_note": null,
+      "contrasts": [
+        {
+          "group_a_index": 0,
+          "group_b_index": 1,
+          "group_a_title": "A",
+          "group_b_title": "B",
+          "estimate": -4.912500000000001,
+          "standard_error": 0.0713392299401887,
+          "df": 3,
+          "statistic": -68.86113018207058,
+          "p_value": 6.748677743272829e-06,
+          "p_adjusted": 2.0246033229818486e-05,
+          "ci_lower": -5.13953326874494,
+          "ci_upper": -4.685466731255063,
+          "rejected": true
+        },
+        {
+          "group_a_index": 0,
+          "group_b_index": 2,
+          "group_a_title": "A",
+          "group_b_title": "C",
+          "estimate": -2.9750000000000005,
+          "standard_error": 0.0713392299401887,
+          "df": 3,
+          "statistic": -41.702160262933326,
+          "p_value": 3.0345674611808657e-05,
+          "p_adjusted": 6.0691349223617315e-05,
+          "ci_lower": -3.202033268744939,
+          "ci_upper": -2.747966731255062,
+          "rejected": true
+        },
+        {
+          "group_a_index": 1,
+          "group_b_index": 2,
+          "group_a_title": "B",
+          "group_b_title": "C",
+          "estimate": 1.9375000000000009,
+          "standard_error": 0.0713392299401887,
+          "df": 3,
+          "statistic": 27.15896991913726,
+          "p_value": 0.00010955073267040311,
+          "p_adjusted": 0.00010955073267040311,
+          "ci_lower": 1.7104667312550625,
+          "ci_upper": 2.1645332687449392,
+          "rejected": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "Gaussian residuals",
+          "status": "passed",
+          "detail": ""
+        },
+        {
+          "name": "Homogeneity of variance",
+          "status": "passed",
+          "detail": ""
+        }
+      ],
+      "summary": "placeholder",
+      "residual_normality": {
+        "available": true,
+        "statistic": 0.9789024896100658,
+        "p_value": 0.8748064219480342
+      },
+      "residual_homogeneity": {
+        "available": true,
+        "statistic": 0.5832789604317276,
+        "df": 5,
+        "p_value": 0.9887560160882447
+      }
+    },
+    {
+      "name": "unbalanced_reml",
+      "input_file": "input_unbalanced.csv",
+      "params": {
+        "alpha": 0.05,
+        "confidence_level": 0.95,
+        "adjustment": "holm",
+        "reml": true
+      },
+      "expected_kind": "grouped",
+      "input_columns": [
+        {
+          "source_index": 0,
+          "title": "A1",
+          "group": "A"
+        },
+        {
+          "source_index": 1,
+          "title": "A2",
+          "group": "A"
+        },
+        {
+          "source_index": 2,
+          "title": "B1",
+          "group": "B"
+        },
+        {
+          "source_index": 3,
+          "title": "B2",
+          "group": "B"
+        },
+        {
+          "source_index": 4,
+          "title": "C1",
+          "group": "C"
+        },
+        {
+          "source_index": 5,
+          "title": "C2",
+          "group": "C"
+        }
+      ],
+      "groups": [
+        {
+          "group_index": 0,
+          "title": "A",
+          "column_indices": [
+            0,
+            1
+          ]
+        },
+        {
+          "group_index": 1,
+          "title": "B",
+          "column_indices": [
+            2,
+            3
+          ]
+        },
+        {
+          "group_index": 2,
+          "title": "C",
+          "column_indices": [
+            4,
+            5
+          ]
+        }
+      ],
+      "group_summaries": [
+        {
+          "group_index": 0,
+          "title": "A",
+          "subcolumn_count": 2,
+          "n": 7,
+          "missing": 3,
+          "non_numeric": 0,
+          "mean": 10,
+          "sd": 0.16329931618554516,
+          "median": 10,
+          "subcolumn_spread": 0.12374368670764506,
+          "normality": {
+            "available": true,
+            "statistic": 0.9325281995414463,
+            "p_value": 0.5726013034095526
+          },
+          "notes": []
+        },
+        {
+          "group_index": 1,
+          "title": "B",
+          "subcolumn_count": 2,
+          "n": 9,
+          "missing": 1,
+          "non_numeric": 0,
+          "mean": 5.0777777777777775,
+          "sd": 0.13944333775567913,
+          "median": 5.1,
+          "subcolumn_spread": 0.0919238815542511,
+          "normality": {
+            "available": true,
+            "statistic": 0.9375638393000607,
+            "p_value": 0.5565013206610216
+          },
+          "notes": []
+        },
+        {
+          "group_index": 2,
+          "title": "C",
+          "subcolumn_count": 2,
+          "n": 9,
+          "missing": 1,
+          "non_numeric": 0,
+          "mean": 7.044444444444444,
+          "sd": 0.13333333333333333,
+          "median": 7.1,
+          "subcolumn_spread": 0.007071067811865324,
+          "normality": {
+            "available": true,
+            "statistic": 0.9218052820397125,
+            "p_value": 0.40739563911593996
+          },
+          "notes": []
+        }
+      ],
+      "subcolumns": [
+        {
+          "group_index": 0,
+          "group_title": "A",
+          "column_index": 0,
+          "title": "A1",
+          "n": 4,
+          "mean": 10.075,
+          "sd": 0.1707825127659935
+        },
+        {
+          "group_index": 0,
+          "group_title": "A",
+          "column_index": 1,
+          "title": "A2",
+          "n": 3,
+          "mean": 9.9,
+          "sd": 0.09999999999999964
+        },
+        {
+          "group_index": 1,
+          "group_title": "B",
+          "column_index": 2,
+          "title": "B1",
+          "n": 5,
+          "mean": 5.0200000000000005,
+          "sd": 0.13038404810405282
+        },
+        {
+          "group_index": 1,
+          "group_title": "B",
+          "column_index": 3,
+          "title": "B2",
+          "n": 4,
+          "mean": 5.15,
+          "sd": 0.12909944487358055
+        },
+        {
+          "group_index": 2,
+          "group_title": "C",
+          "column_index": 4,
+          "title": "C1",
+          "n": 5,
+          "mean": 7.04,
+          "sd": 0.15165750888103105
+        },
+        {
+          "group_index": 2,
+          "group_title": "C",
+          "column_index": 5,
+          "title": "C2",
+          "n": 4,
+          "mean": 7.05,
+          "sd": 0.12909944487358047
+        }
+      ],
+      "group_count": 3,
+      "subcolumn_count": 6,
+      "observation_count": 25,
+      "missing_cells": 5,
+      "non_numeric_cells": 0,
+      "fixed_effects": [
+        {
+          "group_index": 0,
+          "title": "A",
+          "estimate": 9.996279626365668,
+          "standard_error": 0.06329114276232593,
+          "df": 3,
+          "statistic": 157.94120930797848,
+          "p_value": 5.596566872830221e-07
+        },
+        {
+          "group_index": 1,
+          "title": "B",
+          "estimate": 5.080338416360392,
+          "standard_error": 0.05813263931141906,
+          "df": 3,
+          "statistic": 87.39218581053579,
+          "p_value": 3.3025413742106995e-06
+        },
+        {
+          "group_index": 2,
+          "title": "C",
+          "estimate": 7.044641416643109,
+          "standard_error": 0.05813263931141906,
+          "df": 3,
+          "statistic": 121.18220504155438,
+          "p_value": 1.2389327653041086e-06
+        }
+      ],
+      "variance_components": [
+        {
+          "source": "Subcolumns (random intercept)",
+          "variance": 0.002408723657357662,
+          "sd": 0.049078749549653994
+        },
+        {
+          "source": "Residual",
+          "variance": 0.019489004500206082,
+          "sd": 0.13960302468143762
+        }
+      ],
+      "subcolumn_variance": 0.002408723657357662,
+      "subcolumn_sd": 0.049078749549653994,
+      "residual_variance": 0.019489004500206082,
+      "residual_sd": 0.13960302468143762,
+      "omnibus_available": false,
+      "omnibus_statistic": null,
+      "omnibus_df": null,
+      "omnibus_p_value": null,
+      "omnibus_note": null,
+      "contrasts": [
+        {
+          "group_a_index": 0,
+          "group_b_index": 1,
+          "group_a_title": "A",
+          "group_b_title": "B",
+          "estimate": -4.915941210005276,
+          "standard_error": 0.08593702639417229,
+          "df": 3,
+          "statistic": -57.203994788661255,
+          "p_value": 1.1768309739114443e-05,
+          "p_adjusted": 3.530492921734333e-05,
+          "ci_lower": -5.189431182140479,
+          "ci_upper": -4.642451237870074,
+          "rejected": true
+        },
+        {
+          "group_a_index": 0,
+          "group_b_index": 2,
+          "group_a_title": "A",
+          "group_b_title": "C",
+          "estimate": -2.9516382097225593,
+          "standard_error": 0.08593702639417229,
+          "df": 3,
+          "statistic": -34.34652481671999,
+          "p_value": 5.426235094070984e-05,
+          "p_adjusted": 0.00010852470188141968,
+          "ci_lower": -3.2251281818577615,
+          "ci_upper": -2.678148237587357,
+          "rejected": true
+        },
+        {
+          "group_a_index": 1,
+          "group_b_index": 2,
+          "group_a_title": "B",
+          "group_b_title": "C",
+          "estimate": 1.964303000282717,
+          "standard_error": 0.08221196693075217,
+          "df": 3,
+          "statistic": 23.893151734677094,
+          "p_value": 0.00016066397693869378,
+          "p_adjusted": 0.00016066397693869378,
+          "ci_lower": 1.7026678298738385,
+          "ci_upper": 2.2259381706915957,
+          "rejected": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "Gaussian residuals",
+          "status": "passed",
+          "detail": ""
+        },
+        {
+          "name": "Homogeneity of variance",
+          "status": "passed",
+          "detail": ""
+        }
+      ],
+      "summary": "placeholder",
+      "residual_normality": {
+        "available": true,
+        "statistic": 0.982740258828296,
+        "p_value": 0.9334699446143917
+      },
+      "residual_homogeneity": {
+        "available": true,
+        "statistic": 0.7114894091768091,
+        "df": 5,
+        "p_value": 0.9823321632528562
+      }
+    },
+    {
+      "name": "missing_reml",
+      "input_file": "input_missing.csv",
+      "params": {
+        "alpha": 0.05,
+        "confidence_level": 0.95,
+        "adjustment": "holm",
+        "reml": true
+      },
+      "expected_kind": "grouped",
+      "input_columns": [
+        {
+          "source_index": 0,
+          "title": "A1",
+          "group": "A"
+        },
+        {
+          "source_index": 1,
+          "title": "A2",
+          "group": "A"
+        },
+        {
+          "source_index": 2,
+          "title": "B1",
+          "group": "B"
+        },
+        {
+          "source_index": 3,
+          "title": "B2",
+          "group": "B"
+        },
+        {
+          "source_index": 4,
+          "title": "C1",
+          "group": "C"
+        },
+        {
+          "source_index": 5,
+          "title": "C2",
+          "group": "C"
+        }
+      ],
+      "groups": [
+        {
+          "group_index": 0,
+          "title": "A",
+          "column_indices": [
+            0,
+            1
+          ]
+        },
+        {
+          "group_index": 1,
+          "title": "B",
+          "column_indices": [
+            2,
+            3
+          ]
+        },
+        {
+          "group_index": 2,
+          "title": "C",
+          "column_indices": [
+            4,
+            5
+          ]
+        }
+      ],
+      "group_summaries": [
+        {
+          "group_index": 0,
+          "title": "A",
+          "subcolumn_count": 2,
+          "n": 6,
+          "missing": 2,
+          "non_numeric": 0,
+          "mean": 9.983333333333334,
+          "sd": 0.1169045194450008,
+          "median": 10,
+          "subcolumn_spread": 0.0235702260395515,
+          "normality": {
+            "available": true,
+            "statistic": 0.9075785338351706,
+            "p_value": 0.42065852885458554
+          },
+          "notes": []
+        },
+        {
+          "group_index": 1,
+          "title": "B",
+          "subcolumn_count": 2,
+          "n": 6,
+          "missing": 2,
+          "non_numeric": 0,
+          "mean": 5.15,
+          "sd": 0.10488088481701521,
+          "median": 5.15,
+          "subcolumn_spread": 0.07071067811865513,
+          "normality": {
+            "available": true,
+            "statistic": 0.9600447731393776,
+            "p_value": 0.8200856131082479
+          },
+          "notes": []
+        },
+        {
+          "group_index": 2,
+          "title": "C",
+          "subcolumn_count": 2,
+          "n": 6,
+          "missing": 2,
+          "non_numeric": 0,
+          "mean": 7.083333333333333,
+          "sd": 0.11690451944500115,
+          "median": 7.1,
+          "subcolumn_spread": 0.0235702260395515,
+          "normality": {
+            "available": true,
+            "statistic": 0.9075785338351707,
+            "p_value": 0.42065852885458627
+          },
+          "notes": []
+        }
+      ],
+      "subcolumns": [
+        {
+          "group_index": 0,
+          "group_title": "A",
+          "column_index": 0,
+          "title": "A1",
+          "n": 3,
+          "mean": 10,
+          "sd": 0.09999999999999964
+        },
+        {
+          "group_index": 0,
+          "group_title": "A",
+          "column_index": 1,
+          "title": "A2",
+          "n": 3,
+          "mean": 9.966666666666667,
+          "sd": 0.15275252316519414
+        },
+        {
+          "group_index": 1,
+          "group_title": "B",
+          "column_index": 2,
+          "title": "B1",
+          "n": 3,
+          "mean": 5.1,
+          "sd": 0.10000000000000009
+        },
+        {
+          "group_index": 1,
+          "group_title": "B",
+          "column_index": 3,
+          "title": "B2",
+          "n": 3,
+          "mean": 5.2,
+          "sd": 0.10000000000000009
+        },
+        {
+          "group_index": 2,
+          "group_title": "C",
+          "column_index": 4,
+          "title": "C1",
+          "n": 3,
+          "mean": 7.1,
+          "sd": 0.10000000000000009
+        },
+        {
+          "group_index": 2,
+          "group_title": "C",
+          "column_index": 5,
+          "title": "C2",
+          "n": 3,
+          "mean": 7.066666666666666,
+          "sd": 0.1527525231651945
+        }
+      ],
+      "group_count": 3,
+      "subcolumn_count": 6,
+      "observation_count": 18,
+      "missing_cells": 6,
+      "non_numeric_cells": 0,
+      "fixed_effects": [
+        {
+          "group_index": 0,
+          "title": "A",
+          "estimate": 9.983333333333334,
+          "standard_error": 0.04614791037818106,
+          "df": 3,
+          "statistic": 216.33337786088575,
+          "p_value": 2.1780444837536775e-07
+        },
+        {
+          "group_index": 1,
+          "title": "B",
+          "estimate": 5.15,
+          "standard_error": 0.04614791037818106,
+          "df": 3,
+          "statistic": 111.59768574125825,
+          "p_value": 1.5862792977646075e-06
+        },
+        {
+          "group_index": 2,
+          "title": "C",
+          "estimate": 7.083333333333332,
+          "standard_error": 0.04614791037818106,
+          "df": 3,
+          "statistic": 153.4919625891092,
+          "p_value": 6.097439097488885e-07
+        }
+      ],
+      "variance_components": [
+        {
+          "source": "Subcolumns (random intercept)",
+          "variance": 5.845122980882384e-12,
+          "sd": 2.417668914653614e-06
+        },
+        {
+          "source": "Residual",
+          "variance": 0.012777777776100422,
+          "sd": 0.11303883304466843
+        }
+      ],
+      "subcolumn_variance": 5.845122980882384e-12,
+      "subcolumn_sd": 2.417668914653614e-06,
+      "residual_variance": 0.012777777776100422,
+      "residual_sd": 0.11303883304466843,
+      "omnibus_available": false,
+      "omnibus_statistic": null,
+      "omnibus_df": null,
+      "omnibus_p_value": null,
+      "omnibus_note": null,
+      "contrasts": [
+        {
+          "group_a_index": 0,
+          "group_b_index": 1,
+          "group_a_title": "A",
+          "group_b_title": "B",
+          "estimate": -4.833333333333334,
+          "standard_error": 0.06526300073200177,
+          "df": 3,
+          "statistic": -74.05931813005505,
+          "p_value": 5.425585825870921e-06,
+          "p_adjusted": 1.6276757477612764e-05,
+          "ci_lower": -5.041029328884621,
+          "ci_upper": -4.625637337782047,
+          "rejected": true
+        },
+        {
+          "group_a_index": 0,
+          "group_b_index": 2,
+          "group_a_title": "A",
+          "group_b_title": "C",
+          "estimate": -2.900000000000002,
+          "standard_error": 0.06526300073200177,
+          "df": 3,
+          "statistic": -44.435590878033054,
+          "p_value": 2.5089188638991e-05,
+          "p_adjusted": 5.0178377277982e-05,
+          "ci_lower": -3.107695995551289,
+          "ci_upper": -2.692304004448715,
+          "rejected": true
+        },
+        {
+          "group_a_index": 1,
+          "group_b_index": 2,
+          "group_a_title": "B",
+          "group_b_title": "C",
+          "estimate": 1.9333333333333318,
+          "standard_error": 0.06526300073200177,
+          "df": 3,
+          "statistic": 29.62372725202199,
+          "p_value": 8.448369906049014e-05,
+          "p_adjusted": 8.448369906049014e-05,
+          "ci_lower": 1.7256373377820449,
+          "ci_upper": 2.1410293288846187,
+          "rejected": true
+        }
+      ],
+      "checks": [
+        {
+          "name": "Gaussian residuals",
+          "status": "passed",
+          "detail": ""
+        },
+        {
+          "name": "Homogeneity of variance",
+          "status": "passed",
+          "detail": ""
+        }
+      ],
+      "summary": "placeholder",
+      "residual_normality": {
+        "available": true,
+        "statistic": 0.9252391327530605,
+        "p_value": 0.160047001069975
       },
       "residual_homogeneity": {
         "available": true,

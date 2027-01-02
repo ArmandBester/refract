@@ -31,3 +31,11 @@ degrees of freedom use the subcolumn count minus the number of conditions.
 - `confidence_level`: confidence level for contrast intervals.
 - `adjustment`: p-value adjustment for pairwise contrasts (`holm`,
   `bonferroni`, or `none`).
+- `reml`: use restricted maximum likelihood instead of maximum likelihood.
+
+## ML versus REML
+
+Use ML when you need the likelihood-ratio test for the condition effect.
+Use REML when you want less biased variance estimates for a fixed model;
+REML does not support the likelihood-ratio test for fixed effects, so the
+omnibus test is not reported in that case.

@@ -4,7 +4,7 @@ import { computeNested, type NestedParams } from "../api/client";
 import NestedResultView from "./NestedResultView";
 import SaveAnalysisControl from "./SaveAnalysisControl";
 
-const DEFAULT_PARAMS: NestedParams = { alpha: 0.05, confidence_level: 0.95, adjustment: "holm" };
+const DEFAULT_PARAMS: NestedParams = { alpha: 0.05, confidence_level: 0.95, adjustment: "holm", reml: false };
 
 export default function NestedPanel({
   tableId,
@@ -30,6 +30,16 @@ export default function NestedPanel({
           value={applied.alpha}
           onChange={(event) =>
             setApplied((current) => ({ ...current, alpha: Number(event.target.value) }))
+          }
+        />
+      </label>
+      <label>
+        REML
+        <input
+          type="checkbox"
+          checked={applied.reml}
+          onChange={(event) =>
+            setApplied((current) => ({ ...current, reml: event.target.checked }))
           }
         />
       </label>

@@ -38,7 +38,7 @@ def _create_table(client, project_id: int) -> dict:
 
 
 def _params() -> dict:
-    return {"alpha": 0.05, "confidence_level": 0.95, "adjustment": "holm"}
+    return {"alpha": 0.05, "confidence_level": 0.95, "adjustment": "holm", "reml": False}
 
 
 def test_nested_endpoint_smoke(app_factory) -> None:

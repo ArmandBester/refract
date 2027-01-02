@@ -5963,6 +5963,7 @@ export interface NestedParams {
   alpha: number;
   confidence_level: number;
   adjustment: string;
+  reml: boolean;
 }
 
 export interface NestedGroupOption {

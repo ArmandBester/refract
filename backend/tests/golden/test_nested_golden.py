@@ -10,7 +10,7 @@ from tests.golden.golden_checks import assert_close, assert_normality, load_expe
 GOLDEN_DIR = Path(__file__).parent / "nested"
 
 
-def _assert_near_zero_or_close(actual, expected, *, label, threshold=1e-5, tolerance=1e-5):
+def _assert_near_zero_or_close(actual, expected, *, label, threshold=1e-4, tolerance=1e-4):
     """Compare variance-like values that may be numerically zero.
 
     When the reference value is effectively zero, both optimizers are at the

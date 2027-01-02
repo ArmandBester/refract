@@ -3,8 +3,10 @@
 #   Rscript backend/tests/golden/nested/generate.R
 library(nlme)
 
-input_path <- "backend/tests/golden/nested/input.csv"
-out_path <- "backend/tests/golden/nested/expected.json"
+input_path <- Sys.getenv("INPUT_PATH", "backend/tests/golden/nested/input.csv")
+out_path <- Sys.getenv("OUTPUT_PATH", "backend/tests/golden/nested/expected.json")
+reml <- Sys.getenv("REML", "0") == "1"
+method <- if (reml) "REML" else "ML"
 
 rows <- read.csv(input_path, check.names = FALSE)
 col_names <- colnames(rows)
@@ -39,9 +41,8 @@ long$condition <- factor(long$condition, levels = vapply(group_defs, function(g)
 long$sub <- factor(long$sub)
 
 # Fit models.
-m_full <- lme(value ~ condition - 1, random = ~1 | sub, method = "ML", data = long, na.action = na.omit)
-m_null <- lme(value ~ 1, random = ~1 | sub, method = "ML", data = long, na.action = na.omit)
-a <- anova(m_null, m_full)
+m_full <- lme(value ~ condition - 1, random = ~1 | sub, method = method, data = long, na.action = na.omit)
+m_null <- lme(value ~ 1, random = ~1 | sub, method = method, data = long, na.action = na.omit)
 
 # Values.
 k <- length(group_defs)
@@ -149,13 +150,22 @@ for (gi in seq_along(group_defs)) {
 }
 
 # LRT
-lrt <- as.numeric(anova(m_null, m_full)$`L.Ratio`[2])
-lrt_p <- as.numeric(anova(m_null, m_full)$`p-value`[2])
+if (reml) {
+  lrt <- NA_real_
+  lrt_p <- NA_real_
+} else {
+  lrt <- as.numeric(anova(m_null, m_full)$`L.Ratio`[2])
+  lrt_p <- as.numeric(anova(m_null, m_full)$`p-value`[2])
+}
 loglik_null <- as.numeric(logLik(m_null))
 loglik_full <- as.numeric(logLik(m_full))
 
 # omnibus df
 omnibus_df <- k - 1L
+omnibus_avail_str <- if (reml) "false" else "true"
+omnibus_stat_str <- if (reml) "null" else sprintf("%.17g", lrt)
+omnibus_p_str <- if (reml) "null" else sprintf("%.17g", lrt_p)
+omnibus_df_str <- if (reml) "null" else sprintf("%d", omnibus_df)
 
 # conditional residuals matching the backend.
 complete_long <- long[is.finite(long$value), , drop = FALSE]
@@ -202,7 +212,7 @@ json <- sprintf('{
     {
       "name": "three_groups",
       "input_file": "input.csv",
-      "params": {"alpha": 0.05, "confidence_level": 0.95, "adjustment": "holm"},
+      "params": {"alpha": 0.05, "confidence_level": 0.95, "adjustment": "holm", "reml": %s},
       "expected_kind": "grouped",
       "input_columns": [%s],
       "groups": [%s],
@@ -219,10 +229,10 @@ json <- sprintf('{
       "subcolumn_sd": %.17g,
       "residual_variance": %.17g,
       "residual_sd": %.17g,
-      "omnibus_available": true,
-      "omnibus_statistic": %.17g,
-      "omnibus_df": %d,
-      "omnibus_p_value": %.17g,
+      "omnibus_available": %s,
+      "omnibus_statistic": %s,
+      "omnibus_df": %s,
+      "omnibus_p_value": %s,
       "omnibus_note": null,
       "contrasts": [%s],
       "checks": [
@@ -235,6 +245,7 @@ json <- sprintf('{
     }
   ]
 }',
+if (reml) "true" else "false",
 paste(input_columns_json, collapse = ", "),
 paste(groups_json, collapse = ", "),
 paste(group_summary_json, collapse = ", "),
@@ -247,7 +258,7 @@ non_numeric_cells,
 paste(fe_list, collapse = ", "),
 vc_json,
 sub_var, sub_sd, residual_var, resid_sd,
-lrt, omnibus_df, lrt_p,
+omnibus_avail_str, omnibus_stat_str, omnibus_df_str, omnibus_p_str,
 paste(contrast_json, collapse = ", "),
 as.numeric(sw_resid$statistic), as.numeric(sw_resid$p.value),
 as.numeric(bt$statistic), as.numeric(bt$parameter), as.numeric(bt$p.value)
