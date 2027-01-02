@@ -2991,3 +2991,5 @@ panel and trace counts. Result views update their residual plot caption.
 - REML: added `reml` parameter to `NestedParams`, fit with statsmodels
   `MixedLM` REML, disable LRT under REML, and add REML golden cases. Updated
   R generator and docs for ML versus REML. Frontend exposes a REML toggle.
+- Summary entry: added backend parser `app/stats/summary_entry.py` for
+  Mean/SD/N (or SEM) column tables, with unit tests and docs.
