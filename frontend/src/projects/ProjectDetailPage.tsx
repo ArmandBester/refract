@@ -14,6 +14,7 @@ import ProjectCustomEquationsPanel from "../tables/ProjectCustomEquationsPanel";
 import ProjectLayoutsPanel from "../projects/ProjectLayoutsPanel";
 import ProjectAnovaPowerPanel from "../projects/ProjectAnovaPowerPanel";
 import ProjectChiSquarePowerPanel from "../projects/ProjectChiSquarePowerPanel";
+import ProjectCorrelationPowerPanel from "../projects/ProjectCorrelationPowerPanel";
 import ProjectPowerPanel from "../projects/ProjectPowerPanel";
 import ProjectTablesPanel from "../tables/ProjectTablesPanel";
 
@@ -152,6 +153,7 @@ export default function ProjectDetailPage() {
       <ProjectPowerPanel projectId={project.id} />
       <ProjectChiSquarePowerPanel projectId={project.id} />
       <ProjectAnovaPowerPanel projectId={project.id} />
+      <ProjectCorrelationPowerPanel projectId={project.id} />
       <p className="muted">Analyses and graphs arrive in later phases.</p>
     </div>
   );

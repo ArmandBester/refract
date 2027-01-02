@@ -5801,3 +5801,37 @@ export function computePowerAnova(
     body: JSON.stringify(params),
   });
 }
+
+export type PowerCorrelationAlternative = "two_sided" | "less" | "greater";
+
+export type PowerCorrelationParams = {
+  effect_size: number;
+  alternative?: PowerCorrelationAlternative;
+  alpha: number;
+  n?: number | null;
+  power?: number | null;
+};
+
+export interface PowerCorrelationResult {
+  solved_for: string;
+  alternative: PowerCorrelationAlternative;
+  alpha: number;
+  effect_size: number;
+  n: number | null;
+  power: number | null;
+  critical_value: number | null;
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computePowerCorrelation(
+  projectId: number | string,
+  params: PowerCorrelationParams,
+): Promise<PowerCorrelationResult> {
+  return apiFetch<PowerCorrelationResult>(`/api/projects/${projectId}/power/correlation`, {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
+
+// Aliases for shorter names.

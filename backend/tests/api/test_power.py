@@ -68,3 +68,21 @@ def test_power_anova_endpoint(app_factory) -> None:
         data = response.json()
         assert data["solved_for"] == "n"
         assert abs(data["n"] - 20.3020509945454) < 1e-4
+
+
+def test_power_corr_endpoint(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        response = client.post(
+            f"/api/projects/{project_id}/power/correlation",
+            json={
+                "effect_size": 0.3,
+                "alternative": "two_sided",
+                "alpha": 0.05,
+                "power": 0.8,
+            },
+        )
+        assert response.status_code == 200, response.text
+        data = response.json()
+        assert data["solved_for"] == "n"
+        assert abs(data["n"] - 84.0736397822877) < 1e-4
