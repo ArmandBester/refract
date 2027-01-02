@@ -95,3 +95,53 @@ def test_summary_entry_csv_import(app_factory) -> None:
         assert table["entry_mode"] == "summary"
         assert table["summary_sd_kind"] == "sem"
         assert table["rows"] == [["10"], ["2"], ["5"]]
+
+
+def test_summary_entry_invalid_row_count(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        created = client.post(
+            f"/api/projects/{project_id}/tables",
+            json={
+                "name": "Bad summary",
+                "kind": "column",
+                "entry_mode": "summary",
+                "summary_sd_kind": "sd",
+                "row_count": 2,
+                "columns": [{"title": "Control", "role": "value", "group": None}],
+            },
+        )
+        assert created.status_code == 422
+
+        valid = client.post(
+            f"/api/projects/{project_id}/tables",
+            json={
+                "name": "Summary",
+                "kind": "column",
+                "entry_mode": "summary",
+                "summary_sd_kind": "sd",
+                "row_count": 3,
+                "columns": [{"title": "Control", "role": "value", "group": None}],
+            },
+        )
+        assert valid.status_code == 201
+        table_id = valid.json()["id"]
+        updated = client.patch(
+            f"/api/tables/{table_id}",
+            json={"rows": [["10"], ["2"]]},
+        )
+        assert updated.status_code == 422
+
+        imported = client.post(
+            f"/api/projects/{project_id}/tables/import",
+            json={
+                "name": "Bad import",
+                "kind": "column",
+                "entry_mode": "summary",
+                "summary_sd_kind": "sem",
+                "csv_text": "Control\n10\n2\n",
+                "has_header": True,
+                "delimiter": "auto",
+            },
+        )
+        assert imported.status_code == 422
