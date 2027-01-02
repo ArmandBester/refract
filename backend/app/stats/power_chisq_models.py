@@ -26,7 +26,6 @@ class PowerChiSquareResult(BaseModel):
     power: float | None = None
     critical_value: float | None = None
     ncp: float | None = None
-    notes: list[str] = Field(default_factory=list)
     checks: list[AssumptionCheck] = Field(default_factory=list)
     summary: str = ""
 

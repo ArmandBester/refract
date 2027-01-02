@@ -100,7 +100,6 @@ def compute_power_ttest(params: PowerTTestParams) -> PowerTTestResult:
         df=df,
         ncp=ncp,
         critical_value=crit,
-        notes=[],
         checks=checks,
         summary="",
     )

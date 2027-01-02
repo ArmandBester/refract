@@ -5724,7 +5724,6 @@ export interface PowerTTestResult {
   df: number | null;
   ncp: number | null;
   critical_value: number | null;
-  notes: string[];
   checks: AssumptionCheck[];
   summary: string;
 }
@@ -5756,7 +5755,6 @@ export interface PowerChiSquareResult {
   power: number | null;
   critical_value: number | null;
   ncp: number | null;
-  notes: string[];
   checks: AssumptionCheck[];
   summary: string;
 }

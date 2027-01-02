@@ -110,9 +110,6 @@ export default function ProjectPowerPanel({ projectId }: { projectId: number }) 
           <p className="muted">
             df: {result.df?.toFixed(2) ?? "—"}, ncp: {result.ncp?.toFixed(4) ?? "—"}, critical: {result.critical_value?.toFixed(4) ?? "—"}
           </p>
-          {result.notes.map((note, i) => (
-            <p key={i} className="muted">{note}</p>
-          ))}
           {result.summary && <p>{result.summary}</p>}
           {result.checks.length > 0 && (
             <div className="stack">

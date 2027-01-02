@@ -19,7 +19,6 @@ vi.mock("../api/client", () => ({
     power: 0.8,
     critical_value: 3.84,
     ncp: 7.85,
-    notes: [],
     checks: [],
     summary: "summary text",
   }),
