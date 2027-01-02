@@ -73,3 +73,25 @@ def test_summary_entry_descriptive_and_graph(app_factory) -> None:
         )
         assert graph.status_code == 200
         assert graph.json()["columns"][0]["available"] is True
+
+
+def test_summary_entry_csv_import(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        response = client.post(
+            f"/api/projects/{project_id}/tables/import",
+            json={
+                "name": "Imported summary",
+                "kind": "column",
+                "entry_mode": "summary",
+                "summary_sd_kind": "sem",
+                "csv_text": "Control\n10\n2\n5\n",
+                "has_header": True,
+                "delimiter": "auto",
+            },
+        )
+        assert response.status_code == 201
+        table = response.json()
+        assert table["entry_mode"] == "summary"
+        assert table["summary_sd_kind"] == "sem"
+        assert table["rows"] == [["10"], ["2"], ["5"]]
