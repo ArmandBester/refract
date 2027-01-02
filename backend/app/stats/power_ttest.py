@@ -65,7 +65,7 @@ def solve_n(params: PowerTTestParams, target_power: float) -> float:
         return power - target_power
 
     # bracket
-    lo = 2.0
+    lo = 1.0
     hi = 10.0
     while f(hi) < 0 and hi < 1e7:
         hi *= 2.0

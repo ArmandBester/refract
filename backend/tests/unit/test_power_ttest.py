@@ -67,3 +67,9 @@ def test_solve_for_power_finite() -> None:
     assert result.power is not None
     assert math.isfinite(result.power)
     assert 0.0 <= result.power <= 1.0
+
+
+def test_large_effect_size_solves_below_two() -> None:
+    result = compute_power_ttest(PowerTTestParams(effect_size=10.0, power=0.8))
+    assert result.n is not None
+    assert result.n < 2.0
