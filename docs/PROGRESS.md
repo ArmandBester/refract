@@ -2988,3 +2988,6 @@ panel and trace counts. Result views update their residual plot caption.
   plus golden fixture guard.
 - Docs: `docs/stats/nested.md`.
 - Checks: ruff, mypy, backend golden tests, and frontend build pass.
+- REML: added `reml` parameter to `NestedParams`, fit with statsmodels
+  `MixedLM` REML, disable LRT under REML, and add REML golden cases. Updated
+  R generator and docs for ML versus REML. Frontend exposes a REML toggle.
