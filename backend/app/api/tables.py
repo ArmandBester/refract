@@ -169,6 +169,8 @@ def import_table_file(
             overrides=payload.overrides,
             column_roles=payload.column_roles,
             column_titles=payload.column_titles,
+            entry_mode=payload.entry_mode,
+            summary_sd_kind=payload.summary_sd_kind,
         )
     except table_service.TableValidationError as exc:
         raise HTTPException(

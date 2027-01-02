@@ -2996,3 +2996,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Summary entry: added table `entry_mode` and `summary_sd_kind`, UI selector,
   descriptive stats and column graph support, executor propagation, and API
   end-to-end test.
+- Summary entry: included entry mode and SD kind in analysis cache key and added
+  CSV/Excel import support with UI controls.

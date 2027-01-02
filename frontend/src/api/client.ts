@@ -234,6 +234,8 @@ export function importTable(
   payload: {
     name: string;
     kind: TableKind;
+    entry_mode?: TableEntryMode;
+    summary_sd_kind?: SummarySdKind | null;
     csv_text: string;
     has_header: boolean;
     delimiter: DelimiterChoice;
@@ -283,6 +285,8 @@ export function importTableFile(
   payload: {
     name: string;
     kind: TableKind;
+    entry_mode?: TableEntryMode;
+    summary_sd_kind?: SummarySdKind | null;
     filename: string;
     content_base64: string;
     has_header: boolean;

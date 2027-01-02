@@ -10,6 +10,8 @@ import {
   type ColumnRole,
   type ColumnSpec,
   type DelimiterChoice,
+  type SummarySdKind,
+  type TableEntryMode,
   type TableKind,
   type TableImportPreview,
 } from "../api/client";
@@ -54,6 +56,8 @@ export default function ImportWizard({ projectId }: { projectId: number }) {
   const [delimiter, setDelimiter] = useState<DelimiterChoice>("auto");
   const [name, setName] = useState("");
   const [kind, setKind] = useState<TableKind>("column");
+  const [entryMode, setEntryMode] = useState<TableEntryMode>("raw");
+  const [summarySdKind, setSummarySdKind] = useState<SummarySdKind>("sd");
   const [preview, setPreview] = useState<TableImportPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -135,6 +139,8 @@ export default function ImportWizard({ projectId }: { projectId: number }) {
       const table = await importTableFile(projectId, {
         name,
         kind,
+        entry_mode: kind === "column" ? entryMode : "raw",
+        summary_sd_kind: kind === "column" && entryMode === "summary" ? summarySdKind : null,
         filename: fileName,
         content_base64: contentBase64,
         has_header: hasHeader,
@@ -189,6 +195,32 @@ export default function ImportWizard({ projectId }: { projectId: number }) {
               <option value="multiple_variables">Multiple variables</option>
             </select>
           </div>
+          {kind === "column" && (
+            <div>
+              <label htmlFor="wizard-entry-mode">Entry mode</label>
+              <select
+                id="wizard-entry-mode"
+                value={entryMode}
+                onChange={(event) => setEntryMode(event.target.value as TableEntryMode)}
+              >
+                <option value="raw">Raw values</option>
+                <option value="summary">Mean, SD (or SEM), N</option>
+              </select>
+            </div>
+          )}
+          {kind === "column" && entryMode === "summary" && (
+            <div>
+              <label htmlFor="wizard-sd-kind">Spread type</label>
+              <select
+                id="wizard-sd-kind"
+                value={summarySdKind}
+                onChange={(event) => setSummarySdKind(event.target.value as SummarySdKind)}
+              >
+                <option value="sd">Standard deviation</option>
+                <option value="sem">Standard error</option>
+              </select>
+            </div>
+          )}
         </div>
         <div className="table-form-row">
           <div>

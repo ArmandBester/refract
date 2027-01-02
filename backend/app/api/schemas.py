@@ -196,6 +196,8 @@ class CellBatchResult(BaseModel):
 class TableImportRequest(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     kind: TableKind
+    entry_mode: TableEntryMode = "raw"
+    summary_sd_kind: SummarySdKind | None = None
     csv_text: str = Field(min_length=1, max_length=5_000_000)
     has_header: bool = True
     delimiter: DelimiterChoice = "auto"
@@ -230,6 +232,8 @@ class TableImportPreviewResponse(BaseModel):
 class TableImportFileRequest(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     kind: TableKind
+    entry_mode: TableEntryMode = "raw"
+    summary_sd_kind: SummarySdKind | None = None
     filename: str = Field(min_length=1, max_length=255)
     content_base64: str = Field(min_length=1, max_length=7_000_000)
     has_header: bool = True

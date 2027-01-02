@@ -297,7 +297,11 @@ def create_table(
     _validate_entry_mode(payload.kind, payload.entry_mode, payload.summary_sd_kind)
     row_count = payload.row_count
     if row_count is None:
-        row_count = 3 if payload.entry_mode == "summary" else (2 if payload.kind == "contingency" else 10)
+        row_count = (
+            3
+            if payload.entry_mode == "summary"
+            else (2 if payload.kind == "contingency" else 10)
+        )
     rows: list[list[str | None]] = [[None] * len(columns) for _ in range(row_count)]
     rows = _apply_calculated_columns(payload.kind, columns, rows)
     table = DataTable(
@@ -325,6 +329,8 @@ def _create_imported_table(
     columns_override: list[ColumnSpec] | None = None,
     column_roles: list[ColumnRole] | None = None,
     column_titles: list[str] | None = None,
+    entry_mode: str = "raw",
+    summary_sd_kind: str | None = None,
 ) -> DataTable:
     if columns_override is not None:
         if len(columns_override) != len(titles):
@@ -363,11 +369,14 @@ def _create_imported_table(
             for index, title in enumerate(titles)
         ]
     validate_columns(kind, columns)  # type: ignore[arg-type]
+    _validate_entry_mode(kind, entry_mode, summary_sd_kind)
     _validate_kind_rows(kind, columns, rows)  # type: ignore[arg-type]
     table = DataTable(
         project_id=project.id,
         name=name,
         kind=kind,
+        entry_mode=entry_mode,
+        summary_sd_kind=summary_sd_kind,
         columns=columns,
         rows=rows,
     )
@@ -406,6 +415,8 @@ def import_table(
         columns_override=columns_override,
         column_roles=payload.column_roles,
         column_titles=payload.column_titles,
+        entry_mode=payload.entry_mode,
+        summary_sd_kind=payload.summary_sd_kind,
     )
 
 
@@ -473,6 +484,8 @@ def import_uploaded_table(
     overrides: list[ColumnSpec] | None = None,
     column_roles: list[ColumnRole] | None = None,
     column_titles: list[str] | None = None,
+    entry_mode: str = "raw",
+    summary_sd_kind: str | None = None,
 ) -> DataTable | None:
     project = _owned_project(db, owner_id, project_id)
     if project is None:
@@ -491,6 +504,8 @@ def import_uploaded_table(
         columns_override=resolved_columns,
         column_roles=column_roles,
         column_titles=column_titles,
+        entry_mode=entry_mode,
+        summary_sd_kind=summary_sd_kind,
     )
 
 
@@ -605,7 +620,15 @@ def update_table(db: Session, table: DataTable, payload: TableUpdate) -> DataTab
     if payload.name is not None:
         table.name = payload.name
     if payload.entry_mode is not None:
-        _validate_entry_mode(kind, payload.entry_mode, payload.summary_sd_kind if payload.summary_sd_kind is not None else table.summary_sd_kind)
+        _validate_entry_mode(
+            kind,
+            payload.entry_mode,
+            (
+                payload.summary_sd_kind
+                if payload.summary_sd_kind is not None
+                else table.summary_sd_kind
+            ),
+        )
         table.entry_mode = payload.entry_mode
     if payload.summary_sd_kind is not None:
         table.summary_sd_kind = payload.summary_sd_kind
