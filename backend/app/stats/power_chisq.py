@@ -26,7 +26,7 @@ def solve_n(params: PowerChiSquareParams, target_power: float) -> float:
         hi *= 2.0
     if f(hi) < 0:
         raise ValueError("Could not solve for n; try a larger effect size or lower power.")
-    return float(optimize.brentq(f, lo, hi, xtol=1e-6, maxiter=200))
+    return float(optimize.brentq(f, lo, hi, xtol=1e-8, maxiter=500))
 
 
 def compute_power_chisq(params: PowerChiSquareParams) -> PowerChiSquareResult:

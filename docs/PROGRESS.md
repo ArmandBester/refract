@@ -2937,3 +2937,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Frontend: added `ProjectPowerPanel.tsx` on the project detail page.
 - Tests: golden tests against R and an API smoke test.
 - Checks: ruff, mypy, tests, frontend lint and build pass.
+
+- Power: added chi-square power/sample-size (Cohen's w, noncentral chi-square), endpoint `POST /api/projects/{project_id}/power/chi-square`, frontend panel, golden tests, and API smoke test.

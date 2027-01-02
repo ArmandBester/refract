@@ -1,0 +1,30 @@
+[
+  {
+    "params": {"effect_size": 0.3, "df": 1, "alpha": 0.05, "n": 30.0, "power": null},
+    "solved_for": "power",
+    "n": 30.0,
+    "power": 0.375856284473221,
+    "df": 1
+  },
+  {
+    "params": {"effect_size": 0.3, "df": 1, "alpha": 0.05, "n": null, "power": 0.8},
+    "solved_for": "n",
+    "n": 87.209561256713,
+    "power": 0.800000000188763,
+    "df": 1
+  },
+  {
+    "params": {"effect_size": 0.5, "df": 2, "alpha": 0.05, "n": 50.0, "power": null},
+    "solved_for": "power",
+    "n": 50.0,
+    "power": 0.8962428425433,
+    "df": 2
+  },
+  {
+    "params": {"effect_size": 0.5, "df": 2, "alpha": 0.05, "n": null, "power": 0.9},
+    "solved_for": "n",
+    "n": 50.6157510031903,
+    "power": 0.900000041091053,
+    "df": 2
+  }
+]

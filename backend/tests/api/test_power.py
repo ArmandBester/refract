@@ -32,3 +32,21 @@ def test_power_ttest_endpoint(app_factory) -> None:
         data = response.json()
         assert data["solved_for"] == "n"
         assert abs(data["n"] - 63.7657637142739) < 1e-6
+
+
+def test_power_chisq_endpoint(app_factory) -> None:
+    with app_factory("single_user") as client:
+        project_id = _create_project(client)
+        response = client.post(
+            f"/api/projects/{project_id}/power/chi-square",
+            json={
+                "effect_size": 0.3,
+                "df": 1,
+                "alpha": 0.05,
+                "power": 0.8,
+            },
+        )
+        assert response.status_code == 200, response.text
+        data = response.json()
+        assert data["solved_for"] == "n"
+        assert abs(data["n"] - 87.209561256713) < 1e-4
