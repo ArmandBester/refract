@@ -460,10 +460,6 @@ def _summary_column_stats(
     mean = summary.mean
     sd = summary.sd
     sem = summary.sem
-    if sem is None and sd is not None and n > 0:
-        sem = sd / math.sqrt(n)
-    if sd is None and sem is not None and n > 0:
-        sd = sem * math.sqrt(n)
     ci_lower = None
     ci_upper = None
     if mean is not None and sem is not None and n >= 2:
@@ -512,8 +508,8 @@ def compute_descriptive(data: DescriptiveInput, params: DescriptiveParams) -> De
         raise DescriptiveInputError("Descriptive statistics are supported for Column tables.")
     if not data.column_titles:
         raise DescriptiveInputError("The table has no columns.")
-    if getattr(data, "entry_mode", "raw") == "summary":
-        sd_kind = getattr(data, "summary_sd_kind", None) or "sd"
+    if data.entry_mode == "summary":
+        sd_kind = data.summary_sd_kind or "sd"
         summaries = parse_summary_columns(
             data.rows,
             list(range(len(data.column_titles))),

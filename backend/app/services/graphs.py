@@ -65,8 +65,8 @@ def table_to_column_graph_input(table: DataTable) -> ColumnGraphInput:
         table_id=table.id,
         table_name=table.name,
         kind=table.kind,
-        entry_mode=getattr(table, "entry_mode", "raw") or "raw",
-        summary_sd_kind=getattr(table, "summary_sd_kind", None),
+        entry_mode=table.entry_mode or "raw",
+        summary_sd_kind=table.summary_sd_kind,
         column_titles=_column_titles(table),
         rows=table.rows,
     )

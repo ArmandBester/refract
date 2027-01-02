@@ -63,8 +63,8 @@ def analysis_cache_key(
         "params": params,
         "table_id": table.id,
         "table_name": table.name,
-        "entry_mode": getattr(table, "entry_mode", "raw"),
-        "summary_sd_kind": getattr(table, "summary_sd_kind", None),
+        "entry_mode": table.entry_mode or "raw",
+        "summary_sd_kind": table.summary_sd_kind,
         "input_fingerprint": analysis_input_fingerprint(
             table.kind, table.columns, table.rows, analysis_key, params
         ),

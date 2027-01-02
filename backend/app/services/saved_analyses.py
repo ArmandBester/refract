@@ -393,6 +393,8 @@ def _table_snapshot(table: DataTable) -> DataTable:
         id=table.id,
         name=table.name,
         kind=table.kind,
+        entry_mode=table.entry_mode or "raw",
+        summary_sd_kind=getattr(table, "summary_sd_kind", None),
         columns=copy.deepcopy(table.columns),
         rows=copy.deepcopy(table.rows),
     )

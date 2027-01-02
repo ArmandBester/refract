@@ -40,7 +40,7 @@ def compute_column_graph(
     """Build a Plotly figure and column availability notes from precomputed analyses."""
     validate_column_graph_input(data)
 
-    if getattr(data, "entry_mode", "raw") == "summary":
+    if data.entry_mode == "summary":
         parsed_values = []
         for index, _title in enumerate(data.column_titles):
             stat = descriptive.columns[index]

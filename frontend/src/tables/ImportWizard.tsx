@@ -184,7 +184,10 @@ export default function ImportWizard({ projectId }: { projectId: number }) {
             <select
               id="wizard-kind"
               value={kind}
-              onChange={(event) => setKind(event.target.value as TableKind)}
+              onChange={(event) => {
+                setKind(event.target.value as TableKind);
+                setEntryMode("raw");
+              }}
             >
               <option value="column">Column</option>
               <option value="xy">XY</option>
