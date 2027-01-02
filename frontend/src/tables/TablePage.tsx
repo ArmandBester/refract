@@ -173,25 +173,29 @@ export default function TablePage() {
         <>
           <GraphPanel tableId={table.id} revision={revision} />
           <DescriptivePanel tableId={table.id} revision={revision} />
-          <OneSamplePanel tableId={table.id} revision={revision} />
-          <TwoGroupPanel tableId={table.id} revision={revision} />
-          <RocGraphPanel tableId={table.id} revision={revision} />
-          <RocPanel tableId={table.id} revision={revision} />
-          <MultipleTTestPanel tableId={table.id} revision={revision} />
-          <OneWayAnovaPanel tableId={table.id} revision={revision} />
-          <TukeyHsdPanel tableId={table.id} revision={revision} />
-          <TrendTestPanel tableId={table.id} revision={revision} />
-          <NewmanKeulsPanel tableId={table.id} revision={revision} />
-          <GamesHowellPanel tableId={table.id} revision={revision} />
-          <TamhaneT2Panel tableId={table.id} revision={revision} />
-          <FisherLSDPanel tableId={table.id} revision={revision} />
-          <HolmSidakPanel tableId={table.id} revision={revision} />
-          <DunnettT3Panel tableId={table.id} revision={revision} />
-          <DunnettPanel tableId={table.id} revision={revision} />
-          <KruskalWallisPanel tableId={table.id} revision={revision} />
-          <DunnPosthocPanel tableId={table.id} revision={revision} />
-          <VolcanoPanel tableId={table.id} revision={revision} />
-          <RoutPanel tableId={table.id} revision={revision} />
+          {table.entry_mode !== "summary" && (
+            <>
+              <OneSamplePanel tableId={table.id} revision={revision} />
+              <TwoGroupPanel tableId={table.id} revision={revision} />
+              <RocGraphPanel tableId={table.id} revision={revision} />
+              <RocPanel tableId={table.id} revision={revision} />
+              <MultipleTTestPanel tableId={table.id} revision={revision} />
+              <OneWayAnovaPanel tableId={table.id} revision={revision} />
+              <TukeyHsdPanel tableId={table.id} revision={revision} />
+              <TrendTestPanel tableId={table.id} revision={revision} />
+              <NewmanKeulsPanel tableId={table.id} revision={revision} />
+              <GamesHowellPanel tableId={table.id} revision={revision} />
+              <TamhaneT2Panel tableId={table.id} revision={revision} />
+              <FisherLSDPanel tableId={table.id} revision={revision} />
+              <HolmSidakPanel tableId={table.id} revision={revision} />
+              <DunnettT3Panel tableId={table.id} revision={revision} />
+              <DunnettPanel tableId={table.id} revision={revision} />
+              <KruskalWallisPanel tableId={table.id} revision={revision} />
+              <DunnPosthocPanel tableId={table.id} revision={revision} />
+              <VolcanoPanel tableId={table.id} revision={revision} />
+              <RoutPanel tableId={table.id} revision={revision} />
+            </>
+          )}
         </>
       ) : table.kind === "xy" ? (
         <>

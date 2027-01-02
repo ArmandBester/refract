@@ -88,6 +88,8 @@ def _run_registered_analysis(task: dict[str, Any]) -> dict[str, Any]:
         id=int(table_payload["id"]),
         name=str(table_payload["name"]),
         kind=str(table_payload["kind"]),
+        entry_mode=str(table_payload.get("entry_mode") or "raw"),
+        summary_sd_kind=table_payload.get("summary_sd_kind"),
         columns=table_payload["columns"],
         rows=table_payload["rows"],
     )

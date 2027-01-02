@@ -268,6 +268,20 @@ def _owned_project(db: Session, owner_id: int, project_id: int) -> Project | Non
     return db.scalar(select(Project).where(Project.id == project_id, Project.owner_id == owner_id))
 
 
+def _validate_entry_mode(
+    kind: str, entry_mode: str, summary_sd_kind: str | None
+) -> None:
+    if entry_mode not in {"raw", "summary"}:
+        raise TableValidationError("entry_mode must be 'raw' or 'summary'")
+    if entry_mode == "summary":
+        if kind != "column":
+            raise TableValidationError("Summary entry is only supported for column tables")
+        if summary_sd_kind not in {"sd", "sem"}:
+            raise TableValidationError("summary_sd_kind must be 'sd' or 'sem' for summary tables")
+    elif summary_sd_kind is not None:
+        raise TableValidationError("summary_sd_kind is only used for summary tables")
+
+
 def create_table(
     db: Session, owner_id: int, project_id: int, payload: TableCreate
 ) -> DataTable | None:
@@ -280,13 +294,20 @@ def create_table(
         else default_columns(payload.kind)
     )
     validate_columns(payload.kind, columns)
+    _validate_entry_mode(payload.kind, payload.entry_mode, payload.summary_sd_kind)
     row_count = payload.row_count
     if row_count is None:
-        row_count = 2 if payload.kind == "contingency" else 10
+        row_count = 3 if payload.entry_mode == "summary" else (2 if payload.kind == "contingency" else 10)
     rows: list[list[str | None]] = [[None] * len(columns) for _ in range(row_count)]
     rows = _apply_calculated_columns(payload.kind, columns, rows)
     table = DataTable(
-        project_id=project.id, name=payload.name, kind=payload.kind, columns=columns, rows=rows
+        project_id=project.id,
+        name=payload.name,
+        kind=payload.kind,
+        entry_mode=payload.entry_mode,
+        summary_sd_kind=payload.summary_sd_kind,
+        columns=columns,
+        rows=rows,
     )
     db.add(table)
     db.commit()
@@ -583,6 +604,11 @@ def update_table(db: Session, table: DataTable, payload: TableUpdate) -> DataTab
 
     if payload.name is not None:
         table.name = payload.name
+    if payload.entry_mode is not None:
+        _validate_entry_mode(kind, payload.entry_mode, payload.summary_sd_kind if payload.summary_sd_kind is not None else table.summary_sd_kind)
+        table.entry_mode = payload.entry_mode
+    if payload.summary_sd_kind is not None:
+        table.summary_sd_kind = payload.summary_sd_kind
     if payload.columns is not None:
         table.columns = new_columns
     if payload.columns is not None or payload.rows is not None:

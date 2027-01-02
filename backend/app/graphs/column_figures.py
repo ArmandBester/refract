@@ -138,7 +138,7 @@ def _build_bar(scenes: list[ColumnScene], params: ColumnGraphParams) -> BuiltFig
                 "color": style.color,
             }
         if params.show_labels:
-            label = f"{params.bar_statistic} = {format_number(bar_value)}, n = {len(values)}"
+            label = f"{params.bar_statistic} = {format_number(bar_value)}, n = {scene.stats.n}"
             trace_args["text"] = [label]
             trace_args["textposition"] = "outside"
             trace_args["cliponaxis"] = False

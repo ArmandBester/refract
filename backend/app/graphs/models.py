@@ -300,6 +300,8 @@ class ColumnGraphInput(BaseModel):
     table_id: int
     table_name: str
     kind: str
+    entry_mode: str = "raw"
+    summary_sd_kind: str | None = None
     column_titles: list[str]
     rows: list[list[str | None]]
 

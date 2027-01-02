@@ -357,6 +357,8 @@ def table_to_descriptive_input(table: DataTable) -> DescriptiveInput:
         table_id=table.id,
         table_name=table.name,
         kind=table.kind,
+        entry_mode=getattr(table, "entry_mode", "raw") or "raw",
+        summary_sd_kind=getattr(table, "summary_sd_kind", None),
         column_titles=_column_titles(table),
         rows=table.rows,
     )

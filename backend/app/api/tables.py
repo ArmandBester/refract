@@ -35,6 +35,8 @@ def _summary(table: DataTable) -> TableSummaryOut:
         project_id=table.project_id,
         name=table.name,
         kind=table.kind,
+        entry_mode=table.entry_mode,
+        summary_sd_kind=table.summary_sd_kind,
         column_count=len(table.columns),
         row_count=len(table.rows),
         created_at=table.created_at,

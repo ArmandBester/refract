@@ -2993,3 +2993,6 @@ panel and trace counts. Result views update their residual plot caption.
   R generator and docs for ML versus REML. Frontend exposes a REML toggle.
 - Summary entry: added backend parser `app/stats/summary_entry.py` for
   Mean/SD/N (or SEM) column tables, with unit tests and docs.
+- Summary entry: added table `entry_mode` and `summary_sd_kind`, UI selector,
+  descriptive stats and column graph support, executor propagation, and API
+  end-to-end test.

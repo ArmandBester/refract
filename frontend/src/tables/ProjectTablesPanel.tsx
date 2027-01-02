@@ -8,7 +8,9 @@ import {
   createTable,
   deleteTable,
   listTables,
+  type TableEntryMode,
   type TableKind,
+  type SummarySdKind,
 } from "../api/client";
 
 const KIND_LABELS: Record<TableKind, string> = {
@@ -31,6 +33,8 @@ export default function ProjectTablesPanel({ projectId }: { projectId: number })
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
   const [kind, setKind] = useState<TableKind>("column");
+  const [entryMode, setEntryMode] = useState<TableEntryMode>("raw");
+  const [summarySdKind, setSummarySdKind] = useState<SummarySdKind>("sd");
 
   const queryKey = ["projects", String(projectId), "tables"];
   const tablesQuery = useQuery({ queryKey, queryFn: () => listTables(projectId) });
@@ -40,7 +44,14 @@ export default function ProjectTablesPanel({ projectId }: { projectId: number })
   };
 
   const createMutation = useMutation({
-    mutationFn: () => createTable(projectId, name, kind),
+    mutationFn: () =>
+      createTable(
+        projectId,
+        name,
+        kind,
+        kind === "column" ? entryMode : "raw",
+        kind === "column" && entryMode === "summary" ? summarySdKind : null,
+      ),
     onSuccess: async (table) => {
       await invalidateTables();
       navigate(`/tables/${table.id}`);
@@ -118,6 +129,32 @@ export default function ProjectTablesPanel({ projectId }: { projectId: number })
               <option value="multiple_variables">Multiple variables</option>
             </select>
           </div>
+          {kind === "column" && (
+            <div>
+              <label htmlFor="table-entry-mode">Entry mode</label>
+              <select
+                id="table-entry-mode"
+                value={entryMode}
+                onChange={(event) => setEntryMode(event.target.value as TableEntryMode)}
+              >
+                <option value="raw">Raw values</option>
+                <option value="summary">Mean, SD (or SEM), N</option>
+              </select>
+            </div>
+          )}
+          {kind === "column" && entryMode === "summary" && (
+            <div>
+              <label htmlFor="table-sd-kind">Spread type</label>
+              <select
+                id="table-sd-kind"
+                value={summarySdKind}
+                onChange={(event) => setSummarySdKind(event.target.value as SummarySdKind)}
+              >
+                <option value="sd">Standard deviation</option>
+                <option value="sem">Standard error</option>
+              </select>
+            </div>
+          )}
           <button type="submit" disabled={createMutation.isPending}>
             {createMutation.isPending ? "Creating…" : "Create table"}
           </button>

@@ -72,6 +72,8 @@ class HealthResponse(BaseModel):
 TableKind = Literal[
     "column", "xy", "grouped", "contingency", "survival", "parts_of_whole", "multiple_variables"
 ]
+TableEntryMode = Literal["raw", "summary"]
+SummarySdKind = Literal["sd", "sem"]
 ColumnRole = Literal["x", "y", "value", "label", "time", "event", "group", "covariate"]
 DelimiterChoice = Literal["auto", ",", "\t", ";"]
 CellValue = Annotated[str, StringConstraints(max_length=5000)] | None
@@ -98,6 +100,8 @@ class ColumnSpec(BaseModel):
 class TableCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     kind: TableKind
+    entry_mode: TableEntryMode = "raw"
+    summary_sd_kind: SummarySdKind | None = None
     row_count: int | None = Field(default=None, ge=0, le=10_000)
     columns: list[ColumnSpec] | None = Field(default=None, min_length=1, max_length=500)
 
@@ -168,6 +172,8 @@ class TableLongToWideRequest(BaseModel):
 
 class TableUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
+    entry_mode: TableEntryMode | None = None
+    summary_sd_kind: SummarySdKind | None = None
     columns: list[ColumnSpec] | None = Field(default=None, min_length=1, max_length=500)
     rows: list[list[CellValue]] | None = Field(default=None, max_length=10_000)
 
@@ -240,6 +246,8 @@ class TableSummaryOut(BaseModel):
     project_id: int
     name: str
     kind: str
+    entry_mode: str
+    summary_sd_kind: str | None = None
     column_count: int
     row_count: int
     created_at: datetime
@@ -253,6 +261,8 @@ class TableOut(BaseModel):
     project_id: int
     name: str
     kind: str
+    entry_mode: str
+    summary_sd_kind: str | None = None
     columns: list[ColumnSpec]
     rows: list[list[CellValue]]
     created_at: datetime

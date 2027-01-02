@@ -39,6 +39,8 @@ def test_table_create_list_get_update_delete(app_factory) -> None:
                 "project_id": project_id,
                 "name": "Raw data",
                 "kind": "column",
+                "entry_mode": "raw",
+                "summary_sd_kind": None,
                 "column_count": 2,
                 "row_count": 10,
                 "created_at": table["created_at"],

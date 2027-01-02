@@ -24,6 +24,7 @@ from app.stats.descriptive_models import (
     QQPoint,
 )
 from app.stats.descriptive_summary import summarize_descriptive
+from app.stats.summary_entry import SummaryColumn, parse_summary_columns
 
 __all__ = [
     "AndersonDarlingResult",
@@ -452,16 +453,84 @@ def _analyze_column(
     )
 
 
+def _summary_column_stats(
+    index: int, title: str, summary: SummaryColumn, params: DescriptiveParams
+) -> ColumnStats:
+    n = summary.n or 0
+    mean = summary.mean
+    sd = summary.sd
+    sem = summary.sem
+    if sem is None and sd is not None and n > 0:
+        sem = sd / math.sqrt(n)
+    if sd is None and sem is not None and n > 0:
+        sd = sem * math.sqrt(n)
+    ci_lower = None
+    ci_upper = None
+    if mean is not None and sem is not None and n >= 2:
+        tcrit = float(stats.t.ppf((1 + params.confidence_level) / 2, n - 1))
+        margin = tcrit * sem
+        ci_lower = mean - margin
+        ci_upper = mean + margin
+    cv_percent = None
+    if mean is not None and mean != 0 and sd is not None:
+        cv_percent = 100.0 * sd / abs(mean)
+    notes = list(summary.notes)
+    if summary.n is None:
+        notes = notes or ["Summary statistics are incomplete."]
+    normality_note = "Summary data do not include raw values."
+    return ColumnStats(
+        column_index=index,
+        title=title,
+        n=n,
+        missing=0,
+        non_numeric=0,
+        min=None,
+        q1=None,
+        median=None,
+        q3=None,
+        max=None,
+        mean=mean,
+        sd=sd,
+        sem=sem,
+        ci_lower=ci_lower,
+        ci_upper=ci_upper,
+        cv_percent=cv_percent,
+        frequency=[],
+        qq=[],
+        shapiro_wilk=_unavailable_normality(normality_note),
+        d_agostino_k2=_unavailable_normality(normality_note),
+        anderson_darling=AndersonDarlingResult(available=False, note=normality_note),
+        kolmogorov_smirnov=_unavailable_normality(normality_note),
+        grubbs=GrubbsResult(available=False, alpha=params.alpha, note=normality_note),
+        notes=notes,
+    )
+
+
 def compute_descriptive(data: DescriptiveInput, params: DescriptiveParams) -> DescriptiveResult:
     """Compute descriptive statistics and normality/outlier checks for each column."""
     if data.kind != "column":
         raise DescriptiveInputError("Descriptive statistics are supported for Column tables.")
     if not data.column_titles:
         raise DescriptiveInputError("The table has no columns.")
-    columns = [
-        _analyze_column(index, title, data.rows, params)
-        for index, title in enumerate(data.column_titles)
-    ]
+    if getattr(data, "entry_mode", "raw") == "summary":
+        sd_kind = getattr(data, "summary_sd_kind", None) or "sd"
+        summaries = parse_summary_columns(
+            data.rows,
+            list(range(len(data.column_titles))),
+            titles=data.column_titles,
+            sd_kind=sd_kind,
+        )
+        columns = [
+            _summary_column_stats(index, title, summary, params)
+            for index, (title, summary) in enumerate(
+                zip(data.column_titles, summaries, strict=True)
+            )
+        ]
+    else:
+        columns = [
+            _analyze_column(index, title, data.rows, params)
+            for index, title in enumerate(data.column_titles)
+        ]
     checks = build_checks(params, columns)
     summary = summarize_descriptive(params, columns)
     return DescriptiveResult(

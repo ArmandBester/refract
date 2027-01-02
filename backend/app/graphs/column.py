@@ -17,7 +17,7 @@ from app.graphs.models import (
     GraphInputError,
 )
 from app.graphs.scene import ColumnScene
-from app.stats.column_data import parse_numeric_column
+from app.stats.column_data import ParsedColumn, parse_numeric_column
 from app.stats.descriptive_models import DescriptiveResult
 
 __all__ = ["compute_column_graph", "validate_column_graph_input"]
@@ -40,11 +40,27 @@ def compute_column_graph(
     """Build a Plotly figure and column availability notes from precomputed analyses."""
     validate_column_graph_input(data)
 
+    if getattr(data, "entry_mode", "raw") == "summary":
+        parsed_values = []
+        for index, _title in enumerate(data.column_titles):
+            stat = descriptive.columns[index]
+            value = stat.mean if stat.mean is not None else None
+            parsed_values.append(
+                ParsedColumn(
+                    values=[value] if value is not None else [],
+                    row_indices=[0] if value is not None else [],
+                )
+            )
+    else:
+        parsed_values = [
+            parse_numeric_column(data.rows, index)
+            for index in range(len(data.column_titles))
+        ]
     scenes = [
         ColumnScene(
             column_index=index,
             title=title,
-            parsed=parse_numeric_column(data.rows, index),
+            parsed=parsed_values[index],
             stats=descriptive.columns[index],
         )
         for index, title in enumerate(data.column_titles)

@@ -26,6 +26,8 @@ class DataTable(Base):
     )
     name: Mapped[str] = mapped_column(String(200))
     kind: Mapped[str] = mapped_column(String(32))
+    entry_mode: Mapped[str] = mapped_column(String(16), default="raw")
+    summary_sd_kind: Mapped[str | None] = mapped_column(String(8), nullable=True)
     columns: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
     rows: Mapped[list[list[str | None]]] = mapped_column(JSON, default=list)
     graph_export_defaults: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)

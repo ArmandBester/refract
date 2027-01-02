@@ -173,6 +173,8 @@ class AnalysisExecutor:
                 "id": table.id,
                 "name": table.name,
                 "kind": table.kind,
+                "entry_mode": getattr(table, "entry_mode", "raw"),
+                "summary_sd_kind": getattr(table, "summary_sd_kind", None),
                 "columns": table.columns,
                 "rows": table.rows,
             },

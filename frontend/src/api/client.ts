@@ -50,11 +50,16 @@ export interface ColumnSpec {
   formula?: string | null;
 }
 
+export type TableEntryMode = "raw" | "summary";
+export type SummarySdKind = "sd" | "sem";
+
 export interface TableSummary {
   id: number;
   project_id: number;
   name: string;
   kind: TableKind;
+  entry_mode: TableEntryMode;
+  summary_sd_kind: SummarySdKind | null;
   column_count: number;
   row_count: number;
   created_at: string;
@@ -66,6 +71,8 @@ export interface TableData {
   project_id: number;
   name: string;
   kind: TableKind;
+  entry_mode: TableEntryMode;
+  summary_sd_kind: SummarySdKind | null;
   columns: ColumnSpec[];
   rows: (string | null)[][];
   created_at: string;
@@ -213,10 +220,12 @@ export function createTable(
   projectId: number,
   name: string,
   kind: TableKind,
+  entryMode: TableEntryMode = "raw",
+  summarySdKind: SummarySdKind | null = null,
 ): Promise<TableData> {
   return apiFetch<TableData>(`/api/projects/${projectId}/tables`, {
     method: "POST",
-    body: JSON.stringify({ name, kind }),
+    body: JSON.stringify({ name, kind, entry_mode: entryMode, summary_sd_kind: summarySdKind }),
   });
 }
 
@@ -293,7 +302,13 @@ export function getTable(id: number | string): Promise<TableData> {
 
 export function updateTable(
   id: number,
-  payload: { name?: string; columns?: ColumnSpec[]; rows?: (string | null)[][] },
+  payload: {
+    name?: string;
+    entry_mode?: TableEntryMode;
+    summary_sd_kind?: SummarySdKind | null;
+    columns?: ColumnSpec[];
+    rows?: (string | null)[][];
+  },
 ): Promise<TableData> {
   return apiFetch<TableData>(`/api/tables/${id}`, {
     method: "PATCH",
