@@ -8,8 +8,9 @@ subcolumn (replicate), and the rows are technical replicates.
 
 `Inductive ~ Condition + (1 | subcolumn)` where `subcolumn` is the
 interaction of condition and replicate column. Fitted by maximum likelihood
-using statsmodels `MixedLM` (Powell optimizer). Results are checked against
-`nlme::lme` with golden tests.
+(ML) or restricted maximum likelihood (REML) using statsmodels `MixedLM`
+(Powell optimizer). Results are checked against `nlme::lme` with golden
+tests.
 
 Limits: near-zero subcolumn variance is treated as a boundary case; the
 Powell optimizer may report convergence warnings there. Fixed-effect
