@@ -77,8 +77,7 @@ def build_power_ttest_checks(params: PowerTTestParams) -> list[AssumptionCheck]:
             )
 
     if params.n is not None:
-        min_n = 2.0 if params.test_type in ("one_sample", "paired") else 2.0
-        if params.n >= min_n:
+        if params.n >= 2.0:
             checks.append(
                 AssumptionCheck(
                     name="Adequate sample size",

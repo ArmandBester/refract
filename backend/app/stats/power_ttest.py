@@ -74,39 +74,23 @@ def solve_n(params: PowerTTestParams, target_power: float) -> float:
 
 
 def compute_power_ttest(params: PowerTTestParams) -> PowerTTestResult:
-    notes: list[str] = []
     if params.n is None and params.power is None:
         raise ValueError("Provide either n or power.")
     if params.n is not None and params.power is not None:
         raise ValueError("Provide only one of n or power.")
+
     if params.n is not None:
         n = float(params.n)
-        power, df, ncp, crit = compute_power(params, n)
-        checks = build_power_ttest_checks(params)
-        result = PowerTTestResult(
-            solved_for="power",
-            test_type=params.test_type,
-            alternative=params.alternative,
-            alpha=params.alpha,
-            effect_size=params.effect_size,
-            n=n,
-            power=power,
-            df=df,
-            ncp=ncp,
-            critical_value=crit,
-            notes=notes,
-            checks=checks,
-            summary="",
-        )
-        result.summary = build_power_ttest_summary(result)
-        return result
-    # solve for n
-    assert params.power is not None
-    n = solve_n(params, float(params.power))
+        solved_for = "power"
+    else:
+        assert params.power is not None
+        n = solve_n(params, float(params.power))
+        solved_for = "n"
+
     power, df, ncp, crit = compute_power(params, n)
     checks = build_power_ttest_checks(params)
     result = PowerTTestResult(
-        solved_for="n",
+        solved_for=solved_for,
         test_type=params.test_type,
         alternative=params.alternative,
         alpha=params.alpha,
@@ -116,7 +100,7 @@ def compute_power_ttest(params: PowerTTestParams) -> PowerTTestResult:
         df=df,
         ncp=ncp,
         critical_value=crit,
-        notes=notes,
+        notes=[],
         checks=checks,
         summary="",
     )
