@@ -282,6 +282,11 @@ def _validate_entry_mode(
         raise TableValidationError("summary_sd_kind is only used for summary tables")
 
 
+def _validate_summary_row_count(entry_mode: str, rows: list[list[str | None]]) -> None:
+    if entry_mode == "summary" and len(rows) != 3:
+        raise TableValidationError("Summary tables must have exactly 3 rows")
+
+
 def create_table(
     db: Session, owner_id: int, project_id: int, payload: TableCreate
 ) -> DataTable | None:
@@ -304,6 +309,7 @@ def create_table(
         )
     rows: list[list[str | None]] = [[None] * len(columns) for _ in range(row_count)]
     rows = _apply_calculated_columns(payload.kind, columns, rows)
+    _validate_summary_row_count(payload.entry_mode, rows)
     table = DataTable(
         project_id=project.id,
         name=payload.name,
@@ -370,6 +376,7 @@ def _create_imported_table(
         ]
     validate_columns(kind, columns)  # type: ignore[arg-type]
     _validate_entry_mode(kind, entry_mode, summary_sd_kind)
+    _validate_summary_row_count(entry_mode, rows)  # type: ignore[arg-type]
     _validate_kind_rows(kind, columns, rows)  # type: ignore[arg-type]
     table = DataTable(
         project_id=project.id,
@@ -616,6 +623,10 @@ def update_table(db: Session, table: DataTable, payload: TableUpdate) -> DataTab
 
     if payload.columns is not None or payload.rows is not None:
         new_rows = _apply_calculated_columns(table.kind, new_columns, new_rows)
+    effective_entry_mode = (
+        payload.entry_mode if payload.entry_mode is not None else table.entry_mode
+    )
+    _validate_summary_row_count(effective_entry_mode, new_rows)
 
     if payload.name is not None:
         table.name = payload.name
