@@ -16,10 +16,9 @@ from app.stats.power_ttest_summary import build_power_ttest_summary
 
 
 def _df_n_for_type(test_type: PowerTTestType, n: float) -> tuple[float, float]:
-    if test_type == "one_sample" or test_type == "paired":
-        return n - 1.0, n
-    # two_sample: n per group
-    return 2.0 * n - 2.0, n
+    tsample = 1.0 if test_type in ("one_sample", "paired") else 2.0
+    df = max(1e-7, n - 1.0) * tsample
+    return df, n
 
 
 def _ncp(test_type: PowerTTestType, effect_size: float, n: float) -> float:
@@ -30,8 +29,12 @@ def _ncp(test_type: PowerTTestType, effect_size: float, n: float) -> float:
 
 def compute_power(
     params: PowerTTestParams, n: float
-) -> tuple[float, float, float, float]:
+) -> tuple[float, float, float, float | None]:
     df, _ = _df_n_for_type(params.test_type, n)
+    if n <= 1.0:
+        ncp = _ncp(params.test_type, params.effect_size, n)
+        sign = -1.0 if params.alternative == "less" else 1.0
+        return 0.0, df, sign * ncp, None
     sign = -1.0 if params.alternative == "less" else 1.0
     ncp = sign * _ncp(params.test_type, params.effect_size, n)
     if params.alternative == "two_sided":
