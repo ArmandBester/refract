@@ -1,0 +1,28 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException, status
+
+from app.api.deps import CurrentUser, DbDep
+from app.services import projects as project_service
+from app.stats.power_ttest import compute_power_ttest
+from app.stats.power_ttest_models import PowerTTestParams, PowerTTestResult
+
+router = APIRouter(tags=["power"])
+
+
+@router.post("/api/projects/{project_id}/power/t-test", response_model=PowerTTestResult)
+def compute_project_power_ttest(
+    project_id: int,
+    payload: PowerTTestParams,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> PowerTTestResult:
+    project = project_service.get_project(db, current_user.id, project_id)
+    if project is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
+    try:
+        return compute_power_ttest(payload)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc

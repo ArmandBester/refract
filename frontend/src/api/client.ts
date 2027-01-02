@@ -5699,3 +5699,40 @@ export function exportLayout(
     `layout.${exportParams.format}`,
   );
 }
+
+export type PowerTTestType = "one_sample" | "paired" | "two_sample";
+export type PowerTTestAlternative = "two_sided" | "less" | "greater";
+
+export interface PowerTTestParams {
+  test_type: PowerTTestType;
+  alternative: PowerTTestAlternative;
+  alpha: number;
+  effect_size: number;
+  n?: number | null;
+  power?: number | null;
+  strict: boolean;
+}
+
+export interface PowerTTestResult {
+  solved_for: string;
+  test_type: PowerTTestType;
+  alternative: PowerTTestAlternative;
+  alpha: number;
+  effect_size: number;
+  n: number | null;
+  power: number | null;
+  df: number | null;
+  ncp: number | null;
+  critical_value: number | null;
+  notes: string[];
+}
+
+export function computePowerTTest(
+  projectId: number | string,
+  params: PowerTTestParams,
+): Promise<PowerTTestResult> {
+  return apiFetch<PowerTTestResult>(`/api/projects/${projectId}/power/t-test`, {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}

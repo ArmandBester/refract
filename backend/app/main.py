@@ -24,6 +24,7 @@ from app.api import (
     layouts,
     n_way_anova_means_graphs,
     pie_graphs,
+    power,
     projects,
     roc_graphs,
     saved_analyses,
@@ -110,6 +111,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(analysis_jobs.router)
     app.include_router(graphs.router)
     app.include_router(layouts.router)
+    app.include_router(power.router)
     app.include_router(n_way_anova_means_graphs.router)
     app.include_router(contingency_graphs.router)
     app.include_router(survival_graphs.router)

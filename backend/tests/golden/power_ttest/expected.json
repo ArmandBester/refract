@@ -1,0 +1,8 @@
+[
+  {"params":{"test_type":"two_sample","alternative":"two_sided","alpha":0.05,"effect_size":0.5,"n":10,"power":null,"strict":false},"solved_for":"power","n":10,"power":0.183837529566776,"df":18},
+  {"params":{"test_type":"two_sample","alternative":"two_sided","alpha":0.05,"effect_size":0.5,"n":null,"power":0.8,"strict":false},"solved_for":"n","n":63.7657637142739,"power":0.8,"df":null},
+  {"params":{"test_type":"one_sample","alternative":"two_sided","alpha":0.05,"effect_size":0.3,"n":20,"power":null,"strict":false},"solved_for":"power","n":20,"power":0.246485767606556,"df":19},
+  {"params":{"test_type":"paired","alternative":"greater","alpha":0.05,"effect_size":0.4,"n":null,"power":0.9,"strict":false},"solved_for":"n","n":54.905529067852,"power":0.9,"df":null},
+  {"params":{"test_type":"two_sample","alternative":"less","alpha":0.05,"effect_size":0.8,"n":15,"power":null,"strict":false},"solved_for":"power","n":15,"power":0.688856719484038,"df":28},
+  {"params":{"test_type":"two_sample","alternative":"two_sided","alpha":0.05,"effect_size":0.5,"n":30,"power":null,"strict":true},"solved_for":"power","n":30,"power":0.477896520760209,"df":58}
+]

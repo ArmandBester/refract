@@ -2927,3 +2927,13 @@ panel and trace counts. Result views update their residual plot caption.
 - Tests: backend export tests cover multi-panel grids, spanning panels, and every graph
   family; frontend read-only tests verify controls hide and show for all 11 panels.
 - Checks: backend and frontend test suites, lint, and build pass.
+
+
+### Phase 6 — Power and sample size (t tests) slice
+
+- Backend: added `app/stats/power_ttest.py` and models implementing R 4.6.2
+  `power.t.test` for one-sample, paired, and two-sample t tests (solve for n or power).
+- API: added `POST /api/projects/{project_id}/power/t-test`.
+- Frontend: added `ProjectPowerPanel.tsx` on the project detail page.
+- Tests: golden tests against R and an API smoke test.
+- Checks: ruff, mypy, tests, frontend lint and build pass.
