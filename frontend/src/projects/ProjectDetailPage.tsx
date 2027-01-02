@@ -12,6 +12,7 @@ import {
 import { downloadFile, errorText } from "../tables/exportParams";
 import ProjectCustomEquationsPanel from "../tables/ProjectCustomEquationsPanel";
 import ProjectLayoutsPanel from "../projects/ProjectLayoutsPanel";
+import ProjectChiSquarePowerPanel from "../projects/ProjectChiSquarePowerPanel";
 import ProjectPowerPanel from "../projects/ProjectPowerPanel";
 import ProjectTablesPanel from "../tables/ProjectTablesPanel";
 
@@ -148,6 +149,7 @@ export default function ProjectDetailPage() {
       <ProjectCustomEquationsPanel projectId={project.id} />
       <ProjectLayoutsPanel projectId={project.id} />
       <ProjectPowerPanel projectId={project.id} />
+      <ProjectChiSquarePowerPanel projectId={project.id} />
       <p className="muted">Analyses and graphs arrive in later phases.</p>
     </div>
   );

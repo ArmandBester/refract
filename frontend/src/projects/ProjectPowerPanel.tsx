@@ -113,6 +113,19 @@ export default function ProjectPowerPanel({ projectId }: { projectId: number }) 
           {result.notes.map((note, i) => (
             <p key={i} className="muted">{note}</p>
           ))}
+          {result.summary && <p>{result.summary}</p>}
+          {result.checks.length > 0 && (
+            <div className="stack">
+              <h3>Assumption checklist</h3>
+              <ul>
+                {result.checks.map((check, i) => (
+                  <li key={i}>
+                    <strong>{check.name}</strong> ({check.status}): {check.detail}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -5725,6 +5725,8 @@ export interface PowerTTestResult {
   ncp: number | null;
   critical_value: number | null;
   notes: string[];
+  checks: AssumptionCheck[];
+  summary: string;
 }
 
 export function computePowerTTest(
@@ -5732,6 +5734,38 @@ export function computePowerTTest(
   params: PowerTTestParams,
 ): Promise<PowerTTestResult> {
   return apiFetch<PowerTTestResult>(`/api/projects/${projectId}/power/t-test`, {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
+
+export type PowerChiSquareParams = {
+  effect_size: number;
+  df: number;
+  alpha: number;
+  n?: number | null;
+  power?: number | null;
+};
+
+export interface PowerChiSquareResult {
+  solved_for: string;
+  effect_size: number;
+  alpha: number;
+  df: number;
+  n: number | null;
+  power: number | null;
+  critical_value: number | null;
+  ncp: number | null;
+  notes: string[];
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computePowerChiSquare(
+  projectId: number | string,
+  params: PowerChiSquareParams,
+): Promise<PowerChiSquareResult> {
+  return apiFetch<PowerChiSquareResult>(`/api/projects/${projectId}/power/chi-square`, {
     method: "POST",
     body: JSON.stringify(params),
   });
