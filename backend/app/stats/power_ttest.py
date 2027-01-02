@@ -6,11 +6,13 @@ import math
 
 from scipy import optimize, stats
 
+from app.stats.power_ttest_checks import build_power_ttest_checks
 from app.stats.power_ttest_models import (
     PowerTTestParams,
     PowerTTestResult,
     PowerTTestType,
 )
+from app.stats.power_ttest_summary import build_power_ttest_summary
 
 
 def _df_n_for_type(test_type: PowerTTestType, n: float) -> tuple[float, float]:
@@ -77,7 +79,8 @@ def compute_power_ttest(params: PowerTTestParams) -> PowerTTestResult:
     if params.n is not None:
         n = float(params.n)
         power, df, ncp, crit = compute_power(params, n)
-        return PowerTTestResult(
+        checks = build_power_ttest_checks(params)
+        result = PowerTTestResult(
             solved_for="power",
             test_type=params.test_type,
             alternative=params.alternative,
@@ -89,12 +92,17 @@ def compute_power_ttest(params: PowerTTestParams) -> PowerTTestResult:
             ncp=ncp,
             critical_value=crit,
             notes=notes,
+            checks=checks,
+            summary="",
         )
+        result.summary = build_power_ttest_summary(result)
+        return result
     # solve for n
     assert params.power is not None
     n = solve_n(params, float(params.power))
     power, df, ncp, crit = compute_power(params, n)
-    return PowerTTestResult(
+    checks = build_power_ttest_checks(params)
+    result = PowerTTestResult(
         solved_for="n",
         test_type=params.test_type,
         alternative=params.alternative,
@@ -106,4 +114,8 @@ def compute_power_ttest(params: PowerTTestParams) -> PowerTTestResult:
         ncp=ncp,
         critical_value=crit,
         notes=notes,
+        checks=checks,
+        summary="",
     )
+    result.summary = build_power_ttest_summary(result)
+    return result
