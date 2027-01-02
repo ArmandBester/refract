@@ -2939,3 +2939,5 @@ panel and trace counts. Result views update their residual plot caption.
 - Checks: ruff, mypy, tests, frontend lint and build pass.
 
 - Power: added chi-square power/sample-size (Cohen's w, noncentral chi-square), endpoint `POST /api/projects/{project_id}/power/chi-square`, frontend panel, golden tests, and API smoke test.
+
+- Power: added ANOVA power/sample-size (Cohen's f), endpoint `POST /api/projects/{project_id}/power/anova`, frontend panel, golden tests, API smoke test, and unit tests.

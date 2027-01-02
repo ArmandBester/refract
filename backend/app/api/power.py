@@ -4,6 +4,8 @@ from fastapi import APIRouter, HTTPException, status
 
 from app.api.deps import CurrentUser, DbDep
 from app.services import projects as project_service
+from app.stats.power_anova import compute_power_anova
+from app.stats.power_anova_models import PowerAnovaParams, PowerAnovaResult
 from app.stats.power_chisq import compute_power_chisq
 from app.stats.power_chisq_models import PowerChiSquareParams, PowerChiSquareResult
 from app.stats.power_ttest import compute_power_ttest
@@ -42,6 +44,24 @@ def compute_project_power_chisq(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
     try:
         return compute_power_chisq(payload)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+
+
+@router.post("/api/projects/{project_id}/power/anova", response_model=PowerAnovaResult)
+def compute_project_power_anova(
+    project_id: int,
+    payload: PowerAnovaParams,
+    current_user: CurrentUser,
+    db: DbDep,
+) -> PowerAnovaResult:
+    project = project_service.get_project(db, current_user.id, project_id)
+    if project is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
+    try:
+        return compute_power_anova(payload)
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)

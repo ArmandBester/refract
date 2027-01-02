@@ -1,0 +1,30 @@
+[
+  {
+    "params": {"groups": 3, "effect_size": 0.5, "alpha": 0.05, "n": 10.0, "power": null},
+    "solved_for": "power",
+    "n": 10.0,
+    "power": 0.457992275533573,
+    "groups": 3
+  },
+  {
+    "params": {"groups": 3, "effect_size": 0.5, "alpha": 0.05, "n": null, "power": 0.8},
+    "solved_for": "n",
+    "n": 20.3020509945454,
+    "power": 0.800000016427969,
+    "groups": 3
+  },
+  {
+    "params": {"groups": 4, "effect_size": 0.25, "alpha": 0.05, "n": 20.0, "power": null},
+    "solved_for": "power",
+    "n": 20.0,
+    "power": 0.32194670051398,
+    "groups": 4
+  },
+  {
+    "params": {"groups": 4, "effect_size": 0.25, "alpha": 0.05, "n": null, "power": 0.9},
+    "solved_for": "n",
+    "n": 76.565860178347,
+    "power": 0.900000003074472,
+    "groups": 4
+  }
+]

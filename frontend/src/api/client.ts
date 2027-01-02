@@ -5768,3 +5768,36 @@ export function computePowerChiSquare(
     body: JSON.stringify(params),
   });
 }
+
+export type PowerAnovaParams = {
+  groups: number;
+  effect_size: number;
+  alpha: number;
+  n?: number | null;
+  power?: number | null;
+};
+
+export interface PowerAnovaResult {
+  solved_for: string;
+  groups: number;
+  effect_size: number;
+  alpha: number;
+  n: number | null;
+  power: number | null;
+  df_between: number | null;
+  df_within: number | null;
+  ncp: number | null;
+  critical_value: number | null;
+  checks: AssumptionCheck[];
+  summary: string;
+}
+
+export function computePowerAnova(
+  projectId: number | string,
+  params: PowerAnovaParams,
+): Promise<PowerAnovaResult> {
+  return apiFetch<PowerAnovaResult>(`/api/projects/${projectId}/power/anova`, {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
